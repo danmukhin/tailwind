@@ -20,6 +20,22 @@ product is the **collection**, the **rarity engine**, and **alerts**.
 4. Get alerted when a rare plane will pass near you soon.
 5. Read the daily **Sky Report** for your region.
 
+### Catching: radar lock mini-game
+Tapping Catch opens a radar (`apps/web/src/components/RadarLock.tsx`, animated with GSAP).
+Tap / click / Space while the sweep line is inside the magenta zone around the plane.
+Difficulty by tier lives in `apps/web/src/lib/radarLock.ts`:
+
+| Tier | Locks needed | Sweep (s/rev) | Zone width | Zone drift |
+|---|---|---|---|---|
+| Common | 1 | 3.0 | 60° | none |
+| Uncommon | 2 | 2.4 | 44° | none |
+| Rare | 3 | 2.0 | 34° | none |
+| Epic | 3 | 1.7 | 28° | ±25° |
+| Legendary | 4 | 1.4 | 22° | ±40° |
+
+After each lock the sweep reverses and gets 15% faster. 3 misses = "lost contact" (retry
+allowed). Zero misses = ×1.5 XP clean lock bonus.
+
 ### Catching rules
 - A plane is catchable when it is within **15 km** (horizontal) of the user's location.
 - Location comes from browser geolocation.
@@ -43,6 +59,13 @@ Bonuses: first time catching a type (+50), airline (+50), airframe (+10).
 airlines start at Rare or higher.
 
 ---
+
+### Visual design
+Based on FAA VFR sectional charts and ATC flight progress strips. Chart paper `#F3F6EE`,
+lowland green `#DCE9D3`, airspace blue `#2253A3` for structure, chart magenta `#B0247A`
+for actions and the catch zone, black text. Archivo (condensed cut for headings), IBM Plex
+Mono only for strip codes. Square corners, no shadows, no pill shapes, no 3-up card grids.
+Planes are listed as flight strips in a rack beside a chart-style radar scope.
 
 ## 2. Pages
 

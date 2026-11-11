@@ -57,7 +57,8 @@ export function caughtToday(catches: LocalCatch[], hex: string) {
   return catches.some((c) => c.hex === hex && sameDay(c.caughtAt, now));
 }
 
-export function catchPlane(plane: NearbyAircraft, isRemote: boolean): LocalCatch | null {
+/** Record a catch. `xp` overrides the plane's base XP (e.g. the radar lock clean bonus). */
+export function catchPlane(plane: NearbyAircraft, isRemote: boolean, xp = plane.xp): LocalCatch | null {
   const current = read();
   if (!plane.catchable || caughtToday(current, plane.hex)) return null;
   const entry: LocalCatch = {
@@ -67,7 +68,7 @@ export function catchPlane(plane: NearbyAircraft, isRemote: boolean): LocalCatch
     typeName: plane.typeName,
     airlineIcao: plane.airlineIcao,
     tier: plane.tier,
-    xp: plane.xp,
+    xp,
     isRemote,
     caughtAt: Date.now(),
   };

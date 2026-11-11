@@ -10,11 +10,11 @@ export const TIER_LABEL: Record<RarityTier, string> = {
 
 /** Hex colors (match theme.colors.tier in tailwind.config.js) for SVG/canvas/map use. */
 export const TIER_HEX: Record<RarityTier, string> = {
-  common: '#829AB1',
-  uncommon: '#2E9E83',
-  rare: '#2F6FDB',
-  epic: '#7C4DDB',
-  legendary: '#D99A00',
+  common: '#4A5560',
+  uncommon: '#2253A3',
+  rare: '#0E7C66',
+  epic: '#6B3FA0',
+  legendary: '#C98A00',
 };
 
 export const TIER_RANK: Record<RarityTier, number> = {
@@ -25,26 +25,18 @@ export const TIER_RANK: Record<RarityTier, number> = {
   legendary: 4,
 };
 
-export const INK = '#102A43';
-export const WINDSOCK = '#FF5A1F';
+export const INK = '#000000';
+export const PAPER = '#F3F6EE';
+export const LOWLAND = '#DCE9D3';
+export const AERO = '#2253A3';
+export const MAGENTA = '#B0247A';
 
-const DIRECTIONS = ['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest'];
-export const direction = (deg: number) => DIRECTIONS[Math.round(deg / 45) % 8]!;
+const COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+export const compass = (deg: number) => COMPASS[Math.round(deg / 45) % 8]!;
 
-export const fmtAlt = (ft: number) => `${ft.toLocaleString()} ft`;
+export const fmtAlt = (ft: number, onGround: boolean) => (onGround ? 'GND' : `${ft.toLocaleString()} ft`);
 
 export const fmtKm = (km: number) => (km < 10 ? `${km.toFixed(1)} km` : `${Math.round(km)} km`);
-
-/** "12 km northwest, 6,550 ft up" — one plain sentence about where the plane is. */
-export function whereIsIt(p: { distanceKm: number; bearingDeg: number; altitudeFt: number; onGround: boolean }) {
-  const where = `${fmtKm(p.distanceKm)} ${direction(p.bearingDeg)}`;
-  return p.onGround ? `On the ground, ${where}` : `${where}, ${fmtAlt(p.altitudeFt)} up`;
-}
-
-export function secondsAgo(ms: number | null | undefined) {
-  if (!ms) return null;
-  return Math.max(0, Math.round((Date.now() - ms) / 1000));
-}
 
 /** Material Design "flight" icon path (Apache 2.0), 24×24, nose pointing up. */
 export const PLANE_PATH =

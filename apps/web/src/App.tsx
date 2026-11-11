@@ -9,34 +9,29 @@ export function App() {
   const xp = catches.reduce((sum, c) => sum + c.xp, 0);
 
   const tab = ({ isActive }: { isActive: boolean }) =>
-    `border-b-2 px-1 py-4 font-bold transition-colors ${
-      isActive ? 'border-windsock text-ink' : 'border-transparent text-haze hover:text-ink'
-    }`;
+    `px-1 py-3 font-semibold ${isActive ? 'text-ink underline decoration-2 underline-offset-[14px]' : 'text-ink-2 hover:text-ink'}`;
 
   return (
     <div className="flex h-full flex-col">
-      <header className="z-20 border-b border-line bg-cloud">
-        <div className="mx-auto flex max-w-6xl items-center gap-8 px-4">
-          <NavLink to="/" className="flex items-center gap-2 py-3">
-            <svg viewBox="0 0 24 24" className="size-6 rotate-45 fill-windsock" aria-hidden>
+      <header className="z-20 border-b-2 border-ink bg-paper">
+        <div className="flex items-center gap-8 px-4 lg:px-6">
+          <NavLink to="/" className="display flex items-center gap-1.5 py-2 text-2xl font-extrabold">
+            <svg viewBox="0 0 24 24" className="size-5 rotate-90 fill-magenta" aria-hidden>
               <path d={PLANE_PATH} />
             </svg>
-            <span className="text-xl font-bold">Tailwind</span>
+            Tailwind
           </NavLink>
-          <nav className="flex gap-6">
+          <nav className="flex gap-5">
             <NavLink to="/" end className={tab}>
-              Nearby
+              Scope
             </NavLink>
             <NavLink to="/map" className={tab}>
               Map
             </NavLink>
           </nav>
-          <p className="tabular ml-auto text-sm text-haze">
-            <span className="font-bold text-ink">{xp.toLocaleString()} XP</span>
-            <span className="hidden sm:inline">
-              {' '}
-              from {catches.length} {catches.length === 1 ? 'catch' : 'catches'}
-            </span>
+          <p className="tabular ml-auto text-sm">
+            <span className="font-semibold">{xp.toLocaleString()} XP</span>
+            <span className="hidden text-ink-2 sm:inline">, {catches.length} caught</span>
           </p>
         </div>
       </header>

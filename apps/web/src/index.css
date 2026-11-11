@@ -9,12 +9,19 @@ body,
 }
 
 body {
-  @apply bg-air font-sans text-ink antialiased;
+  @apply bg-paper font-sans text-ink antialiased;
+  font-variation-settings: 'wdth' 100;
+}
+
+/* Condensed display cut of Archivo, used for headings. */
+.display {
+  font-variation-settings: 'wdth' 68;
+  letter-spacing: -0.01em;
 }
 
 /* Visible keyboard focus everywhere. */
 :focus-visible {
-  outline: 2px solid theme('colors.windsock.DEFAULT');
+  outline: 2px solid theme('colors.magenta.DEFAULT');
   outline-offset: 2px;
 }
 

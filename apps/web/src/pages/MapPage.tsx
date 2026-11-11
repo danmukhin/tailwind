@@ -3,19 +3,18 @@ import type { Feature, FeatureCollection, Polygon } from 'geojson';
 import maplibregl, { type GeoJSONSource, type Map as MlMap } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { useEffect, useRef, useState } from 'react';
-import { PlaneCard } from '../components/PlaneCard.tsx';
+import { FlightStrip } from '../components/FlightStrip.tsx';
 import { SpotPicker } from '../components/SpotPicker.tsx';
 import { useLive } from '../lib/api.ts';
-import { INK, PLANE_PATH, TIER_HEX, TIER_LABEL, TIER_RANK, WINDSOCK } from '../lib/format.ts';
+import { INK, MAGENTA, PLANE_PATH, TIER_HEX, TIER_LABEL, TIER_RANK } from '../lib/format.ts';
 import { useGlide } from '../lib/glide.ts';
 import { useSpot } from '../lib/spot.tsx';
 
 const MAP_RADIUS_KM = 450;
-/** Light basemap to match the "clear day" palette. */
 const STYLE_URL = 'https://basemaps.cartocdn.com/gl/positron-gl-style/style.json';
 
-/** Common planes are drawn in muted ink so the rarer colors stand out. */
-const iconColor = (tier: RarityTier) => (tier === 'common' ? '#486581' : TIER_HEX[tier]);
+/** Common planes in black so the rarer colors stand out. */
+const iconColor = (tier: RarityTier) => (tier === 'common' ? INK : TIER_HEX[tier]);
 
 export function MapPage() {
   const { spot } = useSpot();
@@ -46,15 +45,15 @@ export function MapPage() {
       for (const tier of RARITY_TIERS) map.addImage(`plane-${tier}`, planeIcon(iconColor(tier)), { pixelRatio: 2 });
 
       map.addSource('catch-zone', { type: 'geojson', data: circle(spot.lon, spot.lat, CATCH_RADIUS_KM) });
-      map.addLayer({ id: 'catch-fill', type: 'fill', source: 'catch-zone', paint: { 'fill-color': WINDSOCK, 'fill-opacity': 0.08 } });
-      map.addLayer({ id: 'catch-line', type: 'line', source: 'catch-zone', paint: { 'line-color': WINDSOCK, 'line-width': 2 } });
+      map.addLayer({ id: 'catch-fill', type: 'fill', source: 'catch-zone', paint: { 'fill-color': MAGENTA, 'fill-opacity': 0.07 } });
+      map.addLayer({ id: 'catch-line', type: 'line', source: 'catch-zone', paint: { 'line-color': MAGENTA, 'line-width': 2.5 } });
 
       map.addSource('you', { type: 'geojson', data: point(spot.lon, spot.lat) });
       map.addLayer({
         id: 'you',
         type: 'circle',
         source: 'you',
-        paint: { 'circle-radius': 6, 'circle-color': INK, 'circle-stroke-color': '#FFFFFF', 'circle-stroke-width': 2 },
+        paint: { 'circle-radius': 5, 'circle-color': INK, 'circle-stroke-color': '#FFFFFF', 'circle-stroke-width': 2 },
       });
 
       map.addSource('planes', { type: 'geojson', data: toGeoJson([]) });
@@ -69,7 +68,7 @@ export function MapPage() {
           'icon-allow-overlap': true,
           'icon-size': ['match', ['get', 'tier'], 'common', 0.75, 1],
           'symbol-sort-key': ['get', 'rank'],
-          'text-field': ['step', ['zoom'], '', 9, ['get', 'label']],
+          'text-field': ['step', ['zoom'], '', 9, ['get', 'callsign']],
           'text-font': ['Montserrat Medium', 'Open Sans Regular'],
           'text-size': 11,
           'text-offset': [0, 1.5],
@@ -118,11 +117,11 @@ export function MapPage() {
         <div className="pointer-events-auto">
           <SpotPicker />
         </div>
-        <div className="pointer-events-auto rounded-2xl bg-cloud px-4 py-3 shadow-card">
-          <p className="tabular text-sm font-bold">{planes.length} airliners on the map</p>
-          <ul className="mt-2 flex flex-wrap gap-x-3 gap-y-1">
+        <div className="pointer-events-auto border-2 border-ink bg-paper px-3 py-2">
+          <p className="tabular text-sm font-semibold">{planes.length} airliners</p>
+          <ul className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5">
             {RARITY_TIERS.map((t) => (
-              <li key={t} className="flex items-center gap-1.5 text-sm text-ink-soft">
+              <li key={t} className="flex items-center gap-1 text-sm text-ink-2">
                 <svg viewBox="0 0 24 24" className="size-3.5" aria-hidden>
                   <path d={PLANE_PATH} fill={iconColor(t)} />
                 </svg>
@@ -133,23 +132,17 @@ export function MapPage() {
         </div>
       </div>
 
-      {selected ? (
-        <div className="absolute inset-x-0 bottom-0 p-4 sm:inset-x-auto sm:bottom-auto sm:left-4 sm:top-20 sm:w-[340px]">
-          <div className="relative">
-            <button
-              onClick={() => setSelectedHex(null)}
-              className="absolute right-3 top-3 z-10 rounded-full bg-cloud/95 px-3 py-1 text-sm font-bold text-ink shadow-sm hover:bg-cloud"
-              aria-label="Close plane details"
-            >
-              Close
-            </button>
-            <PlaneCard plane={selected} />
+      {selected && (
+        <div className="absolute inset-x-0 bottom-0 p-4 sm:inset-x-auto sm:bottom-auto sm:left-4 sm:top-20 sm:w-[380px]">
+          <div className="border-2 border-ink">
+            <div className="flex justify-end bg-ink">
+              <button onClick={() => setSelectedHex(null)} className="px-3 py-1 text-sm font-semibold text-white hover:underline">
+                Close
+              </button>
+            </div>
+            <FlightStrip plane={selected} expanded />
           </div>
         </div>
-      ) : (
-        <p className="pointer-events-none absolute bottom-6 left-1/2 -translate-x-1/2 rounded-full bg-ink/80 px-4 py-2 text-sm text-cloud">
-          Click a plane to see what it is
-        </p>
       )}
     </div>
   );
@@ -161,13 +154,7 @@ function toGeoJson(planes: NearbyAircraft[]): FeatureCollection {
     features: planes.map((p) => ({
       type: 'Feature',
       geometry: { type: 'Point', coordinates: [p.lon, p.lat] },
-      properties: {
-        hex: p.hex,
-        label: p.airlineName ? `${p.airlineName} ${p.typeCode ?? ''}`.trim() : p.callsign,
-        tier: p.tier,
-        track: p.trackDeg ?? 0,
-        rank: TIER_RANK[p.tier],
-      },
+      properties: { hex: p.hex, callsign: p.callsign, tier: p.tier, track: p.trackDeg ?? 0, rank: TIER_RANK[p.tier] },
     })),
   };
 }
