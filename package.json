@@ -1,0 +1,24 @@
+{
+  "name": "tailwind",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "collector": "npm run dev -w @tw/collector",
+    "collector:dry": "npm run dry -w @tw/collector",
+    "db:push": "npm run push -w @tw/db",
+    "db:studio": "npm run studio -w @tw/db",
+    "typecheck": "npm run typecheck --workspaces --if-present"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "tsx": "^4.19.4",
+    "typescript": "^5.8.3"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

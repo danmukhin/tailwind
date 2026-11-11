@@ -1,0 +1,25 @@
+services:
+  postgres:
+    # Plain Postgres (multi-arch, runs natively on ARM laptops). Distance math is done in
+    # packages/shared/src/geo.ts, so PostGIS isn't needed.
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: tailwind
+      POSTGRES_PASSWORD: tailwind
+      POSTGRES_DB: tailwind
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tailwind"]
+      interval: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+
+volumes:
+  pgdata:

@@ -1,0 +1,181 @@
+import {
+  boolean,
+  date,
+  index,
+  integer,
+  jsonb,
+  pgEnum,
+  pgTable,
+  primaryKey,
+  real,
+  serial,
+  text,
+  timestamp,
+  uniqueIndex,
+} from 'drizzle-orm/pg-core';
+
+export const rarityTier = pgEnum('rarity_tier', [
+  'common',
+  'uncommon',
+  'rare',
+  'epic',
+  'legendary',
+]);
+
+// ─── Reference data ──────────────────────────────────────────────────────────
+
+/** ICAO type designators, e.g. B738 → "Boeing 737-800". Seeded in week 3. */
+export const aircraftTypes = pgTable('aircraft_types', {
+  code: text('code').primaryKey(),
+  name: text('name').notNull(),
+  manufacturer: text('manufacturer'),
+  isWidebody: boolean('is_widebody').notNull().default(false),
+});
+
+export const airlines = pgTable('airlines', {
+  icao: text('icao').primaryKey(),
+  iata: text('iata'),
+  name: text('name').notNull(),
+  country: text('country'),
+  radioCallsign: text('radio_callsign'),
+  isCargo: boolean('is_cargo').notNull().default(false),
+});
+
+/** Cached adsbdb lookups: callsign → origin/destination. */
+export const routes = pgTable('routes', {
+  callsign: text('callsign').primaryKey(),
+  airlineIcao: text('airline_icao'),
+  originIcao: text('origin_icao'),
+  originIata: text('origin_iata'),
+  originName: text('origin_name'),
+  originLat: real('origin_lat'),
+  originLon: real('origin_lon'),
+  destinationIcao: text('destination_icao'),
+  destinationIata: text('destination_iata'),
+  destinationName: text('destination_name'),
+  destinationLat: real('destination_lat'),
+  destinationLon: real('destination_lon'),
+  /** False when adsbdb had no route — so we don't keep re-asking. */
+  found: boolean('found').notNull(),
+  fetchedAt: timestamp('fetched_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+// ─── Collected data ──────────────────────────────────────────────────────────
+
+/** One row per airframe ever seen. */
+export const aircraft = pgTable('aircraft', {
+  hex: text('hex').primaryKey(),
+  registration: text('registration'),
+  typeCode: text('type_code'),
+  /** Most recent operator, parsed from callsign. */
+  airlineIcao: text('airline_icao'),
+  photoUrl: text('photo_url'),
+  photoLargeUrl: text('photo_large_url'),
+  photoCredit: text('photo_credit'),
+  photoLink: text('photo_link'),
+  photoCheckedAt: timestamp('photo_checked_at', { withTimezone: true }),
+  firstSeenAt: timestamp('first_seen_at', { withTimezone: true }).notNull().defaultNow(),
+  lastSeenAt: timestamp('last_seen_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
+ * One row per aircraft per local day in the region. This is what the rarity engine
+ * and Sky Report are computed from — we deliberately don't store every position.
+ */
+export const sightings = pgTable(
+  'sightings',
+  {
+    id: serial('id').primaryKey(),
+    hex: text('hex')
+      .notNull()
+      .references(() => aircraft.hex),
+    /** Local date in REGION_TZ, YYYY-MM-DD. */
+    day: date('day').notNull(),
+    callsign: text('callsign').notNull(),
+    airlineIcao: text('airline_icao').notNull(),
+    typeCode: text('type_code'),
+    firstSeenAt: timestamp('first_seen_at', { withTimezone: true }).notNull(),
+    lastSeenAt: timestamp('last_seen_at', { withTimezone: true }).notNull(),
+    /** Closest distance to the region center during the day, km. */
+    closestKm: real('closest_km').notNull(),
+    maxAltitudeFt: integer('max_altitude_ft').notNull().default(0),
+  },
+  (t) => [
+    uniqueIndex('sightings_hex_day_uq').on(t.hex, t.day),
+    index('sightings_day_idx').on(t.day),
+    index('sightings_combo_idx').on(t.typeCode, t.airlineIcao),
+  ],
+);
+
+// ─── Computed data ───────────────────────────────────────────────────────────
+
+/** Rarity per (type, airline) combo, recomputed hourly from sightings. */
+export const rarityStats = pgTable(
+  'rarity_stats',
+  {
+    typeCode: text('type_code').notNull(),
+    airlineIcao: text('airline_icao').notNull(),
+    sightingCount: integer('sighting_count').notNull(),
+    tier: rarityTier('tier').notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.typeCode, t.airlineIcao] })],
+);
+
+export const skyReports = pgTable('sky_reports', {
+  day: date('day').primaryKey(),
+  /** Free-form report payload (busiest hour, rarest visitor, etc). */
+  data: jsonb('data').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+// ─── Users & game ────────────────────────────────────────────────────────────
+
+export const users = pgTable('users', {
+  /** Clerk user id. */
+  id: text('id').primaryKey(),
+  displayName: text('display_name'),
+  homeLat: real('home_lat'),
+  homeLon: real('home_lon'),
+  xp: integer('xp').notNull().default(0),
+  alertMinTier: rarityTier('alert_min_tier').notNull().default('epic'),
+  alertsEnabled: boolean('alerts_enabled').notNull().default(true),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const catches = pgTable(
+  'catches',
+  {
+    id: serial('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    hex: text('hex')
+      .notNull()
+      .references(() => aircraft.hex),
+    callsign: text('callsign').notNull(),
+    typeCode: text('type_code'),
+    airlineIcao: text('airline_icao').notNull(),
+    tier: rarityTier('tier').notNull(),
+    xpEarned: integer('xp_earned').notNull(),
+    lat: real('lat').notNull(),
+    lon: real('lon').notNull(),
+    distanceKm: real('distance_km').notNull(),
+    isRemote: boolean('is_remote').notNull().default(false),
+    caughtAt: timestamp('caught_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('catches_user_idx').on(t.userId), index('catches_user_hex_idx').on(t.userId, t.hex)],
+);
+
+export const userBadges = pgTable(
+  'user_badges',
+  {
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    /** Badge ids are defined in code (packages/shared), not in the DB. */
+    badgeId: text('badge_id').notNull(),
+    earnedAt: timestamp('earned_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.badgeId] })],
+);
