@@ -1,5 +1,5 @@
 import { aircraft, airlines, routes, type Db } from '@tw/db';
-import type { LiveAircraft } from '@tw/shared';
+import { haversineKm, type LiveAircraft } from '@tw/shared';
 import { and, gt, isNotNull, eq } from 'drizzle-orm';
 import { USER_AGENT, type Config } from './config.ts';
 
@@ -46,7 +46,13 @@ export class Enricher {
 
   /** Queue anything we haven't looked up yet. Cheap; call after every poll. */
   enqueue(planes: LiveAircraft[]) {
-    for (const p of planes) {
+    // Closest planes first: those are the ones users see on the Nearby screen.
+    const { REGION_LAT, REGION_LON } = this.cfg;
+    const byDistance = [...planes].sort(
+      (a, b) =>
+        haversineKm(REGION_LAT, REGION_LON, a.lat, a.lon) - haversineKm(REGION_LAT, REGION_LON, b.lat, b.lon),
+    );
+    for (const p of byDistance) {
       if (!this.knownRoutes.has(p.callsign)) {
         this.knownRoutes.add(p.callsign);
         this.routeQueue.push(p.callsign);

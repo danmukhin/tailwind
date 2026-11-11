@@ -1,0 +1,29 @@
+import { useQuery } from '@tanstack/react-query';
+import type { LiveResponse, StatsResponse } from '@tw/shared';
+
+async function getJson<T>(path: string): Promise<T> {
+  const res = await fetch(path);
+  if (!res.ok) throw new Error(`${path} → ${res.status}`);
+  return res.json() as Promise<T>;
+}
+
+/**
+ * Live airliners near a point. Refreshes every 10s to match the collector's poll rate;
+ * useGlide() animates planes smoothly in between.
+ */
+export function useLive(lat: number, lon: number, radiusKm: number) {
+  return useQuery({
+    queryKey: ['live', lat.toFixed(3), lon.toFixed(3), radiusKm],
+    queryFn: () => getJson<LiveResponse>(`/api/live?lat=${lat}&lon=${lon}&radiusKm=${radiusKm}`),
+    refetchInterval: 10_000,
+    placeholderData: (prev) => prev,
+  });
+}
+
+export function useStats() {
+  return useQuery({
+    queryKey: ['stats'],
+    queryFn: () => getJson<StatsResponse>('/api/stats'),
+    refetchInterval: 30_000,
+  });
+}

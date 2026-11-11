@@ -13,6 +13,7 @@ npm workspaces monorepo:
 
 ## Commands (run from repo root)
 - `docker compose up -d` — start Postgres + Redis
+- `npm run dev` — run collector + API (:3001) + web (:5173) together
 - `npm install`
 - `npm run db:push` — sync Drizzle schema to the DB
 - `npm run collector` — run the collector
@@ -26,4 +27,6 @@ npm workspaces monorepo:
 - Config comes from `.env` at the repo root (see `.env.example`), validated with zod.
 - Never call external APIs from the browser; the backend calls them and caches results.
 - Be polite to free APIs: rate-limit, cache, and set a descriptive User-Agent.
+- Dev laptop is Windows ARM64 with Smart App Control: unsigned native `.node` addons get blocked.
+  Prefer pure-JS/WASM packages (that's why Tailwind is v3 and Rollup is `@rollup/wasm-node`).
 - Keep changes small and match the week's scope in SPEC.md; update SPEC.md when a decision changes.

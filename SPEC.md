@@ -87,8 +87,10 @@ packages/
 ```
 
 ### Stack
-- **Frontend:** React, Vite, TypeScript, Tailwind CSS, shadcn/ui, Framer Motion,
-  MapLibre GL, TanStack Query, Zustand
+- **Frontend:** React, Vite, TypeScript, Tailwind CSS **v3**, MapLibre GL (CARTO dark tiles),
+  TanStack Query, React Router. Windows Smart App Control on the dev laptop blocks unsigned
+  native `.node` binaries, so: Tailwind v3 (pure JS, not v4) and Rollup via `@rollup/wasm-node`
+  (`overrides` in root package.json). Avoid adding deps that need native binaries.
 - **Backend:** Node 24, Fastify, TypeScript, Drizzle ORM, PostgreSQL 16, Redis, WebSockets.
   No PostGIS: the dev laptop is ARM64 and the PostGIS image is amd64-only; distance math lives
   in `packages/shared/src/geo.ts` instead.
@@ -132,6 +134,11 @@ snapshot) so users can't fake catches.
 ---
 
 ## 6. Plan
+
+**Status (2026-11-11):** week 1 done. First draft of week 2 done: API (`/api/live`, `/api/stats`),
+Nearby page (radar, cards, catch button), Map page. Catches are **localStorage only** (draft);
+rarity uses the cold-start rules in `packages/shared/src/rarity.ts`; live updates use 5s polling,
+not WebSockets yet. No auth yet.
 
 | Week | Build | Done when… |
 |---|---|---|

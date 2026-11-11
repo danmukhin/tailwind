@@ -1,0 +1,28 @@
+import cors from '@fastify/cors';
+import { createDb } from '@tw/db';
+import Fastify from 'fastify';
+import { Redis } from 'ioredis';
+import { config } from './config.ts';
+import { liveRoutes } from './routes/live.ts';
+import { statsRoutes } from './routes/stats.ts';
+
+const app = Fastify({ logger: { level: 'info' } });
+const { db, close } = createDb(config.DATABASE_URL);
+const redis = new Redis(config.REDIS_URL, { maxRetriesPerRequest: 2 });
+
+await app.register(cors, { origin: config.CORS_ORIGINS.split(',') });
+
+app.get('/api/health', async () => ({ ok: true }));
+await app.register(liveRoutes, { prefix: '/api', db, redis });
+await app.register(statsRoutes, { prefix: '/api', db });
+
+app.addHook('onClose', async () => {
+  redis.disconnect();
+  await close();
+});
+
+for (const signal of ['SIGINT', 'SIGTERM'] as const) {
+  process.on(signal, () => void app.close().then(() => process.exit(0)));
+}
+
+await app.listen({ port: config.API_PORT, host: '0.0.0.0' });
