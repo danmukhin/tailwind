@@ -1,115 +1,113 @@
-import { Map as MapIcon, Radar, Trophy, Warehouse, type LucideIcon } from 'lucide-react';
+import { CircleHelp, Map as MapIcon, Radar, Trophy, UserRound, type LucideIcon } from 'lucide-react';
 import { useEffect } from 'react';
-import { NavLink, Route, Routes, useLocation } from 'react-router';
+import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router';
 import { AlertBell } from './components/AlertBell.tsx';
+import { ProfileMenu } from './components/ProfileMenu.tsx';
 import { useRareAlertToasts } from './lib/alerts.tsx';
-import { usePilot } from './lib/catches.ts';
+import { useEventToasts } from './lib/goals.tsx';
+import { useMilestoneToasts } from './lib/milestones.tsx';
+import { useTour } from './lib/tour.tsx';
 import { PLANE_PATH } from './lib/format.ts';
 import { ensureRegistered } from './lib/pilot.ts';
-import { HangarPage } from './pages/HangarPage.tsx';
 import { LeaderboardPage } from './pages/LeaderboardPage.tsx';
 import { MapPage } from './pages/MapPage.tsx';
 import { NearbyPage } from './pages/NearbyPage.tsx';
+import { ProfilePage } from './pages/ProfilePage.tsx';
+import { RidePage } from './ride/RidePage.tsx';
 
 const NAV: { to: string; label: string; icon: LucideIcon; end?: boolean }[] = [
-  { to: '/', label: 'Scope', icon: Radar, end: true },
+  { to: '/', label: 'Radar', icon: Radar, end: true },
   { to: '/map', label: 'Map', icon: MapIcon },
-  { to: '/hangar', label: 'Hangar', icon: Warehouse },
+  { to: '/profile', label: 'Profile', icon: UserRound },
   { to: '/leaderboard', label: 'Leaderboard', icon: Trophy },
 ];
 
 export function App() {
-  const pilot = usePilot();
   const location = useLocation();
   useRareAlertToasts();
-
+  useMilestoneToasts();
+  useEventToasts();
   useEffect(() => {
     void ensureRegistered();
   }, []);
 
+  // Ride Along takes over the whole screen: no header or tab bar.
+  // (After all hooks: React needs the same hooks on every render.)
+  if (location.pathname.startsWith('/ride/')) {
+    return (
+      <Routes>
+        <Route path="/ride/:hex" element={<RidePage />} />
+      </Routes>
+    );
+  }
+
   return (
     <div className="flex h-full flex-col">
-      <header className="z-20 bg-white">
-        <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-4 px-4 py-2.5 lg:px-6">
-          <NavLink to="/" className="flex items-center gap-2 justify-self-start font-display text-lg font-semibold">
-            <span className="flex size-8 items-center justify-center rounded-lg bg-coral shadow-lip-coral">
-              <svg viewBox="0 0 24 24" className="size-[18px] rotate-45 fill-ink" aria-hidden>
-                <path d={PLANE_PATH} />
-              </svg>
-            </span>
+      <header className="z-20 border-b border-cloud-200 bg-cloud">
+        <div className="flex h-14 items-stretch gap-10 px-4 lg:px-8">
+          <NavLink to="/" className="flex items-center gap-2 font-display text-xl font-semibold tracking-tight">
+            <svg viewBox="0 0 24 24" className="size-5 rotate-45 fill-ink" aria-hidden>
+              <path d={PLANE_PATH} />
+            </svg>
             Tailwind
           </NavLink>
 
-          {/* Desktop: centered tab switcher */}
-          <nav aria-label="Main" className="hidden gap-1 rounded-xl bg-cloud-100 p-1 md:inline-flex">
-            {NAV.map(({ to, label, icon: Icon, end }) => (
+          {/* Desktop: tabs after the wordmark; the current page is underlined */}
+          <nav aria-label="Main" className="hidden items-stretch gap-7 md:flex">
+            {NAV.map(({ to, label, end }) => (
               <NavLink
                 key={to}
                 to={to}
                 end={end}
                 className={({ isActive }) =>
-                  `inline-flex h-9 items-center gap-2 rounded-lg px-3.5 font-display text-sm font-semibold transition-colors duration-100 ${
-                    isActive ? 'bg-white text-ink shadow-lip-white' : 'text-ink-muted hover:text-ink'
+                  `-mb-px flex items-center border-b-2 text-[15px] font-medium transition-colors duration-100 ${
+                    isActive ? 'border-ink text-ink' : 'border-transparent text-ink-muted hover:text-ink'
                   }`
                 }
               >
-                {({ isActive }) => (
-                  <>
-                    <Icon size={17} strokeWidth={2.25} className={isActive ? 'text-coral-dark' : ''} aria-hidden />
-                    {label}
-                  </>
-                )}
+                {label}
               </NavLink>
             ))}
           </nav>
-          <span className="md:hidden" />
 
-          <div className="flex items-center gap-2 justify-self-end sm:gap-3">
-          <AlertBell />
-          <NavLink to="/hangar" className="flex items-center gap-3" title={`${pilot.xp.toLocaleString()} XP`}>
-            <div className="hidden text-right sm:block">
-              <p className="text-sm font-medium leading-tight">{pilot.rank.title}</p>
-              <p className="tabular text-xs leading-tight text-ink-faint">
-                {pilot.next ? `${pilot.xpToNext.toLocaleString()} XP to ${pilot.next.title}` : 'Top rank'}
-              </p>
+          <div className="ml-auto flex items-center gap-2 sm:gap-3">
+            <HelpButton />
+            <div data-tour="header-alerts">
+              <AlertBell />
             </div>
-            <ProgressRing value={pilot.progress} level={pilot.level} />
-          </NavLink>
+            <div data-tour="header-profile">
+              <ProfileMenu />
+            </div>
           </div>
         </div>
       </header>
 
       <main className="min-h-0 flex-1 pb-16 md:pb-0">
-        {/* Keyed by path so each page plays a short fade-and-rise when you switch tabs. */}
-        <div key={location.pathname} className="h-full animate-page">
         <Routes>
           <Route path="/" element={<NearbyPage />} />
           <Route path="/map" element={<MapPage />} />
-          <Route path="/hangar" element={<HangarPage />} />
+          <Route path="/profile" element={<ProfilePage />} />
           <Route path="/leaderboard" element={<LeaderboardPage />} />
+          {/* The Hangar became the profile; old links keep their section. */}
+          <Route path="/hangar" element={<HangarRedirect />} />
         </Routes>
-        </div>
       </main>
 
       {/* Mobile: bottom tab bar */}
-      <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 bg-white pb-[env(safe-area-inset-bottom)] md:hidden">
+      <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-cloud-200 bg-cloud pb-[env(safe-area-inset-bottom)] md:hidden">
         {NAV.map(({ to, label, icon: Icon, end }) => (
           <NavLink
             key={to}
             to={to}
             end={end}
             className={({ isActive }) =>
-              `flex h-16 flex-col items-center justify-center gap-1 text-xs font-semibold ${isActive ? 'text-ink' : 'text-ink-faint'}`
+              `-mt-px flex h-16 flex-col items-center justify-center gap-1 border-t-2 text-xs font-medium ${
+                isActive ? 'border-ink text-ink' : 'border-transparent text-ink-faint'
+              }`
             }
           >
-            {({ isActive }) => (
-              <>
-                <span className={`flex h-7 w-12 items-center justify-center rounded-lg ${isActive ? 'bg-coral-soft' : ''}`}>
-                  <Icon size={20} strokeWidth={2.25} className={isActive ? 'text-coral-dark' : ''} aria-hidden />
-                </span>
-                {label}
-              </>
-            )}
+            <Icon size={20} strokeWidth={2} aria-hidden />
+            {label}
           </NavLink>
         ))}
       </nav>
@@ -117,27 +115,25 @@ export function App() {
   );
 }
 
-/** Circular XP progress to the next rank, with the level number inside. */
-function ProgressRing({ value, level }: { value: number; level: number }) {
-  const r = 15;
-  const c = 2 * Math.PI * r;
+/** Replays the walkthrough for the page you're on. */
+function HelpButton() {
+  const { current, replay } = useTour();
   return (
-    <span className="relative flex size-10 items-center justify-center" aria-label={`Level ${level}, ${Math.round(value * 100)}% to next rank`}>
-      <svg viewBox="0 0 36 36" className="absolute inset-0 -rotate-90">
-        <circle cx="18" cy="18" r={r} fill="none" stroke="#E8EDFA" strokeWidth="3.5" />
-        <circle
-          cx="18"
-          cy="18"
-          r={r}
-          fill="none"
-          stroke="#FF8E72"
-          strokeWidth="3.5"
-          strokeLinecap="round"
-          strokeDasharray={`${c * value} ${c}`}
-          style={{ transition: 'stroke-dasharray 0.9s cubic-bezier(0.2, 0.8, 0.2, 1)' }}
-        />
-      </svg>
-      <span className="tabular font-display text-sm font-semibold">{level}</span>
-    </span>
+    <button
+      type="button"
+      data-tour="header-help"
+      onClick={replay}
+      disabled={!current}
+      aria-label="Show this page's tutorial"
+      title="Show this page's tutorial"
+      className="flex size-10 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-cloud-100 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral-dark disabled:opacity-40 disabled:hover:bg-transparent"
+    >
+      <CircleHelp size={20} strokeWidth={2} aria-hidden />
+    </button>
   );
+}
+
+function HangarRedirect() {
+  const { hash } = useLocation();
+  return <Navigate to={`/profile${hash}`} replace />;
 }

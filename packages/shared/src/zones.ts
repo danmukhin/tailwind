@@ -1,0 +1,127 @@
+import { haversineKm } from './geo.ts';
+import { CATCH_RADIUS_KM } from './rarity.ts';
+
+// ─── Detection zones ────────────────────────────────────────────────────────
+//
+// A zone is a circle you place on the map; planes inside an *active* zone can be caught.
+// Levels unlock more zones and let you place them farther from home, but every zone is the
+// same size, and fairness rules (fairness.ts in the API) lower XP in busy or airport areas.
+
+/** Until the collector reports its area: 250 nm around St. Louis Lambert. */
+export const DEFAULT_COVERAGE = { lat: 38.7487, lon: -90.37, radiusKm: 463 };
+
+/** A coverage area is the collector's query circle: 250 nm, adsb.fi's largest. */
+export const AREA_RADIUS_KM = 463;
+/** A home within this distance of an existing area's center shares that area. */
+export const AREA_SNAP_KM = 150;
+/** Areas nobody has used for this long stop being watched. */
+export const AREA_IDLE_MS = 7 * 24 * 3600 * 1000;
+/** New area centers are rounded to this many degrees (~25 km), never a pilot's exact home. */
+export const AREA_ROUND_DEG = 0.25;
+
+/** Whether a whole zone fits inside a coverage area. */
+export const zoneInCoverage = (z: ZoneCenter, c: { lat: number; lon: number; radiusKm: number }) =>
+  haversineKm(z.lat, z.lon, c.lat, c.lon) + z.radiusKm <= c.radiusKm;
+
+/** Every zone has the same radius as the original catch zone. */
+export const ZONE_RADIUS_KM = CATCH_RADIUS_KM;
+
+/** Zones allowed at each level (index 0 = level 1). */
+export const ZONES_BY_LEVEL = [1, 2, 3, 3, 4, 4, 5, 5] as const;
+
+/** How far a zone's center may be from your home, km, at each level. */
+export const REACH_BY_LEVEL_KM = [30, 60, 100, 150, 200, 275, 350, 440] as const;
+
+/** A new or moved zone starts catching after this long, so zones can't chase planes. */
+export const ZONE_SETTLE_MS = 5 * 60 * 1000;
+
+/** Above this share of its area overlapping your other zones, a placement is refused. */
+export const MAX_ZONE_OVERLAP = 0.4;
+
+/** Manual home changes (picked on the map) are limited to one per this period. */
+export const HOME_CHANGE_COOLDOWN_MS = 12 * 3600 * 1000;
+
+/** Allow for the plane moving between the collector's poll and the tap. */
+export const ZONE_SLACK_KM = 3;
+
+export const zonesForLevel = (level: number) => ZONES_BY_LEVEL[Math.min(Math.max(level, 1), ZONES_BY_LEVEL.length) - 1]!;
+export const reachForLevel = (level: number) => REACH_BY_LEVEL_KM[Math.min(Math.max(level, 1), REACH_BY_LEVEL_KM.length) - 1]!;
+
+export interface ZoneCenter {
+  lat: number;
+  lon: number;
+  radiusKm: number;
+}
+
+/** Area shared by two circles, km² (standard lens formula on the local flat approximation). */
+export function circleOverlapKm2(a: ZoneCenter, b: ZoneCenter) {
+  const d = haversineKm(a.lat, a.lon, b.lat, b.lon);
+  const r = a.radiusKm;
+  const R = b.radiusKm;
+  if (d >= r + R) return 0;
+  if (d <= Math.abs(R - r)) return Math.PI * Math.min(r, R) ** 2;
+  const part1 = r * r * Math.acos((d * d + r * r - R * R) / (2 * d * r));
+  const part2 = R * R * Math.acos((d * d + R * R - r * r) / (2 * d * R));
+  const part3 = 0.5 * Math.sqrt((-d + r + R) * (d + r - R) * (d - r + R) * (d + r + R));
+  return part1 + part2 - part3;
+}
+
+/** Share (0–1) of zone `a`'s area covered by any of `others` (overlaps summed, capped at 1). */
+export function overlapShare(a: ZoneCenter, others: ZoneCenter[]) {
+  const area = Math.PI * a.radiusKm ** 2;
+  return Math.min(1, others.reduce((s, o) => s + circleOverlapKm2(a, o), 0) / area);
+}
+
+/** Size of a traffic-density grid cell, degrees (about 5.5 km north–south). */
+export const TRAFFIC_CELL_DEG = 0.05;
+
+/** The density grid cell a point falls in, with the cell's center. */
+export function trafficCell(lat: number, lon: number) {
+  const i = Math.floor(lat / TRAFFIC_CELL_DEG);
+  const j = Math.floor(lon / TRAFFIC_CELL_DEG);
+  return { key: `${i}:${j}`, lat: (i + 0.5) * TRAFFIC_CELL_DEG, lon: (j + 0.5) * TRAFFIC_CELL_DEG };
+}
+
+/** Below this altitude, traffic counts as airport (terminal-area) traffic in the density grid. */
+export const LOW_TRAFFIC_FT = 10_000;
+
+/** "in about 3 hours" / "in about 20 minutes" until an ISO time. */
+export function untilText(iso: string, now = Date.now()) {
+  const min = Math.max(1, Math.round((new Date(iso).getTime() - now) / 60_000));
+  return min < 90 ? `in about ${min} minutes` : `in about ${Math.round(min / 60)} hours`;
+}
+
+export const insideZone = (z: ZoneCenter, lat: number, lon: number, slackKm = 0) =>
+  haversineKm(z.lat, z.lon, lat, lon) <= z.radiusKm + slackKm;
+
+export type FairnessRating = 'low' | 'moderate' | 'high' | 'blocked';
+
+/** Where a fairness reason comes from, so estimates are never shown as fact. */
+export type FairnessSource = 'verified' | 'estimated' | 'measured' | 'rule';
+
+export interface FairnessReason {
+  source: FairnessSource;
+  severity: 'info' | 'moderate' | 'high' | 'blocked';
+  text: string;
+}
+
+export interface FairnessReport {
+  rating: FairnessRating;
+  /** XP multiplier for planes caught in this zone (1 = normal). */
+  multiplier: number;
+  /**
+   * Multiplier for planes below 10,000 ft here: also includes the airport-corridor factor,
+   * because low planes near airports are the ones flying approaches and departures.
+   */
+  lowMultiplier: number;
+  reasons: FairnessReason[];
+  /** Pieces of the multiplier, for display. */
+  factors: { density: number; corridors: number; overlap: number };
+}
+
+/** The multiplier that applies to one plane in a zone, by its altitude. */
+export const planeZoneFactor = (f: Pick<FairnessReport, 'multiplier' | 'lowMultiplier'>, altitudeFt: number) =>
+  altitudeFt < LOW_TRAFFIC_FT ? (f.lowMultiplier ?? f.multiplier) : f.multiplier;
+
+/** Label for a multiplier in the UI, e.g. "×0.6 XP". */
+export const fmtMultiplier = (m: number) => `×${+m.toFixed(2)} XP`;

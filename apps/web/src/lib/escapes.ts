@@ -1,4 +1,4 @@
-import { CATCH_RADIUS_KM, type NearbyAircraft } from '@tw/shared';
+import type { NearbyAircraft } from '@tw/shared';
 import { useEffect, useSyncExternalStore } from 'react';
 
 /**
@@ -33,6 +33,21 @@ function write(next: Record<string, number>) {
 
 export function markEscaped(hex: string) {
   write({ ...read(), [hex]: Date.now() });
+  try {
+    localStorage.setItem(COUNT_KEY, String(escapeCount() + 1));
+  } catch {
+    // Storage blocked: the count just won't persist.
+  }
+}
+
+/** How many planes have got away in total (for the success rate on your profile). */
+const COUNT_KEY = 'tailwind.escapeCount.v1';
+export function escapeCount() {
+  try {
+    return Number(localStorage.getItem(COUNT_KEY) ?? 0) || 0;
+  } catch {
+    return 0;
+  }
 }
 
 export function useEscapes() {
@@ -46,7 +61,7 @@ export function useEscapes() {
   );
 }
 
-/** Clear escapes for planes that have left the catch zone (or are too old). */
+/** Clear escapes for planes that have left your zones (or are too old). */
 export function useReleaseEscapes(planes: NearbyAircraft[]) {
   useEffect(() => {
     const current = read();
@@ -58,7 +73,7 @@ export function useReleaseEscapes(planes: NearbyAircraft[]) {
     const next = { ...current };
     for (const hex of hexes) {
       const p = byHex.get(hex);
-      const left = p && p.distanceKm > CATCH_RADIUS_KM;
+      const left = p && !p.catchable;
       if (left || now - current[hex]! > MAX_AGE_MS) {
         delete next[hex];
         changed = true;

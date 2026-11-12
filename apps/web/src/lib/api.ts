@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import type { AircraftDetail, LeaderboardResponse, LiveResponse, StatsResponse } from '@tw/shared';
+import { pilotId } from './pilot.ts';
 
 async function getJson<T>(path: string): Promise<T> {
   const res = await fetch(path);
@@ -8,13 +9,15 @@ async function getJson<T>(path: string): Promise<T> {
 }
 
 /**
- * Live airliners near a point. Refreshes every 10s to match the collector's poll rate;
+ * Live airliners near a point, plus any inside your detection zones ("catchable" means inside
+ * one of your active zones). Refreshes every 10s to match the collector's poll rate;
  * useGlide() animates planes smoothly in between.
  */
-export function useLive(lat: number, lon: number, radiusKm: number) {
+export function useLive(lat: number, lon: number, radiusKm: number, enabled = true) {
   return useQuery({
     queryKey: ['live', lat.toFixed(3), lon.toFixed(3), radiusKm],
-    queryFn: () => getJson<LiveResponse>(`/api/live?lat=${lat}&lon=${lon}&radiusKm=${radiusKm}`),
+    queryFn: () => getJson<LiveResponse>(`/api/live?lat=${lat}&lon=${lon}&radiusKm=${radiusKm}&pilotId=${pilotId()}`),
+    enabled,
     refetchInterval: 10_000,
     placeholderData: (prev) => prev,
   });

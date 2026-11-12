@@ -13,13 +13,13 @@ body,
 }
 
 body {
-  @apply bg-cloud font-sans text-ink antialiased;
+  @apply bg-cloud font-sans text-[15px] leading-normal text-ink antialiased;
 }
 
 h1,
 h2,
 h3 {
-  @apply font-display;
+  @apply font-display font-semibold tracking-tight;
 }
 
 /* Visible keyboard focus everywhere. */
@@ -39,4 +39,17 @@ h3 {
     animation: none !important;
     transition: none !important;
   }
+}
+
+/* Sideways-scrolling tab rows: still scrollable, without a scrollbar under the labels. */
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Toasts step aside while a page tour is running. */
+body[data-touring] [data-toaster] {
+  visibility: hidden;
 }

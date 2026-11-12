@@ -1,5 +1,5 @@
-import { bearingDeg, CATCH_RADIUS_KM, haversineKm, type NearbyAircraft } from '@tw/shared';
-import { CORAL, INK, INK_FAINT, PLANE_PATH, SKY_100, SKY_200, TIER_HEX } from '../lib/format.ts';
+import { bearingDeg, haversineKm, type NearbyAircraft } from '@tw/shared';
+import { CORAL, INK, INK_FAINT, PLANE_PATH, SKY_200, TIER_HEX } from '../lib/format.ts';
 import { useReducedMotion } from '../lib/motion.ts';
 
 interface RadarProps {
@@ -8,14 +8,20 @@ interface RadarProps {
   radiusKm: number;
   selected?: string | null;
   onSelect?: (hex: string) => void;
+  /** Your detection zones; settling ones are dashed. */
+  zones?: { id: number; lat: number; lon: number; radiusKm: number; active: boolean }[];
 }
 
-/** Top-down scope around you. North is up; the coral ring is the catch zone. */
-export function Radar({ planes, center, radiusKm, selected, onSelect }: RadarProps) {
+/** Top-down scope around you. North is up; coral circles are your detection zones. */
+export function Radar({ planes, center, radiusKm, selected, onSelect, zones = [] }: RadarProps) {
   const reduceMotion = useReducedMotion();
   const R = 96;
   const scale = (km: number) => (km / radiusKm) * R;
-  const catchR = scale(CATCH_RADIUS_KM);
+  const place = (lat: number, lon: number) => {
+    const km = haversineKm(center.lat, center.lon, lat, lon);
+    const a = (bearingDeg(center.lat, center.lon, lat, lon) * Math.PI) / 180;
+    return { x: scale(km) * Math.sin(a), y: -scale(km) * Math.cos(a) };
+  };
   const rings = [20, 40, 60].filter((km) => km <= radiusKm);
 
   return (
@@ -28,24 +34,37 @@ export function Radar({ planes, center, radiusKm, selected, onSelect }: RadarPro
         <clipPath id="scope-clip">
           <circle r={R} />
         </clipPath>
-        <radialGradient id="scope-bg">
-          <stop offset="0%" stopColor="#FFFFFF" />
-          <stop offset="100%" stopColor={SKY_100} />
-        </radialGradient>
       </defs>
 
-      <circle r={R} fill="url(#scope-bg)" />
+      <circle r={R} fill="#FFFFFF" stroke={SKY_200} strokeWidth="0.8" />
       {rings.map((km) => (
         <g key={km}>
           <circle r={scale(km)} fill="none" stroke={SKY_200} strokeWidth="0.8" />
-          <text x={scale(km) * 0.7071 + 1.5} y={-scale(km) * 0.7071 - 1.5} fill={INK_FAINT} fontSize="5" fontFamily="Work Sans">
+          <text x={scale(km) * 0.7071 + 1.5} y={-scale(km) * 0.7071 - 1.5} fill={INK_FAINT} fontSize="5" fontFamily="Barlow">
             {km} km
           </text>
         </g>
       ))}
       <line x1={-R} y1="0" x2={R} y2="0" stroke={SKY_200} strokeWidth="0.5" />
       <line x1="0" y1={-R} x2="0" y2={R} stroke={SKY_200} strokeWidth="0.5" />
-      <circle r={catchR} fill={CORAL} fillOpacity="0.12" stroke={CORAL} strokeWidth="1.2" />
+      <g clipPath="url(#scope-clip)">
+        {zones.map((z) => {
+          const p = place(z.lat, z.lon);
+          return (
+            <circle
+              key={z.id}
+              cx={p.x}
+              cy={p.y}
+              r={scale(z.radiusKm)}
+              fill={CORAL}
+              fillOpacity={z.active ? 0.12 : 0.05}
+              stroke={CORAL}
+              strokeWidth="1.2"
+              strokeDasharray={z.active ? undefined : '3 2'}
+            />
+          );
+        })}
+      </g>
 
       {/* Rotating sweep around the center (0,0). SVG-native rotation, so the pivot is exact;
           clipped to the scope; not rendered at all under prefers-reduced-motion. */}
@@ -58,7 +77,7 @@ export function Radar({ planes, center, radiusKm, selected, onSelect }: RadarPro
         </g>
       </g>
       )}
-      <text x="0" y={-R + 9} textAnchor="middle" fill={INK_FAINT} fontSize="6.5" fontWeight="600" fontFamily="Outfit">
+      <text x="0" y={-R + 9} textAnchor="middle" fill={INK_FAINT} fontSize="6.5" fontWeight="600" fontFamily="Barlow Semi Condensed">
         N
       </text>
 
@@ -78,7 +97,7 @@ export function Radar({ planes, center, radiusKm, selected, onSelect }: RadarPro
                 <animate attributeName="opacity" values="0.8;0" dur="1.8s" repeatCount="indefinite" />
               </circle>
             )}
-            {p.hex === selected && <circle r="8.5" fill="#FFFFFF" stroke={INK} strokeWidth="1.2" />}
+            {p.hex === selected && <circle data-radar-selected r="8.5" fill="#FFFFFF" stroke={INK} strokeWidth="1.2" />}
             <path
               d={PLANE_PATH}
               transform={`rotate(${p.trackDeg ?? 0}) translate(${-size / 2} ${-size / 2}) scale(${size / 24})`}
@@ -91,6 +110,28 @@ export function Radar({ planes, center, radiusKm, selected, onSelect }: RadarPro
 
       <circle r="2.6" fill={INK} />
       <circle r="5.5" fill="none" stroke={INK} strokeOpacity="0.3" strokeWidth="0.8" />
+
+      {/* The target's callsign, drawn last so no blip covers it */}
+      {(() => {
+        const p = planes.find((q) => q.hex === selected);
+        if (!p) return null;
+        const km = Math.min(haversineKm(center.lat, center.lon, p.lat, p.lon), radiusKm);
+        const a = (bearingDeg(center.lat, center.lon, p.lat, p.lon) * Math.PI) / 180;
+        const x = scale(km) * Math.sin(a);
+        const y = -scale(km) * Math.cos(a);
+        const w = p.callsign.length * 3.6 + 6;
+        const right = x + 11 + w <= R + 2;
+        const tx = right ? x + 11 : x - 11 - w;
+        return (
+          <g className="pointer-events-none" aria-hidden>
+            <line x1={right ? x + 8.5 : x - 8.5} y1={y} x2={right ? tx : tx + w} y2={y} stroke={INK} strokeWidth="0.8" />
+            <rect data-radar-tag={right ? 'right' : 'left'} x={tx} y={y - 4.5} width={w} height="9" rx="1.5" fill={INK} />
+            <text x={tx + w / 2} y={y + 2} textAnchor="middle" fill="#FFFFFF" fontSize="6" fontWeight="600" fontFamily="Barlow Semi Condensed">
+              {p.callsign}
+            </text>
+          </g>
+        );
+      })()}
     </svg>
   );
 }

@@ -2,8 +2,10 @@
  * Tailwind v3 (pure JS). We don't use v4 because its native file scanner is blocked by
  * Windows Smart App Control on the dev laptop.
  *
- * "Clear sky" pastel theme (ui-ux-pro-max: Soft UI Evolution style, Educational App palette
- * as the base). Light surfaces, deep indigo ink, soft coral as the one action color.
+ * "Clear sky" pastel theme. Light surfaces, deep indigo ink, soft coral as the one action color
+ * (catching and XP). Type is Barlow, a family drawn from highway signage: Barlow for text,
+ * Barlow Semi Condensed for headings and flight data (codes, altitudes, numbers).
+ * Structure comes from type and thin rules, not boxes: cards only for things that float.
  * Rarity has three steps per tier: pastel (backgrounds), solid (marks/charts, validated
  * with the dataviz skill's validate_palette.js), ink (readable text).
  * @type {import('tailwindcss').Config}
@@ -13,8 +15,8 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        display: ['Outfit', 'ui-sans-serif', 'system-ui', 'sans-serif'],
-        sans: ['"Work Sans"', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+        display: ['"Barlow Semi Condensed"', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+        sans: ['Barlow', 'ui-sans-serif', 'system-ui', 'sans-serif'],
       },
       colors: {
         cloud: { DEFAULT: '#F3F6FC', 100: '#E8EDFA', 200: '#DCE3F5', 300: '#C7D1EC' },
@@ -29,15 +31,11 @@ export default {
         },
       },
       borderRadius: {
-        card: '14px',
+        card: '10px',
       },
       boxShadow: {
-        soft: '0 1px 2px rgb(30 42 74 / 0.04), 0 2px 8px rgb(30 42 74 / 0.05)',
-        // Button "lips": a darker edge under the face that disappears when pressed.
-        'lip-coral': '0 3px 0 #D9573A',
-        'lip-ink': '0 3px 0 #0E1630',
-        'lip-white': '0 3px 0 #C7D1EC',
-        'lip-none': '0 0 0 transparent',
+        // Only for layers that float above the page (map panel, popovers, toasts).
+        float: '0 1px 2px rgb(30 42 74 / 0.08), 0 8px 24px rgb(30 42 74 / 0.10)',
       },
       keyframes: {
         sweep: { to: { transform: 'rotate(360deg)' } },
@@ -49,6 +47,7 @@ export default {
           '0%': { transform: 'translateY(10px)', opacity: '0' },
           '100%': { transform: 'translateY(0)', opacity: '1' },
         },
+        fade: { '0%': { opacity: '0' }, '100%': { opacity: '1' } },
         rise: {
           '0%': { transform: 'translateY(6px)', opacity: '0' },
           '100%': { transform: 'translateY(0)', opacity: '1' },
@@ -57,6 +56,7 @@ export default {
       animation: {
         sweep: 'sweep 5s linear infinite',
         'pulse-ring': 'pulse_ring 1.8s ease-out infinite',
+        fade: 'fade 0.3s ease-out both',
         rise: 'rise 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) both',
         page: 'page 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) both',
       },

@@ -1,10 +1,8 @@
-import { useGSAP } from '@gsap/react';
-import gsap from 'gsap';
-import { ArrowUpRight } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useAlertSettings, useIncoming } from '../lib/alerts.tsx';
-import { fmtKm, TIER_LABEL } from '../lib/format.ts';
+import { TIER_LABEL } from '../lib/format.ts';
+import { useZones } from '../lib/zones.ts';
 import { RarityMark } from './RarityMark.tsx';
 
 /** Rare planes on their way in, with live countdowns. Click one to see it on the map. */
@@ -12,55 +10,52 @@ export function IncomingList({ compact = false, onNavigate }: { compact?: boolea
   const { enabled, minTier } = useAlertSettings();
   const incoming = useIncoming();
   const navigate = useNavigate();
-  const listRef = useRef<HTMLUListElement>(null);
   const alerts = incoming.data?.alerts ?? [];
+  const zones = useZones().data?.zones ?? [];
+  const zoneName = (id: number | null) => {
+    const i = zones.findIndex((z) => z.id === id);
+    return i === -1 ? 'your zone' : `zone ${i + 1}`;
+  };
   const now = useNow();
 
-  useGSAP(
-    () => {
-      gsap.from('li', { x: -10, opacity: 0, duration: 0.3, stagger: 0.05, ease: 'power2.out' });
-    },
-    { scope: listRef, dependencies: [alerts.map((a) => a.hex).join()] },
-  );
-
-  if (!enabled) return compact ? null : <p className="text-sm text-ink-muted">Alerts are off. Turn them on from the bell at the top.</p>;
+  if (!enabled) return compact ? null : <p className="text-ink-muted lg:pt-1.5">Alerts are off. Turn them on from the bell at the top.</p>;
   if (alerts.length === 0) {
     return (
-      <p className="text-sm text-ink-muted">
+      <p className={compact ? 'text-sm text-ink-muted' : 'text-ink-muted lg:pt-1.5'}>
         No {TIER_LABEL[minTier].toLowerCase()} or rarer planes are headed your way in the next 20 minutes.
       </p>
     );
   }
 
   return (
-    <ul ref={listRef} className="flex flex-col gap-1.5">
+    <ul className="border-t border-cloud-200">
       {alerts.slice(0, compact ? 3 : 6).map((a) => {
-        // Count down from when the forecast position was observed.
+        // Count down to when it enters your zone, from when the forecast position was seen.
         const left = Math.max(0, a.etaS - (now - a.seenAt) / 1000);
+        const inZone = left <= 0;
         return (
-          <li key={a.hex}>
+          <li key={a.hex} className="border-b border-cloud-200">
             <button
               type="button"
               onClick={() => {
                 onNavigate?.();
                 navigate(`/map?plane=${a.hex}`);
               }}
-              className="flex w-full items-center gap-3 rounded-xl bg-cloud px-3 py-2.5 text-left transition-colors hover:bg-cloud-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral-dark"
+              className="-mx-2 flex w-[calc(100%+1rem)] items-center gap-4 rounded-md px-2 py-3 text-left transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral-dark"
             >
               <span className="min-w-0 flex-1">
-                <span className="flex items-center gap-2">
-                  <span className="truncate font-medium">{a.airlineName ?? a.callsign}</span>
+                <span className="flex items-baseline gap-2.5">
+                  <span className="truncate font-semibold">{a.airlineName ?? a.callsign}</span>
                   <RarityMark tier={a.tier} className="shrink-0" />
                 </span>
-                <span className="block truncate text-sm text-ink-muted">
-                  {a.typeName}, passes {fmtKm(a.minKm)} away
+                <span className="block truncate text-ink-muted">
+                  {a.typeName}, heading into {zoneName(a.zoneId)}
                 </span>
               </span>
-              <span className="text-right">
-                <span className="tabular block font-display text-lg font-semibold leading-none">{fmtClock(left)}</span>
-                <span className="text-xs text-ink-faint">until closest</span>
+              <span className="shrink-0 text-right">
+                <span className="tabular block font-display text-2xl font-semibold leading-none">{inZone ? 'Now' : fmtClock(left)}</span>
+                <span className="text-sm text-ink-faint">{inZone ? 'in your zone' : 'until in your zone'}</span>
               </span>
-              <ArrowUpRight size={16} className="shrink-0 text-ink-faint" aria-hidden />
             </button>
           </li>
         );

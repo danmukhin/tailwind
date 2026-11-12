@@ -6,13 +6,19 @@ import {
   estimateTier,
   haversineKm,
   isRouteConsistent,
+  insideZone,
+  planeZoneFactor,
   REDIS_KEYS,
   TIER_XP,
   type LiveResponse,
   type LiveSnapshot,
+  type FairnessReport,
   type NearbyAircraft,
 } from '@tw/shared';
 import { inArray } from 'drizzle-orm';
+import { coverageZonesOf, pilotCoverage } from './zones.ts';
+import { users } from '@tw/db';
+import { eq } from 'drizzle-orm';
 import type { FastifyPluginAsync } from 'fastify';
 import type { Redis } from 'ioredis';
 import { z } from 'zod';
@@ -21,6 +27,7 @@ const querySchema = z.object({
   lat: z.coerce.number().min(-90).max(90),
   lon: z.coerce.number().min(-180).max(180),
   radiusKm: z.coerce.number().min(1).max(600).default(80),
+  pilotId: z.string().uuid().optional(),
 });
 
 export const liveRoutes: FastifyPluginAsync<{ db: Db; redis: Redis }> = async (app, { db, redis }) => {
@@ -28,17 +35,39 @@ export const liveRoutes: FastifyPluginAsync<{ db: Db; redis: Redis }> = async (a
   app.get('/live', async (req, reply): Promise<LiveResponse | void> => {
     const parsed = querySchema.safeParse(req.query);
     if (!parsed.success) return reply.code(400).send({ error: parsed.error.flatten() });
-    const { lat, lon, radiusKm } = parsed.data;
+    const { lat, lon, radiusKm, pilotId } = parsed.data;
+    // Settled zones inside your current coverage area (zones left behind after a move don't catch).
+    const now = Date.now();
+    const inCoverage = pilotId ? await coverageZonesOf(db, redis, pilotId) : [];
+    const active = inCoverage.filter((z) => z.activeAt.getTime() <= now);
+    const settling = inCoverage.filter((z) => z.activeAt.getTime() > now);
+    /** If the plane is only in zones that are still settling, when the first one starts. */
+    const startsAt = (p: { lat: number; lon: number }) => {
+      const t = settling.filter((z) => insideZone(z, p.lat, p.lon)).map((z) => z.activeAt.getTime());
+      return t.length ? new Date(Math.min(...t)).toISOString() : null;
+    };
+    const yourCoverage = async () => {
+      if (!pilotId) return null;
+      const [u] = await db.select({ areaId: users.areaId, homeLat: users.homeLat }).from(users).where(eq(users.id, pilotId));
+      if (!u || u.homeLat == null) return null;
+      const { lat: cLat, lon: cLon, radiusKm: r } = await pilotCoverage(db, redis, u);
+      return { lat: cLat, lon: cLon, radiusKm: r };
+    };
+    // Best factor among your active zones containing the plane (null if none).
+    const zoneFor = (p: { lat: number; lon: number; altitudeFt: number }) => {
+      const factors = active.filter((z) => insideZone(z, p.lat, p.lon)).map((z) => planeZoneFactor(z.fairness as FairnessReport, p.altitudeFt));
+      return factors.length ? Math.max(...factors) : null;
+    };
 
     const raw = await redis.get(REDIS_KEYS.liveSnapshot);
     if (!raw) {
-      return { collectorOnline: false, generatedAt: null, center: { lat, lon }, radiusKm, aircraft: [] };
+      return { collectorOnline: false, generatedAt: null, center: { lat, lon }, radiusKm, coverage: null, aircraft: [] };
     }
     const snapshot = JSON.parse(raw) as LiveSnapshot;
 
     const near = snapshot.aircraft
       .map((p) => ({ p, distanceKm: haversineKm(lat, lon, p.lat, p.lon) }))
-      .filter((x) => x.distanceKm <= radiusKm)
+      .filter((x) => x.distanceKm <= radiusKm || zoneFor(x.p) != null)
       .sort((a, b) => a.distanceKm - b.distanceKm);
 
     // Batch-load enrichment for just these planes (3 queries total, not 3 per plane).
@@ -95,7 +124,10 @@ export const liveRoutes: FastifyPluginAsync<{ db: Db; redis: Redis }> = async (a
         tier,
         xp: TIER_XP[tier],
         // Parked and taxiing planes don't count: you can't "spot" them in the sky.
-        catchable: distanceKm <= CATCH_RADIUS_KM && !p.onGround,
+        // With a pilot, only planes inside one of their active zones; without, the old 15 km rule.
+        catchable: !p.onGround && (pilotId ? zoneFor(p) != null : distanceKm <= CATCH_RADIUS_KM),
+        zoneFactor: pilotId && !p.onGround ? zoneFor(p) : null,
+        zoneStartsAt: pilotId && !p.onGround && zoneFor(p) == null ? startsAt(p) : null,
         yearBuilt: yearByHex.get(p.hex) ?? null,
       };
     });
@@ -105,6 +137,8 @@ export const liveRoutes: FastifyPluginAsync<{ db: Db; redis: Redis }> = async (a
       generatedAt: snapshot.generatedAt,
       center: { lat, lon },
       radiusKm,
+      // Your own coverage area when we know your home; otherwise the home region.
+      coverage: (await yourCoverage()) ?? snapshot.coverage ?? null,
       aircraft: result,
     };
   });

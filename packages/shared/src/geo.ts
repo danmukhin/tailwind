@@ -132,3 +132,23 @@ export function predictApproach(
   }
   return { minKm, etaS, nowKm };
 }
+
+/**
+ * Seconds until a plane, holding its current track and speed, enters a circle: 0 if it's already
+ * inside, null if it won't get there within the horizon.
+ */
+export function etaIntoCircle(
+  plane: { lat: number; lon: number; trackDeg: number | null; groundSpeedKt: number | null; onGround: boolean },
+  circle: { lat: number; lon: number; radiusKm: number },
+  horizonS = 1200,
+  stepS = 5,
+): number | null {
+  if (plane.onGround) return null;
+  if (haversineKm(plane.lat, plane.lon, circle.lat, circle.lon) <= circle.radiusKm) return 0;
+  if (plane.trackDeg == null || plane.groundSpeedKt == null || plane.groundSpeedKt < 60) return null;
+  for (let t = stepS; t <= horizonS; t += stepS) {
+    const p = projectPosition(plane.lat, plane.lon, plane.trackDeg, plane.groundSpeedKt, t);
+    if (haversineKm(p.lat, p.lon, circle.lat, circle.lon) <= circle.radiusKm) return t;
+  }
+  return null;
+}

@@ -1,4 +1,6 @@
-import type { LiveAircraft, RarityTier } from './types.ts';
+import type { Coverage, LiveAircraft, RarityTier } from './types.ts';
+import type { BoostKind, MasteryLevel, SetProgress, XpBonus } from './goals.ts';
+import type { FairnessReport } from './zones.ts';
 
 /** Response types shared by apps/api and apps/web. */
 
@@ -14,6 +16,10 @@ export interface NearbyAircraft extends LiveAircraft {
   tier: RarityTier;
   xp: number;
   catchable: boolean;
+  /** XP multiplier of the best active zone the plane is in (only when catchable). */
+  zoneFactor: number | null;
+  /** When the plane is only inside zones that are still settling: when the first one starts (ISO). */
+  zoneStartsAt: string | null;
   /** From the FAA registry; null for planes registered outside the US. */
   yearBuilt: number | null;
 }
@@ -24,6 +30,8 @@ export interface LiveResponse {
   generatedAt: number | null;
   center: { lat: number; lon: number };
   radiusKm: number;
+  /** The area the collector covers; planes outside it are never shown. */
+  coverage: Coverage | null;
   aircraft: NearbyAircraft[];
 }
 
@@ -101,12 +109,61 @@ export interface CatchRequest {
   lon: number;
   isRemote: boolean;
   xp: number;
+  /** Misses during the lock (0 = clean lock, which raises the catch chance). */
+  misses: number;
 }
 
 export interface CatchResponse {
   ok: boolean;
   xp?: number;
   error?: string;
+  /** The catch chance that was rolled. */
+  chance?: number;
+  /** The roll failed but you can try again. */
+  brokeFree?: boolean;
+  /** The roll failed for the last time: the plane got away. */
+  fled?: boolean;
+  attemptsLeft?: number;
+  /** Event and boost multipliers applied to this catch. */
+  bonuses?: XpBonus[];
+  /** Sets completed, mastery reached, boosts earned with this catch. */
+  awards?: Award[];
+}
+
+/** Something a catch earned on top of its XP. */
+export interface Award {
+  id: string;
+  title: string;
+  detail: string;
+  xp: number;
+  boosts: BoostKind[];
+}
+
+/** Your collection goals, boosts and today's events (GET /pilots/:id/progress). */
+export interface ProgressResponse {
+  sets: SetProgress[];
+  /** Catches per aircraft type, with mastery level. */
+  mastery: { typeCode: string; count: number; level: MasteryLevel | null }[];
+  boosts: Record<BoostKind, number>;
+  /** Timed boosts running now. */
+  active: { kind: BoostKind; endsAt: string }[];
+  events: {
+    rushHour: { start: number; end: number; active: boolean } | null;
+    featuredSetId: string;
+    featuredEndsAt: number;
+  };
+}
+
+/** Legendary planes in your coverage right now (GET /events/bounties). */
+export interface Bounty {
+  hex: string;
+  callsign: string;
+  airlineName: string | null;
+  typeName: string;
+  /** Seconds until it enters one of your active zones (0 = inside), or null if it won't soon. */
+  etaS: number | null;
+  /** km from your home. */
+  distanceKm: number;
 }
 
 export interface IncomingAlert {
@@ -115,10 +172,12 @@ export interface IncomingAlert {
   airlineName: string | null;
   typeName: string;
   tier: RarityTier;
-  /** Forecast closest distance to you, km. */
+  /** Forecast closest distance to the zone's center, km. */
   minKm: number;
-  /** Seconds until that closest point. */
+  /** Seconds until it enters your zone (0 = it's in your zone now). */
   etaS: number;
+  /** Which of your zones (null when you have none and the 15 km circle around you is used). */
+  zoneId: number | null;
   /** Distance right now, km. */
   nowKm: number;
   /** Unix ms of the position this forecast is based on. */
@@ -127,4 +186,57 @@ export interface IncomingAlert {
 
 export interface IncomingResponse {
   alerts: IncomingAlert[];
+}
+
+// ─── Home, zones and profile ────────────────────────────────────────────────
+
+export type HomeSource = 'gps' | 'map';
+
+export interface Home {
+  lat: number;
+  lon: number;
+  source: HomeSource;
+  setAt: string;
+}
+
+export interface Zone {
+  id: number;
+  lat: number;
+  lon: number;
+  radiusKm: number;
+  /** When it starts catching (ISO). In the past = active. */
+  activeAt: string;
+  /** False when it's outside your current coverage area (after you moved): it must be moved to catch again. */
+  inCoverage: boolean;
+  fairness: FairnessReport;
+}
+
+export interface ZonesResponse {
+  home: Home | null;
+  /** Level from server-verified XP (what unlocks zones). */
+  level: number;
+  verifiedXp: number;
+  allowed: number;
+  reachKm: number;
+  /** Your live coverage area (follows your home), and whether live data has arrived for it yet. */
+  coverage: (Coverage & { ready: boolean }) | null;
+  zones: Zone[];
+  /** When the home can next be changed by picking on the map (ISO), or null if now. */
+  homeChangeAt: string | null;
+}
+
+/** Placement check for a proposed zone (also the rules it would break). */
+export interface PlacementReport extends FairnessReport {
+  allowed: boolean;
+  /** Why it can't be placed (reach, zone count, restricted area, overlap). */
+  problems: string[];
+}
+
+export interface ProfileResponse {
+  id: string;
+  displayName: string | null;
+  avatar: string | null;
+  verifiedXp: number;
+  verifiedCatches: number;
+  joinedAt: string;
 }

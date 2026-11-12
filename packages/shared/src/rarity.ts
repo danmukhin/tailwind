@@ -22,6 +22,9 @@ const US_CARRIERS = new Set([
   'FDX', 'UPS', 'ABX', 'ATN', 'GTI', 'CKS', 'FRG', 'KAP', 'SIL',
 ]);
 
+/** True for US airlines (passenger, regional and cargo). */
+export const isUsCarrier = (airlineIcao: string) => US_CARRIERS.has(airlineIcao);
+
 export function estimateTier(typeCode: string | null, airlineIcao: string): RarityTier {
   const widebody = typeCode ? Boolean(AIRCRAFT_TYPES[typeCode]?.widebody) : false;
   const foreign = !US_CARRIERS.has(airlineIcao);

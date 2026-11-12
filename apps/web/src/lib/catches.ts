@@ -1,5 +1,6 @@
 import { catchXp, rankFor, type NearbyAircraft, type RarityTier } from '@tw/shared';
 import { useSyncExternalStore } from 'react';
+import { useProfile } from './profile.ts';
 
 /**
  * DRAFT: catches are stored in this browser only (localStorage).
@@ -56,10 +57,15 @@ export function useCatches() {
 
 export const totalXp = (catches: LocalCatch[]) => catches.reduce((sum, c) => sum + c.xp, 0);
 
+/**
+ * You as a pilot: one XP number everywhere. It's the XP the server has verified (the same XP that
+ * decides your zones and the leaderboard); this browser's own tally is only used when offline.
+ */
 export function usePilot() {
   const catches = useCatches();
-  const xp = totalXp(catches);
-  return { catches, xp, ...rankFor(xp) };
+  const verifiedXp = useProfile().data?.verifiedXp;
+  const xp = verifiedXp ?? totalXp(catches);
+  return { catches, xp, verified: verifiedXp != null, ...rankFor(xp) };
 }
 
 const sameDay = (a: number, b: number) => new Date(a).toDateString() === new Date(b).toDateString();
@@ -77,7 +83,7 @@ export function repeatsToday(catches: LocalCatch[], airlineIcao: string, typeCod
 
 /** XP this plane is worth to you right now (fair-catch rules applied, before the lock bonus). */
 export function xpFor(catches: LocalCatch[], plane: NearbyAircraft) {
-  return catchXp(plane, repeatsToday(catches, plane.airlineIcao, plane.typeCode));
+  return catchXp(plane, repeatsToday(catches, plane.airlineIcao, plane.typeCode), plane.zoneFactor ?? 1);
 }
 
 /** Record a catch with the XP actually earned. */

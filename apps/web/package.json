@@ -18,11 +18,15 @@
     "maplibre-gl": "^5.5.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
-    "react-router": "^7.6.0"
+    "react-router": "^7.6.0",
+    "suncalc": "^1.9.0",
+    "three": "^0.170.0"
   },
   "devDependencies": {
     "@types/react": "^19.1.6",
     "@types/react-dom": "^19.1.5",
+    "@types/suncalc": "^1.9.2",
+    "@types/three": "^0.170.0",
     "@vitejs/plugin-react": "^4.5.0",
     "autoprefixer": "^10.6.2",
     "postcss": "^8.5.32",

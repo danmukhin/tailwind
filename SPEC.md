@@ -47,8 +47,8 @@ Living next to an airport would mean endless easy catches, so (`packages/shared/
 ### Progression
 Pilot ranks by total XP: Cadet 0, Student Pilot 100, Private Pilot 300, Instrument Rated 700,
 Commercial Pilot 1,500, First Officer 3,000, Captain 6,000, Chief Pilot 12,000. Badges in
-`apps/web/src/lib/badges.ts`. The Hangar page (`/hangar`) shows rank, badges, the aircraft
-type collection, and the logbook.
+`apps/web/src/lib/badges.ts`. The Profile page (`/profile`) shows level, XP, every level's
+unlocks, badges, the aircraft type collection, stats and the logbook.
 
 ### Competition
 Leaderboard (`/leaderboard`, last 7 days or all time). DRAFT identity: the browser generates a
@@ -62,7 +62,7 @@ the random id for real accounts.
 ahead (`predictApproach` in `packages/shared/src/geo.ts`, 15 s steps) and returns rare-enough
 planes whose closest approach is still ahead and inside the 15 km catch zone. The web app polls it
 every 10 s and shows a toast once per plane ("Show on map" deep-links to `/map?plane=hex`), an
-"Incoming" list with countdowns on the Scope page, and a header bell with on/off + minimum
+"Incoming" list with countdowns on the Radar page, and a header bell with on/off + minimum
 rarity (stored per browser). No web push, so nothing is sent to browser push services.
 The collector also drops business jets by operator and by type (`isBusinessJetType`).
 
@@ -76,17 +76,169 @@ target card and rows, an "About this aircraft" section (build year, model, seria
 registered since), oldest catch / average age in Hangar stats, and Vintage (25+ yrs) and
 Fresh off the line (2 yrs or newer) badges. Planes registered outside the US have no record.
 
+### Ride Along (immersive 3D)
+`/ride/:hex` (full screen, `apps/web/src/ride/`): follows one live plane in 3D. Esri World
+Imagery (no 3D terrain: the free elevation tiles had spike artifacts), NASA Black Marble city
+lights faded in after dark, MapLibre sky colored by the real sun position (SunCalc), and a
+screen-space haze pass that thickens with the air between camera and ground (MapLibre only fogs
+terrain). A procedural three.js airliner (`planeModel.ts`: lofted fuselage, airfoil wings with
+sweep/dihedral, nacelles, a painted livery texture from `liveries.ts` with the airline name,
+lit cabin windows and tail logo light at night) is drawn by a MapLibre custom layer that shares
+the map camera and depth (`planeLayer.ts`), with sky reflections, banking from turn rate, pitch
+from climb rate, soft contrails above 26,000 ft, and nav/strobe/beacon lights.
+`FlightTracker` dead-reckons between 5 s polls and blends corrections (no snapping). Cameras:
+chase (drag/scroll), window seat (cabin frame, wider lens, over the wing), orbit, and from the
+ground at your spot (horizon kept in frame, a reticle marks the plane, model scaled up when far).
+A Daylight toggle shows the flight in afternoon light. Glass-cockpit HUD (speed/altitude tapes, heading ribbon, route bar),
+Wikipedia landmark narration via `GET /api/landmarks` (cached per ~2 km cell for 7 days,
+ranked by article length), and a synthesized Web Audio engine. Boarding-card intro with a
+GSAP camera swoop; camera cuts dip to black. Render loop is rAF only and pauses when hidden.
+
 ### Plane details
 Selecting a plane shows `GET /api/aircraft/:hex`: route with airport names and % flown (only
 when the route is confirmed: plane airborne, within 8% + 40 km of the direct route, and its
 track within 40° of the bearing to the destination; unconfirmed routes are never shown), a ~30 min track (collector keeps
 `trail:{hex}` lists in Redis), an altitude chart, and sighting history from `sightings`.
 
-### Catching rules
-- A plane is catchable when it is within **15 km** (horizontal) of the user's location.
-- Location comes from browser geolocation.
-- **Remote mode:** user picks a spotting location (e.g. KSTL). Remote catches are flagged
-  `isRemote = true` and shown separately so they don't count as "real" catches.
+### Home location
+- Home comes from browser geolocation (`watchPosition`; only moves of 1 km or more update it, so
+  the map never jumps). It's stored rounded to ~1 km (`users.home_lat/home_lon`) and cached in
+  the browser. The scope and map center on it; it's the one "you" marker on the map.
+- No preset spots and no made-up fallback: if permission is denied, the app says so and offers
+  "Use my location" again or picking home on the map. A home picked on the map can change once
+  per 12 h (`HOME_CHANGE_COOLDOWN_MS`); GPS can update it any time. Catches from a hand-picked
+  home are flagged `isRemote`.
+- Panning the map never changes home; "My location" brings the map back.
+
+### Catching: lock, then the catch roll
+- Lock game difficulty is gentle and rises a little with rarity (common/uncommon 1 lock, rare and
+  epic 2, legendary 3; slightly narrower and drifting targets for epic+), see `radarLock.ts`.
+- After a lock the server rolls the catch (`catchChance` in shared): common 95%, uncommon 85%, rare
+  70%, epic 55%, legendary 45%, +15 points for a clean lock (cap 97%). A failed roll "breaks free"
+  and you can lock again; after 3 failed rolls the plane flees (Redis `catchtries:*`, 30 min) and is
+  locked out until it leaves your zones and returns.
+- The roll is shown, not hidden: the plane is reeled in to the middle of the scope (a line pulls it,
+  it fights back harder the rarer it is), and a ring around it shows the real odds as a coral arc.
+  A marker spins until the server answers, then slows and stops inside the arc (caught: burst,
+  rising XP, "Caught!" stamp) or in the gap (it breaks free and swings back out). The animation only
+  displays the server's result (`landingAngle` in `radarLock.ts`).
+- While a catch is open, the Radar page pins that plane as the target so a rarer arrival can't
+  close the game mid-roll.
+
+### Rare-plane alerts
+Forecast per zone with `etaIntoCircle`: the countdown is the time until the plane enters your zone
+("In your zone now" once inside). The bell's badge counts alerts you haven't seen; opening it clears it.
+
+### Live coverage areas
+- The collector always watches the home region (250 nm around STL). Each pilot's home falls in a
+  coverage area: the home region or an existing area if its center is within 150 km, otherwise a
+  new 250 nm area centered near the home (rounded to 0.25°) is created (`coverage_areas`).
+- The collector polls every area used in the last 7 days, ~1.1 s apart (adsb.fi's limit), and
+  merges the planes. Sightings (and so rarity) only record the home region.
+- Zones must fit inside your coverage area. If you move and a zone ends up outside your new area,
+  it stops catching (and alerting) and is flagged "Outside your coverage, move it" until you move
+  it. Fairness airport data covers airline airports worldwide.
+
+### Detection zones (catching rules)
+A plane is catchable only inside one of your **active** zones (15 km circles). The server checks
+this on every catch (`POST /api/catches`), so a client can't fake a location.
+- Level → zones: 1, 2, 3, 3, 4, 4, 5, 5 (levels 1–8). Level → reach (max distance from home to a
+  zone's center): 30, 60, 100, 150, 200, 275, 350, 440 km. Levels for zones use server-verified XP.
+- The first zone is placed on your home when it's first set and is active at once. New or moved
+  zones activate after 5 minutes (`ZONE_SETTLE_MS`), so zones can't chase planes.
+- Overlap with your own zones: XP × (1 − overlap share); more than 40% is refused. A plane in
+  several zones counts once, at the best zone's factor.
+- Edit on the map (Zones panel): place, move, remove; settling zones are dashed, overlaps stack
+  darker, and a proposed placement is drawn in its fairness color with the reach ring.
+
+### Geographic fairness (`apps/api/src/fairness/`)
+Every placement gets a rating (low / moderate / high penalty, or not allowed), an XP multiplier
+and reasons, each tagged with where it comes from:
+- **Verified** (OurAirports, public domain; `npm run airports:build -w @tw/api` builds
+  `airports.json` from `data/ourairports/*.csv`): airports with airline service near coverage and
+  their runway ends. Zone centers within 5 km (large) / 3 km (medium) of a runway are refused.
+- **Estimated**: approach/departure corridors along each runway's extended centerline, sized by the
+  airport's measured traffic (average planes below 10,000 ft within 20 km): 18 km + 10 km × √traffic,
+  up to 50 km, far half-width 3–8 km (e.g. ORD 50 km, STL ~32 km, small airports 18 km); a default by
+  size until measured. Weighted 1 at the runway fading to 0.5 at the far end (parallel runways grouped). Corridor km inside the zone lower the multiplier for planes below
+  10,000 ft only (`lowMultiplier`), since those are the ones flying approaches and departures.
+- **Measured**: the collector counts airborne airliners per 0.05° cell every poll
+  (`traffic_cells`, seeded from Redis trails on first run). Expected planes in the zone vs. the
+  average spot in coverage → factor (ratio^−½, 0.45–1.25): busy areas pay less, quiet areas up to
+  +25%. Not scored until 15 minutes of data exist.
+- Map layers (toggle): protection zones, corridors, traffic heatmap
+  (`GET /api/fairness/zones`, `GET /api/fairness/density`).
+
+### Profile (`/profile`)
+One page for you and your planes (`/hangar` redirects here, keeping its `#section`). Always on
+top: photo (upload, cropped to a 128 px JPEG in the browser and stored in `users.avatar`, or a
+plane-themed default), name, level and rank, XP with a bar to the next level, and the next unlock
+in words ("97 more XP to level 2, which unlocks zone 2 and zones up to 60 km from home").
+Tabs, selected by URL hash: Overview (figures, zones/badges/collection shortcuts with their state,
+recent catches), Progression (`#progression`: every level with what it unlocks and the exact XP
+still needed), Badges (earned first, then what each one takes), Collection, Stats (XP chart,
+metrics, records, logbook) and Settings (name, home, rare-plane alerts). Old anchors map over
+(`#unlocks` to Progression; `#progress`, `#records`, `#logbook` to Stats).
+
+Header: your photo in the XP ring opens a menu (keyboard: arrows, Escape) with your level, XP to
+the next unlock, and links to each tab, the zones panel on the map, and the leaderboard.
+
+### States, help and feedback
+- One way to show whether something works (`StateTag`): Active, Pending, Inactive, Locked,
+  Available, always an icon plus words, never color alone. Locked things always say what unlocks
+  them ("Unlocks at level 3 (Private Pilot): earn 297 more XP").
+- Zones panel lists every slot: your zones (active / pending with countdown / inactive outside
+  coverage), empty slots you can place, and locked slots with their level and XP.
+- Info tips (`InfoTip`, text in `lib/help.ts`, numbers read from the shared constants) explain zones,
+  settling, overlap, fairness, catching, XP and levels, coverage and alerts where they come up.
+- Feedback: toasts for zone placed/moved (active or pending), a zone turning active, home set, and
+  level up with what it unlocked (`lib/milestones.tsx`).
+- Map status strip: zones active, catchable now (opens the list; catchable planes get a coral ring
+  on the map) and the next unlock. Radar page: the same zone status line.
+
+### Goals: sets, mastery, boosts and events (`packages/shared/src/goals.ts`, `apps/api/src/routes/goals.ts`)
+Longer goals on top of catching. Rules are shared; everything that changes XP or odds is decided by
+the server.
+- **Collection sets** (10): groups of types or airlines (A320 family, 737 generations, regional jets,
+  the big four, low-cost carriers, cargo haulers, Boeing and Airbus twin-aisles, five foreign
+  airlines, queens of the sky). Completing one pays bonus XP and a boost, once.
+- **Type mastery**: bronze / silver / gold at 3 / 10 / 25 verified catches of a type; gold pays a Lure.
+- **Boosts** (held in `pilot_boosts`, running ones in Redis with a 30 min TTL): Lure (+15 points
+  catch chance), Tailwind (×1.5 XP), Quick settle (pending zones start now). Earned from sets, gold
+  mastery, every 3 days in a row with a catch, and a welcome kit (Lure + Tailwind) on the first catch.
+  Timed boosts don't stack.
+- **Events**: rush hour (one hour a day between 8 am and 9 pm local solar time, picked by date hash,
+  ×1.5), set of the week (×1.5 for its planes, rotates Monday 00:00 UTC), bounties (legendary planes
+  in your coverage, ×2). Bonuses multiply, capped at ×3. The client shows the same numbers with
+  `xpBonuses`; the server applies them after capping the claimed base XP.
+- Each reward is saved once in `pilot_awards` (`set:<id>`, `mastery:<type>:gold`, `streak:<date>`,
+  `welcome`), and its XP is added to that catch's `xp_earned`, so levels and the leaderboard agree.
+- API: `GET /pilots/:id/progress`, `POST /boosts/activate`, `GET /events/bounties`; `POST /catches`
+  now returns `bonuses` and `awards`.
+- UI: a "Today" band on the Radar page (events, then your boosts with Use), bonus lines on the
+  target card and in the catch game, rewards in the catch result and as toasts, a rush-hour toast,
+  Sets above the type grid in Profile → Collection, mastery on each type.
+
+### Radar and target, linked
+The selected plane gets its callsign tag on the scope; the target card opens with the same tag,
+a bearing arrow and "N km NW of you". On desktop a dashed leader line joins the two tags and follows
+the plane (`TargetLink`).
+
+### Page tours (first-visit onboarding)
+No permanent instruction blocks: each page explains itself once, with a walkthrough over the real
+interface (`lib/tour.tsx`, `components/TourOverlay.tsx`, steps in `lib/tours.ts`). Tours: Radar
+(location, scope, zones, catching, incoming, level ring, alerts, help), Map (live sky, zones,
+catchable now, next unlock, my location, layers), Profile, Progression, Settings and Leaderboard.
+- A page registers its tour with `usePageTour`; elements are marked `data-tour="…"`. A step whose
+  element isn't on the page is skipped; late-rendering elements join as they appear.
+- The rest of the screen dims, a coral-framed spotlight follows the element (scrolling it into
+  view), and a small pop-up sits beside it without covering it, kept on screen on desktop and
+  mobile. Step N of M with a progress bar, Back / Next / Done, Skip tutorial; arrow keys and Escape.
+  Clicks outside the spotlight are blocked; a step can let clicks through (map Layers). Toasts wait
+  while a tour runs.
+- Finishing or skipping is saved per page in this browser (`tailwind.tours.v1`), so a tour starts
+  by itself only on the first visit. The header's ? button replays the current page's tour;
+  Settings can show all of them again.
 
 ### Rarity
 Based on how often a **type + airline** combo (e.g. `B738 / SWA`) appears in the region over
@@ -107,20 +259,30 @@ airlines start at Rare or higher.
 ---
 
 ### Visual design
-Light pastel "clear sky" theme: ui-ux-pro-max Soft UI Evolution style with its Educational App
-palette as the base. Background `#F3F6FC`, white cards, periwinkle `#E8EDFA` panels, deep indigo
-ink `#1E2A4A`, soft coral `#FF8E72` as the one action color (Catch, catch ring, XP). Each rarity
+Light pastel "clear sky" theme. Background `#F3F6FC`, deep indigo ink `#1E2A4A`, hairline rules
+`#DCE3F5`, soft coral `#FF8E72` as the one action color (Catch, catch ring, XP progress). Each rarity
 has pastel / solid / ink steps; the solid steps (common neutral, uncommon `#1BAF7A`, rare
 `#2A78D6`, epic `#E87BA4`, legendary `#EDA100`) pass the dataviz skill's validate_palette.js in
-light mode (contrast WARN, so charts always carry text labels). Outfit + Work Sans.
+light mode (contrast WARN, so charts always carry text labels). Rarity shows as a small square in
+the solid color plus the name in the ink step (no chips).
 
-Buttons: one `Button` / `Segmented` component (`apps/web/src/components/Button.tsx`) following the
-design-system skill's button spec: variants primary (coral) / secondary (white) / dark / ghost,
-sizes 32 / 40 / 48 px, hover / pressed / focus / disabled / loading states. Tactile press: a 3px
-darker "lip" under the face that disappears as the button drops when pressed. Lucide icons.
-Never write a raw `<button>` outside that file. Navigation: centered icon tabs on desktop, a
-bottom tab bar on mobile. Scope page: radar with sweep + pulsing in-range planes beside a target
-card (photo, route, big Catch button, flip through planes in range), traffic list below.
+Type: Barlow (text) and Barlow Semi Condensed (headings, numbers, airport codes, callsigns), a
+family drawn from highway signage that suits flight data. Structure comes from type, spacing and
+thin rules, not boxes: page sections and list rows sit directly on the background; only layers
+that float (map panel, popovers, toasts, the catch dialog) get a white surface and `shadow-float`.
+Motion only where it means something (radar sweep, in-range pulse, the XP bar filling, opening and
+closing things); no page or list entrance animations.
+
+Buttons: one `Button` / `Segmented` component (`apps/web/src/components/Button.tsx`): flat
+variants primary (coral) / secondary (white, outlined) / dark / ghost, sizes 32 / 40 / 48 px,
+hover / pressed / focus / disabled / loading states. `Segmented` and the main navigation share one
+selection style: plain labels, the selected one in ink with a short rule under it. Icons only where
+they help (Catch, Ride along, mobile tabs). Actions use `Button`; a raw `<button>` is only for
+text-link style controls and compound rows (status items, list rows, info tips).
+Navigation: Radar, Map, Profile, Leaderboard, as text tabs after the wordmark on desktop and as icon
+plus label in a bottom tab bar on mobile. Radar page:
+radar with sweep + pulsing in-range planes beside the target (photo, route as large airport codes,
+Catch button, flip through planes in range), incoming rare planes and a ruled traffic list below.
 
 ## 2. Pages
 
@@ -129,7 +291,7 @@ card (photo, route, big Catch button, flip through planes in range), traffic lis
 | `/` Nearby | Home. Cards of catchable planes sorted by rarity, mini radar, Catch button |
 | `/map` | Live map (MapLibre), planes colored by rarity tier |
 | `/aircraft/:hex` | Photo, type, airline, route, rarity, local frequency, your catches |
-| `/hangar` | Rank and XP, metrics (tiles + charts), rank ladder, badges, type collection, logbook |
+| `/profile` | Level and XP, next unlock; tabs: overview, progression, badges, collection, stats, settings |
 | `/leaderboard` | Weekly / all-time ranking, pilot name |
 | `/report` | Daily Sky Report |
 | `/settings` | Home location, alert prefs, remote mode |
@@ -139,7 +301,7 @@ card (photo, route, big Catch button, flip through planes in range), traffic lis
 ## 3. Architecture
 
 ```
-adsb.lol ──► collector (every 10s) ──► Redis (live snapshot) ──► API WebSocket ──► React
+adsb.fi / adsb.lol ──► collector (every 10s) ──► Redis (live snapshot) ──► API WebSocket ──► React
                   │
                   ├──► Postgres: aircraft, sightings (1 row / aircraft / day)
                   └──► enrichment queue (adsbdb routes, Planespotters photos) → cached in DB
@@ -157,7 +319,7 @@ rarity queries fast.
 ### Monorepo layout (npm workspaces)
 ```
 apps/
-  collector/   Node worker: polls adsb.lol, writes Redis + Postgres, runs jobs
+  collector/   Node worker: polls adsb.fi (adsb.lol fallback), writes Redis + Postgres, runs jobs
   api/         Fastify REST + WebSocket server            (week 2)
   web/         React + Vite frontend                       (week 2)
 packages/
@@ -180,7 +342,8 @@ packages/
 ### External APIs
 | Data | Source | Notes |
 |---|---|---|
-| Live positions | `https://api.adsb.lol/v2/point/{lat}/{lon}/{radiusNm}` | Free, no key. Gives hex, callsign, reg (`r`), type (`t`) |
+| Live positions | `https://opendata.adsb.fi/api/v2/lat/{lat}/lon/{lon}/dist/{nm}` (primary) | Free, no key, ~1 req/s. readsb JSON under `aircraft`: hex, callsign, reg (`r`), type (`t`) |
+| Live positions | `https://api.adsb.lol/v2/point/{lat}/{lon}/{radiusNm}` (fallback) | Free, no key, but **500 requests/day** per IP; same format under `ac`. A source that errors or rate-limits is skipped until its cool-down (`x-ratelimit-reset`) ends |
 | Route + airline | `https://api.adsbdb.com/v0/callsign/{callsign}` | Free. Cache in `routes` table. **Often the wrong leg** (airlines reuse flight numbers) — only display a route when `isRouteConsistent()` says the plane is actually between origin and destination |
 | Photos | `https://api.planespotters.net/pub/photos/hex/{hex}` | User-Agent must include contact URL/email. Must show photographer credit |
 

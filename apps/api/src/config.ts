@@ -11,6 +11,8 @@ const schema = z.object({
   REGION_TZ: z.string().default('America/Chicago'),
   /** Comma-separated origins allowed to call the API (the web app). */
   CORS_ORIGINS: z.string().default('http://localhost:5173'),
+  /** Wikipedia asks API clients for a descriptive User-Agent; add a contact URL here if you have one. */
+  WIKI_USER_AGENT: z.string().default('Tailwind-student-project/0.1 (CSE2004 class project)'),
 });
 
 export const config = schema.parse(process.env);

@@ -1,5 +1,15 @@
-import { aircraft, sightings, type Db } from '@tw/db';
-import { haversineKm, localDate, REDIS_KEYS, TRAIL_POINTS, type LiveAircraft, type LiveSnapshot } from '@tw/shared';
+import { aircraft, counters, sightings, trafficCells, type Db } from '@tw/db';
+import {
+  haversineKm,
+  localDate,
+  LOW_TRAFFIC_FT,
+  REDIS_KEYS,
+  TRAIL_POINTS,
+  trafficCell,
+  type Coverage,
+  type LiveAircraft,
+  type LiveSnapshot,
+} from '@tw/shared';
 import { sql } from 'drizzle-orm';
 import type { Redis } from 'ioredis';
 import type { Config } from './config.ts';
@@ -70,6 +80,73 @@ export async function saveSightings(db: Db, cfg: Config, planes: LiveAircraft[])
   }
 }
 
+const POLLS_KEY = 'traffic_polls';
+
+type CellCount = { lat: number; lon: number; n: number; low: number };
+
+async function addCells(db: Db, cells: Map<string, CellCount>, polls: number) {
+  for (const part of chunks([...cells.entries()], CHUNK)) {
+    await db
+      .insert(trafficCells)
+      .values(part.map(([cell, c]) => ({ cell, lat: c.lat, lon: c.lon, aircraftPolls: c.n, lowPolls: c.low })))
+      .onConflictDoUpdate({
+        target: trafficCells.cell,
+        set: {
+          aircraftPolls: sql`${trafficCells.aircraftPolls} + excluded.aircraft_polls`,
+          lowPolls: sql`${trafficCells.lowPolls} + excluded.low_polls`,
+        },
+      });
+  }
+  await db
+    .insert(counters)
+    .values({ key: POLLS_KEY, value: polls })
+    .onConflictDoUpdate({ target: counters.key, set: { value: sql`${counters.value} + ${polls}` } });
+}
+
+function count(cells: Map<string, CellCount>, lat: number, lon: number, altitudeFt: number) {
+  const c = trafficCell(lat, lon);
+  const cur = cells.get(c.key) ?? { lat: c.lat, lon: c.lon, n: 0, low: 0 };
+  cur.n++;
+  if (altitudeFt < LOW_TRAFFIC_FT) cur.low++;
+  cells.set(c.key, cur);
+}
+
+/**
+ * Measured traffic density: each poll, count airborne airliners per grid cell. The fairness
+ * score in the API reads this to tell busy areas (airport corridors, airways) from quiet ones.
+ */
+export async function recordTraffic(db: Db, planes: LiveAircraft[]) {
+  const cells = new Map<string, CellCount>();
+  for (const p of planes) if (!p.onGround) count(cells, p.lat, p.lon, p.altitudeFt);
+  await addCells(db, cells, 1);
+}
+
+/**
+ * First run only: seed the density grid from the ~30 minutes of position trails already in
+ * Redis, so placement scores have real data straight away.
+ */
+export async function backfillTraffic(db: Db, redis: Redis) {
+  const [existing] = await db.select().from(counters).where(sql`${counters.key} = ${POLLS_KEY}`);
+  if (existing) return 0;
+  const cells = new Map<string, CellCount>();
+  let longest = 0;
+  let cursor = '0';
+  do {
+    const [next, keys] = await redis.scan(cursor, 'MATCH', 'trail:*', 'COUNT', 500);
+    cursor = next;
+    for (const key of keys) {
+      const pts = await redis.lrange(key, 0, -1);
+      longest = Math.max(longest, pts.length);
+      for (const pt of pts) {
+        const [lat, lon, alt] = pt.split(',').map(Number);
+        if (Number.isFinite(lat) && Number.isFinite(lon) && (alt ?? 0) > 0) count(cells, lat!, lon!, alt!);
+      }
+    }
+  } while (cursor !== '0');
+  if (longest > 0) await addCells(db, cells, longest);
+  return longest;
+}
+
 /**
  * Keep a short position trail per plane (last ~30 min at one point per poll) so the app can
  * draw where it has been. Lives in Redis only and expires an hour after the plane is last seen.
@@ -87,8 +164,8 @@ export async function pushTrails(redis: Redis, planes: LiveAircraft[]) {
 }
 
 /** Store the latest snapshot for the API and notify subscribers. */
-export async function publishSnapshot(redis: Redis, planes: LiveAircraft[], generatedAt: number) {
-  const snapshot: LiveSnapshot = { generatedAt, aircraft: planes };
+export async function publishSnapshot(redis: Redis, planes: LiveAircraft[], generatedAt: number, coverage: Coverage, areas: Coverage[]) {
+  const snapshot: LiveSnapshot = { generatedAt, aircraft: planes, coverage, areas };
   const json = JSON.stringify(snapshot);
   // Expire so a dead collector doesn't leave stale planes on everyone's screen.
   await redis.set(REDIS_KEYS.liveSnapshot, json, 'EX', 60);

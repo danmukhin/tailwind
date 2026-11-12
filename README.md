@@ -28,5 +28,8 @@ and get alerted when something special is coming. See [SPEC.md](SPEC.md) for the
 | `docker compose down` | Stop Postgres + Redis (data is kept) |
 
 ## Data sources
-Live positions: [adsb.lol](https://adsb.lol) (ODbL) · Routes: [adsbdb](https://www.adsbdb.com) ·
-Photos: [Planespotters.net](https://www.planespotters.net) (photographer credit required).
+Live positions: [adsb.fi](https://adsb.fi) open data, with [adsb.lol](https://adsb.lol) (ODbL) as
+fallback · Routes: [adsbdb](https://www.adsbdb.com) · Photos: [Planespotters.net](https://www.planespotters.net)
+(photographer credit required) · Aircraft age: FAA aircraft registry · Airports and runways:
+[OurAirports](https://ourairports.com/data/) (public domain) · Landmarks: Wikipedia ·
+Ride Along imagery: Esri World Imagery, NASA Black Marble (city lights).

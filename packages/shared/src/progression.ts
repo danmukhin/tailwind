@@ -7,6 +7,8 @@ import { TIER_XP } from './rarity.ts';
 // 1. Planes on the ground can't be caught at all (enforced in the API's `catchable`).
 // 2. Low-altitude traffic (below LOW_ALTITUDE_FT, i.e. taking off or landing) is worth half.
 // 3. Repeats: catching the same airline + type again on the same day pays less each time.
+// 4. Zone fairness: each detection zone carries an XP multiplier from where it was placed
+//    (busy areas and airport corridors pay less, quiet areas a little more). See zones.ts.
 
 export const LOW_ALTITUDE_FT = 3000;
 export const LOW_ALTITUDE_FACTOR = 0.5;
@@ -31,6 +33,8 @@ export interface CatchXp {
 export function catchXp(
   plane: { tier: RarityTier; altitudeFt: number; onGround: boolean },
   repeatsToday: number,
+  /** Multiplier of the best active zone the plane is in (1 when unknown). */
+  zoneFactor = 1,
 ): CatchXp {
   const base = TIER_XP[plane.tier];
   const modifiers: XpModifier[] = [];
@@ -42,10 +46,28 @@ export function catchXp(
   if (repeatFactor < 1) {
     modifiers.push({ label: `Caught ${repeatsToday}× today`, factor: repeatFactor });
   }
+  if (zoneFactor < 0.98) modifiers.push({ label: 'Busy zone', factor: zoneFactor });
+  else if (zoneFactor > 1.02) modifiers.push({ label: 'Quiet zone bonus', factor: zoneFactor });
 
   const xp = Math.max(1, Math.round(modifiers.reduce((x, m) => x * m.factor, base)));
   return { base, xp, modifiers };
 }
+
+// ─── Catch chance ───────────────────────────────────────────────────────────
+//
+// Like a Pokémon GO throw: locking on doesn't guarantee the catch. The server rolls the dice,
+// so it can't be skipped. Rarer planes break free more often; a clean lock (no misses) helps.
+
+/** Chance a locked-on plane is caught, by rarity. */
+export const CATCH_CHANCE: Record<RarityTier, number> = { common: 0.95, uncommon: 0.85, rare: 0.7, epic: 0.55, legendary: 0.45 };
+/** Added for a lock with no misses. */
+export const CLEAN_LOCK_CHANCE_BONUS = 0.15;
+/** Failed rolls before the plane flees (then it's off limits until it leaves your zone and returns). */
+export const MAX_CATCH_ATTEMPTS = 3;
+
+/** `lure` is the Lure boost's bonus (see goals.ts), 0 when it isn't running. */
+export const catchChance = (tier: RarityTier, misses: number, lure = 0) =>
+  Math.min(0.97, CATCH_CHANCE[tier] + (misses === 0 ? CLEAN_LOCK_CHANCE_BONUS : 0) + lure);
 
 /** Most the radar lock can multiply XP by (the no-miss bonus). The server caps claims at this. */
 export const MAX_LOCK_BONUS = 1.5;

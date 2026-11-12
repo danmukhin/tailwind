@@ -36,9 +36,20 @@ export const RARITY_TIERS: readonly RarityTier[] = [
 ] as const;
 
 /** Snapshot the collector publishes to Redis after each poll. */
+/** The circle the collector watches (its center and radius). */
+export interface Coverage {
+  lat: number;
+  lon: number;
+  radiusKm: number;
+}
+
 export interface LiveSnapshot {
   generatedAt: number;
   aircraft: LiveAircraft[];
+  /** The home region. */
+  coverage?: Coverage;
+  /** Every area the collector watched for this snapshot (home region first). */
+  areas?: Coverage[];
 }
 
 /** Redis keys/channels shared between collector and API. */

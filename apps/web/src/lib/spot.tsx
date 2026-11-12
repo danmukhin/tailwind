@@ -1,64 +1,152 @@
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { haversineKm, type HomeSource, type ZonesResponse } from '@tw/shared';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { ensureRegistered, pilotId } from './pilot.ts';
 
-/** Where the user is "spotting" from: their GPS location or a preset spot (remote mode). */
+/**
+ * Your home: where you physically are (browser geolocation), or, if you won't share location,
+ * a spot you pick on the map yourself. It's the center of the scope and map, and your detection
+ * zones are placed relative to it. It's never a made-up location: no home until you give one.
+ *
+ * Kept on the server (rounded to ~1 km) and cached in this browser so pages open instantly.
+ */
 export interface Spot {
-  id: string;
+  id: 'home';
   label: string;
   lat: number;
   lon: number;
+  source: HomeSource;
+  /** Catches from a hand-picked home are flagged as remote. */
   isRemote: boolean;
 }
 
-export const PRESET_SPOTS: Spot[] = [
-  { id: 'washu', label: 'WashU', lat: 38.6488, lon: -90.3108, isRemote: true },
-  { id: 'stl', label: 'STL Airport', lat: 38.7487, lon: -90.37, isRemote: true },
-];
+export type LocateStatus = 'idle' | 'locating' | 'ok' | 'denied' | 'unavailable';
 
 interface SpotContextValue {
-  spot: Spot;
-  setSpot: (spot: Spot) => void;
+  /** Null until we have a real location (GPS, or picked on the map). */
+  spot: Spot | null;
+  status: LocateStatus;
+  /** Ask for the device location again (e.g. after the user allowed it). */
   locate: () => void;
-  locating: boolean;
-  locateError: string | null;
+  /** Use a point picked on the map as home (server limits how often). Returns an error or null. */
+  setHomeOnMap: (lat: number, lon: number) => Promise<string | null>;
 }
 
 const SpotContext = createContext<SpotContextValue | null>(null);
+/** The startup sync with the server runs once per page load (dev mode mounts effects twice). */
+let synced = false;
+const KEY = 'tailwind.home.v1';
+/** Ignore GPS wobble: only move home when you've really moved this far. */
+const MOVE_KM = 1;
+
+const toSpot = (h: { lat: number; lon: number; source: HomeSource }): Spot => ({
+  id: 'home',
+  label: h.source === 'gps' ? 'your location' : 'your home',
+  lat: h.lat,
+  lon: h.lon,
+  source: h.source,
+  isRemote: h.source === 'map',
+});
+
+function readCached(): Spot | null {
+  try {
+    const h = JSON.parse(localStorage.getItem(KEY) ?? 'null') as { lat: number; lon: number; source: HomeSource } | null;
+    return h ? toSpot(h) : null;
+  } catch {
+    return null;
+  }
+}
+
+async function postHome(lat: number, lon: number, source: HomeSource): Promise<{ state?: ZonesResponse; error?: string }> {
+  await ensureRegistered();
+  const res = await fetch('/api/pilots/home', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ pilotId: pilotId(), lat, lon, source }),
+  });
+  const data = (await res.json().catch(() => ({}))) as ZonesResponse & { error?: string };
+  return res.ok ? { state: data } : { error: data.error ?? 'Could not save your home.' };
+}
 
 export function SpotProvider({ children }: { children: ReactNode }) {
-  const [spot, setSpot] = useState<Spot>(PRESET_SPOTS[0]!);
-  const [locating, setLocating] = useState(false);
-  const [locateError, setLocateError] = useState<string | null>(null);
+  const queryClient = useQueryClient();
+  const [spot, setSpotState] = useState<Spot | null>(readCached);
+  const [status, setStatus] = useState<LocateStatus>('idle');
+  const spotRef = useRef(spot);
+  spotRef.current = spot;
 
-  const locate = useCallback(() => {
-    if (!navigator.geolocation) {
-      setLocateError('Location is not available in this browser.');
-      return;
-    }
-    setLocating(true);
-    setLocateError(null);
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setSpot({
-          id: 'gps',
-          label: 'My location',
-          lat: pos.coords.latitude,
-          lon: pos.coords.longitude,
-          isRemote: false,
-        });
-        setLocating(false);
-      },
-      (err) => {
-        setLocateError(err.code === err.PERMISSION_DENIED ? 'Location permission denied.' : err.message);
-        setLocating(false);
-      },
-      { enableHighAccuracy: false, timeout: 10_000, maximumAge: 60_000 },
-    );
+  const save = useCallback(
+    (state: ZonesResponse | undefined) => {
+      if (!state?.home) return;
+      const next = toSpot(state.home);
+      setSpotState(next);
+      try {
+        localStorage.setItem(KEY, JSON.stringify({ lat: next.lat, lon: next.lon, source: next.source }));
+      } catch {
+        // Storage blocked: the server still has it.
+      }
+      queryClient.setQueryData(['zones', pilotId()], state);
+      void queryClient.invalidateQueries({ queryKey: ['live'] });
+    },
+    [queryClient],
+  );
+
+  // A fresh device position: save it as home if it's new or you've moved.
+  const onPosition = useCallback(
+    (pos: GeolocationPosition) => {
+      setStatus('ok');
+      const { latitude: lat, longitude: lon } = pos.coords;
+      const cur = spotRef.current;
+      if (cur && cur.source === 'gps' && haversineKm(cur.lat, cur.lon, lat, lon) < MOVE_KM) return;
+      void postHome(lat, lon, 'gps').then((r) => save(r.state));
+    },
+    [save],
+  );
+  const onError = useCallback((err: GeolocationPositionError) => {
+    setStatus(err.code === err.PERMISSION_DENIED ? 'denied' : 'unavailable');
   }, []);
 
-  const value = useMemo(
-    () => ({ spot, setSpot, locate, locating, locateError }),
-    [spot, locate, locating, locateError],
+  const locate = useCallback(() => {
+    if (!navigator.geolocation) return setStatus('unavailable');
+    setStatus('locating');
+    navigator.geolocation.getCurrentPosition(onPosition, onError, { enableHighAccuracy: false, timeout: 15_000, maximumAge: 60_000 });
+  }, [onPosition, onError]);
+
+  // On start: ask for the location, then follow it gently (only real moves update home).
+  useEffect(() => {
+    if (!navigator.geolocation) return setStatus('unavailable');
+    setStatus('locating');
+    const id = navigator.geolocation.watchPosition(onPosition, onError, { enableHighAccuracy: false, timeout: 20_000, maximumAge: 5 * 60_000 });
+    return () => navigator.geolocation.clearWatch(id);
+  }, [onPosition, onError]);
+
+  // The server is the source of truth: pick up a home saved from another tab or device, and if
+  // the server has lost ours (e.g. a reset database), send the one cached here back to it.
+  useEffect(() => {
+    if (synced) return;
+    synced = true;
+    void ensureRegistered()
+      .then(() => fetch(`/api/zones?pilotId=${pilotId()}`))
+      .then((r) => (r.ok ? (r.json() as Promise<ZonesResponse>) : undefined))
+      .then(async (s) => {
+        const cached = spotRef.current;
+        if (s && !s.home && cached) return save((await postHome(cached.lat, cached.lon, cached.source)).state);
+        save(s);
+      })
+      .catch(() => undefined);
+  }, [save]);
+
+  const setHomeOnMap = useCallback(
+    async (lat: number, lon: number) => {
+      const r = await postHome(lat, lon, 'map');
+      if (r.error) return r.error;
+      save(r.state);
+      return null;
+    },
+    [save],
   );
+
+  const value = useMemo(() => ({ spot, status, locate, setHomeOnMap }), [spot, status, locate, setHomeOnMap]);
   return <SpotContext.Provider value={value}>{children}</SpotContext.Provider>;
 }
 

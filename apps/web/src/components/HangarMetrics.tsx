@@ -4,7 +4,8 @@ import gsap from 'gsap';
 import { useMemo, useRef, useState } from 'react';
 import { AnimatedNumber } from './AnimatedNumber.tsx';
 import type { LocalCatch } from '../lib/catches.ts';
-import { CORAL, INK_FAINT, SKY_200, TIER_HEX, TIER_LABEL } from '../lib/format.ts';
+import { currentStreak } from '../lib/stats.ts';
+import { CORAL, INK, INK_FAINT, SKY_200, TIER_HEX, TIER_LABEL } from '../lib/format.ts';
 
 const DAY = 86_400_000;
 const dayKey = (ms: number) => new Date(ms).toDateString();
@@ -15,14 +16,7 @@ export function HangarMetrics({ catches }: { catches: LocalCatch[] }) {
     const now = Date.now();
     const weekXp = catches.filter((c) => now - c.caughtAt < 7 * DAY).reduce((s, c) => s + c.xp, 0);
 
-    // Streak: consecutive days with a catch, ending today or yesterday.
-    const days = new Set(catches.map((c) => dayKey(c.caughtAt)));
-    let streak = 0;
-    let cursor = days.has(dayKey(now)) ? now : now - DAY;
-    while (days.has(dayKey(cursor))) {
-      streak++;
-      cursor -= DAY;
-    }
+    const streak = currentStreak(catches, now);
 
     const perDay = Array.from({ length: 14 }, (_, i) => {
       const ms = now - (13 - i) * DAY;
@@ -48,28 +42,14 @@ export function HangarMetrics({ catches }: { catches: LocalCatch[] }) {
     return { weekXp, streak, perDay, byTier, topAirlines, avg, oldest, avgAge };
   }, [catches]);
 
+  // A fragment: the parent lays these out in a two-column grid.
   return (
-    <div className="flex flex-col gap-5">
-      <dl data-reveal className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4">
-        <Stat label="XP, last 7 days" value={m.weekXp} />
-        <Stat label="Planes caught" value={catches.length} />
-        <Stat label="Day streak" value={m.streak} />
-        <Stat label="Avg XP per catch" value={m.avg} />
-      </dl>
-      {m.oldest && (
-        <p data-reveal className="rounded-xl bg-cloud px-4 py-3 text-sm">
-          <span className="text-ink-muted">Oldest catch: </span>
-          <span className="font-medium">
-            {m.oldest.airlineName ?? m.oldest.airlineIcao} {m.oldest.typeName}, built {m.oldest.yearBuilt}
-          </span>
-          {m.avgAge != null && <span className="text-ink-muted">. Your planes average {m.avgAge} years old.</span>}
-        </p>
-      )}
+    <>
       <div data-reveal>
         <PerDayChart data={m.perDay} />
       </div>
       <div data-reveal>
-        <h3 className="text-sm font-medium text-ink-muted">By rarity</h3>
+        <h3 className="font-sans text-sm font-medium tracking-normal text-ink-muted">By rarity</h3>
         <div className="mt-3">
           <Bars
             rows={m.byTier.map((t) => ({ label: TIER_LABEL[t.tier], value: t.count, color: TIER_HEX[t.tier] }))}
@@ -79,20 +59,20 @@ export function HangarMetrics({ catches }: { catches: LocalCatch[] }) {
       </div>
       {m.topAirlines.length > 0 && (
         <div data-reveal>
-          <h3 className="text-sm font-medium text-ink-muted">Top airlines</h3>
+          <h3 className="font-sans text-sm font-medium tracking-normal text-ink-muted">Top airlines</h3>
           <div className="mt-3">
-            <Bars rows={m.topAirlines.map(([label, value]) => ({ label, value, color: CORAL }))} empty="No catches yet." />
+            <Bars rows={m.topAirlines.map(([label, value]) => ({ label, value, color: INK }))} empty="No catches yet." />
           </div>
         </div>
       )}
-    </div>
+    </>
   );
 }
 
 function Stat({ label, value }: { label: string; value: number }) {
   return (
     <div>
-      <dd className="font-display text-3xl font-semibold">
+      <dd className="tabular font-display text-3xl font-semibold">
         <AnimatedNumber value={value} />
       </dd>
       <dt className="text-sm text-ink-muted">{label}</dt>
@@ -120,10 +100,10 @@ function Bars({ rows, empty }: { rows: { label: string; value: number; color: st
           <span className="truncate text-ink-muted" title={r.label}>
             {r.label}
           </span>
-          <span className="h-2.5 rounded-full bg-cloud-100">
+          <span className="h-2 rounded-sm bg-cloud-200">
             <span
               data-bar
-              className="block h-full rounded-full"
+              className="block h-full rounded-sm"
               style={{ width: `${(r.value / max) * 100}%`, minWidth: r.value ? 4 : 0, backgroundColor: r.color }}
             />
           </span>
@@ -151,7 +131,7 @@ function PerDayChart({ data }: { data: { ms: number; count: number; xp: number }
   return (
     <div>
       <div className="flex items-baseline justify-between">
-        <h3 className="text-sm font-medium text-ink-muted">Catches per day, last 14 days</h3>
+        <h3 className="font-sans text-sm font-medium tracking-normal text-ink-muted">Catches per day, last 14 days</h3>
         <p className="tabular text-sm" aria-live="polite">
           {h ? `${fmt(h.ms)}: ${h.count} ${h.count === 1 ? 'catch' : 'catches'}, ${h.xp} XP` : ''}
         </p>
@@ -160,7 +140,7 @@ function PerDayChart({ data }: { data: { ms: number; count: number; xp: number }
         {[0, Math.round(top / 2), top].map((v) => (
           <g key={v}>
             <line x1={L} x2={W} y1={y(v)} y2={y(v)} stroke={SKY_200} strokeWidth="1" />
-            <text x={L - 6} y={y(v) + 3.5} textAnchor="end" fontSize="10" fill={INK_FAINT} fontFamily="Work Sans">
+            <text x={L - 6} y={y(v) + 3.5} textAnchor="end" fontSize="10" fill={INK_FAINT} fontFamily="Barlow">
               {v}
             </text>
           </g>
@@ -180,7 +160,7 @@ function PerDayChart({ data }: { data: { ms: number; count: number; xp: number }
                 />
               )}
               {(i === 0 || i === data.length - 1 || i === 7) && (
-                <text x={x + barW / 2} y={H - 5} textAnchor="middle" fontSize="10" fill={INK_FAINT} fontFamily="Work Sans">
+                <text x={x + barW / 2} y={H - 5} textAnchor="middle" fontSize="10" fill={INK_FAINT} fontFamily="Barlow">
                   {i === data.length - 1 ? 'Today' : fmt(d.ms)}
                 </text>
               )}

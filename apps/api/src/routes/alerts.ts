@@ -3,6 +3,7 @@ import {
   aircraftTypeName,
   CATCH_RADIUS_KM,
   estimateTier,
+  etaIntoCircle,
   haversineKm,
   predictApproach,
   RARITY_TIERS,
@@ -14,11 +15,13 @@ import type { FastifyPluginAsync } from 'fastify';
 import type { Redis } from 'ioredis';
 import { z } from 'zod';
 import { readSnapshot } from '../snapshot.ts';
+import { catchingZonesOf } from './zones.ts';
 
 const querySchema = z.object({
   lat: z.coerce.number().min(-90).max(90),
   lon: z.coerce.number().min(-180).max(180),
   minTier: z.enum(['uncommon', 'rare', 'epic', 'legendary']).default('rare'),
+  pilotId: z.string().uuid().optional(),
 });
 
 /** Look 20 minutes ahead; a jet covers ~300 km in that time, so ignore anything farther. */
@@ -30,7 +33,12 @@ export const alertRoutes: FastifyPluginAsync<{ db: Db; redis: Redis }> = async (
   app.get('/alerts/incoming', async (req, reply): Promise<IncomingResponse | void> => {
     const parsed = querySchema.safeParse(req.query);
     if (!parsed.success) return reply.code(400).send({ error: 'Invalid query' });
-    const { lat, lon, minTier } = parsed.data;
+    const { lat, lon, minTier, pilotId } = parsed.data;
+    // Your zones if you have any (active or settling), else a 15 km circle around the point.
+    const pilotZones = pilotId ? await catchingZonesOf(db, redis, pilotId) : [];
+    const targets = pilotZones.length
+      ? pilotZones.map((z) => ({ id: z.id as number | null, lat: z.lat, lon: z.lon, radiusKm: z.radiusKm }))
+      : [{ id: null as number | null, lat, lon, radiusKm: CATCH_RADIUS_KM }];
     const minRank = RARITY_TIERS.indexOf(minTier);
 
     const snap = await readSnapshot(redis);
@@ -39,12 +47,16 @@ export const alertRoutes: FastifyPluginAsync<{ db: Db; redis: Redis }> = async (
     const found: Omit<IncomingAlert, 'airlineName'>[] = [];
     const airlineCodes = new Set<string>();
     for (const p of snap.aircraft) {
-      if (haversineKm(lat, lon, p.lat, p.lon) > SEARCH_KM) continue;
+      if (!targets.some((t) => haversineKm(t.lat, t.lon, p.lat, p.lon) <= SEARCH_KM)) continue;
       const tier = estimateTier(p.typeCode, p.airlineIcao);
       if (RARITY_TIERS.indexOf(tier) < minRank) continue;
-      const a = predictApproach(p, { lat, lon }, HORIZON_S);
-      // Only planes still on their way in: closest point is in the future and inside the zone.
-      if (!a || a.etaS === 0 || a.minKm > CATCH_RADIUS_KM) continue;
+      // The zone it reaches first: time until it crosses into it (0 = already inside).
+      const best = targets
+        .map((t) => ({ t, eta: etaIntoCircle(p, t, HORIZON_S) }))
+        .filter((x) => x.eta != null)
+        .sort((x, y) => x.eta! - y.eta!)[0];
+      if (!best) continue;
+      const a = { etaS: best.eta!, minKm: predictApproach(p, best.t, HORIZON_S)?.minKm ?? 0, nowKm: haversineKm(best.t.lat, best.t.lon, p.lat, p.lon) };
       found.push({
         hex: p.hex,
         callsign: p.callsign,
@@ -52,6 +64,7 @@ export const alertRoutes: FastifyPluginAsync<{ db: Db; redis: Redis }> = async (
         tier,
         minKm: Math.round(a.minKm * 10) / 10,
         etaS: a.etaS,
+        zoneId: best.t.id,
         nowKm: Math.round(a.nowKm),
         seenAt: p.seenAt,
       });

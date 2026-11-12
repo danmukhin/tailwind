@@ -66,12 +66,12 @@ let registered: Promise<string | null> | null = null;
 export const ensureRegistered = () => (registered ??= savePilotName(readName()));
 
 /** Send a catch to the server for the leaderboard. */
-export async function submitCatch(req: Omit<CatchRequest, 'pilotId'>): Promise<CatchResponse> {
+export async function submitCatch(req: Omit<CatchRequest, 'pilotId'>): Promise<CatchResponse & { unreachable?: boolean }> {
   try {
     await ensureRegistered();
     const { data } = await postJson<CatchResponse>('/api/catches', { ...req, pilotId: pilotId() });
-    return data.ok ? data : { ok: false, error: data.error ?? 'Not counted on the leaderboard.' };
+    return data.ok ? data : { ...data, ok: false, error: data.error ?? 'Not counted on the leaderboard.' };
   } catch {
-    return { ok: false, error: 'Server unreachable; saved in your hangar only.' };
+    return { ok: false, unreachable: true, error: 'Server unreachable; saved in your hangar only.' };
   }
 }

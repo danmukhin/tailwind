@@ -158,8 +158,16 @@ export const users = pgTable('users', {
   /** Clerk user id. */
   id: text('id').primaryKey(),
   displayName: text('display_name'),
+  /** Home location, rounded to ~1 km for privacy. Zones are placed relative to it. */
   homeLat: real('home_lat'),
   homeLon: real('home_lon'),
+  /** 'gps' or 'map' (picked by hand, limited to one change per cooldown). */
+  homeSource: text('home_source'),
+  homeSetAt: timestamp('home_set_at', { withTimezone: true }),
+  /** Small JPEG data URL (128 px), or null for the default plane avatar. */
+  avatar: text('avatar'),
+  /** The live coverage area this pilot's home falls in (see coverageAreas). */
+  areaId: integer('area_id'),
   xp: integer('xp').notNull().default(0),
   alertMinTier: rarityTier('alert_min_tier').notNull().default('epic'),
   alertsEnabled: boolean('alerts_enabled').notNull().default(true),
@@ -201,4 +209,89 @@ export const userBadges = pgTable(
     earnedAt: timestamp('earned_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.userId, t.badgeId] })],
+);
+
+/** Detection zones: circles a pilot places on the map; planes inside an active one can be caught. */
+export const zones = pgTable(
+  'zones',
+  {
+    id: serial('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    lat: real('lat').notNull(),
+    lon: real('lon').notNull(),
+    radiusKm: real('radius_km').notNull(),
+    /** Fairness report at placement time (multiplier, rating, reasons). */
+    fairness: jsonb('fairness').notNull(),
+    multiplier: real('multiplier').notNull(),
+    /** Starts catching at this time (placement + settle delay). */
+    activeAt: timestamp('active_at', { withTimezone: true }).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('zones_user_idx').on(t.userId)],
+);
+
+/**
+ * Measured traffic density: for each ~0.05° grid cell, how many aircraft-polls the collector
+ * has seen there (one plane present during one 10 s poll = 1). Divided by the number of polls,
+ * that's the average number of airborne planes in the cell at any moment.
+ */
+export const trafficCells = pgTable('traffic_cells', {
+  cell: text('cell').primaryKey(),
+  lat: real('lat').notNull(),
+  lon: real('lon').notNull(),
+  aircraftPolls: integer('aircraft_polls').notNull().default(0),
+  /** Of those, planes below 10,000 ft (terminal-area traffic). */
+  lowPolls: integer('low_polls').notNull().default(0),
+});
+
+/** Small counters (e.g. total polls behind traffic_cells). */
+export const counters = pgTable('counters', {
+  key: text('key').primaryKey(),
+  value: integer('value').notNull().default(0),
+});
+
+/**
+ * Live coverage areas: circles the collector watches. The home region is always watched; others
+ * are created around pilots who live or travel elsewhere, and dropped after a week unused.
+ */
+export const coverageAreas = pgTable('coverage_areas', {
+  id: serial('id').primaryKey(),
+  lat: real('lat').notNull(),
+  lon: real('lon').notNull(),
+  radiusKm: real('radius_km').notNull(),
+  lastUsedAt: timestamp('last_used_at', { withTimezone: true }).notNull().defaultNow(),
+  /** Last time the collector got data for it (null = not polled yet). */
+  lastPolledAt: timestamp('last_polled_at', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
+ * One-time rewards a pilot has earned (ids from packages/shared/src/goals.ts):
+ * `set:<id>`, `mastery:<type>:gold`, `streak:<date>`, `welcome`. Keeps each reward from repeating.
+ */
+export const pilotAwards = pgTable(
+  'pilot_awards',
+  {
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    awardId: text('award_id').notNull(),
+    earnedAt: timestamp('earned_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.awardId] })],
+);
+
+/** Boosts a pilot holds but hasn't used (running boosts live in Redis with a TTL). */
+export const pilotBoosts = pgTable(
+  'pilot_boosts',
+  {
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    kind: text('kind').notNull(),
+    count: integer('count').notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.kind] })],
 );

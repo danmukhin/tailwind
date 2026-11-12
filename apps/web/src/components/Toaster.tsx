@@ -48,6 +48,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       <div
         role="region"
         aria-label="Notifications"
+        data-toaster
         className="pointer-events-none fixed inset-x-3 bottom-20 z-40 flex flex-col items-end gap-2 sm:inset-x-auto sm:bottom-5 sm:right-5 sm:w-[380px]"
       >
         {toasts.map((t) => (
@@ -95,16 +96,12 @@ function ToastCard({ toast, onDismiss }: { toast: Toast; onDismiss: () => void }
       onMouseLeave={() => timer.current?.resume()}
       onFocus={() => timer.current?.pause()}
       onBlur={() => timer.current?.resume()}
-      className="pointer-events-auto relative w-full overflow-hidden rounded-card bg-white shadow-soft ring-1 ring-cloud-200"
+      className="pointer-events-auto relative w-full overflow-hidden rounded-card bg-white shadow-float"
     >
       <div className="flex gap-3 p-4">
-        {Icon && (
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl" style={{ backgroundColor: `${accent}26`, color: accent }}>
-            <Icon size={20} strokeWidth={2.25} aria-hidden />
-          </span>
-        )}
+        {Icon && <Icon size={20} strokeWidth={2} className="mt-0.5 shrink-0" style={{ color: accent }} aria-hidden />}
         <div className="min-w-0 flex-1">
-          <p className="font-display font-semibold leading-snug">{toast.title}</p>
+          <p className="font-display text-lg font-semibold leading-snug">{toast.title}</p>
           {toast.body && <div className="mt-0.5 text-sm text-ink-muted">{toast.body}</div>}
           {toast.action && (
             <Button
@@ -121,7 +118,7 @@ function ToastCard({ toast, onDismiss }: { toast: Toast; onDismiss: () => void }
         </div>
         <Button variant="ghost" size="sm" icon={X} onClick={close} aria-label="Dismiss" className="!h-7 !px-1.5" />
       </div>
-      <div ref={barRef} className="absolute inset-x-0 bottom-0 h-1" style={{ backgroundColor: accent }} aria-hidden />
+      <div ref={barRef} className="absolute inset-x-0 bottom-0 h-0.5" style={{ backgroundColor: accent }} aria-hidden />
     </div>
   );
 }

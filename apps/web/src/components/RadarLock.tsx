@@ -1,22 +1,28 @@
 import { useGSAP } from '@gsap/react';
 import { Button } from './Button.tsx';
-import { Crosshair, X } from 'lucide-react';
-import { CATCH_RADIUS_KM, type CatchXp, type NearbyAircraft } from '@tw/shared';
+import { Crosshair, Trophy, X } from 'lucide-react';
+import { CATCH_RADIUS_KM, catchChance, MAX_CATCH_ATTEMPTS, type Award, type CatchXp, type NearbyAircraft, type XpBonus } from '@tw/shared';
+import { useCatchBonus } from '../lib/goals.tsx';
+import { useToast } from './Toaster.tsx';
 import gsap from 'gsap';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import { catchPlane } from '../lib/catches.ts';
-import { CORAL, DANGER, INK, PLANE_PATH, SKY_200, TIER_HEX } from '../lib/format.ts';
+import { CORAL, CORAL_DARK, DANGER, INK, INK_MUTED, PLANE_PATH, SKY_200, TIER_HEX } from '../lib/format.ts';
 import { submitCatch } from '../lib/pilot.ts';
 import { markEscaped } from '../lib/escapes.ts';
 import {
+  arcPath,
   CLEAN_BONUS,
   DRIFT_SECONDS,
   judgeTap,
+  landingAngle,
   LOCK_RULES,
   MAX_MISSES,
   polar,
   SPEEDUP,
+  STRUGGLE,
   wedgePath,
 } from '../lib/radarLock.ts';
 import { useSpot } from '../lib/spot.tsx';
@@ -24,7 +30,7 @@ import { RarityMark } from './RarityMark.tsx';
 
 gsap.registerPlugin(useGSAP);
 
-type Phase = 'intro' | 'playing' | 'won' | 'lost';
+type Phase = 'intro' | 'playing' | 'rolling' | 'won' | 'brokeFree' | 'failed' | 'lost';
 
 interface RadarLockProps {
   plane: NearbyAircraft;
@@ -36,7 +42,11 @@ interface RadarLockProps {
 
 const R = 92; // radar radius in SVG units
 const TRAIL_DEG = 36;
-const SPARKS = 12;
+const SPARKS = 16;
+/** Radius of the catch-chance ring drawn around the reeled-in plane. */
+const RING = 30;
+/** Least time the reel-in runs before the result shows, so the moment has some suspense. */
+const REEL_MS = 2200;
 const PROMPT = 'Tap when the sweep is inside the coral zone.';
 
 /**
@@ -45,6 +55,7 @@ const PROMPT = 'Tap when the sweep is inside the coral zone.';
  */
 export function RadarLock({ plane, reward, onClose, onCaught }: RadarLockProps) {
   const { spot } = useSpot();
+  const queryClient = useQueryClient();
   const rules = LOCK_RULES[plane.tier];
   const reduceMotion = useRef(window.matchMedia('(prefers-reduced-motion: reduce)').matches).current;
   const startSeconds = rules.sweepSeconds * (reduceMotion ? 1.4 : 1);
@@ -56,6 +67,14 @@ export function RadarLock({ plane, reward, onClose, onCaught }: RadarLockProps) 
   const [message, setMessage] = useState(PROMPT);
   const [earnedXp, setEarnedXp] = useState(0);
   const [sync, setSync] = useState<'pending' | 'counted' | string>('pending');
+  const bonus = useCatchBonus(plane);
+  const { show: toast } = useToast();
+  /** What the server added: event and boost multipliers, and rewards (sets, mastery, streaks). */
+  const [extras, setExtras] = useState<{ bonuses: XpBonus[]; awards: Award[] }>({ bonuses: [], awards: [] });
+  const [chance, setChance] = useState(catchChance(plane.tier, 0, bonus.lure));
+  const [triesLeft, setTriesLeft] = useState(MAX_CATCH_ATTEMPTS);
+  /** Failed rolls when the server can't be reached (it keeps its own count otherwise). */
+  const localFails = useRef(0);
 
   const rootRef = useRef<HTMLDivElement>(null);
   const radarRef = useRef<SVGSVGElement>(null);
@@ -69,6 +88,15 @@ export function RadarLock({ plane, reward, onClose, onCaught }: RadarLockProps) 
   const stampRef = useRef<SVGGElement>(null);
   const burstRef = useRef<SVGGElement>(null);
   const xpRef = useRef<HTMLSpanElement>(null);
+  const planeRef = useRef<SVGGElement>(null);
+  const tetherRef = useRef<SVGLineElement>(null);
+  const ringRef = useRef<SVGGElement>(null);
+  const arcRef = useRef<SVGPathElement>(null);
+  const gapRef = useRef<SVGPathElement>(null);
+  const markerRef = useRef<SVGGElement>(null);
+  const shockRef = useRef<SVGCircleElement>(null);
+  const caughtStampRef = useRef<SVGGElement>(null);
+  const xpFloatRef = useRef<SVGTextElement>(null);
 
   // Mutable game state read inside GSAP callbacks (no re-render per frame).
   const game = useRef({
@@ -76,6 +104,10 @@ export function RadarLock({ plane, reward, onClose, onCaught }: RadarLockProps) 
     drift: { deg: 0 },
     sweepTween: null as gsap.core.Tween | null,
     driftTween: null as gsap.core.Tween | null,
+    /** Reel-in loops: pull ripples, the line, the plane fighting it and the bracket wobble. */
+    reel: [] as gsap.core.Animation[],
+    /** The marker spinning while the server decides. */
+    spin: null as gsap.core.Tween | null,
     dir: 1 as 1 | -1,
     seconds: startSeconds,
     locks: 0,
@@ -187,48 +219,232 @@ export function RadarLock({ plane, reward, onClose, onCaught }: RadarLockProps) 
     setMessage(result === 'early' ? 'Early. Wait for the sweep to reach the zone.' : 'Late. Try on the next pass.');
   });
 
+  /**
+   * Locked on. Now the catch roll (on the server). While it decides, the plane is reeled in to the
+   * middle of the scope and a ring shows the real odds: a marker spins around it and comes to rest
+   * inside the coral arc (caught) or in the gap (it breaks free).
+   */
   const win = contextSafe(() => {
     const g = game.current;
     g.sweepTween?.kill();
     g.driftTween?.kill();
-    const xp = Math.round(reward.xp * (g.misses === 0 ? CLEAN_BONUS : 1));
-    setEarnedXp(xp);
-    catchPlane(plane, spot.isRemote, xp);
-    void submitCatch({ hex: plane.hex, lat: spot.lat, lon: spot.lon, isRemote: spot.isRemote, xp }).then((r) =>
-      setSync(r.ok ? 'counted' : (r.error ?? 'Not counted on the leaderboard.')),
-    );
-    setMessage('Locked on.');
+    g.busy = true;
+    const misses = g.misses;
+    const claim = Math.round(reward.xp * (misses === 0 ? CLEAN_BONUS : 1));
+    const odds = catchChance(plane.tier, misses, bonus.lure);
+    setChance(odds);
+    setPhase('rolling');
+    setMessage(`Locked on. Reeling it in${misses === 0 ? ', clean lock bonus included' : ''}…`);
 
-    gsap
-      .timeline({
-        defaults: { ease: 'power3.out', duration: reduceMotion ? 0.01 : 0.4 },
-        onComplete: () => setPhase('won'),
-      })
-      .to([sweepRef.current, zoneRef.current], { opacity: 0, duration: 0.2 })
-      .fromTo(bracketsRef.current, { scale: 2.6, opacity: 0, transformOrigin: '50% 50%' }, { scale: 1, opacity: 1 }, '<')
-      // Burst: a ring and sparks fly out from the plane.
-      .fromTo('[data-anim=burst-ring]', { attr: { r: 4 }, opacity: 0.9 }, { attr: { r: 46 }, opacity: 0, duration: 0.7 }, '<0.15')
-      .fromTo(
-        '[data-anim=spark]',
-        { x: 0, y: 0, opacity: 1, scale: 1 },
-        {
-          x: (i: number) => Math.sin((i / SPARKS) * Math.PI * 2) * (28 + (i % 3) * 8),
-          y: (i: number) => -Math.cos((i / SPARKS) * Math.PI * 2) * (28 + (i % 3) * 8),
-          opacity: 0,
-          scale: 0.4,
-          duration: 0.8,
-          ease: 'power2.out',
-          stagger: 0.01,
-        },
-        '<',
-      );
+    const minWait = new Promise((r) => setTimeout(r, reduceMotion ? 0 : REEL_MS));
+    const request = submitCatch({ hex: plane.hex, lat: spot?.lat ?? plane.lat, lon: spot?.lon ?? plane.lon, isRemote: spot?.isRemote ?? false, xp: claim, misses });
+    void Promise.all([request, minWait]).then(([r]) => {
+      // No server: roll the same odds here and keep the catch in this browser only.
+      if (r.unreachable) {
+        if (Math.random() < odds) return land(true, odds, () => caught(claim, r.error ?? 'Saved in this browser only.'));
+        localFails.current += 1;
+        const left = MAX_CATCH_ATTEMPTS - localFails.current;
+        return land(false, odds, () => (left <= 0 ? lose() : brokeFree(left)));
+      }
+      if (r.ok) return land(true, odds, () => caught(r.xp ?? claim, 'counted', { bonuses: r.bonuses ?? [], awards: r.awards ?? [] }));
+      if (r.brokeFree) return land(false, odds, () => brokeFree(r.attemptsLeft ?? 0));
+      if (r.fled) return land(false, odds, lose);
+      // Anything else (left your zone, already caught today): nothing was caught.
+      stopReel();
+      gsap.to(ringRef.current, { opacity: 0, duration: 0.2 });
+      setMessage(r.error ?? 'That catch didn\u2019t count.');
+      setPhase('failed');
+    });
   });
 
-  /** Three misses: the plane escapes. It's locked out until it leaves your zone and returns. */
+  // The reel-in itself, once the rolling phase has rendered the ring for these odds.
+  useGSAP(
+    () => {
+      if (phase !== 'rolling') return;
+      const g = game.current;
+      const t = (sec: number) => (reduceMotion ? 0.01 : sec);
+      const tether = tetherRef.current!;
+      const follow = () => {
+        tether.setAttribute('x2', String(gsap.getProperty(targetRef.current, 'x')));
+        tether.setAttribute('y2', String(gsap.getProperty(targetRef.current, 'y')));
+      };
+      follow();
+      gsap.set(markerRef.current, { rotation: 0, svgOrigin: '0 0' });
+
+      const tl = gsap.timeline({ defaults: { ease: 'power3.out' } });
+      tl.to([sweepRef.current, zoneRef.current], { opacity: 0, duration: t(0.2) })
+        .to(tether, { opacity: 1, duration: t(0.15) }, '<')
+        .fromTo(bracketsRef.current, { scale: 2.6, opacity: 0, rotation: 0, transformOrigin: '50% 50%' }, { scale: 1, opacity: 1, duration: t(0.3) }, '<')
+        // The pull: a first tug, a little slip back as it fights, then it comes in fast.
+        .to(targetRef.current, {
+          keyframes: [
+            { x: target.x * 0.72, y: target.y * 0.72, duration: t(0.3), ease: 'power2.out' },
+            { x: target.x * 0.82, y: target.y * 0.82, duration: t(0.18), ease: 'sine.inOut' },
+            { x: 0, y: 0, duration: t(0.5), ease: 'power3.in' },
+          ],
+          onUpdate: follow,
+        })
+        .to(tether, { opacity: 0, duration: t(0.15) })
+        // Up close: the plane grows, the brackets frame it and the odds ring draws around it.
+        .to(planeRef.current, { scale: 1.7, transformOrigin: '50% 50%', duration: t(0.35), ease: 'back.out(2.2)' }, '<')
+        .to(bracketsRef.current, { scale: 1.45, duration: t(0.35), ease: 'back.out(2.2)' }, '<')
+        .to(ringRef.current, { opacity: 1, duration: t(0.2) }, '<')
+        .fromTo(arcRef.current, { strokeDashoffset: 1 }, { strokeDashoffset: 0, duration: t(0.55), ease: 'power2.inOut' }, '<');
+
+      if (reduceMotion) return;
+      g.reel.push(
+        // Ripples rolling in toward the middle while it's being pulled.
+        gsap.fromTo('[data-anim=pull]', { attr: { r: R }, opacity: 0.5 }, { attr: { r: 10 }, opacity: 0, duration: 0.9, ease: 'power1.in', stagger: { each: 0.3, repeat: -1 } }),
+        gsap.to(tether, { strokeDashoffset: 14, duration: 0.3, ease: 'none', repeat: -1 }),
+      );
+      tl.call(() => {
+        if (game.current.spin === null && phaseRef.current === 'rolling') {
+          // The marker spins until the server answers.
+          g.spin = gsap.to(markerRef.current, { rotation: '+=360', svgOrigin: '0 0', duration: 0.6, ease: 'none', repeat: -1 });
+        }
+        g.reel.push(
+          // The plane fights the line; rarer planes fight harder.
+          gsap.to(planeRef.current, {
+            x: `random(-${STRUGGLE[plane.tier]}, ${STRUGGLE[plane.tier]})`,
+            y: `random(-${STRUGGLE[plane.tier]}, ${STRUGGLE[plane.tier]})`,
+            duration: 0.06,
+            ease: 'none',
+            repeat: -1,
+            repeatRefresh: true,
+          }),
+          gsap.to(bracketsRef.current, { keyframes: { rotation: [0, -9, 7, -4, 0] }, duration: 0.5, ease: 'none', repeat: -1, repeatDelay: 0.15 }),
+        );
+      });
+    },
+    { scope: rootRef, dependencies: [phase] },
+  );
+
+  /** Stop the reel-in loops and settle the plane in the middle. */
+  const stopReel = contextSafe(() => {
+    const g = game.current;
+    g.reel.forEach((x) => x.kill());
+    g.reel = [];
+    g.spin?.kill();
+    g.spin = null;
+    gsap.set(planeRef.current, { x: 0, y: 0 });
+    gsap.set(bracketsRef.current, { rotation: 0 });
+    gsap.set('[data-anim=pull]', { opacity: 0 });
+  });
+
+  /** The answer is in: the marker slows down and comes to rest on the outcome, then it plays. */
+  const land = contextSafe((success: boolean, odds: number, then: () => void) => {
+    const g = game.current;
+    const marker = markerRef.current;
+    g.spin?.kill();
+    g.spin = gsap.to({}, {}); // a placeholder so a late reel-in callback doesn't start spinning again
+    const now = Number(gsap.getProperty(marker, 'rotation')) || 0;
+    const end = now - (((now % 360) + 360) % 360) + 720 + landingAngle(odds, success, Math.random());
+    gsap.to(marker, {
+      rotation: end,
+      svgOrigin: '0 0',
+      duration: reduceMotion ? 0.01 : 1.8,
+      ease: 'power4.out',
+      onComplete: () => {
+        stopReel();
+        then();
+      },
+    });
+  });
+
+  const caught = contextSafe((xp: number, syncState: string, more?: { bonuses: XpBonus[]; awards: Award[] }) => {
+    catchPlane(plane, spot?.isRemote ?? false, xp);
+    if (more) setExtras(more);
+    void queryClient.invalidateQueries({ queryKey: ['progress'] });
+    // Rewards also go to toasts, so they're still there after the game closes.
+    for (const a of more?.awards ?? []) toast({ id: `award-${a.id}`, icon: Trophy, title: a.title, body: a.detail, durationMs: 12_000 });
+    // New verified XP: refresh level, zones and the leaderboard straight away.
+    void queryClient.invalidateQueries({ queryKey: ['profile'] });
+    void queryClient.invalidateQueries({ queryKey: ['zones'] });
+    void queryClient.invalidateQueries({ queryKey: ['leaderboard'] });
+    setEarnedXp(xp);
+    setSync(syncState);
+    setMessage('Caught!');
+    if (xpFloatRef.current) xpFloatRef.current.textContent = `+${xp} XP`;
+    const d = reduceMotion ? 0.01 : 1;
+    gsap
+      .timeline({ defaults: { ease: 'power3.out' }, onComplete: () => setPhase('won') })
+      // The arc lights up where the marker stopped and the brackets snap shut on the plane…
+      .to(arcRef.current, { attr: { 'stroke-width': 7 }, duration: 0.12 * d, yoyo: true, repeat: 1 })
+      .to(bracketsRef.current, { scale: 1.05, duration: 0.18 * d, ease: 'back.in(3)' }, '<')
+      .to(planeRef.current, { scale: 2, duration: 0.18 * d, ease: 'back.out(3)' }, '<0.1')
+      // …then it bursts: the ring flies outward, a shockwave crosses the scope, sparks scatter.
+      .to(ringRef.current, { scale: 1.35, opacity: 0, transformOrigin: '50% 50%', duration: 0.45 * d })
+      .fromTo(shockRef.current, { attr: { r: 12 }, opacity: 0.55 }, { attr: { r: R }, opacity: 0, duration: 0.7 * d, ease: 'power2.out' }, '<')
+      .fromTo('[data-anim=burst-ring]', { attr: { r: 6 }, opacity: 0.9 }, { attr: { r: 52 }, opacity: 0, duration: 0.7 * d }, '<')
+      .fromTo(
+        '[data-anim=spark]',
+        { x: 0, y: 0, opacity: 1, scale: 1.2 },
+        {
+          x: (i: number) => Math.sin((i / SPARKS) * Math.PI * 2) * (34 + (i % 3) * 10),
+          y: (i: number) => -Math.cos((i / SPARKS) * Math.PI * 2) * (34 + (i % 3) * 10),
+          opacity: 0,
+          scale: 0.3,
+          duration: 0.85 * d,
+          ease: 'power2.out',
+          stagger: 0.008,
+        },
+        '<',
+      )
+      .to(planeRef.current, { scale: 1.7, duration: 0.3 * d, ease: 'power2.out' }, '<')
+      // The XP rises off the plane and the stamp lands with a thump.
+      .fromTo(xpFloatRef.current, { y: 0, opacity: 0 }, { y: -20, opacity: 1, duration: 0.5 * d }, '<0.1')
+      .fromTo(
+        caughtStampRef.current,
+        { scale: 2.2, opacity: 0, rotation: 10, transformOrigin: '50% 50%' },
+        { scale: 1, opacity: 1, rotation: -6, duration: 0.35 * d, ease: 'back.out(2.6)' },
+        '<0.05',
+      )
+      .fromTo(radarRef.current, { y: 0 }, { keyframes: { y: [3, -2, 1, 0] }, duration: 0.25 * d, ease: 'none' }, '<0.25');
+  });
+
+  /** The roll failed but there are tries left: it jolts free and swings back out. */
+  const brokeFree = contextSafe((left: number) => {
+    setTriesLeft(left);
+    setMessage(`It broke free! ${left} ${left === 1 ? 'try' : 'tries'} left.`);
+    setPhase('brokeFree');
+    const d = reduceMotion ? 0.01 : 1;
+    gsap
+      .timeline({ defaults: { ease: 'power2.out' } })
+      .fromTo(gapRef.current, { opacity: 0 }, { opacity: 1, duration: 0.1 * d, yoyo: true, repeat: 3 })
+      .fromTo(radarRef.current, { x: 0 }, { keyframes: { x: [-9, 8, -6, 4, -2, 0] }, duration: 0.35 * d, ease: 'none' }, '<')
+      .to(bracketsRef.current, { scale: 3, opacity: 0, rotation: 25, duration: 0.35 * d, ease: 'power2.in' }, '-=0.1')
+      .to(ringRef.current, { scale: 1.3, opacity: 0, transformOrigin: '50% 50%', duration: 0.35 * d }, '<')
+      .to(planeRef.current, { scale: 1, duration: 0.3 * d }, '<')
+      .to(targetRef.current, { x: target.x, y: target.y, duration: 0.6 * d, ease: 'back.out(1.8)' }, '<');
+  });
+
+  /** Start another lock attempt on the same plane. */
+  const retry = contextSafe(() => {
+    const g = game.current;
+    Object.assign(g, { dir: 1, seconds: startSeconds, locks: 0, misses: 0, busy: false, spin: null });
+    g.sweep.deg = 0;
+    setLocks(0);
+    setMisses(0);
+    setDir(1);
+    setMessage(PROMPT);
+    gsap.set([sweepRef.current, zoneRef.current], { opacity: 1 });
+    gsap.set(bracketsRef.current, { opacity: 0, scale: 1, rotation: 0 });
+    gsap.set(targetRef.current, { x: target.x, y: target.y, opacity: 1 });
+    gsap.set(planeRef.current, { scale: 1, x: 0, y: 0 });
+    gsap.set(ringRef.current, { opacity: 0, scale: 1 });
+    gsap.set(gapRef.current, { opacity: 0 });
+    gsap.set(tetherRef.current, { opacity: 0 });
+    setPhase('playing');
+    startSweep();
+    startDrift();
+  });
+
+  /** Three misses, or out of tries: the plane escapes. It's locked out until it leaves your zone and returns. */
   const lose = contextSafe(() => {
     const g = game.current;
     g.sweepTween?.kill();
     g.driftTween?.kill();
+    stopReel();
     g.busy = true;
     markEscaped(plane.hex);
     setMessage('Lost contact.');
@@ -238,6 +454,7 @@ export function RadarLock({ plane, reward, onClose, onCaught }: RadarLockProps) 
       .timeline({ defaults: { ease: 'power2.out' }, onComplete: () => setPhase('lost') })
       .fromTo(flashRef.current, { opacity: 0 }, { opacity: 0.22, duration: 0.12, yoyo: true, repeat: 1 })
       .to([sweepRef.current, zoneRef.current], { opacity: 0.15, duration: 0.3 }, '<')
+      .to([ringRef.current, bracketsRef.current], { opacity: 0, duration: 0.25 }, '<')
       // The plane turns tail and flies off the edge of the scope.
       .to(targetRef.current, { x: `+=${away.x}`, y: `+=${away.y}`, opacity: 0, duration: reduceMotion ? 0.01 : 1.1, ease: 'power2.in' }, '<0.1')
       .fromTo(
@@ -273,12 +490,17 @@ export function RadarLock({ plane, reward, onClose, onCaught }: RadarLockProps) 
   // Keyboard: Space/Enter to lock, Escape to close.
   const tapRef = useRef(onTap);
   tapRef.current = onTap;
+  const retryRef = useRef(retry);
+  retryRef.current = retry;
+  const phaseRef = useRef(phase);
+  phaseRef.current = phase;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
       else if (e.key === ' ' || e.key === 'Enter') {
         e.preventDefault();
-        tapRef.current();
+        if (phaseRef.current === 'brokeFree') retryRef.current();
+        else tapRef.current();
       }
     };
     window.addEventListener('keydown', onKey);
@@ -327,10 +549,33 @@ export function RadarLock({ plane, reward, onClose, onCaught }: RadarLockProps) 
           </g>
 
           <circle ref={flashRef} r={R} fill={DANGER} opacity="0" pointerEvents="none" />
+          <circle r="2.4" fill={INK} />
+
+          {/* Reel-in: ripples pulling toward the middle, the line to the plane, the catch shockwave */}
+          <g pointerEvents="none">
+            {[0, 1, 2].map((i) => (
+              <circle key={i} data-anim="pull" r={R} fill="none" stroke={CORAL} strokeWidth="0.8" opacity="0" />
+            ))}
+            <line ref={tetherRef} x1="0" y1="0" x2={target.x} y2={target.y} stroke={CORAL_DARK} strokeWidth="1.3" strokeDasharray="4 3" strokeLinecap="round" opacity="0" />
+            <circle ref={shockRef} r="12" fill="none" stroke={CORAL} strokeWidth="2" opacity="0" />
+          </g>
+
+          {/* The odds ring: the coral arc is your catch chance, the marker shows the roll */}
+          <g ref={ringRef} opacity="0" pointerEvents="none">
+            <circle r={RING} fill="none" stroke={SKY_200} strokeWidth="3" />
+            <path ref={gapRef} d={arcPath(RING, chance * 360, 360)} fill="none" stroke={DANGER} strokeWidth="3.5" opacity="0" />
+            <path ref={arcRef} d={arcPath(RING, 0, chance * 360)} fill="none" stroke={CORAL} strokeWidth="3.5" strokeLinecap="round" pathLength={1} strokeDasharray="1 1" strokeDashoffset="1" />
+            <g ref={markerRef}>
+              <path d={`M0 ${-RING + 5} L-3.6 ${-RING - 5} L3.6 ${-RING - 5} Z`} fill={INK} stroke="#FFFFFF" strokeWidth="1" strokeLinejoin="round" />
+            </g>
+            <text y={RING + 15} textAnchor="middle" fill={INK_MUTED} fontSize="9" fontWeight="600" fontFamily="Barlow">
+              {Math.round(chance * 100)}% chance
+            </text>
+          </g>
 
           <g ref={targetRef} transform={`translate(${target.x.toFixed(2)} ${target.y.toFixed(2)})`}>
             <rect ref={lockRingRef} x="-7" y="-7" width="14" height="14" rx="2" fill="none" stroke={CORAL} strokeWidth="1.4" opacity="0" />
-            <g data-anim="target">
+            <g ref={planeRef} data-anim="target">
               <path
                 d={PLANE_PATH}
                 transform={`rotate(${plane.trackDeg ?? 0}) translate(-6 -6) scale(0.5)`}
@@ -352,14 +597,24 @@ export function RadarLock({ plane, reward, onClose, onCaught }: RadarLockProps) 
             </g>
           </g>
 
+          <text ref={xpFloatRef} y={-RING - 8} textAnchor="middle" fill={CORAL_DARK} fontSize="13" fontWeight="700" fontFamily="Barlow Semi Condensed" opacity="0" pointerEvents="none">
+            +XP
+          </text>
+
+          <g ref={caughtStampRef} opacity="0" pointerEvents="none" transform="translate(0 56)">
+            <rect x="-38" y="-13" width="76" height="26" rx="5" fill="#FFFFFF" stroke={CORAL_DARK} strokeWidth="2" />
+            <text y="5" textAnchor="middle" fill={CORAL_DARK} fontSize="14" fontWeight="700" fontFamily="Barlow Semi Condensed" letterSpacing="0.5">
+              Caught!
+            </text>
+          </g>
+
           <g ref={stampRef} opacity="0" pointerEvents="none">
             <rect x="-46" y="-13" width="92" height="26" rx="5" fill="#FFFFFF" stroke={DANGER} strokeWidth="2" />
-            <text y="5" textAnchor="middle" fill={DANGER} fontSize="13" fontWeight="700" fontFamily="Outfit">
+            <text y="5" textAnchor="middle" fill={DANGER} fontSize="13" fontWeight="700" fontFamily="Barlow Semi Condensed">
               Lost contact
             </text>
           </g>
 
-          <circle r="2.4" fill={INK} />
         </svg>
 
         {phase === 'won' ? (
@@ -370,7 +625,21 @@ export function RadarLock({ plane, reward, onClose, onCaught }: RadarLockProps) 
                 +0 XP
               </span>
               {misses === 0 && <span>, with the no-miss bonus</span>}
+              {extras.bonuses.length > 0 && <span>, {extras.bonuses.map((b) => `${b.label} ×${b.factor}`).join(', ')}</span>}
             </p>
+            {extras.awards.length > 0 && (
+              <ul className="mt-3 border-t border-cloud-200">
+                {extras.awards.map((a) => (
+                  <li key={a.id} className="flex items-start gap-2 border-b border-cloud-200 py-2">
+                    <Trophy size={18} strokeWidth={2} className="mt-0.5 shrink-0 text-coral-dark" aria-hidden />
+                    <span>
+                      <span className="block font-medium">{a.title}</span>
+                      <span className="block text-sm text-ink-muted">{a.detail}</span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
             <p className="mt-1 text-sm text-ink-muted">
               {sync === 'pending' ? 'Sending to the leaderboard…' : sync === 'counted' ? 'Counted on the leaderboard.' : sync}
             </p>
@@ -389,22 +658,36 @@ export function RadarLock({ plane, reward, onClose, onCaught }: RadarLockProps) 
             </p>
             {phase === 'lost' ? (
               <>
-                <p className="text-sm text-ink-muted">
-                  It got away. You can try this plane again once it leaves your 15 km zone and comes back in.
-                </p>
+                <p className="text-sm text-ink-muted">It got away. You can try this plane again once it leaves your zones and comes back in.</p>
                 <Button variant="dark" size="lg" onClick={onClose} block className="mt-3">
                   Back to the scope
                 </Button>
               </>
-            ) : (
-              <Button size="lg" icon={Crosshair} onClick={onTap} disabled={phase !== 'playing'} block className="mt-3">
-                Lock on <kbd className="ml-1 rounded-md bg-ink/10 px-1.5 py-0.5 font-sans text-xs font-medium">Space</kbd>
+            ) : phase === 'failed' ? (
+              <Button variant="dark" size="lg" onClick={onClose} block className="mt-3">
+                Back to the scope
               </Button>
-            )}
-            {phase !== 'lost' && (
-              <p className="mt-2 text-center text-xs text-ink-faint">
-                Worth {reward.xp} XP, or {Math.round(reward.xp * CLEAN_BONUS)} XP with no misses
-              </p>
+            ) : phase === 'brokeFree' ? (
+              <>
+                <Button size="lg" icon={Crosshair} onClick={retry} block className="mt-3">
+                  Try again
+                </Button>
+                <p className="mt-2 text-center text-xs text-ink-faint">
+                  {Math.round(catchChance(plane.tier, 0, bonus.lure) * 100)}% chance with a clean lock. If it breaks free {triesLeft === 1 ? 'once more' : `${triesLeft} more times`}, it gets away.
+                </p>
+              </>
+            ) : (
+              <>
+                <Button size="lg" icon={Crosshair} onClick={onTap} disabled={phase !== 'playing'} block className="mt-3">
+                  {phase === 'rolling' ? 'Reeling it in…' : 'Lock on'}
+                  {phase !== 'rolling' && <kbd className="ml-1 rounded-md bg-ink/10 px-1.5 py-0.5 font-sans text-xs font-medium">Space</kbd>}
+                </Button>
+                <p className="mt-2 text-center text-xs text-ink-faint">
+                  {phase === 'rolling'
+                    ? `${Math.round(chance * 100)}% catch chance: the marker has to stop in the coral arc.`
+                    : `Catch chance ${Math.round(catchChance(plane.tier, 1, bonus.lure) * 100)}%, or ${Math.round(catchChance(plane.tier, 0, bonus.lure) * 100)}% with no misses${bonus.lure ? ' (Lure on)' : ''}. Worth ${Math.round(reward.xp * bonus.factor)} XP, ${Math.round(reward.xp * CLEAN_BONUS * bonus.factor)} with no misses${bonus.bonuses.length ? ` (${bonus.bonuses.map((b) => `${b.label} ×${b.factor}`).join(', ')})` : ''}.`}
+                </p>
+              </>
             )}
           </div>
         )}

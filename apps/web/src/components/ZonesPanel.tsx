@@ -1,0 +1,339 @@
+import {
+  fmtMultiplier,
+  RANKS,
+  ZONES_BY_LEVEL,
+  ZONE_SETTLE_MS,
+  type FairnessRating,
+  type FairnessReason,
+  type FairnessReport,
+  type PlacementReport,
+  type Zone,
+  type ZonesResponse,
+} from '@tw/shared';
+import { X } from 'lucide-react';
+import { useState } from 'react';
+import { DANGER } from '../lib/format.ts';
+import { isActive, useZoneStatus } from '../lib/zones.ts';
+import { Button } from './Button.tsx';
+import { InfoTip } from './InfoTip.tsx';
+import { nextUnlock } from './LevelLadder.tsx';
+import { StateTag } from './StateTag.tsx';
+
+export type Placing = { kind: 'add' } | { kind: 'move'; zoneId: number } | { kind: 'home' };
+
+export interface Proposal {
+  lat: number;
+  lon: number;
+  report: PlacementReport | null;
+  loading: boolean;
+  error: string | null;
+}
+
+const RATING: Record<FairnessRating, { label: string; color: string }> = {
+  low: { label: 'Low penalty', color: '#12734F' },
+  moderate: { label: 'Moderate penalty', color: '#8A5D00' },
+  high: { label: 'High penalty', color: '#A3355F' },
+  blocked: { label: 'Not allowed', color: DANGER },
+};
+
+const SOURCE: Record<FairnessReason['source'], string> = {
+  verified: 'Verified airport data',
+  estimated: 'Estimated',
+  measured: 'Measured by Tailwind',
+  rule: 'Game rule',
+};
+
+interface ZonesPanelProps {
+  state: ZonesResponse | undefined;
+  placing: Placing | null;
+  proposal: Proposal | null;
+  busy: boolean;
+  error: string | null;
+  layersOn: boolean;
+  onLayers: (on: boolean) => void;
+  onStart: (p: Placing) => void;
+  onConfirm: () => void;
+  onCancel: () => void;
+  onRemove: (id: number) => void;
+  onClose: () => void;
+}
+
+/** Your detection zones: what each is worth and why, plus placing, moving and removing them. */
+export function ZonesPanel(props: ZonesPanelProps) {
+  const { state, placing } = props;
+  return (
+    <div>
+      <div className="mb-2 flex items-start justify-between gap-3">
+        <h2 className="flex items-center gap-1 text-2xl">
+          {placing ? placingTitle(placing, state) : 'Detection zones'}
+          {!placing && <InfoTip topic="zone" />}
+        </h2>
+        <Button variant="ghost" icon={X} onClick={placing ? props.onCancel : props.onClose} aria-label={placing ? 'Cancel' : 'Close zones'} className="!px-2.5" />
+      </div>
+      {placing ? <PlacingView {...props} placing={placing} /> : <ListView {...props} />}
+    </div>
+  );
+}
+
+function placingTitle(p: Placing, state: ZonesResponse | undefined) {
+  if (p.kind === 'home') return 'Pick your home';
+  if (p.kind === 'move') return `Move zone ${(state?.zones.findIndex((z) => z.id === p.zoneId) ?? 0) + 1}`;
+  return `Place zone ${(state?.zones.length ?? 0) + 1}`;
+}
+
+function ListView({ state, busy, error, layersOn, onLayers, onStart, onRemove }: ZonesPanelProps) {
+  if (!state) return <p className="text-ink-muted">Loading your zones…</p>;
+  const used = state.zones.length;
+  const active = state.zones.filter((z) => z.inCoverage && isActive(z)).length;
+  const maxSlots = ZONES_BY_LEVEL[ZONES_BY_LEVEL.length - 1]!;
+  return (
+    <>
+      <p className="text-ink-muted">
+        <span className="tabular font-semibold text-ink">
+          {active} of {state.allowed}
+        </span>{' '}
+        {state.allowed === 1 ? 'zone' : 'zones'} active. Planes inside an active zone can be caught.
+      </p>
+
+      {!state.home && (
+        <div className="mt-4 border-l-2 border-tier-epic pl-3">
+          <p>Set your home first: zones are placed around it.</p>
+          <Button size="sm" variant="secondary" className="mt-2" onClick={() => onStart({ kind: 'home' })}>
+            Pick home on the map
+          </Button>
+        </div>
+      )}
+
+      {/* Every slot, in order: your zones, empty slots you can fill, and slots still locked */}
+      <ol className="mt-4 border-t border-cloud-200">
+        {state.zones.map((z, i) => (
+          <ZoneRow key={z.id} zone={z} n={i + 1} busy={busy} onMove={() => onStart({ kind: 'move', zoneId: z.id })} onRemove={() => onRemove(z.id)} />
+        ))}
+        {Array.from({ length: Math.max(0, state.allowed - used) }, (_, k) => (
+          <li key={`free-${k}`} className="flex flex-wrap items-center justify-between gap-2 border-b border-cloud-200 py-3">
+            <div>
+              <p className="font-display text-lg font-semibold">Zone {used + k + 1}</p>
+              <StateTag state="available">Available: not placed yet</StateTag>
+            </div>
+            {k === 0 && (
+              <Button size="sm" onClick={() => onStart({ kind: 'add' })} disabled={!state.home || busy}>
+                Place it
+              </Button>
+            )}
+          </li>
+        ))}
+        {Array.from({ length: Math.max(0, maxSlots - state.allowed) }, (_, k) => {
+          const n = state.allowed + k + 1;
+          const lvl = ZONES_BY_LEVEL.findIndex((z) => z >= n) + 1;
+          const need = RANKS[lvl - 1]!.minXp - state.verifiedXp;
+          return (
+            <li key={`locked-${n}`} className="border-b border-cloud-200 py-3 text-ink-faint">
+              <p className="font-display text-lg font-semibold">Zone {n}</p>
+              <StateTag state="locked">
+                Unlocks at level {lvl} ({RANKS[lvl - 1]!.title}): earn {need.toLocaleString()} more XP
+              </StateTag>
+            </li>
+          );
+        })}
+      </ol>
+
+      {error && <p className="mt-3 text-sm" style={{ color: DANGER }}>{error}</p>}
+
+      <p className="mt-4 text-sm text-ink-muted">
+        Zones must be centered within {state.reachKm} km of home at level {state.level}. <NextReach xp={state.verifiedXp} />
+      </p>
+
+      <label className="mt-5 flex cursor-pointer items-center gap-2 text-sm">
+        <input type="checkbox" checked={layersOn} onChange={(e) => onLayers(e.target.checked)} className="size-4 accent-ink" />
+        Show airports, corridors and traffic on the map
+        <InfoTip topic="fairness" />
+      </label>
+      {layersOn && <Legend />}
+    </>
+  );
+}
+
+/** When reach grows next, in words. */
+function NextReach({ xp }: { xp: number }) {
+  const n = nextUnlock(xp);
+  if (!n) return null;
+  return (
+    <>
+      Level {n.level} ({n.xpNeeded.toLocaleString()} more XP) extends that to {n.reachKm} km.
+    </>
+  );
+}
+
+function ZoneRow({ zone, n, busy, onMove, onRemove }: { zone: Zone; n: number; busy: boolean; onMove: () => void; onRemove: () => void }) {
+  const status = useZoneStatus(zone);
+  const [why, setWhy] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const pending = status !== 'Active';
+  return (
+    <li className="border-b border-cloud-200 py-3">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="font-display text-lg font-semibold">Zone {n}</p>
+          {!zone.inCoverage ? (
+            <StateTag state="inactive">Inactive: outside your coverage. Move it to use it again.</StateTag>
+          ) : pending ? (
+            <span className="inline-flex items-center gap-1">
+              <StateTag state="pending">Pending: {status.toLowerCase()}</StateTag>
+              <InfoTip topic="settle" />
+            </span>
+          ) : (
+            <StateTag state="active">Active: catching now</StateTag>
+          )}
+        </div>
+        <div className="text-right">
+          <Rating f={zone.fairness} />
+          <Multipliers f={zone.fairness} />
+        </div>
+      </div>
+      {why && <Reasons reasons={zone.fairness.reasons} />}
+      <div className="mt-2 flex flex-wrap items-center gap-1">
+        {confirming ? (
+          <>
+            <span className="mr-2 text-sm">Remove zone {n}? It stops catching right away.</span>
+            <Button size="sm" variant="dark" onClick={onRemove} disabled={busy}>
+              Remove
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => setConfirming(false)}>
+              Keep
+            </Button>
+          </>
+        ) : (
+          <>
+            <Button size="sm" variant="ghost" onClick={() => setWhy((v) => !v)} aria-expanded={why}>
+              {why ? 'Hide why' : 'Why this rating'}
+            </Button>
+            <Button size="sm" variant="ghost" onClick={onMove} disabled={busy}>
+              Move
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => setConfirming(true)} disabled={busy}>
+              Remove
+            </Button>
+          </>
+        )}
+      </div>
+    </li>
+  );
+}
+
+function Rating({ f }: { f: Pick<FairnessReport, 'rating'> }) {
+  const r = RATING[f.rating];
+  return (
+    <span className="shrink-0 text-sm font-medium" style={{ color: r.color }}>
+      {r.label}
+    </span>
+  );
+}
+
+function Multipliers({ f }: { f: FairnessReport }) {
+  return (
+    <p className="tabular text-sm text-ink-muted">
+      {fmtMultiplier(f.multiplier)}
+      {f.lowMultiplier !== f.multiplier && `, ${fmtMultiplier(f.lowMultiplier)} below 10,000 ft`}
+    </p>
+  );
+}
+
+function Reasons({ reasons }: { reasons: FairnessReason[] }) {
+  return (
+    <ul className="mt-2 flex flex-col gap-1.5">
+      {reasons.map((r, i) => (
+        <li key={i} className="text-sm">
+          <span className="block text-xs font-medium text-ink-faint">{SOURCE[r.source]}</span>
+          <span style={r.severity === 'blocked' ? { color: DANGER } : undefined}>{r.text}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function PlacingView({ state, placing, proposal, busy, error, onConfirm, onCancel }: ZonesPanelProps & { placing: Placing }) {
+  if (placing.kind === 'home') {
+    return (
+      <>
+        <p className="text-ink-muted">
+          Tap the map where you spot from. It's rounded to about 1 km. A home picked on the map can be changed once every 12 hours; your device
+          location can update it any time.
+        </p>
+        {proposal && (
+          <div className="mt-4 flex gap-2">
+            <Button onClick={onConfirm} loading={busy}>
+              Set home here
+            </Button>
+            <Button variant="ghost" onClick={onCancel}>
+              Cancel
+            </Button>
+          </div>
+        )}
+        {error && <p className="mt-3 text-sm" style={{ color: DANGER }}>{error}</p>}
+      </>
+    );
+  }
+
+  return (
+    <>
+      <p className="text-ink-muted">
+        Tap anywhere inside the dashed ring ({state?.reachKm ?? 0} km from home). Shaded areas around airports are off limits; corridors and busy
+        areas pay less.
+      </p>
+      {!proposal && <Legend />}
+      {proposal?.loading && <p className="mt-4 text-ink-muted">Checking that spot…</p>}
+      {proposal?.error && <p className="mt-4 text-sm" style={{ color: DANGER }}>{proposal.error}</p>}
+      {proposal?.report && (
+        <div className="mt-4 border-t border-cloud-200 pt-3">
+          <div className="flex items-baseline justify-between gap-3">
+            <p className="font-display text-lg font-semibold">Fairness</p>
+            <Rating f={proposal.report} />
+          </div>
+          {proposal.report.rating !== 'blocked' && <Multipliers f={proposal.report} />}
+          <Reasons reasons={proposal.report.reasons} />
+          {proposal.report.problems.filter((p) => !proposal.report!.reasons.some((r) => r.text === p)).length > 0 && (
+            <ul className="mt-2 flex flex-col gap-1 text-sm" style={{ color: DANGER }}>
+              {proposal.report.problems
+                .filter((p) => !proposal.report!.reasons.some((r) => r.text === p))
+                .map((p) => (
+                  <li key={p}>{p}</li>
+                ))}
+            </ul>
+          )}
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            <Button onClick={onConfirm} disabled={!proposal.report.allowed} loading={busy}>
+              {placing.kind === 'move' ? 'Move zone here' : 'Place zone here'}
+            </Button>
+            <Button variant="ghost" onClick={onCancel}>
+              Cancel
+            </Button>
+          </div>
+          {proposal.report.allowed && (state?.zones.length ?? 0) > 0 && (
+            <p className="mt-2 text-sm text-ink-faint">It starts catching {ZONE_SETTLE_MS / 60_000} minutes after you place it.</p>
+          )}
+        </div>
+      )}
+      {error && <p className="mt-3 text-sm" style={{ color: DANGER }}>{error}</p>}
+    </>
+  );
+}
+
+/** What the fairness layers on the map mean, and where each comes from. */
+function Legend() {
+  return (
+    <ul className="mt-3 flex flex-col gap-1.5 text-sm">
+      <li className="flex items-center gap-2">
+        <span className="h-3 w-5 shrink-0 rounded-sm border border-[#E5484D] bg-[#E5484D]/20" aria-hidden />
+        Airport protection: no zone centers (verified runways)
+      </li>
+      <li className="flex items-center gap-2">
+        <span className="h-3 w-5 shrink-0 rounded-sm border border-dashed border-[#B07A00] bg-[#EDA100]/15" aria-hidden />
+        Approach and departure corridors (estimated)
+      </li>
+      <li className="flex items-center gap-2">
+        <span className="h-3 w-5 shrink-0 rounded-sm bg-gradient-to-r from-[#DCE3F5] to-[#5A6FB0]" aria-hidden />
+        Airliner traffic, quiet to busy (measured)
+      </li>
+    </ul>
+  );
+}

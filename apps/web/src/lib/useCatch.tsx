@@ -18,7 +18,7 @@ export function useCatch(plane: NearbyAircraft) {
   // Snapshot when the game opens, so the target and reward don't shift mid-game.
   const [locking, setLocking] = useState<{ plane: NearbyAircraft; reward: CatchXp } | null>(null);
 
-  const status: 'just-caught' | 'caught' | 'escaped' | 'grounded' | 'out-of-range' | 'ready' =
+  const status: 'just-caught' | 'caught' | 'escaped' | 'grounded' | 'settling' | 'out-of-range' | 'ready' =
     justCaught != null
       ? 'just-caught'
       : caught
@@ -28,7 +28,9 @@ export function useCatch(plane: NearbyAircraft) {
         : !plane.catchable
           ? plane.onGround
             ? 'grounded'
-            : 'out-of-range'
+            : plane.zoneStartsAt
+              ? 'settling'
+              : 'out-of-range'
           : 'ready';
 
   const game = locking ? (
@@ -43,8 +45,14 @@ export function useCatch(plane: NearbyAircraft) {
     />
   ) : null;
 
+  // Minutes until the zone it's in starts catching (new and moved zones settle first).
+  const startsIn = plane.zoneStartsAt ? Math.max(1, Math.ceil((new Date(plane.zoneStartsAt).getTime() - Date.now()) / 60_000)) : 0;
+  const label = status === 'settling' ? `Zone starts in ${startsIn} min` : status in statusLabel ? statusLabel[status as keyof typeof statusLabel] : '';
+
   return {
     status,
+    label,
+    startsIn,
     reward,
     justCaught,
     locks: LOCK_RULES[plane.tier].locks,
@@ -57,5 +65,6 @@ export const statusLabel = {
   caught: 'Caught today',
   escaped: 'Got away',
   grounded: 'On the ground',
-  'out-of-range': 'Out of range',
+  'out-of-range': 'Outside your zones',
+  settling: 'Zone starting soon',
 } as const;

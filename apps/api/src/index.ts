@@ -4,10 +4,13 @@ import Fastify from 'fastify';
 import { Redis } from 'ioredis';
 import { config } from './config.ts';
 import { aircraftRoutes } from './routes/aircraft.ts';
+import { goalRoutes } from './routes/goals.ts';
 import { alertRoutes } from './routes/alerts.ts';
+import { landmarkRoutes } from './routes/landmarks.ts';
 import { liveRoutes } from './routes/live.ts';
 import { pilotRoutes } from './routes/pilots.ts';
 import { statsRoutes } from './routes/stats.ts';
+import { zoneRoutes } from './routes/zones.ts';
 
 const app = Fastify({ logger: { level: 'info' } });
 const { db, close } = createDb(config.DATABASE_URL);
@@ -21,6 +24,9 @@ await app.register(statsRoutes, { prefix: '/api', db });
 await app.register(aircraftRoutes, { prefix: '/api', db, redis });
 await app.register(pilotRoutes, { prefix: '/api', db, redis });
 await app.register(alertRoutes, { prefix: '/api', db, redis });
+await app.register(landmarkRoutes, { prefix: '/api', redis });
+await app.register(zoneRoutes, { prefix: '/api', db, redis });
+await app.register(goalRoutes, { prefix: '/api', db, redis });
 
 app.addHook('onClose', async () => {
   redis.disconnect();

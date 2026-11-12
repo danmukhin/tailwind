@@ -1,0 +1,82 @@
+import { useEffect, useRef, useState, type RefObject } from 'react';
+import { INK } from '../lib/format.ts';
+
+const CORNER = 8;
+
+/**
+ * Desktop only: a thin leader line from the target's tag on the scope to the same tag on the
+ * plane card, like a callout on a chart. Follows the plane as it moves. Draws inside `container`,
+ * which must be `position: relative`.
+ */
+export function TargetLink({ container, targetKey }: { container: RefObject<HTMLElement | null>; targetKey: string | null }) {
+  const pathRef = useRef<SVGPathElement>(null);
+  const startRef = useRef<SVGCircleElement>(null);
+  const endRef = useRef<SVGCircleElement>(null);
+  const [wide, setWide] = useState(() => window.matchMedia('(min-width: 1024px)').matches);
+
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 1024px)');
+    const on = () => setWide(mq.matches);
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, []);
+
+  useEffect(() => {
+    if (!wide) return;
+    let frame = 0;
+    const draw = () => {
+      frame = requestAnimationFrame(draw);
+      const box = container.current;
+      const path = pathRef.current;
+      if (!box || !path) return;
+      const ring = box.querySelector('[data-radar-selected]');
+      const tag = box.querySelector('[data-radar-tag]');
+      const card = box.querySelector('[data-target-tag]');
+      if (!ring || !card) {
+        path.setAttribute('d', '');
+        startRef.current?.setAttribute('r', '0');
+        endRef.current?.setAttribute('r', '0');
+        return;
+      }
+      const o = box.getBoundingClientRect();
+      const fromTag = tag?.getAttribute('data-radar-tag') === 'right';
+      const s = (fromTag ? tag! : ring).getBoundingClientRect();
+      const c = card.getBoundingClientRect();
+      const sx = s.right - o.left;
+      const sy = s.top + s.height / 2 - o.top;
+      const ex = c.left - o.left - 6;
+      const ey = c.top + c.height / 2 - o.top;
+      if (ex - sx < 24) {
+        path.setAttribute('d', '');
+        return;
+      }
+      // Out to a bend just before the card, then across: a chart-style elbow with soft corners.
+      const mx = Math.max(sx + CORNER * 2, ex - 32);
+      const dy = ey - sy;
+      const r = Math.min(CORNER, Math.abs(dy) / 2);
+      const dir = Math.sign(dy);
+      const d =
+        Math.abs(dy) < 2
+          ? `M${sx} ${sy} H${ex}`
+          : `M${sx} ${sy} H${mx - r} Q${mx} ${sy} ${mx} ${sy + dir * r} V${ey - dir * r} Q${mx} ${ey} ${mx + r} ${ey} H${ex}`;
+      path.setAttribute('d', d);
+      startRef.current?.setAttribute('cx', String(sx));
+      startRef.current?.setAttribute('cy', String(sy));
+      startRef.current?.setAttribute('r', '2.5');
+      endRef.current?.setAttribute('cx', String(ex));
+      endRef.current?.setAttribute('cy', String(ey));
+      endRef.current?.setAttribute('r', '2.5');
+    };
+    draw();
+    return () => cancelAnimationFrame(frame);
+  }, [wide, container]);
+
+  if (!wide) return null;
+  return (
+    <svg key={targetKey ?? 'none'} className="pointer-events-none absolute inset-0 size-full motion-safe:animate-fade overflow-visible" aria-hidden>
+      <path ref={pathRef} fill="none" stroke={INK} strokeOpacity="0.45" strokeWidth="1.2" strokeDasharray="4 3" strokeLinecap="round" />
+      <circle ref={startRef} r="0" fill={INK} />
+      <circle ref={endRef} r="0" fill={INK} />
+    </svg>
+  );
+}
