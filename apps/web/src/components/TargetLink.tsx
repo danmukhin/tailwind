@@ -13,6 +13,27 @@ export function TargetLink({ container, targetKey }: { container: RefObject<HTML
   const startRef = useRef<SVGCircleElement>(null);
   const endRef = useRef<SVGCircleElement>(null);
   const [wide, setWide] = useState(() => window.matchMedia('(min-width: 1024px)').matches);
+  // Out of the way by default: shown for a moment after picking a plane, and while you hover the
+  // scope or the card.
+  const [flash, setFlash] = useState(true);
+  const [hover, setHover] = useState(false);
+  useEffect(() => {
+    setFlash(true);
+    const t = setTimeout(() => setFlash(false), 2500);
+    return () => clearTimeout(t);
+  }, [targetKey]);
+  useEffect(() => {
+    const box = container.current;
+    if (!box) return;
+    const over = (e: PointerEvent) => setHover(Boolean((e.target as Element | null)?.closest?.('[data-link-hover]')));
+    const out = () => setHover(false);
+    box.addEventListener('pointerover', over);
+    box.addEventListener('pointerleave', out);
+    return () => {
+      box.removeEventListener('pointerover', over);
+      box.removeEventListener('pointerleave', out);
+    };
+  }, [container]);
 
   useEffect(() => {
     const mq = window.matchMedia('(min-width: 1024px)');
@@ -76,7 +97,10 @@ export function TargetLink({ container, targetKey }: { container: RefObject<HTML
 
   if (!wide) return null;
   return (
-    <svg key={targetKey ?? 'none'} className="pointer-events-none absolute inset-0 size-full motion-safe:animate-fade overflow-visible" aria-hidden>
+    <svg
+      className={`pointer-events-none absolute inset-0 size-full overflow-visible transition-opacity duration-300 ${flash || hover ? 'opacity-100' : 'opacity-0'}`}
+      aria-hidden
+    >
       <path ref={pathRef} fill="none" stroke={INK} strokeOpacity="0.45" strokeWidth="1.2" strokeDasharray="4 3" strokeLinecap="round" />
       <circle ref={startRef} r="0" fill={INK} />
       <circle ref={endRef} r="0" fill={INK} />

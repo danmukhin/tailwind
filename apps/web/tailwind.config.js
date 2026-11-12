@@ -22,6 +22,7 @@ export default {
         cloud: { DEFAULT: '#F3F6FC', 100: '#E8EDFA', 200: '#DCE3F5', 300: '#C7D1EC' },
         ink: { DEFAULT: '#1E2A4A', muted: '#56617F', faint: '#8590AA', hover: '#2A3864', press: '#16203A' },
         coral: { DEFAULT: '#FF8E72', light: '#FF9F87', dark: '#F5704F', soft: '#FFE3DA' },
+        caught: '#12734F',
         tier: {
           common: { DEFAULT: '#8B96B0', soft: '#EDF0F5', ink: '#56617F' },
           uncommon: { DEFAULT: '#1BAF7A', soft: '#DDF5EC', ink: '#12734F' },

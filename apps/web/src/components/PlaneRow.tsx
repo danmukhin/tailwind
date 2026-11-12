@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { compass, fmtAge, fmtAlt, fmtKm, PLANE_PATH } from '../lib/format.ts';
 import { useCatch } from '../lib/useCatch.tsx';
 import { Button } from './Button.tsx';
+import { CaughtCorner, CaughtTag } from './CaughtMark.tsx';
 import { PlaneDetail } from './PlaneDetail.tsx';
 import { RarityMark } from './RarityMark.tsx';
 
@@ -32,7 +33,7 @@ export function PlaneRow({ plane, selected = false, expanded = false, onSelect }
             : ''
         }`}
       >
-        <Photo plane={plane} expanded={expanded} />
+        <Photo plane={plane} expanded={expanded} caught={c.status === 'caught' || c.status === 'just-caught'} />
 
         <div className="flex min-w-0 flex-1 items-center gap-4">
           <div className="min-w-0 flex-1">
@@ -40,7 +41,7 @@ export function PlaneRow({ plane, selected = false, expanded = false, onSelect }
               <h3 className={`truncate font-sans font-semibold tracking-normal ${expanded ? 'text-lg' : 'text-[15px]'}`}>
                 {plane.airlineName ?? plane.callsign}
               </h3>
-              <RarityMark tier={plane.tier} className="shrink-0" />
+              {c.status === 'caught' ? <CaughtTag /> : <RarityMark tier={plane.tier} className="shrink-0" />}
             </div>
             <p className="truncate text-ink-muted">
               {plane.typeCode ? plane.typeName : 'Model not broadcast'}
@@ -81,7 +82,7 @@ export function PlaneRow({ plane, selected = false, expanded = false, onSelect }
   );
 }
 
-function Photo({ plane, expanded }: { plane: NearbyAircraft; expanded: boolean }) {
+function Photo({ plane, expanded, caught }: { plane: NearbyAircraft; expanded: boolean; caught: boolean }) {
   const [failed, setFailed] = useState(false);
   const photo = !failed ? plane.photo : null;
 
@@ -101,6 +102,7 @@ function Photo({ plane, expanded }: { plane: NearbyAircraft; expanded: boolean }
             <path d={PLANE_PATH} />
           </svg>
         )}
+        {caught && <CaughtCorner large={expanded} />}
       </div>
       {expanded && photo?.credit && (
         <a

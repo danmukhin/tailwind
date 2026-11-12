@@ -27,7 +27,6 @@ import {
 } from '../lib/radarLock.ts';
 import { useSpot } from '../lib/spot.tsx';
 import { GAME_INFO, gameFor, gameSummary, type GameKind } from '../games/index.ts';
-import { SquawkGame } from '../games/SquawkGame.tsx';
 import { TuneGame } from '../games/TuneGame.tsx';
 import { WaypointsGame } from '../games/WaypointsGame.tsx';
 import { RarityMark } from './RarityMark.tsx';
@@ -523,7 +522,6 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
           <div className="absolute inset-0 z-10 mx-5 bg-white">
             {kind === 'tune' && <TuneGame tier={plane.tier} onMiss={gameMiss} onWin={win} />}
             {kind === 'waypoints' && <WaypointsGame tier={plane.tier} onMiss={gameMiss} onWin={win} />}
-            {kind === 'squawk' && <SquawkGame tier={plane.tier} onMiss={gameMiss} onWin={win} />}
           </div>
         )}
         <svg

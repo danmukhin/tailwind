@@ -15,6 +15,7 @@ import { InfoTip } from '../components/InfoTip.tsx';
 import { useAircraft, useLive } from '../lib/api.ts';
 import { useReleaseEscapes } from '../lib/escapes.ts';
 import { CORAL, DANGER, INK, PLANE_PATH, TIER_HEX, TIER_LABEL, TIER_RANK } from '../lib/format.ts';
+import { useCaughtToday } from '../lib/catches.ts';
 import { useGlide } from '../lib/glide.ts';
 import { useSpot } from '../lib/spot.tsx';
 import { usePageTour } from '../lib/tour.tsx';
@@ -57,7 +58,8 @@ export function MapPage() {
   const [catchOpen, setCatchOpen] = useState(() => params.get('catch') === '1');
   const { show: toast } = useToast();
   usePageTour('map', MAP_TOUR, zoneState != null);
-  const catchable = planes.filter((p) => p.catchable).sort((a, b) => TIER_RANK[b.tier] - TIER_RANK[a.tier] || a.distanceKm - b.distanceKm);
+  const caughtSet = useCaughtToday();
+  const catchable = planes.filter((p) => p.catchable && !caughtSet.has(p.hex)).sort((a, b) => TIER_RANK[b.tier] - TIER_RANK[a.tier] || a.distanceKm - b.distanceKm);
   const [placing, setPlacing] = useState<Placing | null>(() => (params.get('home') === 'pick' ? { kind: 'home' } : null));
   const [proposal, setProposal] = useState<Proposal | null>(null);
   const [busy, setBusy] = useState(false);
@@ -91,6 +93,7 @@ export function MapPage() {
 
     map.on('load', () => {
       for (const tier of RARITY_TIERS) map.addImage(`plane-${tier}`, planeIcon(iconColor(tier)), { pixelRatio: 2 });
+      map.addImage('caught-badge', caughtBadge(), { pixelRatio: 2 });
 
       // Everything outside live coverage is washed out, with a labeled dashed edge.
       map.addSource('coverage', { type: 'geojson', data: outside(DEFAULT_COVERAGE) });
@@ -274,7 +277,26 @@ export function MapPage() {
           'text-anchor': 'top',
           'text-optional': true,
         },
-        paint: { 'text-color': INK, 'text-halo-color': '#FFFFFF', 'text-halo-width': 1.5 },
+        paint: {
+          'text-color': INK,
+          'text-halo-color': '#FFFFFF',
+          'text-halo-width': 1.5,
+          'icon-opacity': ['case', ['get', 'caught'], 0.45, 1],
+        },
+      });
+      // Caught today: a green tick beside the plane.
+      map.addLayer({
+        id: 'caught-badge',
+        type: 'symbol',
+        source: 'planes',
+        filter: ['get', 'caught'],
+        layout: {
+          'icon-image': 'caught-badge',
+          'icon-allow-overlap': true,
+          'icon-ignore-placement': true,
+          'icon-offset': [12, -12],
+          'icon-size': ['interpolate', ['linear'], ['zoom'], 5, 0.9, 9, 1.4],
+        },
       });
 
       map.on('click', 'planes', (e) => {
@@ -301,8 +323,8 @@ export function MapPage() {
   // Push glided positions every second so planes move smoothly.
   useEffect(() => {
     if (!ready) return;
-    (mapRef.current?.getSource('planes') as GeoJSONSource | undefined)?.setData(toGeoJson(gliding));
-  }, [ready, gliding]);
+    (mapRef.current?.getSource('planes') as GeoJSONSource | undefined)?.setData(toGeoJson(gliding, caughtSet));
+  }, [ready, gliding, caughtSet]);
 
   // Draw the selected plane's track and route.
   useEffect(() => {
@@ -602,6 +624,12 @@ export function MapPage() {
               <span className="size-3 rounded-full border-2 border-coral bg-coral/20" aria-hidden />
               Catchable now
             </li>
+            <li className="flex items-center gap-1 text-sm text-ink-muted">
+              <span className="flex size-3.5 items-center justify-center rounded-[3px] bg-caught text-[9px] font-bold leading-none text-white" aria-hidden>
+                ✓
+              </span>
+              Caught today
+            </li>
           </ul>
         </div>
       </div>
@@ -721,13 +749,21 @@ function CatchableList({ planes, onSelect, onClose }: { planes: NearbyAircraft[]
   );
 }
 
-function toGeoJson(planes: NearbyAircraft[]): FeatureCollection {
+function toGeoJson(planes: NearbyAircraft[], caught: Set<string> = new Set()): FeatureCollection {
   return {
     type: 'FeatureCollection',
     features: planes.map((p) => ({
       type: 'Feature',
       geometry: { type: 'Point', coordinates: [p.lon, p.lat] },
-      properties: { hex: p.hex, callsign: p.callsign, tier: p.tier, track: p.trackDeg ?? 0, rank: TIER_RANK[p.tier], catchable: p.catchable },
+      properties: {
+        hex: p.hex,
+        callsign: p.callsign,
+        tier: p.tier,
+        track: p.trackDeg ?? 0,
+        rank: TIER_RANK[p.tier],
+        catchable: p.catchable && !caught.has(p.hex),
+        caught: caught.has(p.hex),
+      },
     })),
   };
 }
@@ -772,6 +808,32 @@ function circle(lon: number, lat: number, radiusKm: number): Feature<Polygon> {
 }
 
 /** Plane silhouette with a thin white outline so it reads on any map background. */
+/** A green square with a white tick, for planes caught today. */
+function caughtBadge(): ImageData {
+  const size = 22;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  const ctx = canvas.getContext('2d')!;
+  ctx.fillStyle = '#FFFFFF';
+  ctx.beginPath();
+  ctx.roundRect(0, 0, size, size, 5);
+  ctx.fill();
+  ctx.fillStyle = '#12734F';
+  ctx.beginPath();
+  ctx.roundRect(2, 2, size - 4, size - 4, 4);
+  ctx.fill();
+  ctx.strokeStyle = '#FFFFFF';
+  ctx.lineWidth = 2.6;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  ctx.moveTo(6.5, 11.5);
+  ctx.lineTo(9.5, 14.5);
+  ctx.lineTo(15.5, 7.5);
+  ctx.stroke();
+  return ctx.getImageData(0, 0, size, size);
+}
+
 function planeIcon(color: string): ImageData {
   const size = 48;
   const canvas = document.createElement('canvas');

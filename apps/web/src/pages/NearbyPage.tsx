@@ -16,6 +16,7 @@ import { useLive, useStats } from '../lib/api.ts';
 import { fmtKm, TIER_HEX, TIER_LABEL, TIER_RANK } from '../lib/format.ts';
 import { useReleaseEscapes } from '../lib/escapes.ts';
 import { useSmoothScroll } from '../lib/smoothScroll.ts';
+import { useCaughtToday } from '../lib/catches.ts';
 import { useSpot } from '../lib/spot.tsx';
 import { usePageTour } from '../lib/tour.tsx';
 import { RADAR_TOUR } from '../lib/tours.ts';
@@ -50,7 +51,8 @@ export function NearbyPage() {
 
   const planes = live.data?.aircraft ?? [];
   useReleaseEscapes(planes);
-  const inRange = useMemo(() => planes.filter((p) => p.catchable).sort(byRarityThenDistance), [planes]);
+  const caughtSet = useCaughtToday();
+  const inRange = useMemo(() => planes.filter((p) => p.catchable && !caughtSet.has(p.hex)).sort(byRarityThenDistance), [planes, caughtSet]);
   // The list and counts stay close by: within 60 km, plus anything inside one of your zones.
   const airborne = planes.filter((p) => !p.onGround && (p.distanceKm <= RADIUS_KM || p.catchable));
   useSmoothScroll(scrollRef, spot != null, [airborne.length]);
@@ -148,7 +150,7 @@ export function NearbyPage() {
               <Count label="seen today" value={stats.data?.sightingsToday ?? 0} />
             </dl>
 
-            <div data-tour="scope" className="mt-6 aspect-square w-full max-w-[540px]">
+            <div data-tour="scope" data-link-hover className="mt-6 aspect-square w-full max-w-[540px]">
               <Radar planes={planes} center={spot} radiusKm={scopeKm} selected={target?.hex} onSelect={pick} zones={zones} />
             </div>
             {zonesRange > RADIUS_KM && (

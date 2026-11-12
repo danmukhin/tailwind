@@ -15,7 +15,7 @@ import {
   type FairnessReport,
   type NearbyAircraft,
 } from '@tw/shared';
-import { inArray } from 'drizzle-orm';
+import { and, inArray, isNotNull, sql } from 'drizzle-orm';
 import { coverageZonesOf, pilotCoverage } from './zones.ts';
 import { users } from '@tw/db';
 import { eq } from 'drizzle-orm';
@@ -83,6 +83,33 @@ export const liveRoutes: FastifyPluginAsync<{ db: Db; redis: Redis }> = async (a
         ])
       : [[], [], [], []];
     const yearByHex = new Map(registryRows.map((r) => [r.hex, r.yearBuilt]));
+
+    // Photos: airframes nobody has looked up yet jump the collector's queue (closest first), and
+    // anything without a photo borrows one of the same type and airline until its own arrives.
+    const unchecked = near.filter((x) => !aircraftRows.find((r) => r.hex === x.p.hex)?.photoCheckedAt).slice(0, 15);
+    for (const { p } of unchecked) {
+      if (await redis.set(`photo:asked:${p.hex}`, '1', 'EX', 600, 'NX')) await redis.rpush('photo:priority', p.hex);
+    }
+    const missingTypes = [...new Set(near.filter((x) => !aircraftRows.find((r) => r.hex === x.p.hex)?.photoUrl && x.p.typeCode).map((x) => x.p.typeCode!))];
+    const standIns = missingTypes.length
+      ? await db
+          .selectDistinctOn([aircraft.typeCode, aircraft.airlineIcao], {
+            typeCode: aircraft.typeCode,
+            airlineIcao: aircraft.airlineIcao,
+            photoUrl: aircraft.photoUrl,
+            photoLargeUrl: aircraft.photoLargeUrl,
+            photoCredit: aircraft.photoCredit,
+            photoLink: aircraft.photoLink,
+          })
+          .from(aircraft)
+          .where(and(isNotNull(aircraft.photoUrl), inArray(aircraft.typeCode, missingTypes)))
+          .orderBy(aircraft.typeCode, aircraft.airlineIcao, sql`${aircraft.lastSeenAt} desc`)
+      : [];
+    const standInFor = (typeCode: string | null, airlineIcao: string) => {
+      if (!typeCode) return null;
+      const s = standIns.find((x) => x.typeCode === typeCode && x.airlineIcao === airlineIcao) ?? standIns.find((x) => x.typeCode === typeCode);
+      return s ? { url: s.photoLargeUrl ?? s.photoUrl!, credit: s.photoCredit, link: s.photoLink, similar: true } : null;
+    };
     const aircraftByHex = new Map(aircraftRows.map((r) => [r.hex, r]));
     const routeByCallsign = new Map(routeRows.map((r) => [r.callsign, r]));
     const airlineByCode = new Map(airlineRows.map((r) => [r.icao, r]));
@@ -120,7 +147,7 @@ export const liveRoutes: FastifyPluginAsync<{ db: Db; redis: Redis }> = async (a
             : null,
         photo: ac?.photoUrl
           ? { url: ac.photoLargeUrl ?? ac.photoUrl, credit: ac.photoCredit, link: ac.photoLink }
-          : null,
+          : standInFor(p.typeCode, p.airlineIcao),
         tier,
         xp: TIER_XP[tier],
         // Parked and taxiing planes don't count: you can't "spot" them in the sky.

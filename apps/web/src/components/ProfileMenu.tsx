@@ -12,17 +12,12 @@ import { nextUnlock } from './LevelLadder.tsx';
 
 gsap.registerPlugin(useGSAP);
 
-const LINKS: { to: string; label: string; note?: string }[] = [
-  { to: '/hangar', label: 'Hangar', note: 'Your level, numbers and recent catches' },
-  { to: '/hangar#progression', label: 'Levels and unlocks', note: 'What each level gives you' },
-  { to: '/hangar#badges', label: 'Badges' },
-  { to: '/hangar#collection', label: 'Collection' },
-  { to: '/hangar#stats', label: 'Stats and logbook' },
-  { to: '/map?zones=1', label: 'Detection zones', note: 'Place and move them on the map' },
-  { to: '/hangar#boosts', label: 'Boosts', note: 'Use them and see how to earn more' },
-  { to: '/practice', label: 'Practice catch games', note: 'Try every minigame, nothing is saved' },
-  { to: '/leaderboard', label: 'Leaderboard' },
-  { to: '/hangar#settings', label: 'Settings', note: 'Name, photo, home, alerts' },
+const LINKS: { to: string; label: string }[] = [
+  { to: '/hangar', label: 'Hangar' },
+  { to: '/hangar#boosts', label: 'Boosts' },
+  { to: '/map?zones=1', label: 'Detection zones' },
+  { to: '/practice', label: 'Practice games' },
+  { to: '/hangar#settings', label: 'Settings' },
 ];
 
 /** Header profile button (your photo in the XP ring) and the menu it opens. */
@@ -126,7 +121,6 @@ export function ProfileMenu() {
                   className="block rounded-md px-2 py-2 hover:bg-cloud-100 focus-visible:bg-cloud-100 focus-visible:outline-none"
                 >
                   <span className="block font-medium">{l.label}</span>
-                  {l.note && <span className="block text-sm text-ink-muted">{l.note}</span>}
                 </Link>
               </li>
             ))}

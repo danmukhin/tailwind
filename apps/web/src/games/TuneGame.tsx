@@ -36,7 +36,7 @@ export function TuneGame({ tier, onMiss, onWin }: MiniGameProps) {
       const center = clamp(0.5 + 0.3 * Math.sin(g.t * p.speed + g.phase) + 0.1 * Math.sin(g.t * p.speed * 2.3 + 1), p.band / 2, 1 - p.band / 2);
       const dist = Math.abs(g.needle - center);
       const inBand = dist <= p.band / 2;
-      g.meter = clamp(g.meter + (inBand ? dt / p.hold : -dt / (p.hold * 1.4)), 0, 1);
+      g.meter = clamp(g.meter + (inBand ? dt / p.hold : -dt / (p.hold * 0.9)), 0, 1);
       if (g.meter >= 0.3) g.armed = true;
       if (g.armed && g.meter === 0) {
         g.armed = false;

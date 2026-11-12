@@ -12,7 +12,8 @@ export interface NearbyAircraft extends LiveAircraft {
   airlineName: string | null;
   /** Only present when the cached route passes the plausibility check. */
   route: { from: string; to: string; fromName: string | null; toName: string | null } | null;
-  photo: { url: string; credit: string | null; link: string | null } | null;
+  /** `similar`: this airframe has no photo yet, so it's another plane of the same type (and airline when possible). */
+  photo: { url: string; credit: string | null; link: string | null; similar?: boolean } | null;
   tier: RarityTier;
   xp: number;
   catchable: boolean;

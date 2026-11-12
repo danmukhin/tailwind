@@ -7,6 +7,7 @@ import { useRef, useState } from 'react';
 import { ageTag, compass, fmtAge, fmtAlt, fmtKm, PLANE_PATH, TIER_SOFT } from '../lib/format.ts';
 import { useCatchBonus } from '../lib/goals.tsx';
 import { GAME_INFO, gameFor, gameSummary } from '../games/index.ts';
+import { CaughtCorner } from './CaughtMark.tsx';
 import { useCatch } from '../lib/useCatch.tsx';
 import { Button } from './Button.tsx';
 import { PlaneDetail } from './PlaneDetail.tsx';
@@ -66,7 +67,7 @@ export function TargetCard({ plane, queue, onPick, direction, onEngage }: Target
   );
 
   return (
-    <section ref={rootRef} className="flex min-w-0 flex-col" aria-label="Selected plane">
+    <section ref={rootRef} data-link-hover className="flex min-w-0 flex-col" aria-label="Selected plane">
       {/* Same tag as on the scope, so the two read as one thing */}
       <div className="mb-3">
         <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto" role={queue.length > 1 ? 'tablist' : undefined} aria-label="Planes in your zones">
@@ -135,6 +136,8 @@ export function TargetCard({ plane, queue, onPick, direction, onEngage }: Target
             <path d={PLANE_PATH} />
           </svg>
         )}
+        {(c.status === 'caught' || c.status === 'just-caught') && <CaughtCorner large />}
+        {photo?.similar && <span className="absolute bottom-2 left-2 rounded-[3px] bg-white/90 px-1.5 py-0.5 text-xs font-medium text-ink">Similar plane</span>}
       </div>
       {photo?.credit && (
         <a
@@ -143,7 +146,7 @@ export function TargetCard({ plane, queue, onPick, direction, onEngage }: Target
           rel="noreferrer"
           className="mt-1.5 self-end text-xs text-ink-faint hover:text-ink-muted"
         >
-          Photo: {photo.credit}
+          {photo.similar ? 'Same type, not this exact plane. ' : ''}Photo: {photo.credit}
         </a>
       )}
 

@@ -3,13 +3,12 @@ import { RotateCcw } from 'lucide-react';
 import { useState } from 'react';
 import { Button, Segmented } from '../components/Button.tsx';
 import { GAME_INFO, gameSummary, type GameKind } from '../games/index.ts';
-import { SquawkGame } from '../games/SquawkGame.tsx';
 import { TuneGame } from '../games/TuneGame.tsx';
 import { WaypointsGame } from '../games/WaypointsGame.tsx';
 import { TIER_LABEL } from '../lib/format.ts';
 import { MAX_MISSES } from '../lib/radarLock.ts';
 
-const PRACTICE: Exclude<GameKind, 'radar'>[] = ['tune', 'waypoints', 'squawk'];
+const PRACTICE: Exclude<GameKind, 'radar'>[] = ['tune', 'waypoints'];
 
 /**
  * Try the catch games without catching anything: pick a game and a rarity and play. Same rules as
@@ -67,7 +66,6 @@ export function PracticePage() {
               <>
                 {kind === 'tune' && <TuneGame key={run} tier={tier} onMiss={miss} onWin={won} />}
                 {kind === 'waypoints' && <WaypointsGame key={run} tier={tier} onMiss={miss} onWin={won} />}
-                {kind === 'squawk' && <SquawkGame key={run} tier={tier} onMiss={miss} onWin={won} />}
               </>
             )}
           </div>

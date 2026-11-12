@@ -39,7 +39,7 @@ async function dryRun() {
 async function main() {
   const { db, close } = createDb(config.DATABASE_URL);
   const redis = new Redis(config.REDIS_URL, { maxRetriesPerRequest: 2 });
-  const enricher = new Enricher(db, config);
+  const enricher = new Enricher(db, config, redis);
   await enricher.init();
   const seeded = await backfillTraffic(db, redis).catch((e) => (console.error('[collector] traffic backfill failed', e), 0));
   if (seeded) console.log(`[collector] seeded traffic density from ${seeded} polls of recent trails`);

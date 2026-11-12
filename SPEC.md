@@ -111,17 +111,17 @@ track within 40° of the bearing to the destination; unconfirmed routes are neve
 - Panning the map never changes home; "My location" brings the map back.
 
 ### Catching: lock, then the catch roll
-- Each plane has one of four lock games, picked from its hex (`gameFor` in `apps/web/src/games/`), so
-  a plane always plays the same game; the target card names it. All end the same way: lock on (then
-  the catch roll) or three misses (it gets away). Rarer planes make each a little harder:
+- Each plane has one of three lock games, picked from its hex (`gameFor` in `apps/web/src/games/`),
+  so a plane always plays the same game; the target card names it. All end the same way: lock on
+  (then the catch roll) or three misses (it gets away). Rarer planes make each a little harder:
   - Radar lock: tap when the sweep is in the coral zone (below).
   - Tune in: drag the needle (or hold ← →) into a drifting coral band until the lock meter fills; the
-    waveform clears as you get close. A miss: the meter drains to empty, or 14 s runs out.
+    waveform clears as you get close. A miss: the meter drains to empty, or 12 s runs out. Band
+    17% of the dial (common) down to 10% (legendary); it drains faster than it fills.
   - Waypoints: tap numbered points in order before the timer ends; they drift on epic+. A wrong tap
     or running out of time is a miss (time-out deals a new set).
-  - Squawk: memorize a 3 to 5 digit code (digits 0 to 7), then key it in. A wrong digit is a miss and
-    the code flashes up again.
-  `/practice` (from the profile menu) plays the three new games at any rarity; nothing is saved.
+  `/practice` (from the profile menu) plays Tune in and Waypoints at any rarity; nothing is saved.
+  (Squawk, a memory game, was tried and dropped.)
 - Radar lock difficulty is gentle and rises a little with rarity (common/uncommon 1 lock, rare and
   epic 2, legendary 3; slightly narrower and drifting targets for epic+), see `radarLock.ts`.
 - After a lock the server rolls the catch (`catchChance` in shared): common 95%, uncommon 85%, rare
@@ -304,6 +304,12 @@ current target highlighted. The data freshness reads "Sky as of 3:08:08 PM" with
 fills until the next 10 s update. Scrolling is smoothed with Lenis (wheel and trackpad; touch stays
 native) and sections and rows fade up as they come into view; both are off under reduced motion.
 Plane gliding runs inside the scope component so only the scope re-renders each second.
+Planes you caught today are marked the same way everywhere: faded with a green tick on the scope
+and the map (and listed in the map legend), a green "Caught today" tag in the traffic list, map
+panel and incoming list, and a badge on the card photo. They don't count as catchable, so they
+leave the "catchable" counts, the flip queue and the map's coral rings.
+The leader line from the scope to the card shows for a moment after you pick a plane, and while
+you hover the scope or the card; otherwise it's hidden so it doesn't cross the scope.
 The scope fits every zone you've placed ("All zones (150 km)"), with "Close up (60 km)" to zoom in;
 zones are numbered. The live fetch follows the range; the traffic list stays within 60 km plus
 anything in your zones. Flipping targets: the card header lists the planes in your zones as
@@ -366,6 +372,13 @@ packages/
 - **Auth:** Clerk
 - **Local dev:** Docker Compose (Postgres + Redis)
 - **Deploy:** Railway (api, collector, Postgres, Redis) + Vercel (web)
+
+### Plane photos
+Planespotters, looked up by the collector one at a time. Airframes someone is viewing go first: the
+API pushes unchecked hexes onto Redis `photo:priority` (once per 10 min each). No photo under the
+transponder code: try the registration. "No photo" results are rechecked after 14 days. Until an
+airframe has its own photo, the API lends one of the same type (and airline when possible), marked
+`similar`; the card says "Similar plane".
 
 ### External APIs
 | Data | Source | Notes |

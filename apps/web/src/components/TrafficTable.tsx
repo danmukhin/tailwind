@@ -2,7 +2,9 @@ import type { NearbyAircraft } from '@tw/shared';
 import { Check, Crosshair } from 'lucide-react';
 import { useState } from 'react';
 import { compass, fmtAlt, fmtKm, PLANE_PATH } from '../lib/format.ts';
+import { useCaughtToday } from '../lib/catches.ts';
 import { useCatchBonus } from '../lib/goals.tsx';
+import { CaughtCorner, CaughtTag } from './CaughtMark.tsx';
 import { useCatch } from '../lib/useCatch.tsx';
 import { Button } from './Button.tsx';
 import { RarityMark } from './RarityMark.tsx';
@@ -15,12 +17,13 @@ const COLS = 'md:grid-cols-[4rem_minmax(0,1.3fr)_minmax(0,1.2fr)_6.5rem_6.5rem_8
  * "outside your zones" on every row.
  */
 export function TrafficTable({ planes, targetHex, onPick }: { planes: NearbyAircraft[]; targetHex: string | null; onPick: (hex: string) => void }) {
-  const inZones = planes.filter((p) => p.catchable);
-  const outside = planes.filter((p) => !p.catchable);
+  const caught = useCaughtToday();
+  const inZones = planes.filter((p) => p.catchable && !caught.has(p.hex));
+  const outside = planes.filter((p) => !(p.catchable && !caught.has(p.hex)));
   return (
     <div className="flex flex-col gap-10">
       {inZones.length > 0 && <Group title="In your zones" note="Catchable now" planes={inZones} targetHex={targetHex} onPick={onPick} />}
-      {outside.length > 0 && <Group title={inZones.length ? 'Outside your zones' : 'All nearby'} note={inZones.length ? undefined : 'None are in your zones right now'} planes={outside} targetHex={targetHex} onPick={onPick} />}
+      {outside.length > 0 && <Group title={inZones.length ? 'Everything else nearby' : 'All nearby'} note={inZones.length ? undefined : 'None are in your zones right now'} planes={outside} targetHex={targetHex} onPick={onPick} />}
     </div>
   );
 }
@@ -70,16 +73,16 @@ function Row({ plane, isTarget, onPick }: { plane: NearbyAircraft; isTarget: boo
       aria-current={isTarget || undefined}
       className={`relative grid cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-0.5 border-b border-cloud-200 py-2.5 transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-coral-dark -mx-2 px-2 ${COLS} ${
         isTarget ? 'bg-white' : ''
-      }`}
+      } ${c.status === 'caught' ? 'text-ink-muted' : ''}`}
     >
       {isTarget && <span className="absolute inset-y-0 left-0 w-[3px] bg-ink" aria-hidden />}
-      <Thumb plane={plane} />
+      <Thumb plane={plane} caught={c.status === 'caught'} />
 
       {/* Flight */}
       <div role="cell" className="min-w-0">
         <p className="flex min-w-0 items-center gap-2">
           <span className="truncate font-semibold">{plane.airlineName ?? plane.callsign}</span>
-          {plane.tier !== 'common' && <RarityMark tier={plane.tier} className="shrink-0" />}
+          {c.status === 'caught' ? <CaughtTag /> : plane.tier !== 'common' && <RarityMark tier={plane.tier} className="shrink-0" />}
         </p>
         <p className="tabular truncate text-sm text-ink-faint">
           {plane.callsign}
@@ -115,8 +118,8 @@ function Row({ plane, isTarget, onPick }: { plane: NearbyAircraft; isTarget: boo
         ) : c.status === 'just-caught' ? (
           <p className="tabular animate-rise font-display text-lg font-semibold">+{c.justCaught} XP</p>
         ) : c.status === 'caught' ? (
-          <p className="inline-flex items-center gap-1 text-sm text-ink-muted">
-            <Check size={15} strokeWidth={2.5} aria-hidden /> Caught today
+          <p className="inline-flex items-center gap-1 text-sm font-medium text-caught">
+            <Check size={15} strokeWidth={2.75} aria-hidden /> Caught
           </p>
         ) : c.status === 'escaped' || c.status === 'settling' ? (
           <p className="text-sm text-ink-muted">{c.label}</p>
@@ -129,18 +132,19 @@ function Row({ plane, isTarget, onPick }: { plane: NearbyAircraft; isTarget: boo
   );
 }
 
-function Thumb({ plane }: { plane: NearbyAircraft }) {
+function Thumb({ plane, caught }: { plane: NearbyAircraft; caught: boolean }) {
   const [failed, setFailed] = useState(false);
   const photo = !failed ? plane.photo : null;
   return (
     <div role="cell" className="relative hidden h-11 w-16 overflow-hidden rounded bg-cloud-100 md:block">
       {photo ? (
-        <img src={photo.url} alt="" className="size-full object-cover" loading="lazy" onError={() => setFailed(true)} />
+        <img src={photo.url} alt="" className={`size-full object-cover ${caught ? 'opacity-60' : ''}`} loading="lazy" onError={() => setFailed(true)} />
       ) : (
         <svg viewBox="0 0 24 24" className="absolute inset-0 m-auto size-5 rotate-45 fill-cloud-300" aria-hidden>
           <path d={PLANE_PATH} />
         </svg>
       )}
+      {caught && <CaughtCorner />}
     </div>
   );
 }

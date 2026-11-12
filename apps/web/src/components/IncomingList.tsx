@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router';
 import { useAlertSettings, useIncoming } from '../lib/alerts.tsx';
 import { TIER_LABEL } from '../lib/format.ts';
 import { useZones } from '../lib/zones.ts';
+import { useCaughtToday } from '../lib/catches.ts';
+import { CaughtTag } from './CaughtMark.tsx';
 import { RarityMark } from './RarityMark.tsx';
 
 /** Rare planes on their way in, with live countdowns. Click one to see it on the map. */
@@ -17,6 +19,7 @@ export function IncomingList({ compact = false, onNavigate }: { compact?: boolea
     return i === -1 ? 'your zone' : `zone ${i + 1}`;
   };
   const now = useNow();
+  const caught = useCaughtToday();
 
   if (!enabled) return compact ? null : <p className="text-ink-muted lg:pt-1.5">Alerts are off. Turn them on from the bell at the top.</p>;
   if (alerts.length === 0) {
@@ -46,7 +49,7 @@ export function IncomingList({ compact = false, onNavigate }: { compact?: boolea
               <span className="min-w-0 flex-1">
                 <span className="flex items-baseline gap-2.5">
                   <span className="truncate font-semibold">{a.airlineName ?? a.callsign}</span>
-                  <RarityMark tier={a.tier} className="shrink-0" />
+                  {caught.has(a.hex) ? <CaughtTag /> : <RarityMark tier={a.tier} className="shrink-0" />}
                 </span>
                 <span className="block truncate text-ink-muted">
                   {a.typeName}, heading into {zoneName(a.zoneId)}

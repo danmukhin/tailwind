@@ -1,9 +1,14 @@
 import { aircraft, airlines, routes, type Db } from '@tw/db';
 import { haversineKm, type LiveAircraft } from '@tw/shared';
-import { and, gt, isNotNull, eq } from 'drizzle-orm';
+import { and, gt, isNotNull, eq, or } from 'drizzle-orm';
+import type { Redis } from 'ioredis';
 import { USER_AGENT, type Config } from './config.ts';
 
 const ROUTE_TTL_MS = 7 * 24 * 3600 * 1000;
+/** Airframes with no photo are looked up again after this long (new photos get uploaded). */
+const NO_PHOTO_RECHECK_MS = 14 * 24 * 3600 * 1000;
+/** Hexes the API asks for because someone is looking at them now; they go first. */
+const PRIORITY_KEY = 'photo:priority';
 /** Min gap between calls to each free API. */
 const API_GAP_MS = 1_100;
 
@@ -23,6 +28,7 @@ export class Enricher {
   constructor(
     private db: Db,
     private cfg: Config,
+    private redis?: Redis,
   ) {}
 
   async init() {
@@ -36,7 +42,12 @@ export class Enricher {
     const checkedPhotos = await this.db
       .select({ hex: aircraft.hex })
       .from(aircraft)
-      .where(isNotNull(aircraft.photoCheckedAt));
+      .where(
+        and(
+          isNotNull(aircraft.photoCheckedAt),
+          or(isNotNull(aircraft.photoUrl), gt(aircraft.photoCheckedAt, new Date(Date.now() - NO_PHOTO_RECHECK_MS))),
+        ),
+      );
     checkedPhotos.forEach((a) => this.knownPhotos.add(a.hex));
 
     console.log(
@@ -73,9 +84,9 @@ export class Enricher {
     if (this.running) return;
     this.running = true;
     try {
-      while (this.routeQueue.length || this.photoQueue.length) {
+      while (this.routeQueue.length || this.photoQueue.length || (await this.priorityWaiting())) {
         const callsign = this.routeQueue.shift();
-        const hex = this.photoQueue.shift();
+        const hex = (await this.nextPriority()) ?? this.photoQueue.shift();
         await Promise.all([
           callsign ? this.lookupRoute(callsign).catch((e) => warn('route', callsign, e)) : null,
           hex ? this.lookupPhoto(hex).catch((e) => warn('photo', hex, e)) : null,
@@ -85,6 +96,27 @@ export class Enricher {
     } finally {
       this.running = false;
     }
+  }
+
+  private async priorityWaiting() {
+    return this.cfg.PLANESPOTTERS_USER_AGENT && this.redis ? (await this.redis.llen(PRIORITY_KEY)) > 0 : false;
+  }
+
+  /** A hex someone is viewing right now, if any (and not already done). */
+  private async nextPriority(): Promise<string | null> {
+    if (!this.cfg.PLANESPOTTERS_USER_AGENT || !this.redis) return null;
+    for (let i = 0; i < 20; i++) {
+      const hex = await this.redis.lpop(PRIORITY_KEY);
+      if (!hex) return null;
+      const queued = this.photoQueue.indexOf(hex);
+      if (queued !== -1) this.photoQueue.splice(queued, 1);
+      const [row] = await this.db.select({ checked: aircraft.photoCheckedAt }).from(aircraft).where(eq(aircraft.hex, hex));
+      if (row && !row.checked) {
+        this.knownPhotos.add(hex);
+        return hex;
+      }
+    }
+    return null;
   }
 
   private async lookupRoute(callsign: string) {
@@ -144,7 +176,19 @@ export class Enricher {
       return;
     }
     const body = (await res.json()) as PlanespottersResponse;
-    const photo = body.photos?.[0];
+    let photo = body.photos?.[0];
+    // Nothing under this transponder code: try the registration (re-registered airframes).
+    if (!photo) {
+      const [row] = await this.db.select({ reg: aircraft.registration }).from(aircraft).where(eq(aircraft.hex, hex));
+      if (row?.reg) {
+        await sleep(API_GAP_MS);
+        const byReg = await fetch(`https://api.planespotters.net/pub/photos/reg/${encodeURIComponent(row.reg)}`, {
+          headers: { 'User-Agent': this.cfg.PLANESPOTTERS_USER_AGENT },
+          signal: AbortSignal.timeout(10_000),
+        });
+        if (byReg.ok) photo = ((await byReg.json()) as PlanespottersResponse).photos?.[0];
+      }
+    }
     await this.db
       .update(aircraft)
       .set({

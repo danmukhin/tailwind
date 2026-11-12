@@ -2,7 +2,9 @@ import { bearingDeg, haversineKm, type NearbyAircraft } from '@tw/shared';
 import gsap from 'gsap';
 import { useEffect, useRef } from 'react';
 import { CORAL, CORAL_DARK, INK, INK_FAINT, PLANE_PATH, SKY_200, TIER_HEX } from '../lib/format.ts';
+import { useCaughtToday } from '../lib/catches.ts';
 import { useGlide } from '../lib/glide.ts';
+import { CAUGHT } from './CaughtMark.tsx';
 import { useReducedMotion } from '../lib/motion.ts';
 
 interface RadarProps {
@@ -20,6 +22,7 @@ export function Radar({ planes: live, center, radiusKm, selected, onSelect, zone
   const reduceMotion = useReducedMotion();
   // Planes glide between updates; only the scope re-renders each second, not the whole page.
   const planes = useGlide(live);
+  const caught = useCaughtToday();
   const R = 96;
   const scale = (km: number) => (km / radiusKm) * R;
   const place = (lat: number, lon: number) => {
@@ -128,7 +131,7 @@ export function Radar({ planes: live, center, radiusKm, selected, onSelect, zone
         return (
           <g key={p.hex} transform={`translate(${x.toFixed(2)} ${y.toFixed(2)})`} className="cursor-pointer" onClick={() => onSelect?.(p.hex)}>
             <title>{`${p.callsign}, ${p.airlineName ?? p.airlineIcao} ${p.typeName}`}</title>
-            {p.catchable && !reduceMotion && (
+            {p.catchable && !caught.has(p.hex) && !reduceMotion && (
               <circle r="5" fill="none" stroke={CORAL} strokeWidth="1.2">
                 <animate attributeName="r" values="5;13" dur="1.8s" repeatCount="indefinite" />
                 <animate attributeName="opacity" values="0.8;0" dur="1.8s" repeatCount="indefinite" />
@@ -150,8 +153,14 @@ export function Radar({ planes: live, center, radiusKm, selected, onSelect, zone
               d={PLANE_PATH}
               transform={`rotate(${p.trackDeg ?? 0}) translate(${-size / 2} ${-size / 2}) scale(${size / 24})`}
               fill={p.tier === 'common' ? INK : TIER_HEX[p.tier]}
-              fillOpacity={p.onGround ? 0.35 : 1}
+              fillOpacity={p.onGround || caught.has(p.hex) ? 0.4 : 1}
             />
+            {caught.has(p.hex) && (
+              <g transform="translate(5 -5)">
+                <circle r="3.4" fill={CAUGHT} stroke="#FFFFFF" strokeWidth="0.9" />
+                <path d="M-1.6 0 L-0.5 1.1 L1.7 -1.2" fill="none" stroke="#FFFFFF" strokeWidth="0.9" strokeLinecap="round" strokeLinejoin="round" />
+              </g>
+            )}
           </g>
         );
       })}

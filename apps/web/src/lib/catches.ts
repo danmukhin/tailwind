@@ -1,5 +1,5 @@
 import { catchXp, rankFor, type NearbyAircraft, type RarityTier } from '@tw/shared';
-import { useSyncExternalStore } from 'react';
+import { useMemo, useSyncExternalStore } from 'react';
 import { useProfile } from './profile.ts';
 
 /**
@@ -69,6 +69,15 @@ export function usePilot() {
 }
 
 const sameDay = (a: number, b: number) => new Date(a).toDateString() === new Date(b).toDateString();
+
+/** Every airframe you've caught today, for marking planes wherever they're shown. */
+export function useCaughtToday(): Set<string> {
+  const catches = useCatches();
+  return useMemo(() => {
+    const now = Date.now();
+    return new Set(catches.filter((c) => sameDay(c.caughtAt, now)).map((c) => c.hex));
+  }, [catches]);
+}
 
 export function caughtToday(catches: LocalCatch[], hex: string) {
   const now = Date.now();
