@@ -8,13 +8,31 @@ export const TIER_LABEL: Record<RarityTier, string> = {
   legendary: 'Legendary',
 };
 
-/** Hex colors (match theme.colors.tier in tailwind.config.js) for SVG/canvas/map use. */
+/**
+ * Per-tier colors (match theme.colors.tier in tailwind.config.js).
+ * solid: marks, icons and charts (validated: dataviz validate_palette.js, light mode).
+ * soft: pastel backgrounds. ink: text on light surfaces.
+ */
 export const TIER_HEX: Record<RarityTier, string> = {
-  common: '#4A5560',
-  uncommon: '#2253A3',
-  rare: '#0E7C66',
-  epic: '#6B3FA0',
-  legendary: '#C98A00',
+  common: '#8B96B0',
+  uncommon: '#1BAF7A',
+  rare: '#2A78D6',
+  epic: '#E87BA4',
+  legendary: '#EDA100',
+};
+export const TIER_SOFT: Record<RarityTier, string> = {
+  common: '#EDF0F5',
+  uncommon: '#DDF5EC',
+  rare: '#DDEBFB',
+  epic: '#FBE4EE',
+  legendary: '#FDF0D2',
+};
+export const TIER_INK: Record<RarityTier, string> = {
+  common: '#56617F',
+  uncommon: '#12734F',
+  rare: '#1C5CAB',
+  epic: '#A3355F',
+  legendary: '#8A5D00',
 };
 
 export const TIER_RANK: Record<RarityTier, number> = {
@@ -25,18 +43,24 @@ export const TIER_RANK: Record<RarityTier, number> = {
   legendary: 4,
 };
 
-export const INK = '#000000';
-export const PAPER = '#F3F6EE';
-export const LOWLAND = '#DCE9D3';
-export const AERO = '#2253A3';
-export const MAGENTA = '#B0247A';
+export const SKY = '#F3F6FC';
+export const SKY_100 = '#E8EDFA';
+export const SKY_200 = '#DCE3F5';
+export const INK = '#1E2A4A';
+export const INK_MUTED = '#56617F';
+export const INK_FAINT = '#8590AA';
+export const CORAL = '#FF8E72';
+export const CORAL_DARK = '#F5704F';
 
 const COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
 export const compass = (deg: number) => COMPASS[Math.round(deg / 45) % 8]!;
 
-export const fmtAlt = (ft: number, onGround: boolean) => (onGround ? 'GND' : `${ft.toLocaleString()} ft`);
+export const fmtAlt = (ft: number, onGround: boolean) => (onGround ? 'On ground' : `${ft.toLocaleString()} ft`);
 
 export const fmtKm = (km: number) => (km < 10 ? `${km.toFixed(1)} km` : `${Math.round(km)} km`);
+
+export const fmtDate = (ms: number | string) =>
+  new Date(typeof ms === 'string' ? `${ms}T12:00:00` : ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 
 /** Material Design "flight" icon path (Apache 2.0), 24×24, nose pointing up. */
 export const PLANE_PATH =

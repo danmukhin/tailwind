@@ -31,3 +31,64 @@ export interface StatsResponse {
   airlinesSeen: number;
   topTypesToday: { typeCode: string; typeName: string; count: number }[];
 }
+
+export interface RouteEnd {
+  iata: string | null;
+  icao: string | null;
+  name: string | null;
+  lat: number | null;
+  lon: number | null;
+}
+
+export interface AircraftDetail {
+  hex: string;
+  registration: string | null;
+  typeCode: string | null;
+  typeName: string;
+  airlineIcao: string | null;
+  airlineName: string | null;
+  photo: { url: string; credit: string | null; link: string | null } | null;
+  /** Current position if the plane is in the live snapshot. */
+  live: (LiveAircraft & { tier: RarityTier }) | null;
+  /** Route for the current callsign. `confirmed` = the plane is actually between the two airports. */
+  route: { callsign: string; from: RouteEnd; to: RouteEnd; confirmed: boolean } | null;
+  /** Recent positions, oldest first: [lat, lon, altitudeFt, seenAtMs]. */
+  trail: [number, number, number, number][];
+  history: {
+    daysSeen: number;
+    firstSeen: string | null;
+    /** Most recent days this airframe was seen over the region. */
+    recent: { day: string; callsign: string; closestKm: number; maxAltitudeFt: number }[];
+  };
+}
+
+export interface LeaderboardEntry {
+  rank: number;
+  pilotId: string;
+  displayName: string;
+  xp: number;
+  catches: number;
+  bestTier: RarityTier | null;
+}
+
+export interface LeaderboardResponse {
+  period: 'week' | 'all';
+  entries: LeaderboardEntry[];
+  /** Your own row, even if you're outside the top list. */
+  you: LeaderboardEntry | null;
+}
+
+export interface CatchRequest {
+  pilotId: string;
+  hex: string;
+  lat: number;
+  lon: number;
+  isRemote: boolean;
+  xp: number;
+}
+
+export interface CatchResponse {
+  ok: boolean;
+  xp?: number;
+  error?: string;
+}

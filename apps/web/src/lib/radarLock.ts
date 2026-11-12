@@ -21,45 +21,45 @@ export interface LockRules {
 export const LOCK_RULES: Record<RarityTier, LockRules> = {
   common: {
     locks: 1,
-    sweepSeconds: 3.0,
-    zoneDeg: 60,
+    sweepSeconds: 1.6,
+    zoneDeg: 40,
     driftDeg: 0,
-    summary: 'One lock.',
+    summary: 'One lock. Fast sweep.',
   },
   uncommon: {
     locks: 2,
-    sweepSeconds: 2.4,
-    zoneDeg: 44,
+    sweepSeconds: 1.35,
+    zoneDeg: 32,
     driftDeg: 0,
     summary: 'Two locks. The sweep reverses after the first.',
   },
   rare: {
     locks: 3,
-    sweepSeconds: 2.0,
-    zoneDeg: 34,
-    driftDeg: 0,
-    summary: 'Three locks. The sweep reverses and speeds up after each.',
+    sweepSeconds: 1.15,
+    zoneDeg: 26,
+    driftDeg: 12,
+    summary: 'Three locks. The zone wobbles and the sweep speeds up.',
   },
   epic: {
     locks: 3,
-    sweepSeconds: 1.7,
-    zoneDeg: 28,
-    driftDeg: 25,
-    summary: 'Three locks. The zone drifts, and the sweep reverses after each lock.',
+    sweepSeconds: 1.0,
+    zoneDeg: 20,
+    driftDeg: 28,
+    summary: 'Three locks. The zone drifts. Every lock is faster.',
   },
   legendary: {
     locks: 4,
-    sweepSeconds: 1.4,
-    zoneDeg: 22,
-    driftDeg: 40,
-    summary: 'Four locks. Narrow zone, wide drift, faster every lock.',
+    sweepSeconds: 0.85,
+    zoneDeg: 16,
+    driftDeg: 42,
+    summary: 'Four locks. Narrow zone, wide drift, no room for error.',
   },
 };
 
 export const MAX_MISSES = 3;
-export const SPEEDUP = 0.85; // multiply revolution time after each lock
+export const SPEEDUP = 0.88; // multiply revolution time after each lock
 export const CLEAN_BONUS = 1.5; // XP multiplier for catching with zero misses
-export const DRIFT_SECONDS = 1.1; // one side-to-side swing of a drifting zone
+export const DRIFT_SECONDS = 0.9; // one side-to-side swing of a drifting zone
 
 /** Signed smallest difference a − b in degrees, in (−180, 180]. */
 export function angleDiff(a: number, b: number): number {

@@ -1,4 +1,4 @@
-import type { NearbyAircraft, RarityTier } from '@tw/shared';
+import { catchXp, rankFor, type NearbyAircraft, type RarityTier } from '@tw/shared';
 import { useSyncExternalStore } from 'react';
 
 /**
@@ -11,6 +11,9 @@ export interface LocalCatch {
   typeCode: string | null;
   typeName: string;
   airlineIcao: string;
+  airlineName?: string | null;
+  registration?: string | null;
+  photoUrl?: string | null;
   tier: RarityTier;
   xp: number;
   isRemote: boolean;
@@ -50,6 +53,14 @@ export function useCatches() {
   return useSyncExternalStore(subscribe, read, read);
 }
 
+export const totalXp = (catches: LocalCatch[]) => catches.reduce((sum, c) => sum + c.xp, 0);
+
+export function usePilot() {
+  const catches = useCatches();
+  const xp = totalXp(catches);
+  return { catches, xp, ...rankFor(xp) };
+}
+
 const sameDay = (a: number, b: number) => new Date(a).toDateString() === new Date(b).toDateString();
 
 export function caughtToday(catches: LocalCatch[], hex: string) {
@@ -57,8 +68,19 @@ export function caughtToday(catches: LocalCatch[], hex: string) {
   return catches.some((c) => c.hex === hex && sameDay(c.caughtAt, now));
 }
 
-/** Record a catch. `xp` overrides the plane's base XP (e.g. the radar lock clean bonus). */
-export function catchPlane(plane: NearbyAircraft, isRemote: boolean, xp = plane.xp): LocalCatch | null {
+/** How many planes of this airline + type you've already caught today. */
+export function repeatsToday(catches: LocalCatch[], airlineIcao: string, typeCode: string | null) {
+  const now = Date.now();
+  return catches.filter((c) => c.airlineIcao === airlineIcao && c.typeCode === typeCode && sameDay(c.caughtAt, now)).length;
+}
+
+/** XP this plane is worth to you right now (fair-catch rules applied, before the lock bonus). */
+export function xpFor(catches: LocalCatch[], plane: NearbyAircraft) {
+  return catchXp(plane, repeatsToday(catches, plane.airlineIcao, plane.typeCode));
+}
+
+/** Record a catch with the XP actually earned. */
+export function catchPlane(plane: NearbyAircraft, isRemote: boolean, xp: number): LocalCatch | null {
   const current = read();
   if (!plane.catchable || caughtToday(current, plane.hex)) return null;
   const entry: LocalCatch = {
@@ -67,6 +89,9 @@ export function catchPlane(plane: NearbyAircraft, isRemote: boolean, xp = plane.
     typeCode: plane.typeCode,
     typeName: plane.typeName,
     airlineIcao: plane.airlineIcao,
+    airlineName: plane.airlineName,
+    registration: plane.registration,
+    photoUrl: plane.photo?.url ?? null,
     tier: plane.tier,
     xp,
     isRemote,

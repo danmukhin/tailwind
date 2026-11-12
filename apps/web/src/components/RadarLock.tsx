@@ -1,10 +1,11 @@
 import { useGSAP } from '@gsap/react';
-import { CATCH_RADIUS_KM, type NearbyAircraft } from '@tw/shared';
+import { CATCH_RADIUS_KM, type CatchXp, type NearbyAircraft } from '@tw/shared';
 import gsap from 'gsap';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { catchPlane } from '../lib/catches.ts';
-import { AERO, INK, MAGENTA, PLANE_PATH, TIER_HEX } from '../lib/format.ts';
+import { CORAL, INK, PLANE_PATH, SKY_200, TIER_HEX } from '../lib/format.ts';
+import { submitCatch } from '../lib/pilot.ts';
 import {
   CLEAN_BONUS,
   DRIFT_SECONDS,
@@ -24,19 +25,21 @@ type Phase = 'intro' | 'playing' | 'won' | 'lost';
 
 interface RadarLockProps {
   plane: NearbyAircraft;
+  /** XP on offer after fair-catch rules; the no-miss bonus multiplies this. */
+  reward: CatchXp;
   onClose: () => void;
   onCaught: (xp: number) => void;
 }
 
 const R = 92; // radar radius in SVG units
 const TRAIL_DEG = 36;
-const PROMPT = 'Tap when the sweep is inside the magenta zone.';
+const PROMPT = 'Tap when the sweep is inside the coral zone.';
 
 /**
  * Catch mini-game. GSAP tweens plain objects for the sweep angle and the zone drift;
  * a tap reads both and judges hit / early / late. Difficulty comes from LOCK_RULES by rarity.
  */
-export function RadarLock({ plane, onClose, onCaught }: RadarLockProps) {
+export function RadarLock({ plane, reward, onClose, onCaught }: RadarLockProps) {
   const { spot } = useSpot();
   const rules = LOCK_RULES[plane.tier];
   const reduceMotion = useRef(window.matchMedia('(prefers-reduced-motion: reduce)').matches).current;
@@ -48,6 +51,7 @@ export function RadarLock({ plane, onClose, onCaught }: RadarLockProps) {
   const [dir, setDir] = useState<1 | -1>(1);
   const [message, setMessage] = useState(PROMPT);
   const [earnedXp, setEarnedXp] = useState(0);
+  const [sync, setSync] = useState<'pending' | 'counted' | string>('pending');
 
   const rootRef = useRef<HTMLDivElement>(null);
   const radarRef = useRef<SVGSVGElement>(null);
@@ -76,7 +80,7 @@ export function RadarLock({ plane, onClose, onCaught }: RadarLockProps) {
   // Zone is drawn around north and rotated into place, so drift is just extra rotation.
   const zonePath = wedgePath(R, -rules.zoneDeg / 2, rules.zoneDeg / 2);
   const trail = dir === 1 ? wedgePath(R, -TRAIL_DEG, 0) : wedgePath(R, 0, TRAIL_DEG);
-  const tierColor = plane.tier === 'common' ? INK : TIER_HEX[plane.tier];
+  const tierColor = TIER_HEX[plane.tier];
 
   const zoneCenter = () => plane.bearingDeg + game.current.drift.deg;
   const placeZone = () => zoneRef.current?.setAttribute('transform', `rotate(${zoneCenter().toFixed(2)})`);
@@ -119,7 +123,7 @@ export function RadarLock({ plane, onClose, onCaught }: RadarLockProps) {
         const deg = ((g.sweep.deg % 360) + 360) % 360;
         sweepRef.current?.setAttribute('transform', `rotate(${deg.toFixed(2)})`);
         const inside = judgeTap(deg, zoneCenter(), rules.zoneDeg, g.dir) === 'hit';
-        zoneFillRef.current?.setAttribute('fill-opacity', inside ? '0.45' : '0.15');
+        zoneFillRef.current?.setAttribute('fill-opacity', inside ? '0.5' : '0.14');
       },
     });
   });
@@ -179,9 +183,12 @@ export function RadarLock({ plane, onClose, onCaught }: RadarLockProps) {
     const g = game.current;
     g.sweepTween?.kill();
     g.driftTween?.kill();
-    const xp = Math.round(plane.xp * (g.misses === 0 ? CLEAN_BONUS : 1));
+    const xp = Math.round(reward.xp * (g.misses === 0 ? CLEAN_BONUS : 1));
     setEarnedXp(xp);
     catchPlane(plane, spot.isRemote, xp);
+    void submitCatch({ hex: plane.hex, lat: spot.lat, lon: spot.lon, isRemote: spot.isRemote, xp }).then((r) =>
+      setSync(r.ok ? 'counted' : (r.error ?? 'Not counted on the leaderboard.')),
+    );
     setMessage('Locked on.');
 
     gsap
@@ -252,59 +259,58 @@ export function RadarLock({ plane, onClose, onCaught }: RadarLockProps) {
 
   return createPortal(
     <div ref={rootRef} className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal aria-label={`Catch ${plane.callsign}`}>
-      <div data-anim="backdrop" className="absolute inset-0 bg-black/55" onClick={onClose} />
+      <div data-anim="backdrop" className="absolute inset-0 bg-ink/30 backdrop-blur-sm" onClick={onClose} />
 
-      <div data-anim="panel" className="relative w-full max-w-[440px] border-2 border-ink bg-paper">
-        <div className="flex items-start justify-between gap-4 border-b-2 border-ink bg-white px-4 py-3">
+      <div data-anim="panel" className="relative w-full max-w-[420px] overflow-hidden rounded-xl bg-white">
+        <div className="flex items-start justify-between gap-4 px-5 pt-5">
           <div className="min-w-0">
-            <p className="font-mono text-[15px] font-semibold">{plane.callsign}</p>
-            <p className="truncate text-ink-2">
-              {plane.airlineName ?? plane.airlineIcao} {plane.typeCode ? plane.typeName : ''}
-            </p>
+            <RarityMark tier={plane.tier} />
+            <h2 className="mt-1 truncate text-xl font-semibold">
+              {plane.airlineName ?? plane.callsign} {plane.typeCode ? plane.typeName : ''}
+            </h2>
+            <p className="mt-0.5 text-sm text-ink-muted">{rules.summary}</p>
           </div>
-          <button onClick={onClose} className="px-2 py-1 text-sm font-semibold underline-offset-2 hover:underline">
+          <button onClick={onClose} className="rounded-md px-2 py-1 text-sm text-ink-muted hover:bg-cloud-100 hover:text-ink">
             Close
           </button>
-        </div>
-
-        <div className="flex items-baseline justify-between gap-3 px-4 pt-3 text-sm">
-          <RarityMark tier={plane.tier} />
-          <span className="text-right text-ink-2">{rules.summary}</span>
         </div>
 
         <svg
           ref={radarRef}
           viewBox="-100 -100 200 200"
-          className="mx-auto mt-2 block w-full max-w-[380px] cursor-crosshair touch-manipulation select-none px-4"
+          className="mx-auto mt-3 block w-full max-w-[360px] cursor-crosshair touch-manipulation select-none px-5"
           onPointerDown={(e) => {
             e.preventDefault();
             onTap();
           }}
           role="button"
-          aria-label="Radar. Tap when the sweep is inside the magenta zone."
+          aria-label="Radar. Tap when the sweep is inside the coral zone."
         >
-          <circle data-anim="ring" r={R} fill="#FFFFFF" stroke={AERO} strokeWidth="1.2" />
-          <circle data-anim="ring" r={R * 0.66} fill="none" stroke={AERO} strokeWidth="0.6" />
-          <circle data-anim="ring" r={R * 0.33} fill="none" stroke={AERO} strokeWidth="0.6" />
-          <text x="0" y={-R + 9} textAnchor="middle" fill={AERO} fontSize="7" fontWeight="700">
-            N
-          </text>
+          <circle data-anim="ring" r={R} fill="#FFFFFF" />
+          <circle data-anim="ring" r={R} fill="none" stroke={SKY_200} strokeWidth="1" />
+          <circle data-anim="ring" r={R * 0.66} fill="none" stroke={SKY_200} strokeWidth="0.6" />
+          <circle data-anim="ring" r={R * 0.33} fill="none" stroke={SKY_200} strokeWidth="0.6" />
 
           <g ref={zoneRef}>
-            <path ref={zoneFillRef} d={zonePath} fill={MAGENTA} fillOpacity="0.15" stroke={MAGENTA} strokeWidth="0.8" />
+            <path ref={zoneFillRef} d={zonePath} fill={CORAL} fillOpacity="0.14" stroke={CORAL} strokeOpacity="0.7" strokeWidth="0.7" />
           </g>
 
           <g ref={sweepRef}>
             <path d={trail} fill={INK} fillOpacity="0.07" />
-            <line x1="0" y1="0" x2="0" y2={-R} stroke={INK} strokeWidth="1.6" />
+            <line x1="0" y1="0" x2="0" y2={-R} stroke={INK} strokeWidth="1.4" strokeLinecap="round" />
           </g>
 
           <g transform={`translate(${target.x.toFixed(2)} ${target.y.toFixed(2)})`}>
-            <rect ref={lockRingRef} x="-7" y="-7" width="14" height="14" fill="none" stroke={MAGENTA} strokeWidth="1.5" opacity="0" />
+            <rect ref={lockRingRef} x="-7" y="-7" width="14" height="14" rx="2" fill="none" stroke={CORAL} strokeWidth="1.4" opacity="0" />
             <g data-anim="target">
-              <path d={PLANE_PATH} transform={`rotate(${plane.trackDeg ?? 0}) translate(-6 -6) scale(0.5)`} fill={tierColor} />
+              <path
+                d={PLANE_PATH}
+                transform={`rotate(${plane.trackDeg ?? 0}) translate(-6 -6) scale(0.5)`}
+                fill={tierColor}
+                style={{ filter: `drop-shadow(0 0 3px ${tierColor})` }}
+              />
             </g>
-            <g ref={bracketsRef} opacity="0" stroke={MAGENTA} strokeWidth="1.8" fill="none">
+            <g ref={bracketsRef} opacity="0" stroke={CORAL} strokeWidth="1.6" fill="none" strokeLinecap="round">
               <path d="M-13 -7 V-13 H-7" />
               <path d="M7 -13 H13 V-7" />
               <path d="M13 7 V13 H7" />
@@ -312,44 +318,50 @@ export function RadarLock({ plane, onClose, onCaught }: RadarLockProps) {
             </g>
           </g>
 
-          <circle r="2.6" fill={INK} />
+          <circle r="2.4" fill={INK} />
         </svg>
 
         {phase === 'won' ? (
-          <div data-anim="result" className="mt-2 border-t-2 border-ink bg-white px-4 py-4">
-            <p className="display text-3xl font-extrabold">Caught</p>
-            <p className="mt-1">
-              <span ref={xpRef} className="tabular font-semibold">
+          <div data-anim="result" className="px-5 pb-5 pt-3">
+            <p className="text-2xl font-semibold">Caught</p>
+            <p className="mt-1 text-ink-muted">
+              <span ref={xpRef} className="tabular font-display font-semibold text-coral-dark">
                 +0 XP
               </span>
-              {misses === 0 && <span className="text-ink-2">, including the no-miss bonus</span>}
+              {misses === 0 && <span>, with the no-miss bonus</span>}
             </p>
-            <button onClick={onClose} className="mt-4 w-full bg-ink py-3 font-semibold text-white hover:bg-ink-2">
+            <p className="mt-1 text-sm text-ink-muted">
+              {sync === 'pending' ? 'Sending to the leaderboard…' : sync === 'counted' ? 'Counted on the leaderboard.' : sync}
+            </p>
+            <button onClick={onClose} className="mt-4 w-full rounded-md bg-cloud-100 py-3 font-medium hover:bg-cloud-100">
               Back to the scope
             </button>
           </div>
         ) : (
-          <div className="mt-2 border-t-2 border-ink bg-white px-4 py-4">
-            <div className="flex items-center justify-between text-sm">
-              <Tally label="Locks" count={rules.locks} filled={locks} color={MAGENTA} />
+          <div className="px-5 pb-5 pt-3">
+            <div className="flex items-center justify-between text-sm text-ink-muted">
+              <Tally label="Locks" count={rules.locks} filled={locks} color={CORAL} />
               <Tally label="Misses" count={MAX_MISSES} filled={misses} color={INK} />
             </div>
-            <p className="mt-3 min-h-[1.5rem]" aria-live="polite">
+            <p className="mt-3 min-h-[1.5rem] text-ink" aria-live="polite">
               {message}
             </p>
             {phase === 'lost' ? (
-              <button onClick={retry} className="mt-3 w-full bg-magenta py-3 font-semibold text-white hover:bg-magenta-dark">
+              <button onClick={retry} className="mt-3 w-full rounded-md bg-coral py-3 font-display font-semibold text-ink hover:bg-coral-dark">
                 Try again
               </button>
             ) : (
               <button
                 onClick={onTap}
                 disabled={phase !== 'playing'}
-                className="mt-3 w-full bg-magenta py-3 font-semibold text-white transition-colors hover:bg-magenta-dark disabled:opacity-50"
+                className="mt-3 w-full rounded-md bg-coral py-3 font-display font-semibold text-ink transition-colors hover:bg-coral-dark disabled:opacity-40"
               >
-                Lock on <span className="font-normal opacity-80">(Space)</span>
+                Lock on <span className="font-sans font-normal opacity-70">(Space)</span>
               </button>
             )}
+            <p className="mt-2 text-center text-xs text-ink-faint">
+              Worth {reward.xp} XP, or {Math.round(reward.xp * CLEAN_BONUS)} XP with no misses
+            </p>
           </div>
         )}
       </div>
@@ -366,7 +378,7 @@ function Tally({ label, count, filled, color }: { label: string; count: number; 
         {Array.from({ length: count }, (_, i) => (
           <span
             key={i}
-            className="size-3.5 border-2 transition-colors"
+            className="size-3 rounded-sm border transition-colors"
             style={{ borderColor: color, backgroundColor: i < filled ? color : 'transparent' }}
           />
         ))}

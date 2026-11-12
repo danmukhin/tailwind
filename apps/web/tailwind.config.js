@@ -2,9 +2,10 @@
  * Tailwind v3 (pure JS). We don't use v4 because its native file scanner is blocked by
  * Windows Smart App Control on the dev laptop.
  *
- * Palette from FAA VFR sectional charts: pale chart paper, airspace blue for structure,
- * chart magenta for actions and the catch zone (magenta = controlled airspace around an
- * airport on real charts). Corners are square throughout; no shadows.
+ * "Clear sky" pastel theme (ui-ux-pro-max: Soft UI Evolution style, Educational App palette
+ * as the base). Light surfaces, deep indigo ink, soft coral as the one action color.
+ * Rarity has three steps per tier: pastel (backgrounds), solid (marks/charts, validated
+ * with the dataviz skill's validate_palette.js), ink (readable text).
  * @type {import('tailwindcss').Config}
  */
 export default {
@@ -12,31 +13,35 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        sans: ['Archivo', 'ui-sans-serif', 'system-ui', 'sans-serif'],
-        mono: ['"IBM Plex Mono"', 'ui-monospace', 'monospace'],
+        display: ['Outfit', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+        sans: ['"Work Sans"', 'ui-sans-serif', 'system-ui', 'sans-serif'],
       },
       colors: {
-        paper: '#F3F6EE',
-        lowland: '#DCE9D3',
-        ink: { DEFAULT: '#000000', 2: '#4A5560' },
-        aero: { DEFAULT: '#2253A3', light: '#C9D6EC' },
-        magenta: { DEFAULT: '#B0247A', dark: '#8E1A61', tint: '#F3DCEA' },
+        cloud: { DEFAULT: '#F3F6FC', 100: '#E8EDFA', 200: '#DCE3F5', 300: '#C7D1EC' },
+        ink: { DEFAULT: '#1E2A4A', muted: '#56617F', faint: '#8590AA' },
+        coral: { DEFAULT: '#FF8E72', dark: '#F5704F', soft: '#FFE3DA' },
         tier: {
-          common: '#4A5560',
-          uncommon: '#2253A3',
-          rare: '#0E7C66',
-          epic: '#6B3FA0',
-          legendary: '#C98A00',
+          common: { DEFAULT: '#8B96B0', soft: '#EDF0F5', ink: '#56617F' },
+          uncommon: { DEFAULT: '#1BAF7A', soft: '#DDF5EC', ink: '#12734F' },
+          rare: { DEFAULT: '#2A78D6', soft: '#DDEBFB', ink: '#1C5CAB' },
+          epic: { DEFAULT: '#E87BA4', soft: '#FBE4EE', ink: '#A3355F' },
+          legendary: { DEFAULT: '#EDA100', soft: '#FDF0D2', ink: '#8A5D00' },
         },
       },
+      borderRadius: {
+        card: '14px',
+      },
+      boxShadow: {
+        soft: '0 1px 2px rgb(30 42 74 / 0.04), 0 2px 8px rgb(30 42 74 / 0.05)',
+      },
       keyframes: {
-        stamp: {
-          '0%': { transform: 'scale(1.6)', opacity: '0' },
-          '100%': { transform: 'scale(1)', opacity: '1' },
+        rise: {
+          '0%': { transform: 'translateY(6px)', opacity: '0' },
+          '100%': { transform: 'translateY(0)', opacity: '1' },
         },
       },
       animation: {
-        stamp: 'stamp 0.3s cubic-bezier(0.2, 0.9, 0.3, 1.2) both',
+        rise: 'rise 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) both',
       },
     },
   },

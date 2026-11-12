@@ -3,7 +3,9 @@ import { createDb } from '@tw/db';
 import Fastify from 'fastify';
 import { Redis } from 'ioredis';
 import { config } from './config.ts';
+import { aircraftRoutes } from './routes/aircraft.ts';
 import { liveRoutes } from './routes/live.ts';
+import { pilotRoutes } from './routes/pilots.ts';
 import { statsRoutes } from './routes/stats.ts';
 
 const app = Fastify({ logger: { level: 'info' } });
@@ -15,6 +17,8 @@ await app.register(cors, { origin: config.CORS_ORIGINS.split(',') });
 app.get('/api/health', async () => ({ ok: true }));
 await app.register(liveRoutes, { prefix: '/api', db, redis });
 await app.register(statsRoutes, { prefix: '/api', db });
+await app.register(aircraftRoutes, { prefix: '/api', db, redis });
+await app.register(pilotRoutes, { prefix: '/api', db, redis });
 
 app.addHook('onClose', async () => {
   redis.disconnect();

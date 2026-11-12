@@ -2,6 +2,10 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  color-scheme: light;
+}
+
 html,
 body,
 #root {
@@ -9,19 +13,18 @@ body,
 }
 
 body {
-  @apply bg-paper font-sans text-ink antialiased;
-  font-variation-settings: 'wdth' 100;
+  @apply bg-cloud font-sans text-ink antialiased;
 }
 
-/* Condensed display cut of Archivo, used for headings. */
-.display {
-  font-variation-settings: 'wdth' 68;
-  letter-spacing: -0.01em;
+h1,
+h2,
+h3 {
+  @apply font-display;
 }
 
 /* Visible keyboard focus everywhere. */
 :focus-visible {
-  outline: 2px solid theme('colors.magenta.DEFAULT');
+  outline: 2px solid theme('colors.coral.dark');
   outline-offset: 2px;
 }
 

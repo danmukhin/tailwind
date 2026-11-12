@@ -1,5 +1,5 @@
 import { bearingDeg, CATCH_RADIUS_KM, haversineKm, type NearbyAircraft } from '@tw/shared';
-import { AERO, INK, MAGENTA, PLANE_PATH, TIER_HEX } from '../lib/format.ts';
+import { CORAL, INK, INK_FAINT, PLANE_PATH, SKY_100, SKY_200, TIER_HEX } from '../lib/format.ts';
 
 interface RadarProps {
   planes: NearbyAircraft[];
@@ -9,10 +9,7 @@ interface RadarProps {
   onSelect?: (hex: string) => void;
 }
 
-/**
- * Top-down scope drawn like a sectional chart: graticule, blue range rings,
- * and the catch zone as a magenta ring (how charts mark airspace around an airport).
- */
+/** Top-down scope around you. North is up; the coral ring is the catch zone. */
 export function Radar({ planes, center, radiusKm, selected, onSelect }: RadarProps) {
   const R = 96;
   const scale = (km: number) => (km / radiusKm) * R;
@@ -22,48 +19,25 @@ export function Radar({ planes, center, radiusKm, selected, onSelect }: RadarPro
   return (
     <svg viewBox="-100 -100 200 200" className="size-full" role="img" aria-label={`${planes.length} airliners within ${radiusKm} km`}>
       <defs>
-        <clipPath id="scope-clip">
-          <circle r={R} />
-        </clipPath>
+        <radialGradient id="scope-bg">
+          <stop offset="0%" stopColor="#FFFFFF" />
+          <stop offset="100%" stopColor={SKY_100} />
+        </radialGradient>
       </defs>
 
-      {/* Graticule */}
-      <g clipPath="url(#scope-clip)" stroke={AERO} strokeOpacity="0.14" strokeWidth="0.4">
-        {Array.from({ length: 11 }, (_, i) => -100 + i * 20).map((v) => (
-          <g key={v}>
-            <line x1={v} y1={-100} x2={v} y2={100} />
-            <line x1={-100} y1={v} x2={100} y2={v} />
-          </g>
-        ))}
-      </g>
-
+      <circle r={R} fill="url(#scope-bg)" />
       {rings.map((km) => (
         <g key={km}>
-          <circle r={scale(km)} fill="none" stroke={AERO} strokeWidth={km === radiusKm ? 1.2 : 0.6} />
-          <text x={scale(km) * 0.7071 + 1.5} y={-scale(km) * 0.7071 - 1.5} fill={AERO} fontSize="5.5" fontFamily="IBM Plex Mono">
-            {km}
+          <circle r={scale(km)} fill="none" stroke={SKY_200} strokeWidth="0.8" />
+          <text x={scale(km) * 0.7071 + 1.5} y={-scale(km) * 0.7071 - 1.5} fill={INK_FAINT} fontSize="5" fontFamily="Work Sans">
+            {km} km
           </text>
         </g>
       ))}
-      <circle r={catchR} fill={MAGENTA} fillOpacity="0.08" stroke={MAGENTA} strokeWidth="1.6" />
-
-      {/* Compass ticks */}
-      {Array.from({ length: 36 }, (_, i) => i * 10).map((deg) => {
-        const a = (deg * Math.PI) / 180;
-        const inner = deg % 90 === 0 ? R - 5 : R - 2.5;
-        return (
-          <line
-            key={deg}
-            x1={inner * Math.sin(a)}
-            y1={-inner * Math.cos(a)}
-            x2={R * Math.sin(a)}
-            y2={-R * Math.cos(a)}
-            stroke={AERO}
-            strokeWidth="0.6"
-          />
-        );
-      })}
-      <text x="0" y={-R + 11} textAnchor="middle" fill={AERO} fontSize="7" fontWeight="700">
+      <line x1={-R} y1="0" x2={R} y2="0" stroke={SKY_200} strokeWidth="0.5" />
+      <line x1="0" y1={-R} x2="0" y2={R} stroke={SKY_200} strokeWidth="0.5" />
+      <circle r={catchR} fill={CORAL} fillOpacity="0.12" stroke={CORAL} strokeWidth="1.2" />
+      <text x="0" y={-R + 9} textAnchor="middle" fill={INK_FAINT} fontSize="6.5" fontWeight="600" fontFamily="Outfit">
         N
       </text>
 
@@ -73,23 +47,23 @@ export function Radar({ planes, center, radiusKm, selected, onSelect }: RadarPro
         const a = (bearingDeg(center.lat, center.lon, p.lat, p.lon) * Math.PI) / 180;
         const x = scale(km) * Math.sin(a);
         const y = -scale(km) * Math.cos(a);
-        const size = p.tier === 'common' ? 7 : 9;
-        const isSelected = p.hex === selected;
+        const size = p.tier === 'common' ? 7.5 : 9.5;
         return (
           <g key={p.hex} transform={`translate(${x.toFixed(2)} ${y.toFixed(2)})`} className="cursor-pointer" onClick={() => onSelect?.(p.hex)}>
             <title>{`${p.callsign}, ${p.airlineName ?? p.airlineIcao} ${p.typeName}`}</title>
-            {isSelected && <rect x="-7.5" y="-7.5" width="15" height="15" fill="none" stroke={MAGENTA} strokeWidth="1.2" />}
+            {p.hex === selected && <circle r="8.5" fill="#FFFFFF" stroke={INK} strokeWidth="1" />}
             <path
               d={PLANE_PATH}
               transform={`rotate(${p.trackDeg ?? 0}) translate(${-size / 2} ${-size / 2}) scale(${size / 24})`}
               fill={p.tier === 'common' ? INK : TIER_HEX[p.tier]}
+              fillOpacity={p.onGround ? 0.35 : 1}
             />
           </g>
         );
       })}
 
       <circle r="2.6" fill={INK} />
-      <circle r="5" fill="none" stroke={INK} strokeWidth="0.8" />
+      <circle r="5.5" fill="none" stroke={INK} strokeOpacity="0.3" strokeWidth="0.8" />
     </svg>
   );
 }

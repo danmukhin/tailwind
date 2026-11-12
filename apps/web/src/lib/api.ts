@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import type { LiveResponse, StatsResponse } from '@tw/shared';
+import type { AircraftDetail, LeaderboardResponse, LiveResponse, StatsResponse } from '@tw/shared';
 
 async function getJson<T>(path: string): Promise<T> {
   const res = await fetch(path);
@@ -17,6 +17,25 @@ export function useLive(lat: number, lon: number, radiusKm: number) {
     queryFn: () => getJson<LiveResponse>(`/api/live?lat=${lat}&lon=${lon}&radiusKm=${radiusKm}`),
     refetchInterval: 10_000,
     placeholderData: (prev) => prev,
+  });
+}
+
+/** One airframe's route, trail and history. Refreshes with the live data. */
+export function useAircraft(hex: string | null) {
+  return useQuery({
+    queryKey: ['aircraft', hex],
+    queryFn: () => getJson<AircraftDetail>(`/api/aircraft/${hex}`),
+    enabled: Boolean(hex),
+    refetchInterval: 10_000,
+    placeholderData: (prev) => prev,
+  });
+}
+
+export function useLeaderboard(period: 'week' | 'all', pilotId: string) {
+  return useQuery({
+    queryKey: ['leaderboard', period, pilotId],
+    queryFn: () => getJson<LeaderboardResponse>(`/api/leaderboard?period=${period}&pilotId=${pilotId}`),
+    refetchInterval: 30_000,
   });
 }
 

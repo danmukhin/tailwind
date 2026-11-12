@@ -3,17 +3,17 @@ import type { Feature, FeatureCollection, Polygon } from 'geojson';
 import maplibregl, { type GeoJSONSource, type Map as MlMap } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { useEffect, useRef, useState } from 'react';
-import { FlightStrip } from '../components/FlightStrip.tsx';
+import { PlaneRow } from '../components/PlaneRow.tsx';
 import { SpotPicker } from '../components/SpotPicker.tsx';
-import { useLive } from '../lib/api.ts';
-import { INK, MAGENTA, PLANE_PATH, TIER_HEX, TIER_LABEL, TIER_RANK } from '../lib/format.ts';
+import { useAircraft, useLive } from '../lib/api.ts';
+import { CORAL, INK, PLANE_PATH, TIER_HEX, TIER_LABEL, TIER_RANK } from '../lib/format.ts';
 import { useGlide } from '../lib/glide.ts';
 import { useSpot } from '../lib/spot.tsx';
 
 const MAP_RADIUS_KM = 450;
 const STYLE_URL = 'https://basemaps.cartocdn.com/gl/positron-gl-style/style.json';
 
-/** Common planes in black so the rarer colors stand out. */
+/** Common planes in ink so the rarer colors stand out. */
 const iconColor = (tier: RarityTier) => (tier === 'common' ? INK : TIER_HEX[tier]);
 
 export function MapPage() {
@@ -27,6 +27,7 @@ export function MapPage() {
   const [ready, setReady] = useState(false);
   const [selectedHex, setSelectedHex] = useState<string | null>(null);
   const selected = planes.find((p) => p.hex === selectedHex) ?? null;
+  const detail = useAircraft(selectedHex).data;
 
   // Create the map once.
   useEffect(() => {
@@ -45,8 +46,8 @@ export function MapPage() {
       for (const tier of RARITY_TIERS) map.addImage(`plane-${tier}`, planeIcon(iconColor(tier)), { pixelRatio: 2 });
 
       map.addSource('catch-zone', { type: 'geojson', data: circle(spot.lon, spot.lat, CATCH_RADIUS_KM) });
-      map.addLayer({ id: 'catch-fill', type: 'fill', source: 'catch-zone', paint: { 'fill-color': MAGENTA, 'fill-opacity': 0.07 } });
-      map.addLayer({ id: 'catch-line', type: 'line', source: 'catch-zone', paint: { 'line-color': MAGENTA, 'line-width': 2.5 } });
+      map.addLayer({ id: 'catch-fill', type: 'fill', source: 'catch-zone', paint: { 'fill-color': CORAL, 'fill-opacity': 0.12 } });
+      map.addLayer({ id: 'catch-line', type: 'line', source: 'catch-zone', paint: { 'line-color': CORAL, 'line-width': 2 } });
 
       map.addSource('you', { type: 'geojson', data: point(spot.lon, spot.lat) });
       map.addLayer({
@@ -54,6 +55,23 @@ export function MapPage() {
         type: 'circle',
         source: 'you',
         paint: { 'circle-radius': 5, 'circle-color': INK, 'circle-stroke-color': '#FFFFFF', 'circle-stroke-width': 2 },
+      });
+
+      // Selected plane: its recent track and its route line.
+      map.addSource('sel-route', { type: 'geojson', data: emptyLine() });
+      map.addLayer({
+        id: 'sel-route',
+        type: 'line',
+        source: 'sel-route',
+        paint: { 'line-color': INK, 'line-opacity': 0.45, 'line-width': 1.5, 'line-dasharray': [3, 3] },
+      });
+      map.addSource('sel-trail', { type: 'geojson', data: emptyLine() });
+      map.addLayer({
+        id: 'sel-trail',
+        type: 'line',
+        source: 'sel-trail',
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: { 'line-color': CORAL, 'line-width': 3 },
       });
 
       map.addSource('planes', { type: 'geojson', data: toGeoJson([]) });
@@ -100,6 +118,24 @@ export function MapPage() {
     (mapRef.current?.getSource('planes') as GeoJSONSource | undefined)?.setData(toGeoJson(gliding));
   }, [ready, gliding]);
 
+  // Draw the selected plane's track and route.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!ready || !map) return;
+    const d = detail && detail.hex === selectedHex ? detail : null;
+    const trail = d ? d.trail.map(([lat, lon]) => [lon, lat] as [number, number]) : [];
+    const r = d?.route?.confirmed ? d.route : null;
+    const route: [number, number][] =
+      r && r.from.lat != null && r.from.lon != null && r.to.lat != null && r.to.lon != null
+        ? [
+            [r.from.lon, r.from.lat],
+            [r.to.lon, r.to.lat],
+          ]
+        : [];
+    (map.getSource('sel-trail') as GeoJSONSource).setData(line(trail));
+    (map.getSource('sel-route') as GeoJSONSource).setData(line(route));
+  }, [ready, detail, selectedHex]);
+
   // Follow the selected spot.
   useEffect(() => {
     const map = mapRef.current;
@@ -117,11 +153,11 @@ export function MapPage() {
         <div className="pointer-events-auto">
           <SpotPicker />
         </div>
-        <div className="pointer-events-auto border-2 border-ink bg-paper px-3 py-2">
+        <div className="pointer-events-auto rounded-lg bg-white/90 px-3 py-2 backdrop-blur">
           <p className="tabular text-sm font-semibold">{planes.length} airliners</p>
           <ul className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5">
             {RARITY_TIERS.map((t) => (
-              <li key={t} className="flex items-center gap-1 text-sm text-ink-2">
+              <li key={t} className="flex items-center gap-1 text-sm text-ink-muted">
                 <svg viewBox="0 0 24 24" className="size-3.5" aria-hidden>
                   <path d={PLANE_PATH} fill={iconColor(t)} />
                 </svg>
@@ -133,14 +169,15 @@ export function MapPage() {
       </div>
 
       {selected && (
-        <div className="absolute inset-x-0 bottom-0 p-4 sm:inset-x-auto sm:bottom-auto sm:left-4 sm:top-20 sm:w-[380px]">
-          <div className="border-2 border-ink">
-            <div className="flex justify-end bg-ink">
-              <button onClick={() => setSelectedHex(null)} className="px-3 py-1 text-sm font-semibold text-white hover:underline">
-                Close
-              </button>
-            </div>
-            <FlightStrip plane={selected} expanded />
+        <div className="absolute inset-x-0 bottom-0 p-4 sm:inset-x-auto sm:bottom-auto sm:left-4 sm:top-20 sm:w-[440px] sm:max-h-[calc(100%-6rem)] sm:overflow-y-auto">
+          <div className="relative overflow-hidden rounded-xl bg-white">
+            <button
+              onClick={() => setSelectedHex(null)}
+              className="absolute right-3 top-3 z-10 rounded-md bg-white/90 px-2.5 py-1 text-sm text-ink hover:bg-white"
+            >
+              Close
+            </button>
+            <PlaneRow plane={selected} expanded />
           </div>
         </div>
       )}
@@ -158,6 +195,11 @@ function toGeoJson(planes: NearbyAircraft[]): FeatureCollection {
     })),
   };
 }
+
+function line(coords: [number, number][]): Feature {
+  return { type: 'Feature', geometry: { type: 'LineString', coordinates: coords }, properties: {} };
+}
+const emptyLine = () => line([]);
 
 function point(lon: number, lat: number): Feature {
   return { type: 'Feature', geometry: { type: 'Point', coordinates: [lon, lat] }, properties: {} };

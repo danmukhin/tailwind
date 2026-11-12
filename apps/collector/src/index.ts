@@ -3,7 +3,7 @@ import { Redis } from 'ioredis';
 import { fetchAirliners } from './adsb.ts';
 import { config } from './config.ts';
 import { Enricher } from './enrich.ts';
-import { publishSnapshot, saveSightings } from './store.ts';
+import { publishSnapshot, pushTrails, saveSightings } from './store.ts';
 
 const isDryRun = process.argv.includes('--dry-run');
 
@@ -64,7 +64,11 @@ async function main() {
         config.REGION_LON,
         config.REGION_RADIUS_NM,
       );
-      await Promise.all([saveSightings(db, config, airliners), publishSnapshot(redis, airliners, fetchedAt)]);
+      await Promise.all([
+        saveSightings(db, config, airliners),
+        publishSnapshot(redis, airliners, fetchedAt),
+        pushTrails(redis, airliners),
+      ]);
       enricher.enqueue(airliners);
 
       const { routes, photos } = enricher.pending;

@@ -92,7 +92,8 @@ export const liveRoutes: FastifyPluginAsync<{ db: Db; redis: Redis }> = async (a
           : null,
         tier,
         xp: TIER_XP[tier],
-        catchable: distanceKm <= CATCH_RADIUS_KM,
+        // Parked and taxiing planes don't count: you can't "spot" them in the sky.
+        catchable: distanceKm <= CATCH_RADIUS_KM && !p.onGround,
       };
     });
 

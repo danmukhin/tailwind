@@ -45,4 +45,9 @@ export interface LiveSnapshot {
 export const REDIS_KEYS = {
   liveSnapshot: 'live:snapshot',
   liveChannel: 'live:updates',
+  /** List of "lat,lon,altFt,seenAtMs" strings, oldest first. */
+  trail: (hex: string) => `trail:${hex}`,
 } as const;
+
+/** Points kept per trail: 180 polls × 10s ≈ 30 minutes. */
+export const TRAIL_POINTS = 180;

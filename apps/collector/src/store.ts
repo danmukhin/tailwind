@@ -1,5 +1,5 @@
 import { aircraft, sightings, type Db } from '@tw/db';
-import { haversineKm, localDate, REDIS_KEYS, type LiveAircraft, type LiveSnapshot } from '@tw/shared';
+import { haversineKm, localDate, REDIS_KEYS, TRAIL_POINTS, type LiveAircraft, type LiveSnapshot } from '@tw/shared';
 import { sql } from 'drizzle-orm';
 import type { Redis } from 'ioredis';
 import type { Config } from './config.ts';
@@ -68,6 +68,22 @@ export async function saveSightings(db: Db, cfg: Config, planes: LiveAircraft[])
         },
       });
   }
+}
+
+/**
+ * Keep a short position trail per plane (last ~30 min at one point per poll) so the app can
+ * draw where it has been. Lives in Redis only and expires an hour after the plane is last seen.
+ */
+export async function pushTrails(redis: Redis, planes: LiveAircraft[]) {
+  if (planes.length === 0) return;
+  const pipe = redis.pipeline();
+  for (const p of planes) {
+    const key = REDIS_KEYS.trail(p.hex);
+    pipe.rpush(key, `${p.lat.toFixed(4)},${p.lon.toFixed(4)},${p.altitudeFt},${p.seenAt}`);
+    pipe.ltrim(key, -TRAIL_POINTS, -1);
+    pipe.expire(key, 3600);
+  }
+  await pipe.exec();
 }
 
 /** Store the latest snapshot for the API and notify subscribers. */

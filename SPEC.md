@@ -27,14 +27,38 @@ Difficulty by tier lives in `apps/web/src/lib/radarLock.ts`:
 
 | Tier | Locks needed | Sweep (s/rev) | Zone width | Zone drift |
 |---|---|---|---|---|
-| Common | 1 | 3.0 | 60° | none |
-| Uncommon | 2 | 2.4 | 44° | none |
-| Rare | 3 | 2.0 | 34° | none |
-| Epic | 3 | 1.7 | 28° | ±25° |
-| Legendary | 4 | 1.4 | 22° | ±40° |
+| Common | 1 | 1.6 | 40° | none |
+| Uncommon | 2 | 1.35 | 32° | none |
+| Rare | 3 | 1.15 | 26° | ±12° |
+| Epic | 3 | 1.0 | 20° | ±28° |
+| Legendary | 4 | 0.85 | 16° | ±42° |
 
-After each lock the sweep reverses and gets 15% faster. 3 misses = "lost contact" (retry
+After each lock the sweep reverses and gets 12% faster. 3 misses = "lost contact" (retry
 allowed). Zero misses = ×1.5 XP clean lock bonus.
+
+### Fair-catch rules (airports)
+Living next to an airport would mean endless easy catches, so (`packages/shared/src/progression.ts`):
+- Planes on the ground can't be caught (API sets `catchable: false`).
+- Below 3,000 ft (taking off / landing): ×0.5 XP.
+- Same airline + type caught again the same day: ×0.5 for the 2nd, ×0.25 for the 3rd+.
+
+### Progression
+Pilot ranks by total XP: Cadet 0, Student Pilot 100, Private Pilot 300, Instrument Rated 700,
+Commercial Pilot 1,500, First Officer 3,000, Captain 6,000, Chief Pilot 12,000. Badges in
+`apps/web/src/lib/badges.ts`. The Hangar page (`/hangar`) shows rank, badges, the aircraft
+type collection, and the logbook.
+
+### Competition
+Leaderboard (`/leaderboard`, last 7 days or all time). DRAFT identity: the browser generates a
+pilot id and display name (`POST /api/pilots`). Every catch is also sent to `POST /api/catches`,
+which checks it against the live snapshot (plane live, airborne, within 15 km + 3 km slack of the
+claimed spot, not already caught today) and caps XP at the fair-catch value × 1.5. Week 3 swaps
+the random id for real accounts.
+
+### Plane details
+Selecting a plane shows `GET /api/aircraft/:hex`: route with airport names and % flown (only
+when the plane is actually between the airports), a ~30 min track (collector keeps
+`trail:{hex}` lists in Redis), an altitude chart, and sighting history from `sightings`.
 
 ### Catching rules
 - A plane is catchable when it is within **15 km** (horizontal) of the user's location.
@@ -61,11 +85,12 @@ airlines start at Rare or higher.
 ---
 
 ### Visual design
-Based on FAA VFR sectional charts and ATC flight progress strips. Chart paper `#F3F6EE`,
-lowland green `#DCE9D3`, airspace blue `#2253A3` for structure, chart magenta `#B0247A`
-for actions and the catch zone, black text. Archivo (condensed cut for headings), IBM Plex
-Mono only for strip codes. Square corners, no shadows, no pill shapes, no 3-up card grids.
-Planes are listed as flight strips in a rack beside a chart-style radar scope.
+Light pastel "clear sky" theme: ui-ux-pro-max Soft UI Evolution style with its Educational App
+palette as the base. Background `#F3F6FC`, white cards, periwinkle `#E8EDFA` panels, deep indigo
+ink `#1E2A4A`, soft coral `#FF8E72` as the one action color (Catch, catch ring, XP). Each rarity
+has pastel / solid / ink steps; the solid steps (common neutral, uncommon `#1BAF7A`, rare
+`#2A78D6`, epic `#E87BA4`, legendary `#EDA100`) pass the dataviz skill's validate_palette.js in
+light mode (contrast WARN, so charts always carry text labels). Outfit + Work Sans.
 
 ## 2. Pages
 
@@ -74,7 +99,8 @@ Planes are listed as flight strips in a rack beside a chart-style radar scope.
 | `/` Nearby | Home. Cards of catchable planes sorted by rarity, mini radar, Catch button |
 | `/map` | Live map (MapLibre), planes colored by rarity tier |
 | `/aircraft/:hex` | Photo, type, airline, route, rarity, local frequency, your catches |
-| `/collection` | "Dex": completion grid by type & airline, badges, XP & level |
+| `/hangar` | Rank and XP, metrics (tiles + charts), rank ladder, badges, type collection, logbook |
+| `/leaderboard` | Weekly / all-time ranking, pilot name |
 | `/report` | Daily Sky Report |
 | `/settings` | Home location, alert prefs, remote mode |
 
