@@ -17,7 +17,7 @@ export function useSmoothScroll(ref: RefObject<HTMLElement | null>, active = tru
     const content = wrapper?.firstElementChild as HTMLElement | null;
     if (!active || !wrapper || !content || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
-    const lenis = new Lenis({ wrapper, content, lerp: 0.11, wheelMultiplier: 0.9, smoothWheel: true });
+    const lenis = new Lenis({ wrapper, content, lerp: 0.2, wheelMultiplier: 1.15, smoothWheel: true });
     lenis.on('scroll', ScrollTrigger.update);
     const tick = (time: number) => lenis.raf(time * 1000);
     gsap.ticker.add(tick);

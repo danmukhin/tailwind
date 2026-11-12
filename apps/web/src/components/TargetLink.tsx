@@ -42,9 +42,12 @@ export function TargetLink({ container, targetKey }: { container: RefObject<HTML
       const fromTag = tag?.getAttribute('data-radar-tag') === 'right';
       const s = (fromTag ? tag! : ring).getBoundingClientRect();
       const c = card.getBoundingClientRect();
+      // End at the start of the card's tag row (the selected tag may sit further along it), so the
+      // line runs down the gap between the scope and the card instead of across the card.
+      const row = (card.parentElement ?? card).getBoundingClientRect();
       const sx = s.right - o.left;
       const sy = s.top + s.height / 2 - o.top;
-      const ex = c.left - o.left - 6;
+      const ex = row.left - o.left - 6;
       const ey = c.top + c.height / 2 - o.top;
       if (ex - sx < 24) {
         path.setAttribute('d', '');

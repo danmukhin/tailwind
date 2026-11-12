@@ -5,6 +5,7 @@ import { useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { AlertPreferences } from '../components/AlertBell.tsx';
 import { BadgeGrid } from '../components/BadgeShelf.tsx';
+import { BoostsPanel } from '../components/BoostsPanel.tsx';
 import { Button, buttonClass, Segmented } from '../components/Button.tsx';
 import { CollectionGrid } from '../components/CollectionGrid.tsx';
 import { HangarMetrics } from '../components/HangarMetrics.tsx';
@@ -32,6 +33,7 @@ gsap.registerPlugin(useGSAP);
 const TABS = [
   { value: 'overview', label: 'Overview' },
   { value: 'progression', label: 'Progression' },
+  { value: 'boosts', label: 'Boosts' },
   { value: 'badges', label: 'Badges' },
   { value: 'collection', label: 'Collection' },
   { value: 'stats', label: 'Stats' },
@@ -46,7 +48,7 @@ const ALIASES: Record<string, Tab> = { unlocks: 'progression', progress: 'stats'
  * You as a pilot. Always visible: who you are and where you stand (level, XP, what's next).
  * Everything else sits in tabs: progression, badges, collection, stats and settings.
  */
-export function ProfilePage() {
+export function HangarPage() {
   const pilot = usePilot();
   const { catches } = pilot;
   const name = usePilotName();
@@ -119,7 +121,7 @@ export function ProfilePage() {
 
         {/* Secondary and detail: in tabs */}
         <div data-tour="profile-tabs" className="mt-10 border-b border-cloud-200">
-          <Segmented label="Profile sections" value={tab} onChange={setTab} options={[...TABS]} />
+          <Segmented label="Hangar sections" value={tab} onChange={setTab} options={[...TABS]} />
         </div>
 
         <div className="mt-8">
@@ -137,6 +139,7 @@ export function ProfilePage() {
               </Link>
             </section>
           )}
+          {tab === 'boosts' && <BoostsPanel />}
           {tab === 'badges' && <BadgeGrid catches={catches} />}
           {tab === 'collection' && <Collection catches={catches} />}
           {tab === 'stats' && <Stats catches={catches} />}

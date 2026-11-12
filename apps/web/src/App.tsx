@@ -1,4 +1,4 @@
-import { CircleHelp, Map as MapIcon, Radar, Trophy, UserRound, type LucideIcon } from 'lucide-react';
+import { CircleHelp, Map as MapIcon, Radar, Trophy, Warehouse, type LucideIcon } from 'lucide-react';
 import { useEffect } from 'react';
 import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router';
 import { AlertBell } from './components/AlertBell.tsx';
@@ -12,13 +12,14 @@ import { ensureRegistered } from './lib/pilot.ts';
 import { LeaderboardPage } from './pages/LeaderboardPage.tsx';
 import { MapPage } from './pages/MapPage.tsx';
 import { NearbyPage } from './pages/NearbyPage.tsx';
-import { ProfilePage } from './pages/ProfilePage.tsx';
+import { PracticePage } from './pages/PracticePage.tsx';
+import { HangarPage } from './pages/HangarPage.tsx';
 import { RidePage } from './ride/RidePage.tsx';
 
 const NAV: { to: string; label: string; icon: LucideIcon; end?: boolean }[] = [
   { to: '/', label: 'Radar', icon: Radar, end: true },
   { to: '/map', label: 'Map', icon: MapIcon },
-  { to: '/profile', label: 'Profile', icon: UserRound },
+  { to: '/hangar', label: 'Hangar', icon: Warehouse },
   { to: '/leaderboard', label: 'Leaderboard', icon: Trophy },
 ];
 
@@ -86,10 +87,11 @@ export function App() {
         <Routes>
           <Route path="/" element={<NearbyPage />} />
           <Route path="/map" element={<MapPage />} />
-          <Route path="/profile" element={<ProfilePage />} />
+          <Route path="/hangar" element={<HangarPage />} />
           <Route path="/leaderboard" element={<LeaderboardPage />} />
-          {/* The Hangar became the profile; old links keep their section. */}
-          <Route path="/hangar" element={<HangarRedirect />} />
+          <Route path="/practice" element={<PracticePage />} />
+          {/* Old profile links land in the Hangar, keeping their section. */}
+          <Route path="/profile" element={<ProfileRedirect />} />
         </Routes>
       </main>
 
@@ -133,7 +135,7 @@ function HelpButton() {
   );
 }
 
-function HangarRedirect() {
+function ProfileRedirect() {
   const { hash } = useLocation();
-  return <Navigate to={`/profile${hash}`} replace />;
+  return <Navigate to={`/hangar${hash}`} replace />;
 }

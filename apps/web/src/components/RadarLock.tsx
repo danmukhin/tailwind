@@ -26,6 +26,10 @@ import {
   wedgePath,
 } from '../lib/radarLock.ts';
 import { useSpot } from '../lib/spot.tsx';
+import { GAME_INFO, gameFor, gameSummary, type GameKind } from '../games/index.ts';
+import { SquawkGame } from '../games/SquawkGame.tsx';
+import { TuneGame } from '../games/TuneGame.tsx';
+import { WaypointsGame } from '../games/WaypointsGame.tsx';
 import { RarityMark } from './RarityMark.tsx';
 
 gsap.registerPlugin(useGSAP);
@@ -38,6 +42,8 @@ interface RadarLockProps {
   reward: CatchXp;
   onClose: () => void;
   onCaught: (xp: number) => void;
+  /** Which minigame locks on. Defaults to the plane's own (from its hex). */
+  kind?: GameKind;
 }
 
 const R = 92; // radar radius in SVG units
@@ -53,7 +59,8 @@ const PROMPT = 'Tap when the sweep is inside the coral zone.';
  * Catch mini-game. GSAP tweens plain objects for the sweep angle and the zone drift;
  * a tap reads both and judges hit / early / late. Difficulty comes from LOCK_RULES by rarity.
  */
-export function RadarLock({ plane, reward, onClose, onCaught }: RadarLockProps) {
+export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: RadarLockProps) {
+  const kind = kindProp ?? gameFor(plane.hex);
   const { spot } = useSpot();
   const queryClient = useQueryClient();
   const rules = LOCK_RULES[plane.tier];
@@ -64,7 +71,9 @@ export function RadarLock({ plane, reward, onClose, onCaught }: RadarLockProps) 
   const [locks, setLocks] = useState(0);
   const [misses, setMisses] = useState(0);
   const [dir, setDir] = useState<1 | -1>(1);
-  const [message, setMessage] = useState(PROMPT);
+  const [message, setMessage] = useState(kind === 'radar' ? PROMPT : GAME_INFO[kind].how);
+  /** The minigame panel closes as soon as it's decided, so the scope shows the getaway. */
+  const [gameOver, setGameOver] = useState(false);
   const [earnedXp, setEarnedXp] = useState(0);
   const [sync, setSync] = useState<'pending' | 'counted' | string>('pending');
   const bonus = useCatchBonus(plane);
@@ -131,6 +140,8 @@ export function RadarLock({ plane, reward, onClose, onCaught }: RadarLockProps) 
         defaults: { ease: 'power2.out', duration: reduceMotion ? 0.01 : 0.3 },
         onComplete: () => {
           setPhase('playing');
+          // Other games run in their own panel over the scope; the scope comes back for the reel-in.
+          if (kind !== 'radar') return;
           startSweep();
           startDrift();
         },
@@ -181,7 +192,7 @@ export function RadarLock({ plane, reward, onClose, onCaught }: RadarLockProps) 
 
   const onTap = contextSafe(() => {
     const g = game.current;
-    if (phase !== 'playing' || g.busy) return;
+    if (kind !== 'radar' || phase !== 'playing' || g.busy) return;
     const deg = ((g.sweep.deg % 360) + 360) % 360;
     const result = judgeTap(deg, zoneCenter(), rules.zoneDeg, g.dir);
 
@@ -466,14 +477,27 @@ export function RadarLock({ plane, reward, onClose, onCaught }: RadarLockProps) 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
-      else if (e.key === ' ' || e.key === 'Enter') {
+      else if (kind === 'radar' && (e.key === ' ' || e.key === 'Enter')) {
         e.preventDefault();
         tapRef.current();
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  }, [onClose, kind]);
+
+  /** A mistake in one of the other minigames: same rules as a missed tap. */
+  const gameMiss = contextSafe(() => {
+    const g = game.current;
+    if (g.busy) return;
+    g.misses += 1;
+    setMisses(g.misses);
+    if (g.misses >= MAX_MISSES) {
+      setGameOver(true);
+      return lose();
+    }
+    setMessage(`Missed. ${MAX_MISSES - g.misses} ${MAX_MISSES - g.misses === 1 ? 'miss' : 'misses'} left before it gets away.`);
+  });
 
   return createPortal(
     <div ref={rootRef} className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal aria-label={`Catch ${plane.callsign}`}>
@@ -486,15 +510,26 @@ export function RadarLock({ plane, reward, onClose, onCaught }: RadarLockProps) 
             <h2 className="mt-1 truncate text-xl font-semibold">
               {plane.airlineName ?? plane.callsign} {plane.typeCode ? plane.typeName : ''}
             </h2>
-            <p className="mt-0.5 text-sm text-ink-muted">{rules.summary}</p>
+            <p className="mt-0.5 text-sm text-ink-muted">
+              {GAME_INFO[kind].name}. {gameSummary(kind, plane.tier)}
+            </p>
           </div>
           <Button variant="ghost" size="sm" icon={X} onClick={onClose} aria-label="Close" className="!px-2" />
         </div>
 
+        <div className="relative mx-auto mt-3 w-full max-w-[360px]">
+        {/* Non-radar games play here, over the scope; the scope shows again for the reel-in */}
+        {kind !== 'radar' && !gameOver && (phase === 'intro' || phase === 'playing') && (
+          <div className="absolute inset-0 z-10 mx-5 bg-white">
+            {kind === 'tune' && <TuneGame tier={plane.tier} onMiss={gameMiss} onWin={win} />}
+            {kind === 'waypoints' && <WaypointsGame tier={plane.tier} onMiss={gameMiss} onWin={win} />}
+            {kind === 'squawk' && <SquawkGame tier={plane.tier} onMiss={gameMiss} onWin={win} />}
+          </div>
+        )}
         <svg
           ref={radarRef}
           viewBox="-100 -100 200 200"
-          className="mx-auto mt-3 block w-full max-w-[360px] cursor-crosshair touch-manipulation select-none px-5"
+          className="block w-full cursor-crosshair touch-manipulation select-none px-5"
           onPointerDown={(e) => {
             e.preventDefault();
             onTap();
@@ -584,6 +619,7 @@ export function RadarLock({ plane, reward, onClose, onCaught }: RadarLockProps) 
           </g>
 
         </svg>
+        </div>
 
         {phase === 'won' ? (
           <div data-anim="result" className="px-5 pb-5 pt-3">
@@ -618,7 +654,7 @@ export function RadarLock({ plane, reward, onClose, onCaught }: RadarLockProps) 
         ) : (
           <div className="px-5 pb-5 pt-3">
             <div className="flex items-center justify-between text-sm text-ink-muted">
-              <Tally label="Locks" count={rules.locks} filled={locks} color={CORAL} />
+              {kind === 'radar' ? <Tally label="Locks" count={rules.locks} filled={locks} color={CORAL} /> : <span>{GAME_INFO[kind].name}</span>}
               <Tally label="Misses" count={MAX_MISSES} filled={misses} color={DANGER} />
             </div>
             <p className="mt-3 min-h-[1.5rem] text-ink" aria-live="polite">
@@ -637,10 +673,12 @@ export function RadarLock({ plane, reward, onClose, onCaught }: RadarLockProps) 
               </Button>
             ) : (
               <>
-                <Button size="lg" icon={Crosshair} onClick={onTap} disabled={phase !== 'playing'} block className="mt-3">
-                  {phase === 'rolling' ? 'Reeling it in…' : 'Lock on'}
-                  {phase !== 'rolling' && <kbd className="ml-1 rounded-md bg-ink/10 px-1.5 py-0.5 font-sans text-xs font-medium">Space</kbd>}
-                </Button>
+                {(kind === 'radar' || phase === 'rolling') && (
+                  <Button size="lg" icon={Crosshair} onClick={onTap} disabled={phase !== 'playing'} block className="mt-3">
+                    {phase === 'rolling' ? 'Reeling it in…' : 'Lock on'}
+                    {phase !== 'rolling' && <kbd className="ml-1 rounded-md bg-ink/10 px-1.5 py-0.5 font-sans text-xs font-medium">Space</kbd>}
+                  </Button>
+                )}
                 <p className="mt-2 text-center text-xs text-ink-faint">
                   {phase === 'rolling'
                     ? `${Math.round(chance * 100)}% catch chance: the marker has to stop in the coral arc.`

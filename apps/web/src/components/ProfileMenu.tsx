@@ -13,14 +13,16 @@ import { nextUnlock } from './LevelLadder.tsx';
 gsap.registerPlugin(useGSAP);
 
 const LINKS: { to: string; label: string; note?: string }[] = [
-  { to: '/profile', label: 'Profile', note: 'Your level, numbers and recent catches' },
-  { to: '/profile#progression', label: 'Levels and unlocks', note: 'What each level gives you' },
-  { to: '/profile#badges', label: 'Badges' },
-  { to: '/profile#collection', label: 'Collection' },
-  { to: '/profile#stats', label: 'Stats and logbook' },
+  { to: '/hangar', label: 'Hangar', note: 'Your level, numbers and recent catches' },
+  { to: '/hangar#progression', label: 'Levels and unlocks', note: 'What each level gives you' },
+  { to: '/hangar#badges', label: 'Badges' },
+  { to: '/hangar#collection', label: 'Collection' },
+  { to: '/hangar#stats', label: 'Stats and logbook' },
   { to: '/map?zones=1', label: 'Detection zones', note: 'Place and move them on the map' },
+  { to: '/hangar#boosts', label: 'Boosts', note: 'Use them and see how to earn more' },
+  { to: '/practice', label: 'Practice catch games', note: 'Try every minigame, nothing is saved' },
   { to: '/leaderboard', label: 'Leaderboard' },
-  { to: '/profile#settings', label: 'Settings', note: 'Name, photo, home, alerts' },
+  { to: '/hangar#settings', label: 'Settings', note: 'Name, photo, home, alerts' },
 ];
 
 /** Header profile button (your photo in the XP ring) and the menu it opens. */

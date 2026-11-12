@@ -558,7 +558,7 @@ export function MapPage() {
             {zoneState && nextUnlock(zoneState.verifiedXp) && (
               <StatusItem
                 icon={Trophy}
-                onClick={() => navigate('/profile#progression')}
+                onClick={() => navigate('/hangar#progression')}
                 label="Next unlock"
                 tour="map-next"
                 value={(() => {

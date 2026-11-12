@@ -58,7 +58,7 @@ export const HELP = {
   },
   events: {
     title: 'Bonuses and boosts',
-    text: `Rush hour: one hour a day, every catch ×${RUSH_HOUR_XP} XP. Bounties: legendary planes, ×${BOUNTY_XP} XP. Set of the week (see Profile, Collection): its planes ×${FEATURED_SET_XP}. Bonuses stack up to ×${MAX_BONUS_XP}. Boosts come from completing sets and catch streaks: a Lure adds ${Math.round(LURE_CHANCE_BONUS * 100)} points to your catch chance, a Tailwind gives ×${TAILWIND_XP} XP, each for ${BOOST_MINUTES} minutes.`,
+    text: `Rush hour: one hour a day, every catch ×${RUSH_HOUR_XP} XP. Bounties: legendary planes, ×${BOUNTY_XP} XP. Set of the week (see Hangar, Collection): its planes ×${FEATURED_SET_XP}. Bonuses stack up to ×${MAX_BONUS_XP}. Boosts come from completing sets and catch streaks: a Lure adds ${Math.round(LURE_CHANCE_BONUS * 100)} points to your catch chance, a Tailwind gives ×${TAILWIND_XP} XP, each for ${BOOST_MINUTES} minutes.`,
   },
   boosts: {
     title: 'Boosts',

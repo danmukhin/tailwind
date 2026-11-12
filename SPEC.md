@@ -111,7 +111,18 @@ track within 40° of the bearing to the destination; unconfirmed routes are neve
 - Panning the map never changes home; "My location" brings the map back.
 
 ### Catching: lock, then the catch roll
-- Lock game difficulty is gentle and rises a little with rarity (common/uncommon 1 lock, rare and
+- Each plane has one of four lock games, picked from its hex (`gameFor` in `apps/web/src/games/`), so
+  a plane always plays the same game; the target card names it. All end the same way: lock on (then
+  the catch roll) or three misses (it gets away). Rarer planes make each a little harder:
+  - Radar lock: tap when the sweep is in the coral zone (below).
+  - Tune in: drag the needle (or hold ← →) into a drifting coral band until the lock meter fills; the
+    waveform clears as you get close. A miss: the meter drains to empty, or 14 s runs out.
+  - Waypoints: tap numbered points in order before the timer ends; they drift on epic+. A wrong tap
+    or running out of time is a miss (time-out deals a new set).
+  - Squawk: memorize a 3 to 5 digit code (digits 0 to 7), then key it in. A wrong digit is a miss and
+    the code flashes up again.
+  `/practice` (from the profile menu) plays the three new games at any rarity; nothing is saved.
+- Radar lock difficulty is gentle and rises a little with rarity (common/uncommon 1 lock, rare and
   epic 2, legendary 3; slightly narrower and drifting targets for epic+), see `radarLock.ts`.
 - After a lock the server rolls the catch (`catchChance` in shared): common 95%, uncommon 85%, rare
   70%, epic 55%, legendary 45%, +15 points for a clean lock (cap 97%). One roll per plane:
@@ -169,14 +180,15 @@ and reasons, each tagged with where it comes from:
 - Map layers (toggle): protection zones, corridors, traffic heatmap
   (`GET /api/fairness/zones`, `GET /api/fairness/density`).
 
-### Profile (`/profile`)
-One page for you and your planes (`/hangar` redirects here, keeping its `#section`). Always on
+### Hangar (`/hangar`)
+One page for you and your planes (`/profile` redirects here, keeping its `#section`). Always on
 top: photo (upload, cropped to a 128 px JPEG in the browser and stored in `users.avatar`, or a
 plane-themed default), name, level and rank, XP with a bar to the next level, and the next unlock
 in words ("97 more XP to level 2, which unlocks zone 2 and zones up to 60 km from home").
 Tabs, selected by URL hash: Overview (figures, zones/badges/collection shortcuts with their state,
 recent catches), Progression (`#progression`: every level with what it unlocks and the exact XP
-still needed), Badges (earned first, then what each one takes), Collection, Stats (XP chart,
+still needed), Boosts (`#boosts`: each boost, how many you hold, when to use it, a Use button,
+how to earn more, and the bonuses running today), Badges (earned first, then what each one takes), Collection, Stats (XP chart,
 metrics, records, logbook) and Settings (name, home, rare-plane alerts). Old anchors map over
 (`#unlocks` to Progression; `#progress`, `#records`, `#logbook` to Stats).
 
@@ -215,7 +227,8 @@ the server.
 - API: `GET /pilots/:id/progress`, `POST /boosts/activate`, `GET /events/bounties`; `POST /catches`
   now returns `bonuses` and `awards`.
 - UI: one "right now" line at the top of the Radar page, shown only when something is on: rush
-  hour, a bounty that's in or heading into your zones, a running boost, and boosts you can use.
+  hour, or a bounty that's in or heading into your zones. Boosts are used in Hangar → Boosts; the
+  ones running show beside the scope ("Lure on, 23 min left").
   Bonus lines on the target card and in the catch game, rewards in the catch result and as toasts,
   a rush-hour toast. Profile → Collection has two views: Aircraft types (a tile per type: photo,
   name, how many caught) and Sets (progress pips, members ticked, reward, set of the week first).
@@ -281,16 +294,22 @@ hover / pressed / focus / disabled / loading states. `Segmented` and the main na
 selection style: plain labels, the selected one in ink with a short rule under it. Icons only where
 they help (Catch, Ride along, mobile tabs). Actions use `Button`; a raw `<button>` is only for
 text-link style controls and compound rows (status items, list rows, info tips).
-Navigation: Radar, Map, Profile, Leaderboard, as text tabs after the wordmark on desktop and as icon
+Navigation: Radar, Map, Hangar, Leaderboard, as text tabs after the wordmark on desktop and as icon
 plus label in a bottom tab bar on mobile. Radar page:
 radar with sweep + pulsing in-range planes beside the target (photo, route as large airport codes,
-Catch button, flip through planes in range), incoming rare planes, and Nearby traffic as one
+Catch button), incoming rare planes, and Nearby traffic as one
 departures-board table (airborne only): "In your zones" with Catch buttons first, then "Outside your
 zones"; the same columns throughout (flight, aircraft and route, altitude, distance, action), the
 current target highlighted. The data freshness reads "Sky as of 3:08:08 PM" with a hairline that
 fills until the next 10 s update. Scrolling is smoothed with Lenis (wheel and trackpad; touch stays
 native) and sections and rows fade up as they come into view; both are off under reduced motion.
 Plane gliding runs inside the scope component so only the scope re-renders each second.
+The scope fits every zone you've placed ("All zones (150 km)"), with "Close up (60 km)" to zoom in;
+zones are numbered. The live fetch follows the range; the traffic list stays within 60 km plus
+anything in your zones. Flipping targets: the card header lists the planes in your zones as
+callsign tags (click one), or swipe the photo, or press ← →. The photo wipes in from the side you
+flipped towards and the details slide after it; on the scope a lock-on ring sweeps from the old
+plane to the new one and the selection pops in.
 
 ## 2. Pages
 
@@ -299,7 +318,8 @@ Plane gliding runs inside the scope component so only the scope re-renders each 
 | `/` Nearby | Home. Cards of catchable planes sorted by rarity, mini radar, Catch button |
 | `/map` | Live map (MapLibre), planes colored by rarity tier |
 | `/aircraft/:hex` | Photo, type, airline, route, rarity, local frequency, your catches |
-| `/profile` | Level and XP, next unlock; tabs: overview, progression, badges, collection, stats, settings |
+| `/hangar` | Level and XP, next unlock; tabs: overview, progression, boosts, badges, collection, stats, settings |
+| `/practice` | Play the catch minigames at any rarity, nothing saved |
 | `/leaderboard` | Weekly / all-time ranking, pilot name |
 | `/report` | Daily Sky Report |
 | `/settings` | Home location, alert prefs, remote mode |

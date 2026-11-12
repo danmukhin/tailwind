@@ -28,7 +28,7 @@ export const RADAR_TOUR: TourStep[] = [
   {
     target: 'events',
     title: 'Right now',
-    body: 'When something makes catches worth more (rush hour, a bounty heading your way) or you have a boost to use, it shows up here.',
+    body: 'When something makes catches worth more (rush hour, or a legendary bounty heading into your zones), it shows up here. Boosts are in the Hangar.',
   },
   {
     target: 'scope',
@@ -53,7 +53,7 @@ export const RADAR_TOUR: TourStep[] = [
   {
     target: 'header-profile',
     title: 'Your level',
-    body: 'The ring fills as you earn XP. Open it for your profile, stats, badges and settings.',
+    body: 'The ring fills as you earn XP. Open it for your hangar: stats, badges, collection and settings.',
   },
   {
     target: 'header-alerts',
@@ -115,7 +115,7 @@ export const PROFILE_TOUR: TourStep[] = [
   {
     target: 'profile-tabs',
     title: 'Everything about you',
-    body: 'Levels and unlocks, badges, your collection of aircraft types, stats and settings, each in its own tab.',
+    body: 'Levels and unlocks, boosts (use them here), badges, your collection, stats and settings, each in its own tab.',
   },
   {
     target: 'profile-figures',

@@ -108,7 +108,7 @@ function YouAre() {
     <section data-tour="board-you">
       <h2 className="text-xl">You appear as</h2>
       <p className="mt-1 font-semibold">{name}</p>
-      <Link to="/profile#settings" className="mt-1 inline-block text-ink-muted underline decoration-cloud-300 underline-offset-4 hover:text-ink">
+      <Link to="/hangar#settings" className="mt-1 inline-block text-ink-muted underline decoration-cloud-300 underline-offset-4 hover:text-ink">
         Change your name or photo in Settings
       </Link>
     </section>
