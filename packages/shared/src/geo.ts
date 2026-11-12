@@ -97,3 +97,38 @@ export function localDate(timestampMs: number, timeZone: string): string {
   // en-CA formats dates as YYYY-MM-DD.
   return new Date(timestampMs).toLocaleDateString('en-CA', { timeZone });
 }
+
+export interface Approach {
+  /** Closest distance to the point within the horizon, km. */
+  minKm: number;
+  /** Seconds from now until that closest point (0 = closest right now). */
+  etaS: number;
+  /** Distance right now, km. */
+  nowKm: number;
+}
+
+/**
+ * Dead-reckon a plane forward along its current track and speed to find its closest approach
+ * to a point within `horizonS` seconds. Assumes it keeps flying straight, so it's a forecast:
+ * turns, climbs and descents will change it. Returns null for planes without a track/speed.
+ */
+export function predictApproach(
+  plane: { lat: number; lon: number; trackDeg: number | null; groundSpeedKt: number | null; onGround: boolean },
+  point: { lat: number; lon: number },
+  horizonS = 1200,
+  stepS = 15,
+): Approach | null {
+  if (plane.onGround || plane.trackDeg == null || plane.groundSpeedKt == null || plane.groundSpeedKt < 60) return null;
+  const nowKm = haversineKm(plane.lat, plane.lon, point.lat, point.lon);
+  let minKm = nowKm;
+  let etaS = 0;
+  for (let t = stepS; t <= horizonS; t += stepS) {
+    const p = projectPosition(plane.lat, plane.lon, plane.trackDeg, plane.groundSpeedKt, t);
+    const d = haversineKm(p.lat, p.lon, point.lat, point.lon);
+    if (d < minKm) {
+      minKm = d;
+      etaS = t;
+    }
+  }
+  return { minKm, etaS, nowKm };
+}

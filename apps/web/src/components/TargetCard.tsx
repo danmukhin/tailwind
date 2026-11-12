@@ -1,7 +1,7 @@
 import type { NearbyAircraft } from '@tw/shared';
 import { ChevronDown, ChevronLeft, ChevronRight, Crosshair } from 'lucide-react';
 import { useState } from 'react';
-import { compass, fmtAlt, fmtKm, PLANE_PATH, TIER_SOFT } from '../lib/format.ts';
+import { ageTag, compass, fmtAge, fmtAlt, fmtKm, PLANE_PATH, TIER_SOFT } from '../lib/format.ts';
 import { LOCK_RULES } from '../lib/radarLock.ts';
 import { statusLabel, useCatch } from '../lib/useCatch.tsx';
 import { Button } from './Button.tsx';
@@ -66,7 +66,9 @@ export function TargetCard({ plane, index, total, onPrev, onNext }: TargetCardPr
       </div>
 
       <div className="flex flex-1 flex-col p-5">
-        <p className="text-sm text-ink-muted">{plane.airlineName ?? plane.airlineIcao}</p>
+        <p className="text-sm text-ink-muted">
+          {plane.airlineName ?? plane.airlineIcao} <span className="text-ink-faint">{plane.callsign}</span>
+        </p>
         <h2 className="text-2xl font-semibold leading-tight">{plane.typeCode ? plane.typeName : 'Model not broadcast'}</h2>
 
         {plane.route && (
@@ -82,7 +84,11 @@ export function TargetCard({ plane, index, total, onPrev, onNext }: TargetCardPr
         )}
 
         <dl className="tabular mt-4 grid grid-cols-3 gap-2 text-sm">
-          <Fact label="Flight" value={plane.callsign} />
+          <Fact
+            label="Age"
+            value={fmtAge(plane.yearBuilt) ?? 'Unknown'}
+            note={ageTag(plane.yearBuilt) ?? (plane.yearBuilt ? `Built ${plane.yearBuilt}` : 'Non-US plane')}
+          />
           <Fact label="Altitude" value={fmtAlt(plane.altitudeFt, plane.onGround)} />
           <Fact label="Distance" value={`${fmtKm(plane.distanceKm)} ${compass(plane.bearingDeg)}`} />
         </dl>
@@ -130,11 +136,12 @@ export function TargetCard({ plane, index, total, onPrev, onNext }: TargetCardPr
   );
 }
 
-function Fact({ label, value }: { label: string; value: string }) {
+function Fact({ label, value, note }: { label: string; value: string; note?: string }) {
   return (
     <div className="rounded-lg bg-cloud px-3 py-2">
       <dt className="text-xs text-ink-muted">{label}</dt>
       <dd className="truncate font-medium">{value}</dd>
+      {note && <dd className="truncate text-xs text-ink-faint">{note}</dd>}
     </div>
   );
 }

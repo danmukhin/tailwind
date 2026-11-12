@@ -57,6 +57,25 @@ which checks it against the live snapshot (plane live, airborne, within 15 km + 
 claimed spot, not already caught today) and caps XP at the fair-catch value × 1.5. Week 3 swaps
 the random id for real accounts.
 
+### Rare-plane alerts (in-app toasts)
+`GET /api/alerts/incoming?lat&lon&minTier` dead-reckons every plane within 320 km 20 minutes
+ahead (`predictApproach` in `packages/shared/src/geo.ts`, 15 s steps) and returns rare-enough
+planes whose closest approach is still ahead and inside the 15 km catch zone. The web app polls it
+every 10 s and shows a toast once per plane ("Show on map" deep-links to `/map?plane=hex`), an
+"Incoming" list with countdowns on the Scope page, and a header bell with on/off + minimum
+rarity (stored per browser). No web push, so nothing is sent to browser push services.
+The collector also drops business jets by operator and by type (`isBusinessJetType`).
+
+### Aircraft age and background (FAA registry)
+`npm run registry:import` loads the FAA's free ReleasableAircraft.zip (download from
+registry.faa.gov/database/ReleasableAircraft.zip, extract into `data/faa/extracted/`, which is
+git-ignored) into the `registry` table: multi-engine airplanes only, keyed by Mode S hex, so it
+joins directly to our aircraft. Owner names are stored only for organizations (airlines, lessors,
+governments), never individuals. Re-run to refresh (FAA updates daily). The app shows age on the
+target card and rows, an "About this aircraft" section (build year, model, serial, seats, owner,
+registered since), oldest catch / average age in Hangar stats, and Vintage (25+ yrs) and
+Fresh off the line (2 yrs or newer) badges. Planes registered outside the US have no record.
+
 ### Plane details
 Selecting a plane shows `GET /api/aircraft/:hex`: route with airport names and % flown (only
 when the route is confirmed: plane airborne, within 8% + 40 km of the direct route, and its

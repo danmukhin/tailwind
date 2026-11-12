@@ -14,7 +14,8 @@
     "collector:dry": "npm run dry -w @tw/collector",
     "db:push": "npm run push -w @tw/db",
     "db:studio": "npm run studio -w @tw/db",
-    "typecheck": "npm run typecheck --workspaces --if-present"
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "registry:import": "npm run registry -w @tw/collector"
   },
   "devDependencies": {
     "@types/node": "^22.15.0",

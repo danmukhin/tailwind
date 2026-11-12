@@ -14,6 +14,7 @@ export interface LocalCatch {
   airlineName?: string | null;
   registration?: string | null;
   photoUrl?: string | null;
+  yearBuilt?: number | null;
   tier: RarityTier;
   xp: number;
   isRemote: boolean;
@@ -92,6 +93,7 @@ export function catchPlane(plane: NearbyAircraft, isRemote: boolean, xp: number)
     airlineName: plane.airlineName,
     registration: plane.registration,
     photoUrl: plane.photo?.url ?? null,
+    yearBuilt: plane.yearBuilt,
     tier: plane.tier,
     xp,
     isRemote,

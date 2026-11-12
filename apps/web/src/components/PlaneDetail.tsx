@@ -1,7 +1,7 @@
 import { haversineKm, type AircraftDetail, type RouteEnd } from '@tw/shared';
 import { useState } from 'react';
 import { useAircraft } from '../lib/api.ts';
-import { CORAL, fmtDate, INK, INK_FAINT, PLANE_PATH, SKY_200, TIER_HEX } from '../lib/format.ts';
+import { ageTag, CORAL, fmtAge, fmtDate, INK, INK_FAINT, PLANE_PATH, SKY_200, TIER_HEX } from '../lib/format.ts';
 
 /** Route, recent track, altitude profile and sighting history for one plane. */
 export function PlaneDetail({ hex }: { hex: string }) {
@@ -13,6 +13,7 @@ export function PlaneDetail({ hex }: { hex: string }) {
   return (
     <div className="grid min-w-0 gap-2 py-2">
       <RouteBlock d={data} />
+      <About d={data} />
       <TrackMap d={data} />
       <AltitudeProfile trail={data.trail} />
       <History d={data} />
@@ -226,6 +227,65 @@ function AltitudeProfile({ trail }: { trail: AircraftDetail['trail'] }) {
     </section>
   );
 }
+
+/** Build year, exact model, owner and registration, from the FAA registry. */
+function About({ d }: { d: AircraftDetail }) {
+  const r = d.registry;
+  if (!r) {
+    return (
+      <section className="rounded-lg bg-cloud px-4 py-3">
+        <h4 className="text-sm font-medium text-ink-muted">About this aircraft</h4>
+        <p className="mt-1 text-sm">
+          {d.registration ? `${d.registration} is` : 'This plane is'} registered outside the US, so its build year and owner
+          are not in the FAA registry.
+        </p>
+      </section>
+    );
+  }
+  const tag = ageTag(r.yearBuilt);
+  const facts: [string, string | null][] = [
+    ['Built', r.yearBuilt ? `${r.yearBuilt}, ${fmtAge(r.yearBuilt)} old` : null],
+    ['Model', [r.manufacturer, r.model].filter(Boolean).join(' ') || null],
+    ['Serial number', r.serial],
+    ['Seats', r.seats ? r.seats.toLocaleString() : null],
+    ['Registered to', r.owner ? `${r.owner}${r.ownerPlace ? `, ${r.ownerPlace}` : ''}` : 'Private owner'],
+    ['Registered since', r.registeredOn ? fmtMonthYear(r.registeredOn) : null],
+  ];
+
+  return (
+    <section className="rounded-lg bg-cloud px-4 py-3">
+      <div className="flex items-center justify-between gap-2">
+        <h4 className="text-sm font-medium text-ink-muted">About this aircraft</h4>
+        {tag && (
+          <span
+            className={`rounded-md px-1.5 py-0.5 text-xs font-medium ${
+              tag === 'Vintage' ? 'bg-tier-legendary-soft text-tier-legendary-ink' : 'bg-tier-uncommon-soft text-tier-uncommon-ink'
+            }`}
+          >
+            {tag}
+          </span>
+        )}
+      </div>
+      <p className="mt-1 font-display text-2xl font-semibold">{r.nNumber}</p>
+      <dl className="mt-2 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-sm">
+        {facts
+          .filter(([, v]) => v)
+          .map(([k, v]) => (
+            <div key={k} className="contents">
+              <dt className="text-ink-muted">{k}</dt>
+              <dd className="min-w-0 truncate" title={v!}>
+                {v}
+              </dd>
+            </div>
+          ))}
+      </dl>
+      <p className="mt-2 text-xs text-ink-faint">Source: FAA aircraft registry.</p>
+    </section>
+  );
+}
+
+const fmtMonthYear = (iso: string) =>
+  new Date(`${iso}T12:00:00`).toLocaleDateString(undefined, { month: 'short', year: 'numeric' });
 
 function History({ d }: { d: AircraftDetail }) {
   const { daysSeen, firstSeen, recent } = d.history;

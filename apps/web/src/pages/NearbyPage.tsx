@@ -2,6 +2,7 @@ import { CATCH_RADIUS_KM, LOW_ALTITUDE_FT, RARITY_TIERS, type NearbyAircraft } f
 import { PlaneLanding } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Button, Segmented } from '../components/Button.tsx';
+import { IncomingList } from '../components/IncomingList.tsx';
 import { PlaneRow } from '../components/PlaneRow.tsx';
 import { Radar } from '../components/Radar.tsx';
 import { SpotPicker } from '../components/SpotPicker.tsx';
@@ -99,6 +100,15 @@ export function NearbyPage() {
             </section>
           )}
         </div>
+
+        {/* Rare planes on their way in */}
+        <section className="mt-5 rounded-card bg-white p-5">
+          <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="text-xl font-semibold">Incoming</h2>
+            <p className="text-sm text-ink-muted">Rare planes forecast to pass within 15 km in the next 20 minutes</p>
+          </div>
+          <IncomingList />
+        </section>
 
         {/* Traffic list */}
         <section className="mt-10">

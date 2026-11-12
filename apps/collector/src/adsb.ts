@@ -1,4 +1,4 @@
-import { isAirlinerCategory, parseAirlineCallsign, type LiveAircraft } from '@tw/shared';
+import { isAirlinerCategory, isBusinessJetType, parseAirlineCallsign, type LiveAircraft } from '@tw/shared';
 import { USER_AGENT } from './config.ts';
 
 /** Subset of the adsb.lol / readsb aircraft JSON we use. */
@@ -56,6 +56,7 @@ function toAirliner(a: RawAircraft, now: number): LiveAircraft | null {
   if (!a.hex || a.hex.startsWith('~')) return null;
   if (a.lat == null || a.lon == null) return null;
   if (!isAirlinerCategory(a.category)) return null;
+  if (isBusinessJetType(a.t)) return null;
 
   const callsign = a.flight?.trim().toUpperCase() ?? '';
   const airlineIcao = parseAirlineCallsign(callsign);

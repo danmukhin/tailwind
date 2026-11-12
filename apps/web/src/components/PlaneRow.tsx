@@ -1,7 +1,7 @@
 import type { NearbyAircraft } from '@tw/shared';
 import { Crosshair } from 'lucide-react';
 import { useState } from 'react';
-import { compass, fmtAlt, fmtKm, PLANE_PATH } from '../lib/format.ts';
+import { compass, fmtAge, fmtAlt, fmtKm, PLANE_PATH } from '../lib/format.ts';
 import { statusLabel, useCatch } from '../lib/useCatch.tsx';
 import { Button } from './Button.tsx';
 import { PlaneDetail } from './PlaneDetail.tsx';
@@ -52,6 +52,7 @@ export function PlaneRow({ plane, selected = false, expanded = false, onSelect }
             </p>
             <p className="tabular mt-0.5 flex flex-wrap gap-x-3 text-xs text-ink-faint">
               <span>{plane.callsign}</span>
+              {plane.yearBuilt != null && <span>{fmtAge(plane.yearBuilt)} old</span>}
               <span>{fmtAlt(plane.altitudeFt, plane.onGround)}</span>
               <span>
                 {fmtKm(plane.distanceKm)} {compass(plane.bearingDeg)}

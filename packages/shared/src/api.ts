@@ -14,6 +14,8 @@ export interface NearbyAircraft extends LiveAircraft {
   tier: RarityTier;
   xp: number;
   catchable: boolean;
+  /** From the FAA registry; null for planes registered outside the US. */
+  yearBuilt: number | null;
 }
 
 export interface LiveResponse {
@@ -54,6 +56,20 @@ export interface AircraftDetail {
   route: { callsign: string; from: RouteEnd; to: RouteEnd; confirmed: boolean } | null;
   /** Recent positions, oldest first: [lat, lon, altitudeFt, seenAtMs]. */
   trail: [number, number, number, number][];
+  /** FAA registry record (US-registered planes only). Owner is null for individuals. */
+  registry: {
+    nNumber: string;
+    serial: string | null;
+    yearBuilt: number | null;
+    manufacturer: string | null;
+    model: string | null;
+    seats: number | null;
+    engines: number | null;
+    owner: string | null;
+    ownerPlace: string | null;
+    registeredOn: string | null;
+    airworthyOn: string | null;
+  } | null;
   history: {
     daysSeen: number;
     firstSeen: string | null;
@@ -91,4 +107,24 @@ export interface CatchResponse {
   ok: boolean;
   xp?: number;
   error?: string;
+}
+
+export interface IncomingAlert {
+  hex: string;
+  callsign: string;
+  airlineName: string | null;
+  typeName: string;
+  tier: RarityTier;
+  /** Forecast closest distance to you, km. */
+  minKm: number;
+  /** Seconds until that closest point. */
+  etaS: number;
+  /** Distance right now, km. */
+  nowKm: number;
+  /** Unix ms of the position this forecast is based on. */
+  seenAt: number;
+}
+
+export interface IncomingResponse {
+  alerts: IncomingAlert[];
 }

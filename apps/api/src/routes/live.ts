@@ -1,4 +1,4 @@
-import { aircraft, airlines, routes, type Db } from '@tw/db';
+import { aircraft, airlines, registry, routes, type Db } from '@tw/db';
 import {
   aircraftTypeName,
   bearingDeg,
@@ -45,13 +45,15 @@ export const liveRoutes: FastifyPluginAsync<{ db: Db; redis: Redis }> = async (a
     const hexes = near.map((x) => x.p.hex);
     const callsigns = [...new Set(near.map((x) => x.p.callsign))];
     const airlineCodes = [...new Set(near.map((x) => x.p.airlineIcao))];
-    const [aircraftRows, routeRows, airlineRows] = hexes.length
+    const [aircraftRows, routeRows, airlineRows, registryRows] = hexes.length
       ? await Promise.all([
           db.select().from(aircraft).where(inArray(aircraft.hex, hexes)),
           db.select().from(routes).where(inArray(routes.callsign, callsigns)),
           db.select().from(airlines).where(inArray(airlines.icao, airlineCodes)),
+          db.select({ hex: registry.hex, yearBuilt: registry.yearBuilt }).from(registry).where(inArray(registry.hex, hexes)),
         ])
-      : [[], [], []];
+      : [[], [], [], []];
+    const yearByHex = new Map(registryRows.map((r) => [r.hex, r.yearBuilt]));
     const aircraftByHex = new Map(aircraftRows.map((r) => [r.hex, r]));
     const routeByCallsign = new Map(routeRows.map((r) => [r.callsign, r]));
     const airlineByCode = new Map(airlineRows.map((r) => [r.icao, r]));
@@ -94,6 +96,7 @@ export const liveRoutes: FastifyPluginAsync<{ db: Db; redis: Redis }> = async (a
         xp: TIER_XP[tier],
         // Parked and taxiing planes don't count: you can't "spot" them in the sky.
         catchable: distanceKm <= CATCH_RADIUS_KM && !p.onGround,
+        yearBuilt: yearByHex.get(p.hex) ?? null,
       };
     });
 

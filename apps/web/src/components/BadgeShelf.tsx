@@ -1,6 +1,6 @@
 import { useGSAP } from '@gsap/react';
 import gsap from 'gsap';
-import { BookOpen, Crown, Flag, Gem, Lock, Medal, Package, Sparkles, Weight, type LucideIcon } from 'lucide-react';
+import { BookOpen, Crown, Factory, Flag, Gem, Hourglass, Lock, Medal, Package, Sparkles, Weight, type LucideIcon } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { BADGES } from '../lib/badges.ts';
 import type { LocalCatch } from '../lib/catches.ts';
@@ -16,6 +16,8 @@ const ICONS: Record<string, LucideIcon> = {
   airlines5: Flag,
   rare: Gem,
   legend: Crown,
+  vintage: Hourglass,
+  fresh: Factory,
 };
 
 /** Round badges on one horizontally scrolling line. Tap one to see what it's for. */

@@ -20,6 +20,7 @@ and get alerted when something special is coming. See [SPEC.md](SPEC.md) for the
 | Command | What it does |
 |---|---|
 | `npm run dev` | **Run everything** (collector + API + website), then open http://localhost:5173 |
+| `npm run registry:import` | Load the FAA aircraft registry (see SPEC.md for the download step) |
 | `npm run collector:dry` | Fetch live airliners once and print them (no database needed) |
 | `npm run collector` | Run the collector: polls every 10s and stores sightings |
 | `npm run db:studio` | Browse the database in your browser |

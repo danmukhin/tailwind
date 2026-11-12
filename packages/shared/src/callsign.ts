@@ -15,7 +15,26 @@ const NON_AIRLINE_OPERATORS = new Set([
   'VJT', // VistaJet
   'XOJ', // XOJET
   'EJM', // Executive Jet Management
+  'WUP', // Wheels Up
+  'JTL', // Jet Linx
+  'TWY', // Solairus
+  'GAJ', // Gama Aviation
 ]);
+
+/**
+ * Business-jet and turboprop models. Some charter operators fly these under airline-style
+ * callsigns, so they're dropped by type as well as by operator.
+ */
+const BUSINESS_TYPES = new Set([
+  'CL30', 'CL35', 'CL60', 'GLEX', 'GL5T', 'GL7T', 'GLF4', 'GLF5', 'GLF6', 'G280', 'GALX',
+  'C25A', 'C25B', 'C25C', 'C510', 'C525', 'C550', 'C560', 'C56X', 'C650', 'C680', 'C68A', 'C700', 'C750',
+  'LJ35', 'LJ40', 'LJ45', 'LJ60', 'LJ75', 'FA10', 'FA20', 'FA50', 'FA7X', 'FA8X', 'F2TH', 'F900',
+  'H25B', 'H25C', 'BE40', 'E50P', 'E55P', 'E545', 'E550', 'PC12', 'PC24', 'B350', 'BE20', 'HDJT', 'SF50',
+]);
+
+export function isBusinessJetType(typeCode: string | null | undefined): boolean {
+  return Boolean(typeCode && BUSINESS_TYPES.has(typeCode.toUpperCase()));
+}
 
 /** Returns the 3-letter ICAO airline code, or null if this isn't an airline callsign. */
 export function parseAirlineCallsign(raw: string | null | undefined): string | null {

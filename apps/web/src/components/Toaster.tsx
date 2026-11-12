@@ -1,0 +1,127 @@
+import { useGSAP } from '@gsap/react';
+import gsap from 'gsap';
+import { X, type LucideIcon } from 'lucide-react';
+import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useReducedMotion } from '../lib/motion.ts';
+import { Button } from './Button.tsx';
+
+gsap.registerPlugin(useGSAP);
+
+export interface ToastInput {
+  /** Same id replaces/ignores a duplicate (e.g. one toast per plane). */
+  id: string;
+  title: string;
+  body?: ReactNode;
+  icon?: LucideIcon;
+  /** Accent color for the icon tile and countdown bar. */
+  accent?: string;
+  action?: { label: string; onClick: () => void };
+  durationMs?: number;
+}
+
+interface Toast extends ToastInput {
+  createdAt: number;
+}
+
+const ToastContext = createContext<{ show: (t: ToastInput) => void; dismiss: (id: string) => void } | null>(null);
+
+export function useToast() {
+  const ctx = useContext(ToastContext);
+  if (!ctx) throw new Error('useToast must be used inside ToastProvider');
+  return ctx;
+}
+
+const MAX_VISIBLE = 3;
+
+export function ToastProvider({ children }: { children: ReactNode }) {
+  const [toasts, setToasts] = useState<Toast[]>([]);
+
+  const dismiss = useCallback((id: string) => setToasts((all) => all.filter((t) => t.id !== id)), []);
+  const show = useCallback((t: ToastInput) => {
+    setToasts((all) => (all.some((x) => x.id === t.id) ? all : [...all, { ...t, createdAt: Date.now() }].slice(-MAX_VISIBLE)));
+  }, []);
+  const value = useMemo(() => ({ show, dismiss }), [show, dismiss]);
+
+  return (
+    <ToastContext.Provider value={value}>
+      {children}
+      <div
+        role="region"
+        aria-label="Notifications"
+        className="pointer-events-none fixed inset-x-3 bottom-20 z-40 flex flex-col items-end gap-2 sm:inset-x-auto sm:bottom-5 sm:right-5 sm:w-[380px]"
+      >
+        {toasts.map((t) => (
+          <ToastCard key={t.id} toast={t} onDismiss={() => dismiss(t.id)} />
+        ))}
+      </div>
+    </ToastContext.Provider>
+  );
+}
+
+function ToastCard({ toast, onDismiss }: { toast: Toast; onDismiss: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const barRef = useRef<HTMLDivElement>(null);
+  const reduce = useReducedMotion();
+  const timer = useRef<gsap.core.Tween | null>(null);
+  const Icon = toast.icon;
+  const accent = toast.accent ?? '#FF8E72';
+  const duration = toast.durationMs ?? 12_000;
+
+  const { contextSafe } = useGSAP(
+    () => {
+      // Slide up from below with a little overshoot, then run the countdown bar.
+      if (!reduce) gsap.from(ref.current, { y: 40, opacity: 0, scale: 0.96, duration: 0.45, ease: 'back.out(1.6)' });
+      timer.current = gsap.fromTo(
+        barRef.current,
+        { scaleX: 1 },
+        { scaleX: 0, transformOrigin: 'left center', duration: duration / 1000, ease: 'none', onComplete: () => close() },
+      );
+    },
+    { scope: ref },
+  );
+
+  const close = contextSafe(() => {
+    timer.current?.kill();
+    if (reduce) return onDismiss();
+    gsap.to(ref.current, { x: 40, opacity: 0, height: 0, marginTop: 0, duration: 0.3, ease: 'power2.in', onComplete: onDismiss });
+  });
+
+  return (
+    <div
+      ref={ref}
+      role="status"
+      aria-live="polite"
+      onMouseEnter={() => timer.current?.pause()}
+      onMouseLeave={() => timer.current?.resume()}
+      onFocus={() => timer.current?.pause()}
+      onBlur={() => timer.current?.resume()}
+      className="pointer-events-auto relative w-full overflow-hidden rounded-card bg-white shadow-soft ring-1 ring-cloud-200"
+    >
+      <div className="flex gap-3 p-4">
+        {Icon && (
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl" style={{ backgroundColor: `${accent}26`, color: accent }}>
+            <Icon size={20} strokeWidth={2.25} aria-hidden />
+          </span>
+        )}
+        <div className="min-w-0 flex-1">
+          <p className="font-display font-semibold leading-snug">{toast.title}</p>
+          {toast.body && <div className="mt-0.5 text-sm text-ink-muted">{toast.body}</div>}
+          {toast.action && (
+            <Button
+              size="sm"
+              className="mt-3"
+              onClick={() => {
+                toast.action!.onClick();
+                close();
+              }}
+            >
+              {toast.action.label}
+            </Button>
+          )}
+        </div>
+        <Button variant="ghost" size="sm" icon={X} onClick={close} aria-label="Dismiss" className="!h-7 !px-1.5" />
+      </div>
+      <div ref={barRef} className="absolute inset-x-0 bottom-0 h-1" style={{ backgroundColor: accent }} aria-hidden />
+    </div>
+  );
+}

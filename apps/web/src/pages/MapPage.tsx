@@ -5,6 +5,7 @@ import type { Feature, FeatureCollection, Polygon } from 'geojson';
 import maplibregl, { type GeoJSONSource, type Map as MlMap } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router';
 import { PlaneRow } from '../components/PlaneRow.tsx';
 import { SpotPicker } from '../components/SpotPicker.tsx';
 import { useAircraft, useLive } from '../lib/api.ts';
@@ -29,7 +30,9 @@ export function MapPage() {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MlMap | null>(null);
   const [ready, setReady] = useState(false);
-  const [selectedHex, setSelectedHex] = useState<string | null>(null);
+  const [params] = useSearchParams();
+  const [selectedHex, setSelectedHex] = useState<string | null>(() => params.get('plane'));
+  const flownTo = useRef<string | null>(null);
   const selected = planes.find((p) => p.hex === selectedHex) ?? null;
   const detail = useAircraft(selectedHex).data;
 
@@ -142,12 +145,26 @@ export function MapPage() {
     (map.getSource('sel-route') as GeoJSONSource).setData(line(route));
   }, [ready, detail, selectedHex]);
 
-  // Follow the selected spot.
+  // Opened from an alert (?plane=hex): fly to that plane once it's on the map.
+  useEffect(() => {
+    const map = mapRef.current;
+    const p = planes.find((x) => x.hex === selectedHex);
+    if (!ready || !map || !p || flownTo.current === p.hex || p.hex !== params.get('plane')) return;
+    flownTo.current = p.hex;
+    map.flyTo({ center: [p.lon, p.lat], zoom: 9, duration: 1600 });
+  }, [ready, planes, selectedHex, params]);
+
+  // Follow the selected spot. The map starts centered on it, so only fly when it changes
+  // (otherwise this would cancel the fly-to for a plane opened from an alert).
+  const shownSpot = useRef(`${spot.lat},${spot.lon}`);
   useEffect(() => {
     const map = mapRef.current;
     if (!ready || !map) return;
     (map.getSource('catch-zone') as GeoJSONSource).setData(circle(spot.lon, spot.lat, CATCH_RADIUS_KM));
     (map.getSource('you') as GeoJSONSource).setData(point(spot.lon, spot.lat));
+    const key = `${spot.lat},${spot.lon}`;
+    if (key === shownSpot.current) return;
+    shownSpot.current = key;
     map.flyTo({ center: [spot.lon, spot.lat], zoom: 8.5 });
   }, [ready, spot.lat, spot.lon]);
 

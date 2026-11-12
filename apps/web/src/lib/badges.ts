@@ -39,4 +39,16 @@ export const BADGES: Badge[] = [
     earned: (c) => has(c, (x) => ['rare', 'epic', 'legendary'].includes(x.tier)),
   },
   { id: 'legend', title: 'Legend', description: 'Catch a Legendary plane.', earned: (c) => has(c, (x) => x.tier === 'legendary') },
+  {
+    id: 'vintage',
+    title: 'Vintage',
+    description: 'Catch a plane that is 25 or more years old.',
+    earned: (c) => has(c, (x) => x.yearBuilt != null && new Date().getFullYear() - x.yearBuilt >= 25),
+  },
+  {
+    id: 'fresh',
+    title: 'Fresh off the line',
+    description: 'Catch a plane built in the last 2 years.',
+    earned: (c) => has(c, (x) => x.yearBuilt != null && new Date().getFullYear() - x.yearBuilt <= 2),
+  },
 ];

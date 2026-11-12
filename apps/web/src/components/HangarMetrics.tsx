@@ -41,7 +41,11 @@ export function HangarMetrics({ catches }: { catches: LocalCatch[] }) {
     const topAirlines = [...airlineCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5);
 
     const avg = catches.length ? Math.round(catches.reduce((s, c) => s + c.xp, 0) / catches.length) : 0;
-    return { weekXp, streak, perDay, byTier, topAirlines, avg };
+    const year = new Date().getFullYear();
+    const aged = catches.filter((c) => c.yearBuilt != null);
+    const oldest = aged.reduce<LocalCatch | null>((o, c) => (!o || c.yearBuilt! < o.yearBuilt! ? c : o), null);
+    const avgAge = aged.length ? Math.round(aged.reduce((s, c) => s + (year - c.yearBuilt!), 0) / aged.length) : null;
+    return { weekXp, streak, perDay, byTier, topAirlines, avg, oldest, avgAge };
   }, [catches]);
 
   return (
@@ -52,6 +56,15 @@ export function HangarMetrics({ catches }: { catches: LocalCatch[] }) {
         <Stat label="Day streak" value={m.streak} />
         <Stat label="Avg XP per catch" value={m.avg} />
       </dl>
+      {m.oldest && (
+        <p data-reveal className="rounded-xl bg-cloud px-4 py-3 text-sm">
+          <span className="text-ink-muted">Oldest catch: </span>
+          <span className="font-medium">
+            {m.oldest.airlineName ?? m.oldest.airlineIcao} {m.oldest.typeName}, built {m.oldest.yearBuilt}
+          </span>
+          {m.avgAge != null && <span className="text-ink-muted">. Your planes average {m.avgAge} years old.</span>}
+        </p>
+      )}
       <div data-reveal>
         <PerDayChart data={m.perDay} />
       </div>

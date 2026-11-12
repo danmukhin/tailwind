@@ -1,6 +1,8 @@
 import { Map as MapIcon, Radar, Trophy, Warehouse, type LucideIcon } from 'lucide-react';
 import { useEffect } from 'react';
 import { NavLink, Route, Routes, useLocation } from 'react-router';
+import { AlertBell } from './components/AlertBell.tsx';
+import { useRareAlertToasts } from './lib/alerts.tsx';
 import { usePilot } from './lib/catches.ts';
 import { PLANE_PATH } from './lib/format.ts';
 import { ensureRegistered } from './lib/pilot.ts';
@@ -19,6 +21,7 @@ const NAV: { to: string; label: string; icon: LucideIcon; end?: boolean }[] = [
 export function App() {
   const pilot = usePilot();
   const location = useLocation();
+  useRareAlertToasts();
 
   useEffect(() => {
     void ensureRegistered();
@@ -61,7 +64,9 @@ export function App() {
           </nav>
           <span className="md:hidden" />
 
-          <NavLink to="/hangar" className="flex items-center gap-3 justify-self-end" title={`${pilot.xp.toLocaleString()} XP`}>
+          <div className="flex items-center gap-2 justify-self-end sm:gap-3">
+          <AlertBell />
+          <NavLink to="/hangar" className="flex items-center gap-3" title={`${pilot.xp.toLocaleString()} XP`}>
             <div className="hidden text-right sm:block">
               <p className="text-sm font-medium leading-tight">{pilot.rank.title}</p>
               <p className="tabular text-xs leading-tight text-ink-faint">
@@ -70,6 +75,7 @@ export function App() {
             </div>
             <ProgressRing value={pilot.progress} level={pilot.level} />
           </NavLink>
+          </div>
         </div>
       </header>
 

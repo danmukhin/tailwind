@@ -64,6 +64,20 @@ export const fmtKm = (km: number) => (km < 10 ? `${km.toFixed(1)} km` : `${Math.
 export const fmtDate = (ms: number | string) =>
   new Date(typeof ms === 'string' ? `${ms}T12:00:00` : ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 
+/** Whole years since the build year (this calendar year counts as 0). */
+export const ageYears = (yearBuilt: number) => Math.max(0, new Date().getFullYear() - yearBuilt);
+
+/** "18 yrs", "1 yr", "New" */
+export const fmtAge = (yearBuilt: number | null | undefined) => {
+  if (yearBuilt == null) return null;
+  const y = ageYears(yearBuilt);
+  return y === 0 ? 'New' : `${y} ${y === 1 ? 'yr' : 'yrs'}`;
+};
+
+/** A word for notably old or new airframes, else null. */
+export const ageTag = (yearBuilt: number | null | undefined) =>
+  yearBuilt == null ? null : ageYears(yearBuilt) >= 25 ? 'Vintage' : ageYears(yearBuilt) <= 2 ? 'Brand new' : null;
+
 /** Material Design "flight" icon path (Apache 2.0), 24×24, nose pointing up. */
 export const PLANE_PATH =
   'M21 16v-2l-8-5V3.5c0-.83-.67-1.5-1.5-1.5S10 2.67 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z';

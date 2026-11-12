@@ -60,6 +60,29 @@ export const routes = pgTable('routes', {
   fetchedAt: timestamp('fetched_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
+/**
+ * FAA aircraft registry (US-registered, multi-engine airplanes only), keyed by Mode S hex.
+ * Imported from the FAA's free ReleasableAircraft.zip with `npm run registry:import`.
+ * Owner names are kept only for organizations, never individuals.
+ */
+export const registry = pgTable('registry', {
+  hex: text('hex').primaryKey(),
+  nNumber: text('n_number').notNull(),
+  serial: text('serial'),
+  yearBuilt: integer('year_built'),
+  manufacturer: text('manufacturer'),
+  model: text('model'),
+  seats: integer('seats'),
+  engines: integer('engines'),
+  ownerName: text('owner_name'),
+  ownerCity: text('owner_city'),
+  ownerState: text('owner_state'),
+  /** FAA type registrant code: 3 corporation, 5 government, 7 LLC, 8 non-citizen corp, … */
+  ownerType: integer('owner_type'),
+  registeredOn: date('registered_on'),
+  airworthyOn: date('airworthy_on'),
+});
+
 // ─── Collected data ──────────────────────────────────────────────────────────
 
 /** One row per airframe ever seen. */

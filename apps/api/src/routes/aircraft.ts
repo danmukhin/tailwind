@@ -1,4 +1,4 @@
-import { aircraft, airlines, routes, sightings, type Db } from '@tw/db';
+import { aircraft, airlines, registry, routes, sightings, type Db } from '@tw/db';
 import {
   aircraftTypeName,
   estimateTier,
@@ -21,7 +21,7 @@ export const aircraftRoutes: FastifyPluginAsync<{ db: Db; redis: Redis }> = asyn
     const [row] = await db.select().from(aircraft).where(eq(aircraft.hex, hex));
     if (!row) return reply.code(404).send({ error: 'Aircraft not seen yet' });
 
-    const [live, trailRaw, [stats], recent] = await Promise.all([
+    const [live, trailRaw, [stats], recent, [reg]] = await Promise.all([
       findLive(redis, hex),
       redis.lrange(REDIS_KEYS.trail(hex), 0, -1),
       db.select({ days: count(), first: min(sightings.day) }).from(sightings).where(eq(sightings.hex, hex)),
@@ -36,6 +36,7 @@ export const aircraftRoutes: FastifyPluginAsync<{ db: Db; redis: Redis }> = asyn
         .where(eq(sightings.hex, hex))
         .orderBy(desc(sightings.day))
         .limit(14),
+      db.select().from(registry).where(eq(registry.hex, hex)),
     ]);
 
     const callsign = live?.callsign ?? recent[0]?.callsign ?? null;
@@ -89,6 +90,21 @@ export const aircraftRoutes: FastifyPluginAsync<{ db: Db; redis: Redis }> = asyn
         : null,
       live: live ? { ...live, tier: estimateTier(live.typeCode, live.airlineIcao) } : null,
       route,
+      registry: reg
+        ? {
+            nNumber: reg.nNumber,
+            serial: reg.serial,
+            yearBuilt: reg.yearBuilt,
+            manufacturer: reg.manufacturer,
+            model: reg.model,
+            seats: reg.seats,
+            engines: reg.engines,
+            owner: reg.ownerName,
+            ownerPlace: [reg.ownerCity, reg.ownerState].filter(Boolean).join(', ') || null,
+            registeredOn: reg.registeredOn,
+            airworthyOn: reg.airworthyOn,
+          }
+        : null,
       trail,
       history: {
         daysSeen: stats?.days ?? 0,
