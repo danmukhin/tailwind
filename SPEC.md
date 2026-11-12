@@ -92,6 +92,14 @@ has pastel / solid / ink steps; the solid steps (common neutral, uncommon `#1BAF
 `#2A78D6`, epic `#E87BA4`, legendary `#EDA100`) pass the dataviz skill's validate_palette.js in
 light mode (contrast WARN, so charts always carry text labels). Outfit + Work Sans.
 
+Buttons: one `Button` / `Segmented` component (`apps/web/src/components/Button.tsx`) following the
+design-system skill's button spec: variants primary (coral) / secondary (white) / dark / ghost,
+sizes 32 / 40 / 48 px, hover / pressed / focus / disabled / loading states. Tactile press: a 3px
+darker "lip" under the face that disappears as the button drops when pressed. Lucide icons.
+Never write a raw `<button>` outside that file. Navigation: centered icon tabs on desktop, a
+bottom tab bar on mobile. Scope page: radar with sweep + pulsing in-range planes beside a target
+card (photo, route, big Catch button, flip through planes in range), traffic list below.
+
 ## 2. Pages
 
 | Route | Purpose |

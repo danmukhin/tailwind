@@ -1,4 +1,6 @@
 import { CATCH_RADIUS_KM, RARITY_TIERS, type NearbyAircraft, type RarityTier } from '@tw/shared';
+import { Button } from '../components/Button.tsx';
+import { X } from 'lucide-react';
 import type { Feature, FeatureCollection, Polygon } from 'geojson';
 import maplibregl, { type GeoJSONSource, type Map as MlMap } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
@@ -171,12 +173,14 @@ export function MapPage() {
       {selected && (
         <div className="absolute inset-x-0 bottom-0 p-4 sm:inset-x-auto sm:bottom-auto sm:left-4 sm:top-20 sm:w-[440px] sm:max-h-[calc(100%-6rem)] sm:overflow-y-auto">
           <div className="relative overflow-hidden rounded-xl bg-white">
-            <button
+            <Button
+              variant="secondary"
+              size="sm"
+              icon={X}
               onClick={() => setSelectedHex(null)}
-              className="absolute right-3 top-3 z-10 rounded-md bg-white/90 px-2.5 py-1 text-sm text-ink hover:bg-white"
-            >
-              Close
-            </button>
+              aria-label="Close plane details"
+              className="absolute right-3 top-3 z-10 !px-2"
+            />
             <PlaneRow plane={selected} expanded />
           </div>
         </div>

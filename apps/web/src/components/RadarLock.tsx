@@ -1,4 +1,6 @@
 import { useGSAP } from '@gsap/react';
+import { Button } from './Button.tsx';
+import { Crosshair, RotateCcw, X } from 'lucide-react';
 import { CATCH_RADIUS_KM, type CatchXp, type NearbyAircraft } from '@tw/shared';
 import gsap from 'gsap';
 import { useEffect, useRef, useState } from 'react';
@@ -270,9 +272,7 @@ export function RadarLock({ plane, reward, onClose, onCaught }: RadarLockProps) 
             </h2>
             <p className="mt-0.5 text-sm text-ink-muted">{rules.summary}</p>
           </div>
-          <button onClick={onClose} className="rounded-md px-2 py-1 text-sm text-ink-muted hover:bg-cloud-100 hover:text-ink">
-            Close
-          </button>
+          <Button variant="ghost" size="sm" icon={X} onClick={onClose} aria-label="Close" className="!px-2" />
         </div>
 
         <svg
@@ -333,9 +333,9 @@ export function RadarLock({ plane, reward, onClose, onCaught }: RadarLockProps) 
             <p className="mt-1 text-sm text-ink-muted">
               {sync === 'pending' ? 'Sending to the leaderboard…' : sync === 'counted' ? 'Counted on the leaderboard.' : sync}
             </p>
-            <button onClick={onClose} className="mt-4 w-full rounded-md bg-cloud-100 py-3 font-medium hover:bg-cloud-100">
+            <Button variant="dark" size="lg" onClick={onClose} block className="mt-4">
               Back to the scope
-            </button>
+            </Button>
           </div>
         ) : (
           <div className="px-5 pb-5 pt-3">
@@ -347,17 +347,13 @@ export function RadarLock({ plane, reward, onClose, onCaught }: RadarLockProps) 
               {message}
             </p>
             {phase === 'lost' ? (
-              <button onClick={retry} className="mt-3 w-full rounded-md bg-coral py-3 font-display font-semibold text-ink hover:bg-coral-dark">
+              <Button size="lg" icon={RotateCcw} onClick={retry} block className="mt-3">
                 Try again
-              </button>
+              </Button>
             ) : (
-              <button
-                onClick={onTap}
-                disabled={phase !== 'playing'}
-                className="mt-3 w-full rounded-md bg-coral py-3 font-display font-semibold text-ink transition-colors hover:bg-coral-dark disabled:opacity-40"
-              >
-                Lock on <span className="font-sans font-normal opacity-70">(Space)</span>
-              </button>
+              <Button size="lg" icon={Crosshair} onClick={onTap} disabled={phase !== 'playing'} block className="mt-3">
+                Lock on <kbd className="ml-1 rounded-md bg-ink/10 px-1.5 py-0.5 font-sans text-xs font-medium">Space</kbd>
+              </Button>
             )}
             <p className="mt-2 text-center text-xs text-ink-faint">
               Worth {reward.xp} XP, or {Math.round(reward.xp * CLEAN_BONUS)} XP with no misses

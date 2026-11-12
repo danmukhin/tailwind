@@ -18,8 +18,8 @@ export default {
       },
       colors: {
         cloud: { DEFAULT: '#F3F6FC', 100: '#E8EDFA', 200: '#DCE3F5', 300: '#C7D1EC' },
-        ink: { DEFAULT: '#1E2A4A', muted: '#56617F', faint: '#8590AA' },
-        coral: { DEFAULT: '#FF8E72', dark: '#F5704F', soft: '#FFE3DA' },
+        ink: { DEFAULT: '#1E2A4A', muted: '#56617F', faint: '#8590AA', hover: '#2A3864', press: '#16203A' },
+        coral: { DEFAULT: '#FF8E72', light: '#FF9F87', dark: '#F5704F', soft: '#FFE3DA' },
         tier: {
           common: { DEFAULT: '#8B96B0', soft: '#EDF0F5', ink: '#56617F' },
           uncommon: { DEFAULT: '#1BAF7A', soft: '#DDF5EC', ink: '#12734F' },
@@ -33,14 +33,26 @@ export default {
       },
       boxShadow: {
         soft: '0 1px 2px rgb(30 42 74 / 0.04), 0 2px 8px rgb(30 42 74 / 0.05)',
+        // Button "lips": a darker edge under the face that disappears when pressed.
+        'lip-coral': '0 3px 0 #D9573A',
+        'lip-ink': '0 3px 0 #0E1630',
+        'lip-white': '0 3px 0 #C7D1EC',
+        'lip-none': '0 0 0 transparent',
       },
       keyframes: {
+        sweep: { to: { transform: 'rotate(360deg)' } },
+        pulse_ring: {
+          '0%': { transform: 'scale(0.6)', opacity: '0.7' },
+          '100%': { transform: 'scale(1.8)', opacity: '0' },
+        },
         rise: {
           '0%': { transform: 'translateY(6px)', opacity: '0' },
           '100%': { transform: 'translateY(0)', opacity: '1' },
         },
       },
       animation: {
+        sweep: 'sweep 5s linear infinite',
+        'pulse-ring': 'pulse_ring 1.8s ease-out infinite',
         rise: 'rise 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) both',
       },
     },

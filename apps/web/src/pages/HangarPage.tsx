@@ -1,4 +1,6 @@
 import { AIRCRAFT_TYPES, RANKS } from '@tw/shared';
+import { Radar } from 'lucide-react';
+import { buttonClass } from '../components/Button.tsx';
 import { useMemo } from 'react';
 import { Link } from 'react-router';
 import { HangarMetrics } from '../components/HangarMetrics.tsx';
@@ -77,8 +79,10 @@ export function HangarPage() {
 
         {catches.length === 0 && (
           <p className="mt-6 rounded-card bg-white px-5 py-4 text-ink-muted">
-            Your hangar is empty. Go to the <Link to="/" className="text-coral-dark hover:underline">scope</Link> and catch a plane
-            that's in range.
+            Your hangar is empty. Catch a plane that's in range and it will be parked here.
+            <Link to="/" className={buttonClass('primary', 'md', 'mt-4 flex w-fit')}>
+              <Radar size={18} strokeWidth={2.25} aria-hidden /> Go to the scope
+            </Link>
           </p>
         )}
 

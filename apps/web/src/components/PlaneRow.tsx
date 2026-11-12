@@ -1,45 +1,37 @@
-import type { CatchXp, NearbyAircraft } from '@tw/shared';
-import { useState, type MouseEvent } from 'react';
-import { caughtToday, useCatches, xpFor } from '../lib/catches.ts';
+import type { NearbyAircraft } from '@tw/shared';
+import { Crosshair } from 'lucide-react';
+import { useState } from 'react';
 import { compass, fmtAlt, fmtKm, PLANE_PATH } from '../lib/format.ts';
-import { LOCK_RULES } from '../lib/radarLock.ts';
+import { statusLabel, useCatch } from '../lib/useCatch.tsx';
+import { Button } from './Button.tsx';
 import { PlaneDetail } from './PlaneDetail.tsx';
-import { RadarLock } from './RadarLock.tsx';
 import { RarityMark } from './RarityMark.tsx';
 
 interface PlaneRowProps {
   plane: NearbyAircraft;
-  /** Selected rows expand to show route, track and history. */
   selected?: boolean;
-  /** Large photo on top and details always open (the map's side panel). */
+  /** Large photo on top with route, track and history (the map's side panel). */
   expanded?: boolean;
   onSelect?: () => void;
 }
 
 /** One plane: photo, who and what it is, where it's going, and the catch action. */
 export function PlaneRow({ plane, selected = false, expanded = false, onSelect }: PlaneRowProps) {
-  const catches = useCatches();
-  const caught = caughtToday(catches, plane.hex);
-  const reward = xpFor(catches, plane);
-  const [justCaught, setJustCaught] = useState<number | null>(null);
-  // Snapshot when the game opens, so the target and reward don't shift mid-game.
-  const [locking, setLocking] = useState<{ plane: NearbyAircraft; reward: CatchXp } | null>(null);
-  const open = expanded || selected;
-
-  const onCaught = (xp: number) => {
-    setJustCaught(xp);
-    setTimeout(() => setJustCaught(null), 2500);
-  };
+  const c = useCatch(plane);
 
   return (
     <article
       id={`plane-${plane.hex}`}
-      className={`rounded-card bg-white transition-shadow ${selected ? 'shadow-soft ring-1 ring-cloud-300' : ''}`}
+      className={`rounded-card bg-white transition-shadow ${selected ? 'ring-2 ring-coral' : ''}`}
     >
       <div
         onClick={onSelect}
-        className={`flex gap-3 p-2.5 ${expanded ? 'flex-col' : 'items-center'} ${onSelect ? 'cursor-pointer' : ''}`}
-        aria-expanded={onSelect ? open : undefined}
+        onKeyDown={(e) => onSelect && (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), onSelect())}
+        role={onSelect ? 'button' : undefined}
+        tabIndex={onSelect ? 0 : undefined}
+        className={`flex gap-3 rounded-card p-2.5 ${expanded ? 'flex-col' : 'items-center'} ${
+          onSelect ? 'cursor-pointer hover:bg-cloud/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral-dark' : ''
+        }`}
       >
         <Photo plane={plane} expanded={expanded} />
 
@@ -65,35 +57,33 @@ export function PlaneRow({ plane, selected = false, expanded = false, onSelect }
                 {fmtKm(plane.distanceKm)} {compass(plane.bearingDeg)}
               </span>
             </p>
-            {plane.catchable && !caught && reward.modifiers.length > 0 && (
+            {c.status === 'ready' && c.reward.modifiers.length > 0 && (
               <p className="mt-0.5 text-xs text-tier-legendary-ink">
-                {reward.modifiers.map((m) => m.label).join(', ')}: {reward.xp} of {reward.base} XP
+                {c.reward.modifiers.map((m) => m.label).join(', ')}: {c.reward.xp} of {c.reward.base} XP
               </p>
             )}
           </div>
 
-          <CatchAction
-            plane={plane}
-            reward={reward}
-            caught={caught}
-            justCaught={justCaught}
-            onCatch={(e) => {
-              e.stopPropagation();
-              setLocking({ plane, reward });
-            }}
-          />
+          <div className="w-[6.5rem] shrink-0 text-center" onClick={(e) => e.stopPropagation()}>
+            {c.status === 'ready' ? (
+              <Button size="sm" icon={Crosshair} onClick={c.start} sublabel={`${c.reward.xp} XP`} block>
+                Catch
+              </Button>
+            ) : c.status === 'just-caught' ? (
+              <p className="animate-rise font-display font-semibold text-coral-dark">+{c.justCaught} XP</p>
+            ) : (
+              <p className="text-sm text-ink-faint">{statusLabel[c.status]}</p>
+            )}
+          </div>
         </div>
       </div>
 
-      {open && (
+      {expanded && (
         <div className="px-2.5 pb-1">
           <PlaneDetail hex={plane.hex} />
         </div>
       )}
-
-      {locking && (
-        <RadarLock plane={locking.plane} reward={locking.reward} onClose={() => setLocking(null)} onCaught={onCaught} />
-      )}
+      {c.game}
     </article>
   );
 }
@@ -132,43 +122,5 @@ function Photo({ plane, expanded }: { plane: NearbyAircraft; expanded: boolean }
         </a>
       )}
     </div>
-  );
-}
-
-interface CatchActionProps {
-  plane: NearbyAircraft;
-  reward: CatchXp;
-  caught: boolean;
-  justCaught: number | null;
-  onCatch: (e: MouseEvent) => void;
-}
-
-function CatchAction({ plane, reward, caught, justCaught, onCatch }: CatchActionProps) {
-  const base = 'w-[5.5rem] shrink-0 text-center';
-
-  if (justCaught != null) {
-    return (
-      <div className={`${base} animate-rise`}>
-        <p className="font-display font-semibold text-coral-dark">+{justCaught} XP</p>
-        <p className="text-xs text-ink-muted">Caught</p>
-      </div>
-    );
-  }
-  if (caught) return <p className={`${base} text-sm text-ink-faint`}>Caught today</p>;
-  if (!plane.catchable) {
-    return <p className={`${base} text-sm text-ink-faint`}>{plane.onGround ? 'On the ground' : 'Out of range'}</p>;
-  }
-
-  const locks = LOCK_RULES[plane.tier].locks;
-  return (
-    <button
-      onClick={onCatch}
-      className={`${base} rounded-lg bg-coral px-2 py-1.5 text-ink transition-colors hover:bg-coral-dark hover:text-white`}
-    >
-      <span className="block font-display font-semibold leading-tight">Catch</span>
-      <span className="block text-xs leading-tight">
-        {reward.xp} XP, {locks} {locks === 1 ? 'lock' : 'locks'}
-      </span>
-    </button>
   );
 }

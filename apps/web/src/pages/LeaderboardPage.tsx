@@ -1,4 +1,6 @@
 import { rankFor } from '@tw/shared';
+import { Button, buttonClass, Segmented } from '../components/Button.tsx';
+import { CalendarDays, Check, Infinity as InfinityIcon, Radar } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { RarityMark } from '../components/RarityMark.tsx';
@@ -13,9 +15,6 @@ export function LeaderboardPage() {
   const you = board.data?.you ?? null;
   const youInTop = entries.some((e) => e.pilotId === me);
 
-  const option = (active: boolean) =>
-    `rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${active ? 'bg-white text-ink shadow-soft' : 'text-ink-muted hover:text-ink'}`;
-
   return (
     <div className="h-full overflow-y-auto">
       <div className="mx-auto grid max-w-5xl gap-8 px-4 pb-16 pt-6 lg:grid-cols-[1fr_300px] lg:px-8">
@@ -25,14 +24,15 @@ export function LeaderboardPage() {
               <h1 className="text-4xl font-semibold tracking-tight">Leaderboard</h1>
               <p className="mt-1 text-ink-muted">Pilots ranked by XP from catches the server has verified.</p>
             </div>
-            <div role="group" aria-label="Time period" className="inline-flex gap-1 rounded-lg bg-cloud-100 p-1">
-              <button className={option(period === 'week')} onClick={() => setPeriod('week')} aria-pressed={period === 'week'}>
-                Last 7 days
-              </button>
-              <button className={option(period === 'all')} onClick={() => setPeriod('all')} aria-pressed={period === 'all'}>
-                All time
-              </button>
-            </div>
+            <Segmented
+              label="Time period"
+              value={period}
+              onChange={setPeriod}
+              options={[
+                { value: 'week', label: 'Last 7 days', icon: CalendarDays },
+                { value: 'all', label: 'All time', icon: InfinityIcon },
+              ]}
+            />
           </div>
 
           {board.isError && <p className="mt-6 rounded-card bg-white px-5 py-4 text-ink-muted">Can't reach the leaderboard right now.</p>}
@@ -40,10 +40,10 @@ export function LeaderboardPage() {
           {board.data && entries.length === 0 && (
             <p className="mt-6 rounded-card bg-white px-5 py-6 text-ink-muted">
               No verified catches {period === 'week' ? 'in the last 7 days' : 'yet'}. Catch a plane on the{' '}
-              <Link to="/" className="font-medium text-ink underline underline-offset-2">
-                scope
-              </Link>{' '}
-              to take first place.
+              scope to take first place.
+              <Link to="/" className={buttonClass('primary', 'md', 'mt-4 flex w-fit')}>
+                <Radar size={18} strokeWidth={2.25} aria-hidden /> Go to the scope
+              </Link>
             </p>
           )}
 
@@ -129,11 +129,11 @@ function NameCard() {
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           maxLength={24}
-          className="min-w-0 flex-1 rounded-lg bg-cloud px-3 py-2 outline-none ring-1 ring-cloud-200 focus:ring-2 focus:ring-coral"
+          className="h-10 min-w-0 flex-1 rounded-xl bg-cloud px-3 outline-none ring-1 ring-inset ring-cloud-200 focus:ring-2 focus:ring-coral-dark"
         />
-        <button type="submit" className="rounded-lg bg-coral px-4 py-2 font-medium text-ink hover:bg-coral-dark hover:text-white">
+        <Button type="submit" icon={Check} loading={status === 'Saving…'}>
           Save
-        </button>
+        </Button>
       </div>
       {status && (
         <p className="mt-2 text-sm text-ink-muted" aria-live="polite">
