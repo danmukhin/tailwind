@@ -4,6 +4,7 @@ import { Link } from 'react-router';
 import { Button, buttonClass, Segmented } from '../components/Button.tsx';
 import { ActiveBoosts, GoalsStrip } from '../components/GoalsStrip.tsx';
 import { HomeStatus } from '../components/HomeStatus.tsx';
+import { PilotNameForm } from '../components/PilotNameForm.tsx';
 import { InfoTip } from '../components/InfoTip.tsx';
 import { nextUnlock } from '../components/LevelLadder.tsx';
 import { StateTag } from '../components/StateTag.tsx';
@@ -104,6 +105,10 @@ export function NearbyPage() {
             Tailwind centers the scope on where you are, and your first detection zone goes around it. Your location is rounded to
             about 1 km and only used for that.
           </p>
+          {/* New here (e.g. a friend's invite link): name yourself first, it's what the leaderboard shows */}
+          <div className="mt-8 max-w-md border-y border-cloud-200 py-5">
+            <PilotNameForm />
+          </div>
           {status !== 'locating' && (
             <>
               {status === 'denied' && (

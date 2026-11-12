@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "tsx watch src/index.ts",
     "start": "tsx src/index.ts",
+    "share": "tsx scripts/share.ts",
     "typecheck": "tsc --noEmit",
     "airports:build": "tsx scripts/buildAirports.ts"
   },

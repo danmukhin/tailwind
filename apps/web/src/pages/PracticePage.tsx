@@ -3,19 +3,20 @@ import { RotateCcw } from 'lucide-react';
 import { useState } from 'react';
 import { Button, Segmented } from '../components/Button.tsx';
 import { GAME_INFO, gameSummary, type GameKind } from '../games/index.ts';
+import { RadarGame } from '../games/RadarGame.tsx';
 import { TuneGame } from '../games/TuneGame.tsx';
 import { WaypointsGame } from '../games/WaypointsGame.tsx';
 import { TIER_LABEL } from '../lib/format.ts';
 import { MAX_MISSES } from '../lib/radarLock.ts';
 
-const PRACTICE: Exclude<GameKind, 'radar'>[] = ['tune', 'waypoints'];
+const PRACTICE: GameKind[] = ['radar', 'tune', 'waypoints'];
 
 /**
  * Try the catch games without catching anything: pick a game and a rarity and play. Same rules as
  * a real catch (three misses and it's over), but nothing is saved and no XP changes.
  */
 export function PracticePage() {
-  const [kind, setKind] = useState<Exclude<GameKind, 'radar'>>('tune');
+  const [kind, setKind] = useState<GameKind>('radar');
   const [tier, setTier] = useState<RarityTier>('common');
   const [run, setRun] = useState(0);
   const [misses, setMisses] = useState(0);
@@ -39,7 +40,7 @@ export function PracticePage() {
       <div className="mx-auto max-w-3xl px-4 pb-24 pt-8 lg:px-8">
         <h1 className="text-5xl leading-none">Practice</h1>
         <p className="mt-3 max-w-xl text-ink-muted">
-          The catch games, without catching anything. Each plane you catch uses one of these (or the radar lock), picked by the
+          The catch games, without catching anything. Each plane you catch uses one of these, picked by the
           plane. Three misses and it gets away. Nothing here is saved.
         </p>
 
@@ -64,6 +65,7 @@ export function PracticePage() {
               </div>
             ) : (
               <>
+                {kind === 'radar' && <RadarGame key={run} tier={tier} onMiss={miss} onWin={won} />}
                 {kind === 'tune' && <TuneGame key={run} tier={tier} onMiss={miss} onWin={won} />}
                 {kind === 'waypoints' && <WaypointsGame key={run} tier={tier} onMiss={miss} onWin={won} />}
               </>

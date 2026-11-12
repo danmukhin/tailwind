@@ -1,8 +1,9 @@
 import { rankFor, type LeaderboardEntry } from '@tw/shared';
-import { Radar } from 'lucide-react';
+import { Radar, UserPlus } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { buttonClass, Segmented } from '../components/Button.tsx';
+import { Button, buttonClass, Segmented } from '../components/Button.tsx';
+import { InviteDialog } from '../components/InviteDialog.tsx';
 import { RarityMark } from '../components/RarityMark.tsx';
 import { useLeaderboard } from '../lib/api.ts';
 import { pilotId, usePilotName } from '../lib/pilot.ts';
@@ -11,6 +12,7 @@ import { LEADERBOARD_TOUR } from '../lib/tours.ts';
 
 export function LeaderboardPage() {
   const [period, setPeriod] = useState<'week' | 'all'>('week');
+  const [inviting, setInviting] = useState(false);
   const me = pilotId();
   const board = useLeaderboard(period, me);
   const entries = board.data?.entries ?? [];
@@ -23,7 +25,13 @@ export function LeaderboardPage() {
       <div className="mx-auto grid max-w-5xl gap-x-16 gap-y-12 px-4 pb-20 pt-10 lg:grid-cols-[minmax(0,1fr)_260px] lg:px-8">
         <section>
           <h1 className="text-5xl leading-none">Leaderboard</h1>
-          <p className="mt-3 text-ink-muted">Pilots ranked by XP from catches the server has verified.</p>
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+            <p className="text-ink-muted">Pilots ranked by XP from catches the server has verified.</p>
+            <Button variant="secondary" icon={UserPlus} onClick={() => setInviting(true)}>
+              Invite friends
+            </Button>
+          </div>
+          {inviting && <InviteDialog onClose={() => setInviting(false)} />}
           <div data-tour="board-period" className="mt-6">
             <Segmented
               label="Time period"

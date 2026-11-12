@@ -11,6 +11,7 @@
     "api": "npm run dev -w @tw/api",
     "web": "npm run dev -w @tw/web",
     "collector": "npm run dev -w @tw/collector",
+    "share": "npm run share -w @tw/api",
     "collector:dry": "npm run dry -w @tw/collector",
     "db:push": "npm run push -w @tw/db",
     "db:studio": "npm run studio -w @tw/db",

@@ -120,7 +120,7 @@ track within 40° of the bearing to the destination; unconfirmed routes are neve
     17% of the dial (common) down to 10% (legendary); it drains faster than it fills.
   - Waypoints: tap numbered points in order before the timer ends; they drift on epic+. A wrong tap
     or running out of time is a miss (time-out deals a new set).
-  `/practice` (from the profile menu) plays Tune in and Waypoints at any rarity; nothing is saved.
+  `/practice` (from the profile menu) plays all three at any rarity; nothing is saved.
   (Squawk, a memory game, was tried and dropped.)
 - Radar lock difficulty is gentle and rises a little with rarity (common/uncommon 1 lock, rare and
   epic 2, legendary 3; slightly narrower and drifting targets for epic+), see `radarLock.ts`.
@@ -372,6 +372,14 @@ packages/
 - **Auth:** Clerk
 - **Local dev:** Docker Compose (Postgres + Redis)
 - **Deploy:** Railway (api, collector, Postgres, Redis) + Vercel (web)
+
+### Playing with friends
+Everything runs on one laptop. `npm run share` (`apps/api/scripts/share.ts`) checks the app is up,
+starts a Cloudflare quick tunnel to it, and stores the public link in Redis (`share:url`, removed
+on exit); `GET /api/share` returns it. "Invite friends" (profile menu and Leaderboard) shows the
+link with Copy, Share and a QR code, or how to start sharing when it's off; opened through the
+tunnel, it shows that page's own address. Vite allows `.trycloudflare.com` hosts. A new pilot's
+first screen asks for a pilot name before location.
 
 ### Plane photos
 Planespotters, looked up by the collector one at a time. Airframes someone is viewing go first: the

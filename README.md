@@ -24,6 +24,7 @@ and get alerted when something special is coming. See [SPEC.md](SPEC.md) for the
 | `npm run collector:dry` | Fetch live airliners once and print them (no database needed) |
 | `npm run collector` | Run the collector: polls every 10s and stores sightings |
 | `npm run db:studio` | Browse the database in your browser |
+| `npm run share` | Share the running app with friends (see below) |
 | `npm run typecheck` | Type-check every package |
 | `docker compose down` | Stop Postgres + Redis (data is kept) |
 
@@ -31,14 +32,17 @@ and get alerted when something special is coming. See [SPEC.md](SPEC.md) for the
 
 Everything runs on your computer, so friends connect to it while it's running.
 
-**Anywhere (recommended): a Cloudflare quick tunnel.** Free, no account, gives an `https://` link,
-so location works on friends' phones.
+**Anywhere (recommended): `npm run share`.** Free, no account, gives an `https://` link, so
+location works on friends' phones.
 
-1. Install it once: `winget install --id Cloudflare.cloudflared`
+1. Install the tunnel tool once: `winget install --id Cloudflare.cloudflared` (then open a new terminal)
 2. Start the app as usual: `npm run dev`
-3. In a second terminal: `cloudflared tunnel --url http://localhost:5173`
-4. Send friends the `https://….trycloudflare.com` link it prints. The link changes every time you
-   start the tunnel, and stops working when you close it or your computer sleeps.
+3. In a second terminal: `npm run share`
+4. In the app, open your profile menu (or the Leaderboard) and choose **Invite friends**: it shows
+   the link with Copy, Share and a QR code friends can scan with their phone camera.
+
+The link changes every time you start sharing, and stops working when you press Ctrl+C, close the
+window, or your computer sleeps.
 
 **Same Wi-Fi only:** `npm run dev -w @tw/web -- --host`, then friends open
 `http://<your computer's IP>:5173`. Browsers only share location over https, so on this link

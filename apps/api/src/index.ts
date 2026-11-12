@@ -19,6 +19,8 @@ const redis = new Redis(config.REDIS_URL, { maxRetriesPerRequest: 2 });
 await app.register(cors, { origin: config.CORS_ORIGINS.split(',') });
 
 app.get('/api/health', async () => ({ ok: true }));
+// The public link while `npm run share` is running (null otherwise), for the Invite friends screen.
+app.get('/api/share', async () => ({ url: await redis.get('share:url') }));
 await app.register(liveRoutes, { prefix: '/api', db, redis });
 await app.register(statsRoutes, { prefix: '/api', db });
 await app.register(aircraftRoutes, { prefix: '/api', db, redis });

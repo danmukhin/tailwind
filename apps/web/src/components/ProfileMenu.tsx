@@ -8,6 +8,7 @@ import { pilotId, usePilotName } from '../lib/pilot.ts';
 import { useProfile } from '../lib/profile.ts';
 import { useZones } from '../lib/zones.ts';
 import { Avatar } from './Avatar.tsx';
+import { InviteDialog } from './InviteDialog.tsx';
 import { nextUnlock } from './LevelLadder.tsx';
 
 gsap.registerPlugin(useGSAP);
@@ -27,6 +28,7 @@ export function ProfileMenu() {
   const avatar = useProfile().data?.avatar ?? null;
   const zones = useZones().data;
   const [open, setOpen] = useState(false);
+  const [inviting, setInviting] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const reduce = useReducedMotion();
@@ -124,9 +126,23 @@ export function ProfileMenu() {
                 </Link>
               </li>
             ))}
+            <li>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setOpen(false);
+                  setInviting(true);
+                }}
+                className="block w-full rounded-md px-2 py-2 text-left font-medium hover:bg-cloud-100 focus-visible:bg-cloud-100 focus-visible:outline-none"
+              >
+                Invite friends
+              </button>
+            </li>
           </ul>
         </div>
       )}
+      {inviting && <InviteDialog onClose={() => setInviting(false)} />}
     </div>
   );
 }
