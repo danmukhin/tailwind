@@ -1,5 +1,6 @@
 import { bearingDeg, haversineKm, type NearbyAircraft } from '@tw/shared';
 import { CORAL, INK, INK_FAINT, PLANE_PATH, SKY_200, TIER_HEX } from '../lib/format.ts';
+import { useGlide } from '../lib/glide.ts';
 import { useReducedMotion } from '../lib/motion.ts';
 
 interface RadarProps {
@@ -13,8 +14,10 @@ interface RadarProps {
 }
 
 /** Top-down scope around you. North is up; coral circles are your detection zones. */
-export function Radar({ planes, center, radiusKm, selected, onSelect, zones = [] }: RadarProps) {
+export function Radar({ planes: live, center, radiusKm, selected, onSelect, zones = [] }: RadarProps) {
   const reduceMotion = useReducedMotion();
+  // Planes glide between updates; only the scope re-renders each second, not the whole page.
+  const planes = useGlide(live);
   const R = 96;
   const scale = (km: number) => (km / radiusKm) * R;
   const place = (lat: number, lon: number) => {

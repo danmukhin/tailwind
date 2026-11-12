@@ -2,7 +2,7 @@ import { isUsCarrier } from './rarity.ts';
 import type { RarityTier } from './types.ts';
 
 /**
- * Longer goals on top of catching: collection sets, type mastery, boosts and events.
+ * Longer goals on top of catching: collection sets, boosts and events.
  * Pure rules, shared by the API (which enforces them) and the web app (which shows them).
  */
 
@@ -174,22 +174,6 @@ export function planeInSet(set: CollectionSet, plane: { typeCode: string | null;
   if (set.by === 'foreign-airline') return !isUsCarrier(plane.airlineIcao);
   const code = set.by === 'type' ? plane.typeCode : plane.airlineIcao;
   return code != null && set.members.some((mem) => mem.codes.includes(code));
-}
-
-// ─── Type mastery ───────────────────────────────────────────────────────────
-
-export type MasteryLevel = 'bronze' | 'silver' | 'gold';
-export const MASTERY: { level: MasteryLevel; at: number }[] = [
-  { level: 'bronze', at: 3 },
-  { level: 'silver', at: 10 },
-  { level: 'gold', at: 25 },
-];
-/** Reaching gold on a type earns this boost. */
-export const MASTERY_GOLD_BOOST: BoostKind = 'lure';
-
-export function masteryFor(count: number): { level: MasteryLevel | null; next: { level: MasteryLevel; at: number } | null } {
-  const reached = MASTERY.filter((x) => count >= x.at);
-  return { level: reached.at(-1)?.level ?? null, next: MASTERY.find((x) => count < x.at) ?? null };
 }
 
 // ─── Events ─────────────────────────────────────────────────────────────────

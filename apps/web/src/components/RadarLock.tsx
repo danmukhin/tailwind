@@ -1,7 +1,7 @@
 import { useGSAP } from '@gsap/react';
 import { Button } from './Button.tsx';
 import { Crosshair, Trophy, X } from 'lucide-react';
-import { CATCH_RADIUS_KM, catchChance, MAX_CATCH_ATTEMPTS, type Award, type CatchXp, type NearbyAircraft, type XpBonus } from '@tw/shared';
+import { CATCH_RADIUS_KM, catchChance, type Award, type CatchXp, type NearbyAircraft, type XpBonus } from '@tw/shared';
 import { useCatchBonus } from '../lib/goals.tsx';
 import { useToast } from './Toaster.tsx';
 import gsap from 'gsap';
@@ -30,7 +30,7 @@ import { RarityMark } from './RarityMark.tsx';
 
 gsap.registerPlugin(useGSAP);
 
-type Phase = 'intro' | 'playing' | 'rolling' | 'won' | 'brokeFree' | 'failed' | 'lost';
+type Phase = 'intro' | 'playing' | 'rolling' | 'won' | 'failed' | 'lost';
 
 interface RadarLockProps {
   plane: NearbyAircraft;
@@ -69,12 +69,11 @@ export function RadarLock({ plane, reward, onClose, onCaught }: RadarLockProps) 
   const [sync, setSync] = useState<'pending' | 'counted' | string>('pending');
   const bonus = useCatchBonus(plane);
   const { show: toast } = useToast();
-  /** What the server added: event and boost multipliers, and rewards (sets, mastery, streaks). */
+  /** What the server added: event and boost multipliers, and rewards (sets, streaks). */
   const [extras, setExtras] = useState<{ bonuses: XpBonus[]; awards: Award[] }>({ bonuses: [], awards: [] });
   const [chance, setChance] = useState(catchChance(plane.tier, 0, bonus.lure));
-  const [triesLeft, setTriesLeft] = useState(MAX_CATCH_ATTEMPTS);
-  /** Failed rolls when the server can't be reached (it keeps its own count otherwise). */
-  const localFails = useRef(0);
+  /** Why it got away: too many misses in the lock game, or the catch roll failed. */
+  const [lostTo, setLostTo] = useState<'misses' | 'roll'>('misses');
 
   const rootRef = useRef<HTMLDivElement>(null);
   const radarRef = useRef<SVGSVGElement>(null);
@@ -242,13 +241,10 @@ export function RadarLock({ plane, reward, onClose, onCaught }: RadarLockProps) 
       // No server: roll the same odds here and keep the catch in this browser only.
       if (r.unreachable) {
         if (Math.random() < odds) return land(true, odds, () => caught(claim, r.error ?? 'Saved in this browser only.'));
-        localFails.current += 1;
-        const left = MAX_CATCH_ATTEMPTS - localFails.current;
-        return land(false, odds, () => (left <= 0 ? lose() : brokeFree(left)));
+        return land(false, odds, () => lose('roll'));
       }
       if (r.ok) return land(true, odds, () => caught(r.xp ?? claim, 'counted', { bonuses: r.bonuses ?? [], awards: r.awards ?? [] }));
-      if (r.brokeFree) return land(false, odds, () => brokeFree(r.attemptsLeft ?? 0));
-      if (r.fled) return land(false, odds, lose);
+      if (r.fled) return land(false, odds, () => lose('roll'));
       // Anything else (left your zone, already caught today): nothing was caught.
       stopReel();
       gsap.to(ringRef.current, { opacity: 0, duration: 0.2 });
@@ -402,56 +398,31 @@ export function RadarLock({ plane, reward, onClose, onCaught }: RadarLockProps) 
       .fromTo(radarRef.current, { y: 0 }, { keyframes: { y: [3, -2, 1, 0] }, duration: 0.25 * d, ease: 'none' }, '<0.25');
   });
 
-  /** The roll failed but there are tries left: it jolts free and swings back out. */
-  const brokeFree = contextSafe((left: number) => {
-    setTriesLeft(left);
-    setMessage(`It broke free! ${left} ${left === 1 ? 'try' : 'tries'} left.`);
-    setPhase('brokeFree');
-    const d = reduceMotion ? 0.01 : 1;
-    gsap
-      .timeline({ defaults: { ease: 'power2.out' } })
-      .fromTo(gapRef.current, { opacity: 0 }, { opacity: 1, duration: 0.1 * d, yoyo: true, repeat: 3 })
-      .fromTo(radarRef.current, { x: 0 }, { keyframes: { x: [-9, 8, -6, 4, -2, 0] }, duration: 0.35 * d, ease: 'none' }, '<')
-      .to(bracketsRef.current, { scale: 3, opacity: 0, rotation: 25, duration: 0.35 * d, ease: 'power2.in' }, '-=0.1')
-      .to(ringRef.current, { scale: 1.3, opacity: 0, transformOrigin: '50% 50%', duration: 0.35 * d }, '<')
-      .to(planeRef.current, { scale: 1, duration: 0.3 * d }, '<')
-      .to(targetRef.current, { x: target.x, y: target.y, duration: 0.6 * d, ease: 'back.out(1.8)' }, '<');
-  });
-
-  /** Start another lock attempt on the same plane. */
-  const retry = contextSafe(() => {
-    const g = game.current;
-    Object.assign(g, { dir: 1, seconds: startSeconds, locks: 0, misses: 0, busy: false, spin: null });
-    g.sweep.deg = 0;
-    setLocks(0);
-    setMisses(0);
-    setDir(1);
-    setMessage(PROMPT);
-    gsap.set([sweepRef.current, zoneRef.current], { opacity: 1 });
-    gsap.set(bracketsRef.current, { opacity: 0, scale: 1, rotation: 0 });
-    gsap.set(targetRef.current, { x: target.x, y: target.y, opacity: 1 });
-    gsap.set(planeRef.current, { scale: 1, x: 0, y: 0 });
-    gsap.set(ringRef.current, { opacity: 0, scale: 1 });
-    gsap.set(gapRef.current, { opacity: 0 });
-    gsap.set(tetherRef.current, { opacity: 0 });
-    setPhase('playing');
-    startSweep();
-    startDrift();
-  });
-
-  /** Three misses, or out of tries: the plane escapes. It's locked out until it leaves your zone and returns. */
-  const lose = contextSafe(() => {
+  /**
+   * It gets away: three misses in the lock game, or the catch roll failed (then it jolts free of
+   * the line first). Either way it's off limits until it leaves your zone and comes back.
+   */
+  const lose = contextSafe((why: 'misses' | 'roll' = 'misses') => {
     const g = game.current;
     g.sweepTween?.kill();
     g.driftTween?.kill();
     stopReel();
     g.busy = true;
     markEscaped(plane.hex);
-    setMessage('Lost contact.');
+    setLostTo(why);
+    setMessage(why === 'roll' ? 'It broke free and got away.' : 'Lost contact.');
     const away = polar(150, plane.trackDeg ?? plane.bearingDeg);
+    const d = reduceMotion ? 0.01 : 1;
 
-    gsap
-      .timeline({ defaults: { ease: 'power2.out' }, onComplete: () => setPhase('lost') })
+    const tl = gsap.timeline({ defaults: { ease: 'power2.out' }, onComplete: () => setPhase('lost') });
+    if (why === 'roll') {
+      // The gap the marker stopped in flashes, the scope jolts, and the line snaps.
+      tl.fromTo(gapRef.current, { opacity: 0 }, { opacity: 1, duration: 0.1 * d, yoyo: true, repeat: 3 })
+        .fromTo(radarRef.current, { x: 0 }, { keyframes: { x: [-9, 8, -6, 4, -2, 0] }, duration: 0.35 * d, ease: 'none' }, '<')
+        .to(bracketsRef.current, { scale: 3, rotation: 25, duration: 0.35 * d, ease: 'power2.in' }, '-=0.1')
+        .to(planeRef.current, { scale: 1, duration: 0.3 * d }, '<');
+    }
+    tl
       .fromTo(flashRef.current, { opacity: 0 }, { opacity: 0.22, duration: 0.12, yoyo: true, repeat: 1 })
       .to([sweepRef.current, zoneRef.current], { opacity: 0.15, duration: 0.3 }, '<')
       .to([ringRef.current, bracketsRef.current], { opacity: 0, duration: 0.25 }, '<')
@@ -490,8 +461,6 @@ export function RadarLock({ plane, reward, onClose, onCaught }: RadarLockProps) 
   // Keyboard: Space/Enter to lock, Escape to close.
   const tapRef = useRef(onTap);
   tapRef.current = onTap;
-  const retryRef = useRef(retry);
-  retryRef.current = retry;
   const phaseRef = useRef(phase);
   phaseRef.current = phase;
   useEffect(() => {
@@ -499,8 +468,7 @@ export function RadarLock({ plane, reward, onClose, onCaught }: RadarLockProps) 
       if (e.key === 'Escape') onClose();
       else if (e.key === ' ' || e.key === 'Enter') {
         e.preventDefault();
-        if (phaseRef.current === 'brokeFree') retryRef.current();
-        else tapRef.current();
+        tapRef.current();
       }
     };
     window.addEventListener('keydown', onKey);
@@ -611,7 +579,7 @@ export function RadarLock({ plane, reward, onClose, onCaught }: RadarLockProps) 
           <g ref={stampRef} opacity="0" pointerEvents="none">
             <rect x="-46" y="-13" width="92" height="26" rx="5" fill="#FFFFFF" stroke={DANGER} strokeWidth="2" />
             <text y="5" textAnchor="middle" fill={DANGER} fontSize="13" fontWeight="700" fontFamily="Barlow Semi Condensed">
-              Lost contact
+              {lostTo === 'roll' ? 'Got away' : 'Lost contact'}
             </text>
           </g>
 
@@ -658,7 +626,7 @@ export function RadarLock({ plane, reward, onClose, onCaught }: RadarLockProps) 
             </p>
             {phase === 'lost' ? (
               <>
-                <p className="text-sm text-ink-muted">It got away. You can try this plane again once it leaves your zones and comes back in.</p>
+                <p className="text-sm text-ink-muted">You can try this plane again after it leaves your zones and comes back in.</p>
                 <Button variant="dark" size="lg" onClick={onClose} block className="mt-3">
                   Back to the scope
                 </Button>
@@ -667,15 +635,6 @@ export function RadarLock({ plane, reward, onClose, onCaught }: RadarLockProps) 
               <Button variant="dark" size="lg" onClick={onClose} block className="mt-3">
                 Back to the scope
               </Button>
-            ) : phase === 'brokeFree' ? (
-              <>
-                <Button size="lg" icon={Crosshair} onClick={retry} block className="mt-3">
-                  Try again
-                </Button>
-                <p className="mt-2 text-center text-xs text-ink-faint">
-                  {Math.round(catchChance(plane.tier, 0, bonus.lure) * 100)}% chance with a clean lock. If it breaks free {triesLeft === 1 ? 'once more' : `${triesLeft} more times`}, it gets away.
-                </p>
-              </>
             ) : (
               <>
                 <Button size="lg" icon={Crosshair} onClick={onTap} disabled={phase !== 'playing'} block className="mt-3">

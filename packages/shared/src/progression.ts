@@ -62,8 +62,8 @@ export function catchXp(
 export const CATCH_CHANCE: Record<RarityTier, number> = { common: 0.95, uncommon: 0.85, rare: 0.7, epic: 0.55, legendary: 0.45 };
 /** Added for a lock with no misses. */
 export const CLEAN_LOCK_CHANCE_BONUS = 0.15;
-/** Failed rolls before the plane flees (then it's off limits until it leaves your zone and returns). */
-export const MAX_CATCH_ATTEMPTS = 3;
+/** Minutes a plane that broke free stays off limits to you (it has usually left your zone by then). */
+export const ESCAPE_LOCKOUT_MIN = 30;
 
 /** `lure` is the Lure boost's bonus (see goals.ts), 0 when it isn't running. */
 export const catchChance = (tier: RarityTier, misses: number, lure = 0) =>

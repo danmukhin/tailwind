@@ -269,7 +269,7 @@ export const coverageAreas = pgTable('coverage_areas', {
 
 /**
  * One-time rewards a pilot has earned (ids from packages/shared/src/goals.ts):
- * `set:<id>`, `mastery:<type>:gold`, `streak:<date>`, `welcome`. Keeps each reward from repeating.
+ * `set:<id>`, `streak:<date>`, `welcome`. Keeps each reward from repeating.
  */
 export const pilotAwards = pgTable(
   'pilot_awards',

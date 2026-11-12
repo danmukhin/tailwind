@@ -114,13 +114,13 @@ track within 40° of the bearing to the destination; unconfirmed routes are neve
 - Lock game difficulty is gentle and rises a little with rarity (common/uncommon 1 lock, rare and
   epic 2, legendary 3; slightly narrower and drifting targets for epic+), see `radarLock.ts`.
 - After a lock the server rolls the catch (`catchChance` in shared): common 95%, uncommon 85%, rare
-  70%, epic 55%, legendary 45%, +15 points for a clean lock (cap 97%). A failed roll "breaks free"
-  and you can lock again; after 3 failed rolls the plane flees (Redis `catchtries:*`, 30 min) and is
-  locked out until it leaves your zones and returns.
+  70%, epic 55%, legendary 45%, +15 points for a clean lock (cap 97%). One roll per plane:
+  if it fails, the plane breaks free and gets away (Redis `escaped:*`, 30 min), so it's off limits
+  until it leaves your zones and comes back. No second tries.
 - The roll is shown, not hidden: the plane is reeled in to the middle of the scope (a line pulls it,
   it fights back harder the rarer it is), and a ring around it shows the real odds as a coral arc.
   A marker spins until the server answers, then slows and stops inside the arc (caught: burst,
-  rising XP, "Caught!" stamp) or in the gap (it breaks free and swings back out). The animation only
+  rising XP, "Caught!" stamp) or in the gap (the line snaps and it flies off the scope: "Got away"). The animation only
   displays the server's result (`landingAngle` in `radarLock.ts`).
 - While a catch is open, the Radar page pins that plane as the target so a rarer arrival can't
   close the game mid-roll.
@@ -196,28 +196,30 @@ the next unlock, and links to each tab, the zones panel on the map, and the lead
 - Map status strip: zones active, catchable now (opens the list; catchable planes get a coral ring
   on the map) and the next unlock. Radar page: the same zone status line.
 
-### Goals: sets, mastery, boosts and events (`packages/shared/src/goals.ts`, `apps/api/src/routes/goals.ts`)
+### Goals: sets, boosts and events (`packages/shared/src/goals.ts`, `apps/api/src/routes/goals.ts`)
 Longer goals on top of catching. Rules are shared; everything that changes XP or odds is decided by
 the server.
 - **Collection sets** (10): groups of types or airlines (A320 family, 737 generations, regional jets,
   the big four, low-cost carriers, cargo haulers, Boeing and Airbus twin-aisles, five foreign
   airlines, queens of the sky). Completing one pays bonus XP and a boost, once.
-- **Type mastery**: bronze / silver / gold at 3 / 10 / 25 verified catches of a type; gold pays a Lure.
 - **Boosts** (held in `pilot_boosts`, running ones in Redis with a 30 min TTL): Lure (+15 points
-  catch chance), Tailwind (×1.5 XP), Quick settle (pending zones start now). Earned from sets, gold
-  mastery, every 3 days in a row with a catch, and a welcome kit (Lure + Tailwind) on the first catch.
+  catch chance), Tailwind (×1.5 XP), Quick settle (pending zones start now). Earned from sets, every
+  3 days in a row with a catch, and a welcome kit (Lure + Tailwind) on the first catch.
   Timed boosts don't stack.
 - **Events**: rush hour (one hour a day between 8 am and 9 pm local solar time, picked by date hash,
   ×1.5), set of the week (×1.5 for its planes, rotates Monday 00:00 UTC), bounties (legendary planes
   in your coverage, ×2). Bonuses multiply, capped at ×3. The client shows the same numbers with
   `xpBonuses`; the server applies them after capping the claimed base XP.
-- Each reward is saved once in `pilot_awards` (`set:<id>`, `mastery:<type>:gold`, `streak:<date>`,
+- Each reward is saved once in `pilot_awards` (`set:<id>`, `streak:<date>`,
   `welcome`), and its XP is added to that catch's `xp_earned`, so levels and the leaderboard agree.
 - API: `GET /pilots/:id/progress`, `POST /boosts/activate`, `GET /events/bounties`; `POST /catches`
   now returns `bonuses` and `awards`.
-- UI: a "Today" band on the Radar page (events, then your boosts with Use), bonus lines on the
-  target card and in the catch game, rewards in the catch result and as toasts, a rush-hour toast,
-  Sets above the type grid in Profile → Collection, mastery on each type.
+- UI: one "right now" line at the top of the Radar page, shown only when something is on: rush
+  hour, a bounty that's in or heading into your zones, a running boost, and boosts you can use.
+  Bonus lines on the target card and in the catch game, rewards in the catch result and as toasts,
+  a rush-hour toast. Profile → Collection has two views: Aircraft types (a tile per type: photo,
+  name, how many caught) and Sets (progress pips, members ticked, reward, set of the week first).
+- Type mastery was tried and dropped: too many overlapping ideas in the collection.
 
 ### Radar and target, linked
 The selected plane gets its callsign tag on the scope; the target card opens with the same tag,
@@ -282,7 +284,13 @@ text-link style controls and compound rows (status items, list rows, info tips).
 Navigation: Radar, Map, Profile, Leaderboard, as text tabs after the wordmark on desktop and as icon
 plus label in a bottom tab bar on mobile. Radar page:
 radar with sweep + pulsing in-range planes beside the target (photo, route as large airport codes,
-Catch button, flip through planes in range), incoming rare planes and a ruled traffic list below.
+Catch button, flip through planes in range), incoming rare planes, and Nearby traffic as one
+departures-board table (airborne only): "In your zones" with Catch buttons first, then "Outside your
+zones"; the same columns throughout (flight, aircraft and route, altitude, distance, action), the
+current target highlighted. The data freshness reads "Sky as of 3:08:08 PM" with a hairline that
+fills until the next 10 s update. Scrolling is smoothed with Lenis (wheel and trackpad; touch stays
+native) and sections and rows fade up as they come into view; both are off under reduced motion.
+Plane gliding runs inside the scope component so only the scope re-renders each second.
 
 ## 2. Pages
 

@@ -48,6 +48,7 @@ export default {
           '100%': { transform: 'translateY(0)', opacity: '1' },
         },
         fade: { '0%': { opacity: '0' }, '100%': { opacity: '1' } },
+        refill: { '0%': { transform: 'scaleX(0)' }, '100%': { transform: 'scaleX(1)' } },
         rise: {
           '0%': { transform: 'translateY(6px)', opacity: '0' },
           '100%': { transform: 'translateY(0)', opacity: '1' },
@@ -57,6 +58,7 @@ export default {
         sweep: 'sweep 5s linear infinite',
         'pulse-ring': 'pulse_ring 1.8s ease-out infinite',
         fade: 'fade 0.3s ease-out both',
+        refill: 'refill 10s linear both',
         rise: 'rise 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) both',
         page: 'page 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) both',
       },

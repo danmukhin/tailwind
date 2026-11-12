@@ -138,17 +138,7 @@ export function ProfilePage() {
             </section>
           )}
           {tab === 'badges' && <BadgeGrid catches={catches} />}
-          {tab === 'collection' && (
-            <div className="grid gap-14">
-              <SetsPanel />
-              <section>
-                <h2 className="text-2xl">Every airliner type</h2>
-                <div className="mt-3">
-                  <CollectionGrid catches={catches} />
-                </div>
-              </section>
-            </div>
-          )}
+          {tab === 'collection' && <Collection catches={catches} />}
           {tab === 'stats' && <Stats catches={catches} />}
           {tab === 'settings' && (
             <div className="grid max-w-2xl gap-10">
@@ -252,6 +242,25 @@ function Overview({
           <Logbook catches={catches} limit={5} />
         </div>
       </section>
+    </div>
+  );
+}
+
+/** Two ways to look at what you've caught: every aircraft type, or the sets you're working on. */
+function Collection({ catches }: { catches: LocalCatch[] }) {
+  const [view, setView] = useState<'types' | 'sets'>('types');
+  return (
+    <div>
+      <Segmented
+        label="Collection view"
+        value={view}
+        onChange={setView}
+        options={[
+          { value: 'types', label: 'Aircraft types' },
+          { value: 'sets', label: 'Sets' },
+        ]}
+      />
+      <div className="mt-6">{view === 'types' ? <CollectionGrid catches={catches} /> : <SetsPanel />}</div>
     </div>
   );
 }

@@ -10,9 +10,6 @@ import {
   featuredSetFor,
   haversineKm,
   isBounty,
-  MASTERY,
-  MASTERY_GOLD_BOOST,
-  masteryFor,
   rushHourFor,
   setProgress,
   STREAK_BOOST_EVERY,
@@ -32,7 +29,7 @@ import { readSnapshot } from '../snapshot.ts';
 import { catchingZonesOf, pilotCoverage } from './zones.ts';
 
 /**
- * Collection sets, type mastery, boosts and events (rules in packages/shared/src/goals.ts).
+ * Collection sets, boosts and events (rules in packages/shared/src/goals.ts).
  * Everything that changes XP or catch chance is decided here, never trusted from the browser.
  */
 
@@ -82,16 +79,13 @@ function regionDate(daysAgo = 0) {
 
 /**
  * Rewards this catch earns, decided before it's stored: a welcome kit on the first catch, sets it
- * completes, gold mastery on its type, and a streak boost every few days in a row. Each is saved
+ * completes, and a streak boost every few days in a row. Each is saved
  * once (pilot_awards), so it can never be earned twice; returns only what was newly saved.
  */
 export async function awardCatch(db: Db, pilotId: string, plane: { typeCode: string | null; airlineIcao: string }): Promise<Award[]> {
-  const [caught, had, [typeCount], days] = await Promise.all([
+  const [caught, had, days] = await Promise.all([
     caughtBy(db, pilotId),
     db.select({ id: pilotAwards.awardId }).from(pilotAwards).where(eq(pilotAwards.userId, pilotId)),
-    plane.typeCode
-      ? db.select({ n: count() }).from(catches).where(and(eq(catches.userId, pilotId), eq(catches.typeCode, plane.typeCode)))
-      : Promise.resolve([{ n: 0 }]),
     db
       .selectDistinct({ d: sql<string>`((${catches.caughtAt} at time zone ${config.REGION_TZ})::date)::text` })
       .from(catches)
@@ -116,17 +110,6 @@ export async function awardCatch(db: Db, pilotId: string, plane: { typeCode: str
       detail: `+${set.reward.xp} XP and a ${BOOSTS[set.reward.boost].name} boost.`,
       xp: set.reward.xp,
       boosts: [set.reward.boost],
-    });
-  }
-
-  const gold = MASTERY.at(-1)!;
-  if (plane.typeCode && (typeCount?.n ?? 0) + 1 >= gold.at && !owned.has(`mastery:${plane.typeCode}:gold`)) {
-    out.push({
-      id: `mastery:${plane.typeCode}:gold`,
-      title: `Gold mastery: ${aircraftTypeName(plane.typeCode)}`,
-      detail: `${gold.at} caught. A ${BOOSTS[MASTERY_GOLD_BOOST].name} boost.`,
-      xp: 0,
-      boosts: [MASTERY_GOLD_BOOST],
     });
   }
 
@@ -157,13 +140,8 @@ export async function awardCatch(db: Db, pilotId: string, plane: { typeCode: str
 }
 
 async function progressOf(db: Db, redis: Redis, pilotId: string, homeLon: number | null): Promise<ProgressResponse> {
-  const [caught, perType, boosts, active] = await Promise.all([
+  const [caught, boosts, active] = await Promise.all([
     caughtBy(db, pilotId),
-    db
-      .select({ typeCode: catches.typeCode, n: count() })
-      .from(catches)
-      .where(eq(catches.userId, pilotId))
-      .groupBy(catches.typeCode),
     boostCounts(db, pilotId),
     activeBoosts(redis, pilotId),
   ]);
@@ -171,9 +149,6 @@ async function progressOf(db: Db, redis: Redis, pilotId: string, homeLon: number
   const featured = featuredSetFor(now);
   return {
     sets: COLLECTION_SETS.map((s) => setProgress(s, caught)),
-    mastery: perType
-      .flatMap((r) => (r.typeCode ? [{ typeCode: r.typeCode, count: r.n, level: masteryFor(r.n).level }] : []))
-      .sort((a, b) => b.count - a.count),
     boosts,
     active,
     events: {
@@ -188,7 +163,7 @@ const idSchema = z.string().uuid();
 const activateSchema = z.object({ pilotId: z.string().uuid(), kind: z.enum(['lure', 'tailwind', 'quick-settle']) });
 
 export const goalRoutes: FastifyPluginAsync<{ db: Db; redis: Redis }> = async (app, { db, redis }) => {
-  /** Sets, mastery, boosts and today's events for a pilot. */
+  /** Sets, boosts and today's events for a pilot. */
   app.get<{ Params: { id: string } }>('/pilots/:id/progress', async (req, reply): Promise<ProgressResponse | void> => {
     const id = idSchema.safeParse(req.params.id);
     if (!id.success) return reply.code(400).send({ error: 'Invalid pilot' });

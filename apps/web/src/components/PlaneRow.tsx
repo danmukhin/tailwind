@@ -59,11 +59,6 @@ export function PlaneRow({ plane, selected = false, expanded = false, onSelect }
                 {fmtKm(plane.distanceKm)} {compass(plane.bearingDeg)}
               </span>
             </p>
-            {c.status === 'ready' && c.reward.modifiers.length > 0 && (
-              <p className="mt-0.5 text-sm text-tier-legendary-ink">
-                {c.reward.modifiers.map((m) => m.label).join(', ')}: {c.reward.xp} of {c.reward.base} XP
-              </p>
-            )}
           </div>
 
           <div className="w-[6.5rem] shrink-0 text-right" onClick={(e) => e.stopPropagation()}>

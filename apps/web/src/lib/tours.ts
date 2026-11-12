@@ -1,4 +1,4 @@
-import { CATCH_CHANCE, MAX_CATCH_ATTEMPTS, REACH_BY_LEVEL_KM, TIER_XP, ZONE_RADIUS_KM, ZONE_SETTLE_MS, ZONES_BY_LEVEL } from '@tw/shared';
+import { CATCH_CHANCE, REACH_BY_LEVEL_KM, TIER_XP, ZONE_RADIUS_KM, ZONE_SETTLE_MS, ZONES_BY_LEVEL } from '@tw/shared';
 
 /**
  * The walkthrough for each page. Each step points at a real element marked `data-tour="…"`;
@@ -27,13 +27,8 @@ export const RADAR_TOUR: TourStep[] = [
   },
   {
     target: 'events',
-    title: 'Today’s events',
-    body: 'Rush hour, the set of the week and bounties make catches worth more. Check here to see what’s on right now.',
-  },
-  {
-    target: 'boosts',
-    title: 'Boosts',
-    body: 'Earned from sets, mastery and streaks. Use a Lure for better odds or a Tailwind for more XP, right before a big catch.',
+    title: 'Right now',
+    body: 'When something makes catches worth more (rush hour, a bounty heading your way) or you have a boost to use, it shows up here.',
   },
   {
     target: 'scope',
@@ -179,7 +174,7 @@ export const LEADERBOARD_TOUR: TourStep[] = [
   {
     target: 'board-list',
     title: 'Verified XP only',
-    body: `Only catches the server checked count: the plane was live, airborne and inside one of your active zones. A breakout (up to ${MAX_CATCH_ATTEMPTS} per plane) doesn’t cost XP.`,
+    body: `Only catches the server checked count: the plane was live, airborne and inside one of your active zones. A plane that gets away doesn’t cost you XP.`,
   },
   {
     target: 'board-you',

@@ -1,11 +1,8 @@
-import { AIRCRAFT_TYPES, masteryFor, type MasteryLevel } from '@tw/shared';
-import { Medal } from 'lucide-react';
-import { useProgress } from '../lib/goals.tsx';
+import { AIRCRAFT_TYPES } from '@tw/shared';
 import { useMemo, useState } from 'react';
 import type { LocalCatch } from '../lib/catches.ts';
 import { PLANE_PATH, TIER_RANK } from '../lib/format.ts';
 import { Segmented } from './Button.tsx';
-import { RarityMark } from './RarityMark.tsx';
 
 /** Types that aren't airliners; left out of the collection. */
 const NOT_AIRLINERS = new Set(['C17', 'C130', 'A400', 'PC12', 'B350', 'FA20', 'E55P', 'C208', 'B190']);
@@ -26,8 +23,6 @@ interface TypeEntry {
  */
 export function CollectionGrid({ catches }: { catches: LocalCatch[] }) {
   const [filter, setFilter] = useState<Filter>('all');
-  // Verified counts from the server decide mastery; this browser's catches fill in until they load.
-  const verified = useProgress().data?.mastery;
 
   const groups = useMemo(() => {
     const byType = new Map<string, LocalCatch[]>();
@@ -76,13 +71,10 @@ export function CollectionGrid({ catches }: { catches: LocalCatch[] }) {
                 <span className="tabular text-sm text-ink-muted">
                   {found} of {types.length}
                 </span>
-                <span className="ml-auto hidden h-1 w-32 overflow-hidden rounded-sm bg-cloud-200 sm:block" aria-hidden>
-                  <span className="block h-full bg-ink" style={{ width: `${(found / types.length) * 100}%` }} />
-                </span>
               </div>
-              <ul className="mt-4 grid grid-cols-2 gap-x-4 gap-y-5 sm:grid-cols-3 lg:grid-cols-5">
+              <ul className="mt-4 grid grid-cols-2 gap-x-4 gap-y-5 sm:grid-cols-3 lg:grid-cols-6">
                 {shown.map((t) => (
-                  <TypeTile key={t.code} entry={t} verifiedCount={verified?.find((v) => v.typeCode === t.code)?.count} />
+                  <TypeTile key={t.code} entry={t} />
                 ))}
               </ul>
             </section>
@@ -93,55 +85,29 @@ export function CollectionGrid({ catches }: { catches: LocalCatch[] }) {
   );
 }
 
-const MEDAL: Record<MasteryLevel, { color: string; word: string }> = {
-  bronze: { color: '#A8703F', word: 'Bronze' },
-  silver: { color: '#7D8799', word: 'Silver' },
-  gold: { color: '#B8901A', word: 'Gold' },
-};
-
-function TypeTile({ entry, verifiedCount }: { entry: TypeEntry; verifiedCount?: number }) {
+function TypeTile({ entry }: { entry: TypeEntry }) {
   const { best } = entry;
-  const n = verifiedCount ?? entry.count;
-  const { level, next } = masteryFor(n);
   return (
-    <li className="min-w-0">
+    <li className="min-w-0" data-reveal>
       {best?.photoUrl ? (
         <img
           src={best.photoUrl}
           alt={`${best.airlineName ?? best.airlineIcao} ${entry.name}`}
-          className="aspect-[4/3] w-full rounded-md object-cover"
+          className="aspect-[3/2] w-full rounded-md object-cover"
           loading="lazy"
         />
       ) : (
-        <div className={`flex aspect-[4/3] w-full items-center justify-center rounded-md ${best ? 'bg-cloud-200' : 'bg-cloud-100'}`}>
-          <svg viewBox="0 0 24 24" className="size-9 rotate-45" aria-hidden>
+        <div className={`flex aspect-[3/2] w-full items-center justify-center rounded-md ${best ? 'bg-cloud-200' : 'border border-dashed border-cloud-300'}`}>
+          <svg viewBox="0 0 24 24" className="size-8 rotate-45" aria-hidden>
             <path d={PLANE_PATH} fill={best ? '#1E2A4A' : 'none'} stroke={best ? 'none' : '#C7D1EC'} strokeWidth="1" />
           </svg>
         </div>
       )}
-      <p className={`mt-2 truncate font-medium ${best ? '' : 'text-ink-faint'}`} title={entry.name}>
+      <p className={`mt-1.5 truncate font-medium leading-tight ${best ? '' : 'text-ink-faint'}`} title={entry.name}>
         {entry.name}
+        {!best && <span className="sr-only">, not found yet</span>}
       </p>
-      {best ? (
-        <p className="flex items-center gap-2 text-sm">
-          <RarityMark tier={best.tier} />
-          <span className="tabular text-ink-muted">×{n}</span>
-        </p>
-      ) : null}
-      {best && n > 0 && (
-        <p className="mt-0.5 flex items-center gap-1 text-xs text-ink-muted" title={next ? `${next.at - n} more for ${MEDAL[next.level].word.toLowerCase()}` : 'Top mastery'}>
-          {level ? (
-            <>
-              <Medal size={13} strokeWidth={2.25} style={{ color: MEDAL[level].color }} aria-hidden />
-              <span className="font-medium text-ink">{MEDAL[level].word}</span>
-              {next && <span>, {next.at - n} to {MEDAL[next.level].word.toLowerCase()}</span>}
-            </>
-          ) : (
-            <span>{next!.at - n} more for bronze</span>
-          )}
-        </p>
-      )}
-      {!best && <p className="text-sm text-ink-faint">Not found yet</p>}
+      {best && <p className="tabular text-sm text-ink-muted">{entry.count} caught</p>}
     </li>
   );
 }

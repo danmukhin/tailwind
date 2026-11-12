@@ -6,7 +6,7 @@ import {
   haversineKm,
   insideZone,
   LURE_CHANCE_BONUS,
-  MAX_CATCH_ATTEMPTS,
+  ESCAPE_LOCKOUT_MIN,
   MAX_LOCK_BONUS,
   planeZoneFactor,
   xpBonuses,
@@ -108,22 +108,19 @@ export const pilotRoutes: FastifyPluginAsync<{ db: Db; redis: Redis }> = async (
     const xp = Math.min(c.xp, maxXp);
 
     // The catch roll, done here so it can't be skipped: rarer planes break free more often.
-    const triesKey = `catchtries:${c.pilotId}:${c.hex}`;
-    const tries = Number((await redis.get(triesKey)) ?? 0);
-    if (tries >= MAX_CATCH_ATTEMPTS) {
-      return reply.code(409).send({ ok: false, fled: true, error: 'It got away. Try again once it leaves your zones and comes back.' });
+    // One roll per plane: if it breaks free, it's gone for you for a while.
+    const escapedKey = `escaped:${c.pilotId}:${c.hex}`;
+    if (await redis.exists(escapedKey)) {
+      return reply.code(409).send({ ok: false, fled: true, error: 'That plane already got away from you.' });
     }
     const [lure, tailwind] = await Promise.all([isBoostActive(redis, c.pilotId, 'lure'), isBoostActive(redis, c.pilotId, 'tailwind')]);
     const chance = catchChance(tier, c.misses, lure ? LURE_CHANCE_BONUS : 0);
     if (Math.random() >= chance) {
-      const n = await redis.incr(triesKey);
-      await redis.expire(triesKey, 30 * 60);
-      const fled = n >= MAX_CATCH_ATTEMPTS;
-      return { ok: false, chance, fled, brokeFree: !fled, attemptsLeft: Math.max(0, MAX_CATCH_ATTEMPTS - n), error: fled ? 'It got away.' : 'It broke free!' };
+      await redis.set(escapedKey, '1', 'EX', ESCAPE_LOCKOUT_MIN * 60);
+      return { ok: false, chance, fled: true, error: 'It broke free and got away.' };
     }
-    await redis.del(triesKey);
 
-    // Events and boosts multiply the catch (capped); sets, mastery and streaks add rewards on top.
+    // Events and boosts multiply the catch (capped); sets and streaks add rewards on top.
     const { factor, bonuses } = xpBonuses({ tier, typeCode: plane.typeCode, airlineIcao: plane.airlineIcao }, { now: Date.now(), homeLon: pilot.homeLon, tailwind });
     const awards = await awardCatch(db, c.pilotId, plane);
     const total = Math.round(xp * factor) + awards.reduce((s, a) => s + a.xp, 0);

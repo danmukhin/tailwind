@@ -5,7 +5,6 @@ import {
   FEATURED_SET_XP,
   LURE_CHANCE_BONUS,
   MAX_BONUS_XP,
-  MASTERY,
   RUSH_HOUR_XP,
   STREAK_BOOST_EVERY,
   TAILWIND_XP,
@@ -13,7 +12,6 @@ import {
   CLEAN_LOCK_CHANCE_BONUS,
   LOW_ALTITUDE_FT,
   MAX_LOCK_BONUS,
-  MAX_CATCH_ATTEMPTS,
   MAX_ZONE_OVERLAP,
   REACH_BY_LEVEL_KM,
   TIER_XP,
@@ -44,7 +42,7 @@ export const HELP = {
   },
   catch: {
     title: 'Catching a plane',
-    text: `A plane can be caught when it's airborne and inside one of your active zones. Lock on in the radar game, then the catch is rolled: ${pct(CATCH_CHANCE.common)} for common up to ${pct(CATCH_CHANCE.legendary)} for legendary, plus ${Math.round(CLEAN_LOCK_CHANCE_BONUS * 100)} points with no misses. After ${MAX_CATCH_ATTEMPTS} breakouts it gets away until it leaves your zones and returns.`,
+    text: `A plane can be caught when it's airborne and inside one of your active zones. Lock on in the radar game, then the catch is rolled: ${pct(CATCH_CHANCE.common)} for common up to ${pct(CATCH_CHANCE.legendary)} for legendary, plus ${Math.round(CLEAN_LOCK_CHANCE_BONUS * 100)} points with no misses. You get one roll: if it breaks free, it's gone until it leaves your zones and comes back.`,
   },
   xp: {
     title: 'XP and levels',
@@ -59,16 +57,16 @@ export const HELP = {
     text: 'When a plane at or above the rarity you pick is about to fly into one of your zones, you get a notice here with a countdown. Alerts only appear while Tailwind is open.',
   },
   events: {
-    title: 'Events',
-    text: `Rush hour: one hour a day when every catch is worth ×${RUSH_HOUR_XP} XP. Set of the week: planes from that collection set are worth ×${FEATURED_SET_XP}. Bounties: legendary planes are worth ×${BOUNTY_XP} while they're in your area. Bonuses stack, up to ×${MAX_BONUS_XP}.`,
+    title: 'Bonuses and boosts',
+    text: `Rush hour: one hour a day, every catch ×${RUSH_HOUR_XP} XP. Bounties: legendary planes, ×${BOUNTY_XP} XP. Set of the week (see Profile, Collection): its planes ×${FEATURED_SET_XP}. Bonuses stack up to ×${MAX_BONUS_XP}. Boosts come from completing sets and catch streaks: a Lure adds ${Math.round(LURE_CHANCE_BONUS * 100)} points to your catch chance, a Tailwind gives ×${TAILWIND_XP} XP, each for ${BOOST_MINUTES} minutes.`,
   },
   boosts: {
     title: 'Boosts',
-    text: `Earn boosts by completing collection sets, reaching gold mastery on a type (${MASTERY.at(-1)!.at} caught), and every ${STREAK_BOOST_EVERY} days in a row with a catch. Lure: +${Math.round(LURE_CHANCE_BONUS * 100)} points catch chance. Tailwind: ×${TAILWIND_XP} XP. Both run ${BOOST_MINUTES} minutes. Quick settle: your new or moved zones start catching right away.`,
+    text: `Earn boosts by completing collection sets and every ${STREAK_BOOST_EVERY} days in a row with a catch. Lure: +${Math.round(LURE_CHANCE_BONUS * 100)} points catch chance. Tailwind: ×${TAILWIND_XP} XP. Both run ${BOOST_MINUTES} minutes. Quick settle: your new or moved zones start catching right away.`,
   },
   sets: {
     title: 'Collection sets',
-    text: `Catch the planes in a set to complete it, for bonus XP and a boost. Mastery: catch the same type ${MASTERY.map((x) => x.at).join(', ')} times for bronze, silver and gold.`,
+    text: `Catch the planes in a set to complete it, for bonus XP and a boost.`,
   },
 } as const;
 

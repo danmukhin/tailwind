@@ -1,28 +1,27 @@
-import { LOW_ALTITUDE_FT, RARITY_TIERS, ZONE_RADIUS_KM, type NearbyAircraft } from '@tw/shared';
+import { RARITY_TIERS, ZONE_RADIUS_KM, type NearbyAircraft } from '@tw/shared';
 import { useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router';
-import { Button, buttonClass, Segmented } from '../components/Button.tsx';
+import { Button, buttonClass } from '../components/Button.tsx';
 import { GoalsStrip } from '../components/GoalsStrip.tsx';
 import { HomeStatus } from '../components/HomeStatus.tsx';
 import { InfoTip } from '../components/InfoTip.tsx';
 import { nextUnlock } from '../components/LevelLadder.tsx';
 import { StateTag } from '../components/StateTag.tsx';
 import { IncomingList } from '../components/IncomingList.tsx';
-import { PlaneRow } from '../components/PlaneRow.tsx';
 import { Radar } from '../components/Radar.tsx';
 import { TargetCard } from '../components/TargetCard.tsx';
 import { TargetLink } from '../components/TargetLink.tsx';
+import { TrafficTable } from '../components/TrafficTable.tsx';
 import { useLive, useStats } from '../lib/api.ts';
 import { fmtKm, TIER_HEX, TIER_LABEL, TIER_RANK } from '../lib/format.ts';
 import { useReleaseEscapes } from '../lib/escapes.ts';
-import { useGlide } from '../lib/glide.ts';
+import { useSmoothScroll } from '../lib/smoothScroll.ts';
 import { useSpot } from '../lib/spot.tsx';
 import { usePageTour } from '../lib/tour.tsx';
 import { RADAR_TOUR } from '../lib/tours.ts';
 import { isActive, useZones } from '../lib/zones.ts';
 
 const RADIUS_KM = 60;
-type Filter = 'airborne' | 'all';
 
 export function NearbyPage() {
   const { spot, status, locate } = useSpot();
@@ -32,15 +31,15 @@ export function NearbyPage() {
   const zones = (zoneState?.zones ?? []).map((z) => ({ ...z, active: isActive(z) && z.inCoverage }));
   const stats = useStats();
   const [targetHex, setTargetHex] = useState<string | null>(null);
-  const [filter, setFilter] = useState<Filter>('airborne');
   const pairRef = useRef<HTMLDivElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
   usePageTour('radar', RADAR_TOUR, spot != null);
 
   const planes = live.data?.aircraft ?? [];
-  const gliding = useGlide(planes);
   useReleaseEscapes(planes);
   const inRange = useMemo(() => planes.filter((p) => p.catchable).sort(byRarityThenDistance), [planes]);
   const airborne = planes.filter((p) => !p.onGround);
+  useSmoothScroll(scrollRef, spot != null, [airborne.length]);
   const grounded = planes.length - airborne.length;
 
   // The target: what you picked, else the best plane in range, else the closest airborne one.
@@ -49,7 +48,6 @@ export function NearbyPage() {
   const idx = target ? cycle.findIndex((p) => p.hex === target.hex) : -1;
   const step = (d: number) => cycle.length && setTargetHex(cycle[(idx + d + cycle.length) % cycle.length]!.hex);
 
-  const list = (filter === 'airborne' ? airborne : planes).filter((p) => p.hex !== target?.hex).slice(0, 40);
 
   const pick = (hex: string) => {
     setTargetHex(hex);
@@ -88,13 +86,13 @@ export function NearbyPage() {
   }
 
   return (
-    <div className="h-full overflow-y-auto">
+    <div ref={scrollRef} className="h-full overflow-y-auto overscroll-contain">
       <div id="scope-top" className="mx-auto max-w-7xl px-4 pb-20 pt-6 lg:px-8">
         <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
           <div data-tour="home-status">
             <HomeStatus />
           </div>
-          <LiveStatus generatedAt={live.data?.generatedAt ?? null} online={!live.isError && live.data?.collectorOnline !== false} />
+          <LiveStatus generatedAt={live.data?.generatedAt ?? null} fetchedAt={live.dataUpdatedAt} online={!live.isError && live.data?.collectorOnline !== false} />
         </div>
 
         <Notice live={live} />
@@ -112,7 +110,7 @@ export function NearbyPage() {
             </dl>
 
             <div data-tour="scope" className="mt-6 aspect-square w-full max-w-[540px]">
-              <Radar planes={gliding} center={spot} radiusKm={RADIUS_KM} selected={target?.hex} onSelect={pick} zones={zones} />
+              <Radar planes={planes} center={spot} radiusKm={RADIUS_KM} selected={target?.hex} onSelect={pick} zones={zones} />
             </div>
 
             <ul className="mt-4 flex flex-wrap gap-x-5 gap-y-1 text-sm text-ink-muted">
@@ -154,7 +152,7 @@ export function NearbyPage() {
         </div>
 
         {/* Rare planes on their way in: heading beside the list */}
-        <section data-tour="incoming" className="mt-16 grid gap-x-14 gap-y-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+        <section data-tour="incoming" data-reveal className="mt-16 grid gap-x-14 gap-y-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
           <div>
             <h2 className="flex items-center gap-1 text-2xl">
               Incoming <InfoTip topic="alerts" />
@@ -166,39 +164,14 @@ export function NearbyPage() {
 
         {/* Traffic list */}
         <section className="mt-16">
-          <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-            <div>
-              <h2 className="text-2xl">Nearby traffic</h2>
-              <p className="mt-1 text-ink-muted">
-                {inRange.length === 0 && airborne[0]
-                  ? `Nothing in range yet. The closest airborne plane is ${fmtKm(airborne[0].distanceKm)} away.`
-                  : `Everything within ${RADIUS_KM} km, closest first.`}
-              </p>
-            </div>
-            <Segmented
-              label="Show"
-              size="sm"
-              value={filter}
-              onChange={setFilter}
-              options={[
-                { value: 'airborne', label: `Airborne (${airborne.length})` },
-                { value: 'all', label: `All (${planes.length})` },
-              ]}
-            />
-          </div>
-
-          <div className="mt-4 grid grid-cols-[minmax(0,1fr)] border-t border-cloud-200 md:grid-cols-2 md:gap-x-12">
-            {list.map((p) => (
-              <PlaneRow key={p.hex} plane={p} onSelect={() => pick(p.hex)} />
-            ))}
-          </div>
-
-          <p className="mt-6 max-w-2xl text-sm text-ink-faint">
-            Only planes inside one of your active zones can be caught. Planes on the ground can't be caught
-            {grounded > 0 ? ` (${grounded} parked or taxiing nearby)` : ''}. Below{' '}
-            {LOW_ALTITUDE_FT.toLocaleString()} ft, planes are taking off or landing and give half XP. Catching the same airline and
-            type again on the same day gives less.
+          <h2 data-reveal className="text-2xl">Nearby traffic</h2>
+          <p className="mt-1 text-ink-muted">
+            Airborne within {RADIUS_KM} km, closest first. Pick one to make it your target.
+            {grounded > 0 && ` ${grounded} on the ground aren't listed.`}
           </p>
+          <div className="mt-5">
+            <TrafficTable planes={airborne} targetHex={target?.hex ?? null} onPick={pick} />
+          </div>
         </section>
       </div>
     </div>
@@ -248,13 +221,24 @@ function Count({ label, value }: { label: string; value: number }) {
   );
 }
 
-function LiveStatus({ generatedAt, online }: { generatedAt: number | null; online: boolean }) {
-  const secs = generatedAt ? Math.max(0, Math.round((Date.now() - generatedAt) / 1000)) : null;
+/**
+ * When the sky was last read, as a clock time, with a hairline that fills until the next read
+ * (every 10 s). Restarts whenever new data lands.
+ */
+function LiveStatus({ generatedAt, fetchedAt, online }: { generatedAt: number | null; fetchedAt: number; online: boolean }) {
+  if (!online) return <p className="text-sm font-medium text-ink">No live data</p>;
   return (
-    <p className="flex items-center gap-2 text-sm text-ink-muted" aria-live="off">
-      <span className={`size-2 rounded-full ${online ? 'bg-tier-uncommon' : 'bg-tier-epic'}`} aria-hidden />
-      {online ? (secs != null ? `Live, updated ${secs}s ago` : 'Live') : 'Offline'}
-    </p>
+    <div className="text-right" aria-live="off">
+      <p className="tabular text-sm text-ink-muted">
+        Sky as of{' '}
+        <time className="font-medium text-ink" dateTime={generatedAt ? new Date(generatedAt).toISOString() : undefined}>
+          {generatedAt ? new Date(generatedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' }) : '…'}
+        </time>
+      </p>
+      <div className="ml-auto mt-1 h-px w-full max-w-[9rem] bg-cloud-200" title="Next update" aria-hidden>
+        <div key={fetchedAt} className="h-full origin-left bg-ink/50 motion-safe:animate-refill" />
+      </div>
+    </div>
   );
 }
 

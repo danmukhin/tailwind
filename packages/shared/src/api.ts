@@ -1,5 +1,5 @@
 import type { Coverage, LiveAircraft, RarityTier } from './types.ts';
-import type { BoostKind, MasteryLevel, SetProgress, XpBonus } from './goals.ts';
+import type { BoostKind, SetProgress, XpBonus } from './goals.ts';
 import type { FairnessReport } from './zones.ts';
 
 /** Response types shared by apps/api and apps/web. */
@@ -119,14 +119,11 @@ export interface CatchResponse {
   error?: string;
   /** The catch chance that was rolled. */
   chance?: number;
-  /** The roll failed but you can try again. */
-  brokeFree?: boolean;
-  /** The roll failed for the last time: the plane got away. */
+  /** The roll failed (or failed earlier): the plane got away. */
   fled?: boolean;
-  attemptsLeft?: number;
   /** Event and boost multipliers applied to this catch. */
   bonuses?: XpBonus[];
-  /** Sets completed, mastery reached, boosts earned with this catch. */
+  /** Sets completed and boosts earned with this catch. */
   awards?: Award[];
 }
 
@@ -142,8 +139,6 @@ export interface Award {
 /** Your collection goals, boosts and today's events (GET /pilots/:id/progress). */
 export interface ProgressResponse {
   sets: SetProgress[];
-  /** Catches per aircraft type, with mastery level. */
-  mastery: { typeCode: string; count: number; level: MasteryLevel | null }[];
   boosts: Record<BoostKind, number>;
   /** Timed boosts running now. */
   active: { kind: BoostKind; endsAt: string }[];

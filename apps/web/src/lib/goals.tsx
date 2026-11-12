@@ -16,7 +16,7 @@ import { useToast } from '../components/Toaster.tsx';
 import { ensureRegistered, pilotId } from './pilot.ts';
 import { useSpot } from './spot.tsx';
 
-/** Your sets, mastery, boosts and today's events, from the server. */
+/** Your sets, boosts and today's events, from the server. */
 export function useProgress() {
   return useQuery({
     queryKey: ['progress', pilotId()],
