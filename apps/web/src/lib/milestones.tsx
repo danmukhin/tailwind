@@ -1,4 +1,4 @@
-import { REACH_BY_LEVEL_KM, RANKS, ZONE_SETTLE_MS, ZONES_BY_LEVEL } from '@tw/shared';
+import { BOOSTS, levelUpBoost, REACH_BY_LEVEL_KM, RANKS, ZONE_SETTLE_MS, ZONES_BY_LEVEL } from '@tw/shared';
 import { Crosshair, Trophy } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router';
@@ -9,6 +9,9 @@ import { useZones } from './zones.ts';
 const LEVEL_KEY = 'tailwind.lastLevel.v1';
 const ordinal = (n: number) => `${n}${n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th'}`;
 
+/** "a, b and c" */
+export const listText = (items: string[]) => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`);
+
 /** What reaching a level adds, from the real unlock tables. */
 export function unlocksAt(level: number): string[] {
   const i = level - 1;
@@ -16,6 +19,7 @@ export function unlocksAt(level: number): string[] {
   const out: string[] = [];
   if (ZONES_BY_LEVEL[i]! > ZONES_BY_LEVEL[i - 1]!) out.push(`a ${ordinal(ZONES_BY_LEVEL[i]!)} detection zone`);
   if (REACH_BY_LEVEL_KM[i]! > REACH_BY_LEVEL_KM[i - 1]!) out.push(`zones up to ${REACH_BY_LEVEL_KM[i]} km from home`);
+  out.push(`a ${BOOSTS[levelUpBoost(level)].name} boost`);
   return out;
 }
 
@@ -45,8 +49,8 @@ export function useMilestoneToasts() {
       id: `level-${level}`,
       icon: Trophy,
       accent: '#EDA100',
-      title: `Level ${level}: you're now a ${RANKS[level - 1]!.title}`,
-      body: unlocked.length ? `Unlocked: ${unlocked.join(', ')}.` : 'Keep catching to unlock more zones.',
+      title: `Level ${level}: ${RANKS[level - 1]!.title}`,
+      body: unlocked.length ? `Unlocked: ${listText(unlocked)}.` : 'Keep catching to unlock more zones.',
       action: unlocked.some((u) => u.includes('zone')) ? { label: 'Place a zone', onClick: () => navigate('/map?zones=1') } : undefined,
       durationMs: 15_000,
     });

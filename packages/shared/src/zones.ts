@@ -27,10 +27,11 @@ export const zoneInCoverage = (z: ZoneCenter, c: { lat: number; lon: number; rad
 export const ZONE_RADIUS_KM = CATCH_RADIUS_KM;
 
 /** Zones allowed at each level (index 0 = level 1). */
-export const ZONES_BY_LEVEL = [1, 2, 3, 3, 4, 4, 5, 5] as const;
+// One entry per level (RANKS). Never less than the old 8-level tables gave at the same XP.
+export const ZONES_BY_LEVEL = [1, 2, 3, 3, 3, 3, 4, 4, 4, 4, 4, 5, 5, 5, 5, 6, 6, 6, 6, 6, 7, 7, 7, 7, 7] as const;
 
 /** How far a zone's center may be from your home, km, at each level. */
-export const REACH_BY_LEVEL_KM = [30, 60, 100, 150, 200, 275, 350, 440] as const;
+export const REACH_BY_LEVEL_KM = [30, 60, 100, 125, 150, 150, 200, 225, 275, 290, 310, 350, 365, 380, 410, 440, 440, 440, 440, 440, 440, 440, 440, 440, 440] as const;
 
 /** A new or moved zone starts catching after this long, so zones can't chase planes. */
 export const ZONE_SETTLE_MS = 5 * 60 * 1000;

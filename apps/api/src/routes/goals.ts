@@ -10,6 +10,9 @@ import {
   featuredSetFor,
   haversineKm,
   isBounty,
+  levelUpBoost,
+  RANKS,
+  rankFor,
   rushHourFor,
   setProgress,
   STREAK_BOOST_EVERY,
@@ -125,6 +128,30 @@ export async function awardCatch(db: Db, pilotId: string, plane: { typeCode: str
   }
 
   if (out.length === 0) return [];
+  const saved = await db
+    .insert(pilotAwards)
+    .values(out.map((a) => ({ userId: pilotId, awardId: a.id })))
+    .onConflictDoNothing()
+    .returning({ id: pilotAwards.awardId });
+  const fresh = out.filter((a) => saved.some((s) => s.id === a.id));
+  await grantBoosts(
+    db,
+    pilotId,
+    fresh.flatMap((a) => a.boosts),
+  );
+  return fresh;
+}
+
+/** Every level crossed by this catch pays one boost (saved once per level, like other awards). */
+export async function awardLevelUps(db: Db, pilotId: string, fromXp: number, toXp: number): Promise<Award[]> {
+  const from = rankFor(fromXp).level;
+  const to = rankFor(toXp).level;
+  if (to <= from) return [];
+  const out: Award[] = [];
+  for (let level = from + 1; level <= to; level++) {
+    const boost = levelUpBoost(level);
+    out.push({ id: `level:${level}`, title: `Level ${level}: ${RANKS[level - 1]!.title}`, detail: `A ${BOOSTS[boost].name} boost for leveling up.`, xp: 0, boosts: [boost] });
+  }
   const saved = await db
     .insert(pilotAwards)
     .values(out.map((a) => ({ userId: pilotId, awardId: a.id })))

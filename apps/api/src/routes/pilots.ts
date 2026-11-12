@@ -26,7 +26,7 @@ import type { Redis } from 'ioredis';
 import { z } from 'zod';
 import { config } from '../config.ts';
 import { findLive } from '../snapshot.ts';
-import { awardCatch, isBoostActive } from './goals.ts';
+import { awardCatch, awardLevelUps, isBoostActive } from './goals.ts';
 import { catchingZonesOf } from './zones.ts';
 
 /**
@@ -74,7 +74,7 @@ export const pilotRoutes: FastifyPluginAsync<{ db: Db; redis: Redis }> = async (
     if (!parsed.success) return reply.code(400).send({ ok: false, error: 'Invalid catch' });
     const c = parsed.data;
 
-    const [pilot] = await db.select({ id: users.id, homeLon: users.homeLon }).from(users).where(eq(users.id, c.pilotId));
+    const [pilot] = await db.select({ id: users.id, homeLon: users.homeLon, xp: users.xp }).from(users).where(eq(users.id, c.pilotId));
     if (!pilot) return reply.code(404).send({ ok: false, error: 'Unknown pilot' });
 
     const plane = await findLive(redis, c.hex);
@@ -142,7 +142,8 @@ export const pilotRoutes: FastifyPluginAsync<{ db: Db; redis: Redis }> = async (
       isRemote: c.isRemote,
     });
     await db.update(users).set({ xp: sql`${users.xp} + ${total}` }).where(eq(users.id, c.pilotId));
-    return { ok: true, xp: total, chance, bonuses, awards };
+    const levelUps = await awardLevelUps(db, c.pilotId, pilot.xp, pilot.xp + total);
+    return { ok: true, xp: total, chance, bonuses, awards: [...awards, ...levelUps] };
   });
 
   /** Top pilots this week or all time, the requesting pilot's own row, and the period's records. */

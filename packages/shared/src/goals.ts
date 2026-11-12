@@ -24,6 +24,9 @@ export const BOOSTS: Record<BoostKind, { name: string; effect: string; timed: bo
   'quick-settle': { name: 'Quick settle', effect: 'Pending zones start catching right away', timed: false },
 };
 
+/** The boost each level-up pays: Quick settle every 5th level, otherwise Lure and Tailwind in turn. */
+export const levelUpBoost = (level: number): BoostKind => (level % 5 === 0 ? 'quick-settle' : level % 2 === 0 ? 'tailwind' : 'lure');
+
 /** Boosts a pilot gets with their first catch, to try them out. */
 export const WELCOME_BOOSTS: BoostKind[] = ['lure', 'tailwind'];
 /** Every this many days in a row with a catch earns a Tailwind. */

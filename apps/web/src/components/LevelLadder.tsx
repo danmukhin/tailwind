@@ -1,5 +1,5 @@
 import { RANKS, REACH_BY_LEVEL_KM, rankFor, ZONES_BY_LEVEL } from '@tw/shared';
-import { unlocksAt } from '../lib/milestones.tsx';
+import { listText, unlocksAt } from '../lib/milestones.tsx';
 import { StateTag } from './StateTag.tsx';
 
 /** The next level that adds a zone or more reach, and how far away it is. */
@@ -66,7 +66,7 @@ export function LevelLadder({ xp }: { xp: number }) {
               <p className="tabular text-sm">{r.minXp.toLocaleString()} XP</p>
             </div>
             <p className={`text-sm ${reached ? 'text-ink' : 'text-ink-muted'}`}>
-              {l === 1 ? `Start: ${ZONES_BY_LEVEL[0]} detection zone, up to ${REACH_BY_LEVEL_KM[0]} km from home.` : adds.length ? `Unlocks ${adds.join(' and ')}.` : 'A new rank title.'}
+              {l === 1 ? `Start: ${ZONES_BY_LEVEL[0]} detection zone, up to ${REACH_BY_LEVEL_KM[0]} km from home.` : adds.length ? `Unlocks ${listText(adds)}.` : 'A new rank title.'}
               <span className="block text-ink-faint">
                 {ZONES_BY_LEVEL[i]} {ZONES_BY_LEVEL[i] === 1 ? 'zone' : 'zones'}, reach {REACH_BY_LEVEL_KM[i]} km
               </span>
