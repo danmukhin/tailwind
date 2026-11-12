@@ -69,7 +69,8 @@ export const aircraftRoutes: FastifyPluginAsync<{ db: Db; redis: Redis }> = asyn
           to.lon != null &&
           isRouteConsistent({ lat: from.lat, lon: from.lon }, { lat: to.lat, lon: to.lon }, live),
       );
-      route = { callsign, from, to, confirmed };
+      // Only show a route we're confident is the leg being flown right now.
+      if (confirmed) route = { callsign, from, to, confirmed };
     }
 
     const trail = trailRaw

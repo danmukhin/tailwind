@@ -1,7 +1,9 @@
 import { rankFor } from '@tw/shared';
 import { Button, buttonClass, Segmented } from '../components/Button.tsx';
 import { CalendarDays, Check, Infinity as InfinityIcon, Radar } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { useGSAP } from '@gsap/react';
+import gsap from 'gsap';
+import { useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { RarityMark } from '../components/RarityMark.tsx';
 import { useLeaderboard } from '../lib/api.ts';
@@ -14,6 +16,16 @@ export function LeaderboardPage() {
   const entries = board.data?.entries ?? [];
   const you = board.data?.you ?? null;
   const youInTop = entries.some((e) => e.pilotId === me);
+  const listRef = useRef<HTMLOListElement>(null);
+
+  // Rows cascade in whenever the list changes (period switch, first load).
+  useGSAP(
+    () => {
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      gsap.from('li', { x: -16, opacity: 0, duration: 0.4, stagger: 0.05, ease: 'power2.out' });
+    },
+    { scope: listRef, dependencies: [period, entries.length] },
+  );
 
   return (
     <div className="h-full overflow-y-auto">
@@ -48,7 +60,7 @@ export function LeaderboardPage() {
           )}
 
           {entries.length > 0 && (
-            <ol className="mt-6 flex flex-col gap-1.5">
+            <ol ref={listRef} className="mt-6 flex flex-col gap-1.5">
               {entries.map((e) => (
                 <Row key={e.pilotId} entry={e} isYou={e.pilotId === me} />
               ))}

@@ -51,6 +51,8 @@ export const INK_MUTED = '#56617F';
 export const INK_FAINT = '#8590AA';
 export const CORAL = '#FF8E72';
 export const CORAL_DARK = '#F5704F';
+/** Failure only (lost contact, misses). */
+export const DANGER = '#E5484D';
 
 const COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
 export const compass = (deg: number) => COMPASS[Math.round(deg / 45) % 8]!;

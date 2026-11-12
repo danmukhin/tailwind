@@ -9,6 +9,7 @@ import { PlaneRow } from '../components/PlaneRow.tsx';
 import { SpotPicker } from '../components/SpotPicker.tsx';
 import { useAircraft, useLive } from '../lib/api.ts';
 import { CORAL, INK, PLANE_PATH, TIER_HEX, TIER_LABEL, TIER_RANK } from '../lib/format.ts';
+import { useReleaseEscapes } from '../lib/escapes.ts';
 import { useGlide } from '../lib/glide.ts';
 import { useSpot } from '../lib/spot.tsx';
 
@@ -23,6 +24,7 @@ export function MapPage() {
   const live = useLive(spot.lat, spot.lon, MAP_RADIUS_KM);
   const planes = live.data?.aircraft ?? [];
   const gliding = useGlide(planes);
+  useReleaseEscapes(planes);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MlMap | null>(null);
@@ -42,6 +44,8 @@ export function MapPage() {
       attributionControl: { compact: true },
     });
     mapRef.current = map;
+    // Dev-only handle for automated UI checks; stripped from production builds.
+    if (import.meta.env.DEV) (window as unknown as { __tailwindMap?: MlMap }).__tailwindMap = map;
     map.addControl(new maplibregl.NavigationControl({ showCompass: true }), 'bottom-right');
 
     map.on('load', () => {

@@ -1,6 +1,6 @@
 import { Map as MapIcon, Radar, Trophy, Warehouse, type LucideIcon } from 'lucide-react';
 import { useEffect } from 'react';
-import { NavLink, Route, Routes } from 'react-router';
+import { NavLink, Route, Routes, useLocation } from 'react-router';
 import { usePilot } from './lib/catches.ts';
 import { PLANE_PATH } from './lib/format.ts';
 import { ensureRegistered } from './lib/pilot.ts';
@@ -18,6 +18,7 @@ const NAV: { to: string; label: string; icon: LucideIcon; end?: boolean }[] = [
 
 export function App() {
   const pilot = usePilot();
+  const location = useLocation();
 
   useEffect(() => {
     void ensureRegistered();
@@ -73,12 +74,15 @@ export function App() {
       </header>
 
       <main className="min-h-0 flex-1 pb-16 md:pb-0">
+        {/* Keyed by path so each page plays a short fade-and-rise when you switch tabs. */}
+        <div key={location.pathname} className="h-full animate-page">
         <Routes>
           <Route path="/" element={<NearbyPage />} />
           <Route path="/map" element={<MapPage />} />
           <Route path="/hangar" element={<HangarPage />} />
           <Route path="/leaderboard" element={<LeaderboardPage />} />
         </Routes>
+        </div>
       </main>
 
       {/* Mobile: bottom tab bar */}
@@ -124,6 +128,7 @@ function ProgressRing({ value, level }: { value: number; level: number }) {
           strokeWidth="3.5"
           strokeLinecap="round"
           strokeDasharray={`${c * value} ${c}`}
+          style={{ transition: 'stroke-dasharray 0.9s cubic-bezier(0.2, 0.8, 0.2, 1)' }}
         />
       </svg>
       <span className="tabular font-display text-sm font-semibold">{level}</span>

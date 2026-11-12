@@ -1,12 +1,15 @@
 import { RARITY_TIERS } from '@tw/shared';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useGSAP } from '@gsap/react';
+import gsap from 'gsap';
+import { useMemo, useRef, useState } from 'react';
+import { AnimatedNumber } from './AnimatedNumber.tsx';
 import type { LocalCatch } from '../lib/catches.ts';
 import { CORAL, INK_FAINT, SKY_200, TIER_HEX, TIER_LABEL } from '../lib/format.ts';
 
 const DAY = 86_400_000;
 const dayKey = (ms: number) => new Date(ms).toDateString();
 
-/** Stat tiles and small charts about your catches (forms chosen per the dataviz skill). */
+/** Key numbers and small charts about your catches (forms chosen per the dataviz skill). */
 export function HangarMetrics({ catches }: { catches: LocalCatch[] }) {
   const m = useMemo(() => {
     const now = Date.now();
@@ -42,55 +45,63 @@ export function HangarMetrics({ catches }: { catches: LocalCatch[] }) {
   }, [catches]);
 
   return (
-    <section className="mt-10">
-      <h2 className="text-xl font-semibold">Your numbers</h2>
-      <dl className="mt-3 grid grid-cols-2 gap-1.5 md:grid-cols-4">
-        <Tile label="XP in the last 7 days" value={m.weekXp.toLocaleString()} />
-        <Tile label="Planes caught" value={catches.length.toLocaleString()} />
-        <Tile label="Day streak" value={`${m.streak} ${m.streak === 1 ? 'day' : 'days'}`} />
-        <Tile label="Average XP per catch" value={m.avg.toLocaleString()} />
+    <div className="flex flex-col gap-5">
+      <dl data-reveal className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4">
+        <Stat label="XP, last 7 days" value={m.weekXp} />
+        <Stat label="Planes caught" value={catches.length} />
+        <Stat label="Day streak" value={m.streak} />
+        <Stat label="Avg XP per catch" value={m.avg} />
       </dl>
-
-      <div className="mt-1.5 grid gap-1.5 lg:grid-cols-[1.4fr_1fr_1fr]">
+      <div data-reveal>
         <PerDayChart data={m.perDay} />
-        <Panel title="By rarity">
+      </div>
+      <div data-reveal>
+        <h3 className="text-sm font-medium text-ink-muted">By rarity</h3>
+        <div className="mt-3">
           <Bars
             rows={m.byTier.map((t) => ({ label: TIER_LABEL[t.tier], value: t.count, color: TIER_HEX[t.tier] }))}
             empty="No catches yet."
           />
-        </Panel>
-        <Panel title="Top airlines">
-          <Bars rows={m.topAirlines.map(([label, value]) => ({ label, value, color: CORAL }))} empty="No catches yet." />
-        </Panel>
+        </div>
       </div>
-    </section>
-  );
-}
-
-function Tile({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-card bg-white px-4 py-3">
-      <dd className="tabular font-display text-2xl font-semibold">{value}</dd>
-      <dt className="text-sm text-ink-muted">{label}</dt>
+      {m.topAirlines.length > 0 && (
+        <div data-reveal>
+          <h3 className="text-sm font-medium text-ink-muted">Top airlines</h3>
+          <div className="mt-3">
+            <Bars rows={m.topAirlines.map(([label, value]) => ({ label, value, color: CORAL }))} empty="No catches yet." />
+          </div>
+        </div>
+      )}
     </div>
   );
 }
 
-function Panel({ title, children }: { title: string; children: ReactNode }) {
+function Stat({ label, value }: { label: string; value: number }) {
   return (
-    <div className="rounded-card bg-white px-4 py-3">
-      <h3 className="text-sm font-medium text-ink-muted">{title}</h3>
-      <div className="mt-3">{children}</div>
+    <div>
+      <dd className="font-display text-3xl font-semibold">
+        <AnimatedNumber value={value} />
+      </dd>
+      <dt className="text-sm text-ink-muted">{label}</dt>
     </div>
   );
 }
 
 /** Labeled horizontal bars: identity is in the text label, color only supports it. */
 function Bars({ rows, empty }: { rows: { label: string; value: number; color: string }[]; empty: string }) {
+  const ref = useRef<HTMLUListElement>(null);
   const max = Math.max(0, ...rows.map((r) => r.value));
+  useGSAP(
+    () => {
+      if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        gsap.from('[data-bar]', { scaleX: 0, transformOrigin: 'left center', duration: 0.8, stagger: 0.06, ease: 'power3.out' });
+      }
+    },
+    { scope: ref, dependencies: [max] },
+  );
   if (max === 0) return <p className="text-sm text-ink-faint">{empty}</p>;
   return (
-    <ul className="flex flex-col gap-2">
+    <ul ref={ref} className="flex flex-col gap-2">
       {rows.map((r) => (
         <li key={r.label} className="grid grid-cols-[6.5rem_1fr_2rem] items-center gap-2 text-sm">
           <span className="truncate text-ink-muted" title={r.label}>
@@ -98,6 +109,7 @@ function Bars({ rows, empty }: { rows: { label: string; value: number; color: st
           </span>
           <span className="h-2.5 rounded-full bg-cloud-100">
             <span
+              data-bar
               className="block h-full rounded-full"
               style={{ width: `${(r.value / max) * 100}%`, minWidth: r.value ? 4 : 0, backgroundColor: r.color }}
             />
@@ -124,7 +136,7 @@ function PerDayChart({ data }: { data: { ms: number; count: number; xp: number }
   const fmt = (ms: number) => new Date(ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 
   return (
-    <div className="rounded-card bg-white px-4 py-3">
+    <div>
       <div className="flex items-baseline justify-between">
         <h3 className="text-sm font-medium text-ink-muted">Catches per day, last 14 days</h3>
         <p className="tabular text-sm" aria-live="polite">

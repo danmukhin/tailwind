@@ -33,8 +33,10 @@ Difficulty by tier lives in `apps/web/src/lib/radarLock.ts`:
 | Epic | 3 | 1.0 | 20° | ±28° |
 | Legendary | 4 | 0.85 | 16° | ±42° |
 
-After each lock the sweep reverses and gets 12% faster. 3 misses = "lost contact" (retry
-allowed). Zero misses = ×1.5 XP clean lock bonus.
+After each lock the sweep reverses and gets 12% faster. 3 misses = "Lost contact": the plane
+flies off the scope and **escapes**. An escaped plane can't be tried again until it has left your
+15 km zone and come back (`apps/web/src/lib/escapes.ts`, per browser; cleared after 3 h). Zero
+misses = ×1.5 XP no-miss bonus.
 
 ### Fair-catch rules (airports)
 Living next to an airport would mean endless easy catches, so (`packages/shared/src/progression.ts`):
@@ -57,7 +59,8 @@ the random id for real accounts.
 
 ### Plane details
 Selecting a plane shows `GET /api/aircraft/:hex`: route with airport names and % flown (only
-when the plane is actually between the airports), a ~30 min track (collector keeps
+when the route is confirmed: plane airborne, within 8% + 40 km of the direct route, and its
+track within 40° of the bearing to the destination; unconfirmed routes are never shown), a ~30 min track (collector keeps
 `trail:{hex}` lists in Redis), an altitude chart, and sighting history from `sightings`.
 
 ### Catching rules

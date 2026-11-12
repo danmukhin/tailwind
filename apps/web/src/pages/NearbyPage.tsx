@@ -8,6 +8,7 @@ import { SpotPicker } from '../components/SpotPicker.tsx';
 import { TargetCard } from '../components/TargetCard.tsx';
 import { useLive, useStats } from '../lib/api.ts';
 import { fmtKm, TIER_HEX, TIER_LABEL, TIER_RANK } from '../lib/format.ts';
+import { useReleaseEscapes } from '../lib/escapes.ts';
 import { useGlide } from '../lib/glide.ts';
 import { PRESET_SPOTS, useSpot } from '../lib/spot.tsx';
 
@@ -23,6 +24,7 @@ export function NearbyPage() {
 
   const planes = live.data?.aircraft ?? [];
   const gliding = useGlide(planes);
+  useReleaseEscapes(planes);
   const inRange = useMemo(() => planes.filter((p) => p.catchable).sort(byRarityThenDistance), [planes]);
   const airborne = planes.filter((p) => !p.onGround);
   const grounded = planes.length - airborne.length;

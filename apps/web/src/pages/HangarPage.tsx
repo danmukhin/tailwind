@@ -1,24 +1,30 @@
+import { useGSAP } from '@gsap/react';
 import { AIRCRAFT_TYPES, RANKS } from '@tw/shared';
-import { Radar } from 'lucide-react';
-import { buttonClass } from '../components/Button.tsx';
-import { useMemo } from 'react';
+import gsap from 'gsap';
+import { BarChart3, BookOpen, Plane, Radar, Trophy } from 'lucide-react';
+import { useMemo, useRef } from 'react';
 import { Link } from 'react-router';
+import { Accordion } from '../components/Accordion.tsx';
+import { AnimatedNumber } from '../components/AnimatedNumber.tsx';
+import { BadgeShelf } from '../components/BadgeShelf.tsx';
+import { buttonClass } from '../components/Button.tsx';
 import { HangarMetrics } from '../components/HangarMetrics.tsx';
 import { RarityMark } from '../components/RarityMark.tsx';
-import { BADGES } from '../lib/badges.ts';
 import { usePilot, type LocalCatch } from '../lib/catches.ts';
-import { fmtDate, PLANE_PATH, TIER_HEX, TIER_INK, TIER_RANK } from '../lib/format.ts';
+import { fmtDate, PLANE_PATH, TIER_HEX, TIER_RANK } from '../lib/format.ts';
 
-/** Types that aren't airliners; left out of the collection grid. */
+gsap.registerPlugin(useGSAP);
+
+/** Types that aren't airliners; left out of the collection. */
 const NOT_AIRLINERS = new Set(['C17', 'C130', 'A400', 'PC12', 'B350', 'FA20', 'E55P', 'C208', 'B190']);
 
 export function HangarPage() {
   const pilot = usePilot();
   const { catches } = pilot;
+  const rootRef = useRef<HTMLDivElement>(null);
 
   const best = useMemo(
-    () =>
-      [...catches].sort((a, b) => TIER_RANK[b.tier] - TIER_RANK[a.tier] || Number(Boolean(b.photoUrl)) - Number(Boolean(a.photoUrl)))[0],
+    () => [...catches].sort((a, b) => TIER_RANK[b.tier] - TIER_RANK[a.tier] || Number(Boolean(b.photoUrl)) - Number(Boolean(a.photoUrl)))[0],
     [catches],
   );
   const byType = useMemo(() => {
@@ -26,8 +32,6 @@ export function HangarPage() {
     for (const c of catches) if (c.typeCode && (!m.has(c.typeCode) || (!m.get(c.typeCode)!.photoUrl && c.photoUrl))) m.set(c.typeCode, c);
     return m;
   }, [catches]);
-  const airlines = new Set(catches.map((c) => c.airlineIcao)).size;
-
   const groups = useMemo(() => {
     const g = new Map<string, string[]>();
     for (const [code, info] of Object.entries(AIRCRAFT_TYPES)) {
@@ -37,179 +41,193 @@ export function HangarPage() {
     return [...g.entries()].sort((a, b) => b[1].length - a[1].length);
   }, []);
   const totalTypes = groups.reduce((n, [, codes]) => n + codes.length, 0);
+  const latest = catches[0];
+
+  // Entrance: cards rise in one after another; the XP bar fills.
+  useGSAP(
+    () => {
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      gsap
+        .timeline({ defaults: { ease: 'power3.out' } })
+        .from('[data-enter]', { y: 24, opacity: 0, duration: 0.5, stagger: 0.08 })
+        .from('[data-xp-bar]', { scaleX: 0, transformOrigin: 'left center', duration: 1.1 }, 0.2);
+    },
+    { scope: rootRef },
+  );
 
   return (
     <div className="h-full overflow-y-auto">
-      <div className="mx-auto max-w-6xl px-4 pb-16 pt-6 lg:px-8">
+      <div ref={rootRef} className="mx-auto flex max-w-3xl flex-col gap-6 px-4 pb-20 pt-8">
         {/* Pilot card */}
-        <section className="relative overflow-hidden rounded-card bg-white">
+        <section data-enter className="relative overflow-hidden rounded-card bg-white px-6 py-7 sm:px-8">
           {best?.photoUrl && (
             <>
-              <img src={best.photoUrl} alt="" className="absolute inset-y-0 right-0 h-full w-full object-cover opacity-90 md:w-2/3" />
-              <div className="absolute inset-0 bg-gradient-to-r from-white via-white/90 to-white/10" />
+              <img src={best.photoUrl} alt="" className="absolute inset-y-0 right-0 hidden h-full w-1/2 object-cover sm:block" />
+              <div className="absolute inset-y-0 right-0 hidden w-1/2 bg-gradient-to-r from-white to-white/0 sm:block" />
             </>
           )}
-          <div className="relative grid gap-8 p-6 md:grid-cols-[1fr_auto] md:p-8">
-            <div>
-              <p className="text-sm text-ink-muted">Level {pilot.level}</p>
-              <h1 className="mt-1 text-4xl font-semibold tracking-tight md:text-5xl">{pilot.rank.title}</h1>
-              <div className="mt-5 max-w-md">
-                <div className="h-2 overflow-hidden rounded-full bg-cloud-100">
-                  <div className="h-full rounded-full bg-coral" style={{ width: `${Math.round(pilot.progress * 100)}%` }} />
-                </div>
-                <p className="tabular mt-2 text-sm text-ink-muted">
-                  <span className="font-display font-semibold text-ink">{pilot.xp.toLocaleString()} XP</span>
-                  {pilot.next ? `, ${pilot.xpToNext.toLocaleString()} more to ${pilot.next.title}` : ', top rank reached'}
-                </p>
-              </div>
-              {best && (
-                <p className="mt-6 text-sm text-ink-muted">
-                  Best catch: <span className="text-ink">{best.airlineName ?? best.airlineIcao} {best.typeName}</span>{' '}
-                  <RarityMark tier={best.tier} className="ml-1 align-middle" />
-                </p>
-              )}
+          <div className="relative max-w-sm">
+            <p className="text-sm text-ink-muted">Level {pilot.level}</p>
+            <h1 className="mt-1 text-4xl font-semibold tracking-tight sm:text-5xl">{pilot.rank.title}</h1>
+            <p className="mt-4 font-display text-2xl font-semibold">
+              <AnimatedNumber value={pilot.xp} duration={1.2} /> <span className="text-base font-medium text-ink-muted">XP</span>
+            </p>
+            <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-cloud-100">
+              <div data-xp-bar className="h-full rounded-full bg-coral" style={{ width: `${Math.max(2, Math.round(pilot.progress * 100))}%` }} />
             </div>
-            <dl className="grid grid-cols-3 gap-6 self-end md:grid-cols-1 md:gap-4 md:text-right">
-              <Stat label="Planes caught" value={catches.length} />
-              <Stat label="Aircraft types" value={`${byType.size} of ${totalTypes}`} />
-              <Stat label="Airlines" value={airlines} />
-            </dl>
+            <p className="mt-2 text-sm text-ink-muted">
+              {pilot.next ? `${pilot.xpToNext.toLocaleString()} XP to ${pilot.next.title}` : 'Top rank reached'}
+            </p>
           </div>
         </section>
 
         {catches.length === 0 && (
-          <p className="mt-6 rounded-card bg-white px-5 py-4 text-ink-muted">
-            Your hangar is empty. Catch a plane that's in range and it will be parked here.
-            <Link to="/" className={buttonClass('primary', 'md', 'mt-4 flex w-fit')}>
+          <section data-enter className="rounded-card bg-white px-6 py-6">
+            <p className="text-ink-muted">Your hangar is empty. Catch a plane that's in range and it will be parked here.</p>
+            <Link to="/" className={buttonClass('primary', 'md', 'mt-4 inline-flex')}>
               <Radar size={18} strokeWidth={2.25} aria-hidden /> Go to the scope
             </Link>
-          </p>
-        )}
-
-        <HangarMetrics catches={catches} />
-
-        {/* Ranks ladder */}
-        <section className="mt-10">
-          <h2 className="text-xl font-semibold">Ranks</h2>
-          <ol className="mt-3 grid grid-cols-2 gap-1 sm:grid-cols-4 lg:grid-cols-8">
-            {RANKS.map((r, i) => {
-              const reached = pilot.xp >= r.minXp;
-              const current = i + 1 === pilot.level;
-              return (
-                <li
-                  key={r.title}
-                  className={`rounded-lg px-3 py-2.5 ${current ? 'bg-coral text-ink' : reached ? 'bg-cloud-100' : 'bg-white text-ink-faint'}`}
-                >
-                  <p className="text-sm font-medium">{r.title}</p>
-                  <p className={`tabular text-xs ${current ? 'opacity-70' : 'text-ink-faint'}`}>{r.minXp.toLocaleString()} XP</p>
-                </li>
-              );
-            })}
-          </ol>
-        </section>
-
-        {/* Badges */}
-        <section className="mt-10">
-          <h2 className="text-xl font-semibold">Badges</h2>
-          <ul className="mt-3 grid grid-cols-2 gap-1.5 sm:grid-cols-4">
-            {BADGES.map((b) => {
-              const earned = b.earned(catches);
-              return (
-                <li key={b.id} className={`rounded-lg px-4 py-3 ${earned ? 'bg-cloud-100' : 'bg-white'}`}>
-                  <p className={`font-display font-semibold ${earned ? 'text-coral-dark' : 'text-ink-faint'}`}>{b.title}</p>
-                  <p className={`mt-0.5 text-sm ${earned ? 'text-ink-muted' : 'text-ink-faint'}`}>{b.description}</p>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-
-        {/* Type collection */}
-        <section className="mt-10">
-          <div className="flex items-baseline justify-between">
-            <h2 className="text-xl font-semibold">Aircraft collection</h2>
-            <p className="tabular text-sm text-ink-faint">
-              {byType.size} of {totalTypes} types
-            </p>
-          </div>
-          {groups.map(([maker, codes]) => (
-            <div key={maker} className="mt-5">
-              <h3 className="text-sm font-medium text-ink-muted">{maker}</h3>
-              <ul className="mt-2 grid grid-cols-3 gap-1.5 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8">
-                {codes.map((code) => (
-                  <TypeSlot key={code} code={code} name={AIRCRAFT_TYPES[code]!.name} catchOf={byType.get(code)} />
-                ))}
-              </ul>
-            </div>
-          ))}
-        </section>
-
-        {/* Logbook */}
-        {catches.length > 0 && (
-          <section className="mt-10">
-            <h2 className="text-xl font-semibold">Logbook</h2>
-            <ul className="mt-3 flex flex-col gap-1.5">
-              {catches.slice(0, 50).map((c) => (
-                <li key={`${c.hex}-${c.caughtAt}`} className="flex items-center gap-3 rounded-lg bg-white p-2 pr-4">
-                  <Thumb c={c} className="h-12 w-16" />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-medium">
-                      {c.airlineName ?? c.airlineIcao} <span className="text-ink-muted">{c.typeName}</span>
-                    </p>
-                    <p className="text-xs text-ink-faint">
-                      {c.callsign}
-                      {c.registration ? `, ${c.registration}` : ''}, {fmtDate(c.caughtAt)}
-                      {c.isRemote ? ', remote' : ''}
-                    </p>
-                  </div>
-                  <RarityMark tier={c.tier} className="hidden sm:inline-flex" />
-                  <span className="tabular w-16 text-right font-display font-semibold text-coral-dark">+{c.xp}</span>
-                </li>
-              ))}
-            </ul>
           </section>
         )}
-      </div>
-    </div>
-  );
-}
 
-function Stat({ label, value }: { label: string; value: number | string }) {
-  return (
-    <div>
-      <dd className="tabular font-display text-2xl font-semibold">{typeof value === 'number' ? value.toLocaleString() : value}</dd>
-      <dt className="text-xs text-ink-muted">{label}</dt>
-    </div>
-  );
-}
-
-function TypeSlot({ code, name, catchOf }: { code: string; name: string; catchOf?: LocalCatch }) {
-  return (
-    <li className={`overflow-hidden rounded-lg ${catchOf ? 'bg-cloud-100' : 'bg-white'}`} title={catchOf ? `${name}, caught` : `${name}, not caught yet`}>
-      {catchOf ? (
-        <Thumb c={catchOf} className="aspect-[4/3] w-full" />
-      ) : (
-        <div className="flex aspect-[4/3] items-center justify-center">
-          <svg viewBox="0 0 24 24" className="size-7 rotate-45 fill-cloud-300" aria-hidden>
-            <path d={PLANE_PATH} />
-          </svg>
+        <div data-enter>
+          <BadgeShelf catches={catches} />
         </div>
-      )}
-      <div className="px-2 py-1.5">
-        <p className={`truncate text-xs font-medium ${catchOf ? 'text-ink' : 'text-ink-faint'}`}>{name}</p>
-        <p className="text-[11px]" style={{ color: catchOf ? TIER_INK[catchOf.tier] : '#8590AA' }}>
-          {code}
-        </p>
+
+        <div data-enter className="flex flex-col gap-3">
+          <Accordion title="Stats" icon={BarChart3} summary={`${catches.length} ${catches.length === 1 ? 'catch' : 'catches'} so far`}>
+            <HangarMetrics catches={catches} />
+          </Accordion>
+
+          <Accordion
+            title="Aircraft collection"
+            icon={Plane}
+            summary={
+              <span className="flex items-center gap-3">
+                <span className="tabular">
+                  {byType.size} of {totalTypes} types
+                </span>
+                <span className="inline-block h-1.5 w-24 overflow-hidden rounded-full bg-cloud-100">
+                  <span className="block h-full rounded-full bg-coral" style={{ width: `${(byType.size / totalTypes) * 100}%` }} />
+                </span>
+              </span>
+            }
+          >
+            <Collection groups={groups} byType={byType} />
+          </Accordion>
+
+          <Accordion title="Ranks" icon={Trophy} summary={pilot.next ? `${pilot.rank.title}, next is ${pilot.next.title}` : pilot.rank.title}>
+            <RankLadder xp={pilot.xp} level={pilot.level} />
+          </Accordion>
+
+          <Accordion
+            title="Logbook"
+            icon={BookOpen}
+            summary={latest ? `Last catch: ${latest.airlineName ?? latest.airlineIcao} ${latest.typeName}, ${fmtDate(latest.caughtAt)}` : 'No catches yet'}
+          >
+            <Logbook catches={catches} />
+          </Accordion>
+        </div>
       </div>
-    </li>
+    </div>
+  );
+}
+
+/** Caught types with photos first; the rest listed quietly by manufacturer. */
+function Collection({ groups, byType }: { groups: [string, string[]][]; byType: Map<string, LocalCatch> }) {
+  const caught = [...byType.values()];
+  return (
+    <div className="flex flex-col gap-6">
+      {caught.length > 0 ? (
+        <ul data-reveal className="-mx-1 flex snap-x gap-3 overflow-x-auto px-1 pb-2">
+          {caught.map((c) => (
+            <li key={c.typeCode} className="w-40 shrink-0 snap-start">
+              <Thumb c={c} className="aspect-[4/3] w-full rounded-xl" />
+              <p className="mt-2 truncate text-sm font-medium">{c.typeName}</p>
+              <RarityMark tier={c.tier} className="mt-1" />
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p data-reveal className="text-sm text-ink-muted">
+          Types you catch will appear here with a photo.
+        </p>
+      )}
+
+      <div data-reveal>
+        <h3 className="text-sm font-medium text-ink-muted">Still to find</h3>
+        <dl className="mt-2 flex flex-col gap-2 text-sm">
+          {groups.map(([maker, codes]) => {
+            const missing = codes.filter((c) => !byType.has(c));
+            if (missing.length === 0) return null;
+            return (
+              <div key={maker} className="flex gap-3">
+                <dt className="w-24 shrink-0 font-medium">{maker}</dt>
+                <dd className="text-ink-muted">{missing.map((c) => AIRCRAFT_TYPES[c]!.name).join(', ')}</dd>
+              </div>
+            );
+          })}
+        </dl>
+      </div>
+    </div>
+  );
+}
+
+/** Vertical ladder: reached ranks filled, current one highlighted. */
+function RankLadder({ xp, level }: { xp: number; level: number }) {
+  return (
+    <ol className="relative ml-3 border-l-2 border-cloud-200">
+      {RANKS.map((r, i) => {
+        const reached = xp >= r.minXp;
+        const current = i + 1 === level;
+        return (
+          <li key={r.title} data-reveal className="relative pb-4 pl-6 last:pb-0">
+            <span
+              className={`absolute -left-[9px] top-1 size-4 rounded-full border-2 ${
+                current ? 'border-coral bg-coral' : reached ? 'border-coral bg-white' : 'border-cloud-300 bg-white'
+              }`}
+              aria-hidden
+            />
+            <p className={`font-medium ${reached ? 'text-ink' : 'text-ink-faint'}`}>
+              {r.title}
+              {current && <span className="ml-2 text-sm font-normal text-coral-dark">You are here</span>}
+            </p>
+            <p className="tabular text-xs text-ink-faint">{r.minXp.toLocaleString()} XP</p>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+function Logbook({ catches }: { catches: LocalCatch[] }) {
+  if (catches.length === 0) return <p className="text-sm text-ink-muted">Nothing logged yet.</p>;
+  return (
+    <ul className="flex flex-col divide-y divide-cloud-100">
+      {catches.slice(0, 30).map((c) => (
+        <li key={`${c.hex}-${c.caughtAt}`} data-reveal className="flex items-center gap-3 py-2.5">
+          <Thumb c={c} className="h-11 w-14 rounded-lg" />
+          <div className="min-w-0 flex-1">
+            <p className="truncate font-medium">
+              {c.airlineName ?? c.airlineIcao} <span className="font-normal text-ink-muted">{c.typeName}</span>
+            </p>
+            <p className="text-xs text-ink-faint">
+              {fmtDate(c.caughtAt)}, {c.callsign}
+              {c.isRemote ? ', remote' : ''}
+            </p>
+          </div>
+          <span className="tabular font-display font-semibold text-coral-dark">+{c.xp}</span>
+        </li>
+      ))}
+    </ul>
   );
 }
 
 function Thumb({ c, className }: { c: LocalCatch; className: string }) {
   return c.photoUrl ? (
-    <img src={c.photoUrl} alt={`${c.airlineName ?? c.airlineIcao} ${c.typeName}`} className={`${className} shrink-0 rounded-md object-cover`} loading="lazy" />
+    <img src={c.photoUrl} alt={`${c.airlineName ?? c.airlineIcao} ${c.typeName}`} className={`${className} shrink-0 object-cover`} loading="lazy" />
   ) : (
-    <div className={`${className} flex shrink-0 items-center justify-center rounded-md bg-cloud-100`}>
+    <div className={`${className} flex shrink-0 items-center justify-center bg-cloud-100`}>
       <svg viewBox="0 0 24 24" className="size-6 rotate-45" style={{ fill: TIER_HEX[c.tier] }} aria-hidden>
         <path d={PLANE_PATH} />
       </svg>

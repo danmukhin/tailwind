@@ -45,6 +45,10 @@ export default {
           '0%': { transform: 'scale(0.6)', opacity: '0.7' },
           '100%': { transform: 'scale(1.8)', opacity: '0' },
         },
+        page: {
+          '0%': { transform: 'translateY(10px)', opacity: '0' },
+          '100%': { transform: 'translateY(0)', opacity: '1' },
+        },
         rise: {
           '0%': { transform: 'translateY(6px)', opacity: '0' },
           '100%': { transform: 'translateY(0)', opacity: '1' },
@@ -54,6 +58,7 @@ export default {
         sweep: 'sweep 5s linear infinite',
         'pulse-ring': 'pulse_ring 1.8s ease-out infinite',
         rise: 'rise 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) both',
+        page: 'page 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) both',
       },
     },
   },

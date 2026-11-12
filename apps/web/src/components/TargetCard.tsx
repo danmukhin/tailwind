@@ -104,7 +104,11 @@ export function TargetCard({ plane, index, total, onPrev, onNext }: TargetCardPr
             </p>
           ) : (
             <p className="rounded-xl bg-cloud py-3 text-center text-ink-muted">
-              {c.status === 'out-of-range' ? `Out of range. Catchable within 15 km.` : statusLabel[c.status]}
+              {c.status === 'out-of-range'
+                ? 'Out of range. Catchable within 15 km.'
+                : c.status === 'escaped'
+                  ? 'Got away. Try again after it leaves your zone and comes back.'
+                  : statusLabel[c.status]}
             </p>
           )}
         </div>

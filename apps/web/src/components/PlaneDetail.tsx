@@ -11,7 +11,7 @@ export function PlaneDetail({ hex }: { hex: string }) {
   if (isError || !data) return <p className="py-3 text-sm text-ink-muted">No details for this plane yet.</p>;
 
   return (
-    <div className="grid gap-2 py-2">
+    <div className="grid min-w-0 gap-2 py-2">
       <RouteBlock d={data} />
       <TrackMap d={data} />
       <AltitudeProfile trail={data.trail} />
@@ -20,60 +20,60 @@ export function PlaneDetail({ hex }: { hex: string }) {
   );
 }
 
-const place = (e: RouteEnd) => e.name?.replace(/ International| Airport|International Airport/g, '').trim() || e.icao || 'Unknown';
+const place = (e: RouteEnd) =>
+  e.name?.replace(/International Airport| International| Airport/g, '').trim() || e.icao || 'Unknown airport';
 
+/** Origin, progress, destination: stacked so it never squeezes in narrow panels. */
 function RouteBlock({ d }: { d: AircraftDetail }) {
   const r = d.route;
   if (!r) {
     return (
       <section className="rounded-lg bg-cloud px-4 py-3">
         <h4 className="text-sm font-medium text-ink-muted">Route</h4>
-        <p className="mt-1 text-sm">No published route for this flight number.</p>
+        <p className="mt-1 text-sm">We can't confirm where this flight is going right now.</p>
       </section>
     );
   }
 
   // How far along: distance flown / (flown + remaining).
-  let progress: number | null = null;
-  if (r.confirmed && d.live && r.from.lat != null && r.from.lon != null && r.to.lat != null && r.to.lon != null) {
+  let progress = 0;
+  let kmLeft: number | null = null;
+  if (d.live && r.from.lat != null && r.from.lon != null && r.to.lat != null && r.to.lon != null) {
     const flown = haversineKm(r.from.lat, r.from.lon, d.live.lat, d.live.lon);
-    const left = haversineKm(d.live.lat, d.live.lon, r.to.lat, r.to.lon);
-    progress = flown / (flown + left);
+    kmLeft = haversineKm(d.live.lat, d.live.lon, r.to.lat, r.to.lon);
+    progress = flown / (flown + kmLeft);
   }
 
   return (
-    <section className="rounded-lg bg-cloud px-4 py-3">
-      <div className="flex items-start justify-between gap-4">
-        <div className="min-w-0">
-          <p className="font-display text-3xl font-semibold leading-none">{r.from.iata ?? r.from.icao}</p>
-          <p className="mt-1 truncate text-sm text-ink-muted">{place(r.from)}</p>
+    <section className="min-w-0 rounded-lg bg-cloud px-4 py-3">
+      <h4 className="text-sm font-medium text-ink-muted">Route</h4>
+      <Endpoint code={r.from.iata ?? r.from.icao} name={place(r.from)} />
+      <div className="relative my-2 ml-[1.375rem] h-6 border-l-2 border-dashed border-cloud-300" aria-hidden>
+        <div className="absolute -left-[2px] top-0 w-0.5 bg-coral" style={{ height: `${progress * 100}%` }} />
+      </div>
+      <Endpoint code={r.to.iata ?? r.to.icao} name={place(r.to)} />
+      <div className="mt-3">
+        <div className="h-1.5 overflow-hidden rounded-full bg-cloud-200">
+          <div className="h-full rounded-full bg-coral" style={{ width: `${Math.round(progress * 100)}%` }} />
         </div>
-        <div className="min-w-0 flex-1 pt-3">
-          <div className="relative h-1 rounded-full bg-cloud-200">
-            {progress != null && (
-              <>
-                <div className="absolute inset-y-0 left-0 rounded-full bg-coral" style={{ width: `${progress * 100}%` }} />
-                <svg
-                  viewBox="0 0 24 24"
-                  className="absolute top-1/2 size-5 -translate-x-1/2 -translate-y-1/2 rotate-90 fill-ink"
-                  style={{ left: `${progress * 100}%` }}
-                  aria-hidden
-                >
-                  <path d={PLANE_PATH} />
-                </svg>
-              </>
-            )}
-          </div>
-          <p className="mt-2 text-center text-xs text-ink-muted">
-            {progress != null ? `${Math.round(progress * 100)}% of the way` : 'Listed route; may be another leg of this flight number'}
-          </p>
-        </div>
-        <div className="min-w-0 text-right">
-          <p className="font-display text-3xl font-semibold leading-none">{r.to.iata ?? r.to.icao}</p>
-          <p className="mt-1 truncate text-sm text-ink-muted">{place(r.to)}</p>
-        </div>
+        <p className="tabular mt-1.5 text-xs text-ink-muted">
+          {Math.round(progress * 100)}% of the way{kmLeft != null ? `, ${Math.round(kmLeft).toLocaleString()} km to go` : ''}
+        </p>
       </div>
     </section>
+  );
+}
+
+function Endpoint({ code, name }: { code: string | null; name: string }) {
+  return (
+    <div className="flex min-w-0 items-center gap-3">
+      <span className="flex h-11 w-14 shrink-0 items-center justify-center rounded-lg bg-white font-display text-lg font-semibold">
+        {code ?? '—'}
+      </span>
+      <span className="min-w-0 truncate text-sm" title={name}>
+        {name}
+      </span>
+    </div>
   );
 }
 

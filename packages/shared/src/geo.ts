@@ -54,26 +54,42 @@ export function projectPosition(
   return { lat: toDeg(lat2), lon: ((toDeg(lon2) + 540) % 360) - 180 };
 }
 
+/** Smallest absolute difference between two compass bearings, 0–180°. */
+export function headingDiff(a: number, b: number): number {
+  const d = Math.abs((((a - b) % 360) + 360) % 360);
+  return d > 180 ? 360 - d : d;
+}
+
+/** How far the plane's track may point away from its destination and still match. */
+const MAX_HEADING_OFF_DEG = 40;
+
 /**
- * Is a plane's current position plausibly on the way from origin to destination?
+ * Is this route really the leg the plane is flying right now?
  *
- * Route databases (adsbdb) map a callsign to ONE route, but airlines like Southwest reuse a
- * flight number for several legs per day — so the cached route is often a different leg.
- * We accept the route only if going origin → plane → destination is at most ~20% (+50 km)
- * longer than flying origin → destination directly (i.e. the plane lies inside an ellipse
- * around the route). Show the route in the UI only when this returns true.
+ * Route databases (adsbdb) map a callsign to ONE route, but airlines reuse a flight number
+ * for several legs per day, so the cached route is often a different leg. All must hold:
+ * 1. The plane is airborne (a parked plane could be about to fly any leg).
+ * 2. It lies near the route: origin → plane → destination is at most 8% (+40 km) longer
+ *    than flying direct.
+ * 3. It's heading toward the destination: its track is within 40° of the bearing to it
+ *    (skipped in the last 40 km, where approach paths can point anywhere).
+ * Show a route in the UI only when this returns true.
  */
 export function isRouteConsistent(
   origin: { lat: number; lon: number },
   destination: { lat: number; lon: number },
-  plane: { lat: number; lon: number },
-  slack = 0.2,
+  plane: { lat: number; lon: number; trackDeg?: number | null; onGround?: boolean },
 ): boolean {
+  if (plane.onGround) return false;
+
   const direct = haversineKm(origin.lat, origin.lon, destination.lat, destination.lon);
-  const viaPlane =
-    haversineKm(origin.lat, origin.lon, plane.lat, plane.lon) +
-    haversineKm(plane.lat, plane.lon, destination.lat, destination.lon);
-  return viaPlane <= direct * (1 + slack) + 50;
+  const toDest = haversineKm(plane.lat, plane.lon, destination.lat, destination.lon);
+  const viaPlane = haversineKm(origin.lat, origin.lon, plane.lat, plane.lon) + toDest;
+  if (viaPlane > direct * 1.08 + 40) return false;
+
+  if (plane.trackDeg == null || toDest < 40) return true;
+  const toward = bearingDeg(plane.lat, plane.lon, destination.lat, destination.lon);
+  return headingDiff(plane.trackDeg, toward) <= MAX_HEADING_OFF_DEG;
 }
 
 /** Local calendar date (YYYY-MM-DD) in a given IANA timezone. */
