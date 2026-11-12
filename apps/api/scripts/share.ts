@@ -2,6 +2,7 @@
 // the app's "Invite friends" screen can show it (with a QR code). Ctrl+C stops sharing.
 // Needs cloudflared (winget install --id Cloudflare.cloudflared) and `npm run dev` running.
 import { spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { Redis } from 'ioredis';
 import { config } from '../src/config.ts';
 
@@ -18,7 +19,12 @@ if (!up) {
 }
 
 const redis = new Redis(config.REDIS_URL, { maxRetriesPerRequest: 2 });
-const tunnel = spawn('cloudflared', ['tunnel', '--no-autoupdate', '--url', WEB], { stdio: ['ignore', 'pipe', 'pipe'] });
+// Terminals opened before cloudflared was installed don't have it on PATH yet, so also look in
+// the places winget's installer puts it.
+const CLOUDFLARED =
+  ['C:/Program Files (x86)/cloudflared/cloudflared.exe', 'C:/Program Files/cloudflared/cloudflared.exe'].find((p) => existsSync(p)) ??
+  'cloudflared';
+const tunnel = spawn(CLOUDFLARED, ['tunnel', '--no-autoupdate', '--url', WEB], { stdio: ['ignore', 'pipe', 'pipe'] });
 
 tunnel.on('error', (err: NodeJS.ErrnoException) => {
   if (err.code === 'ENOENT') {

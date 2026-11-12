@@ -1,5 +1,6 @@
-import { catches, users, type Db } from '@tw/db';
+import { airlines, catches, users, type Db } from '@tw/db';
 import {
+  aircraftTypeName,
   catchChance,
   catchXp,
   estimateTier,
@@ -16,8 +17,10 @@ import {
   type LeaderboardEntry,
   type LeaderboardResponse,
   type RarityTier,
+  RARITY_TIERS,
+  rankFor,
 } from '@tw/shared';
-import { and, count, desc, eq, gt, max, sql, sum } from 'drizzle-orm';
+import { and, count, countDistinct, desc, eq, gt, inArray, max, sql, sum } from 'drizzle-orm';
 import type { FastifyPluginAsync } from 'fastify';
 import type { Redis } from 'ioredis';
 import { z } from 'zod';
@@ -142,39 +145,84 @@ export const pilotRoutes: FastifyPluginAsync<{ db: Db; redis: Redis }> = async (
     return { ok: true, xp: total, chance, bonuses, awards };
   });
 
-  /** Top pilots this week or all time, plus the requesting pilot's own row. */
+  /** Top pilots this week or all time, the requesting pilot's own row, and the period's records. */
   app.get<{ Querystring: { period?: string; pilotId?: string } }>(
     '/leaderboard',
     async (req): Promise<LeaderboardResponse> => {
       const period = req.query.period === 'all' ? 'all' : 'week';
       const since = period === 'week' ? gt(catches.caughtAt, sql`now() - interval '7 days'`) : undefined;
 
-      const rows = await db
-        .select({
-          pilotId: users.id,
-          displayName: users.displayName,
-          xp: sum(catches.xpEarned).mapWith(Number),
-          catches: count(catches.id),
-          bestTier: max(catches.tier),
-        })
-        .from(catches)
-        .innerJoin(users, eq(users.id, catches.userId))
-        .where(since)
-        .groupBy(users.id, users.displayName)
-        .orderBy(desc(sum(catches.xpEarned)), desc(count(catches.id)));
+      const [rows, bestRows, biggestRows] = await Promise.all([
+        db
+          .select({
+            pilotId: users.id,
+            displayName: users.displayName,
+            avatar: users.avatar,
+            totalXp: users.xp,
+            xp: sum(catches.xpEarned).mapWith(Number),
+            catches: count(catches.id),
+            types: countDistinct(catches.typeCode),
+            bestTier: max(catches.tier),
+          })
+          .from(catches)
+          .innerJoin(users, eq(users.id, catches.userId))
+          .where(since)
+          .groupBy(users.id, users.displayName, users.avatar, users.xp)
+          .orderBy(desc(sum(catches.xpEarned)), desc(count(catches.id))),
+        // Each pilot's rarest catch in the period (newest first among equals).
+        db
+          .selectDistinctOn([catches.userId], { userId: catches.userId, tier: catches.tier, typeCode: catches.typeCode, airlineIcao: catches.airlineIcao, caughtAt: catches.caughtAt })
+          .from(catches)
+          .where(since)
+          .orderBy(catches.userId, desc(catches.tier), desc(catches.caughtAt)),
+        db
+          .select({ userId: catches.userId, xp: catches.xpEarned, typeCode: catches.typeCode, airlineIcao: catches.airlineIcao })
+          .from(catches)
+          .where(since)
+          .orderBy(desc(catches.xpEarned))
+          .limit(1),
+      ]);
 
-      const all: LeaderboardEntry[] = rows.map((r, i) => ({
-        rank: i + 1,
-        pilotId: r.pilotId,
-        displayName: r.displayName ?? 'Unnamed pilot',
-        xp: r.xp ?? 0,
-        catches: r.catches,
-        bestTier: (r.bestTier as RarityTier | null) ?? null,
-      }));
+      const codes = [...new Set([...bestRows, ...biggestRows].map((r) => r.airlineIcao))];
+      const names = codes.length ? await db.select({ icao: airlines.icao, name: airlines.name }).from(airlines).where(inArray(airlines.icao, codes)) : [];
+      const airlineName = (icao: string) => names.find((n) => n.icao === icao)?.name ?? null;
+      const bestOf = new Map(bestRows.map((r) => [r.userId, r]));
+
+      const all: LeaderboardEntry[] = rows.map((r, i) => {
+        const b = bestOf.get(r.pilotId);
+        return {
+          rank: i + 1,
+          pilotId: r.pilotId,
+          displayName: r.displayName ?? 'Unnamed pilot',
+          xp: r.xp ?? 0,
+          catches: r.catches,
+          bestTier: (r.bestTier as RarityTier | null) ?? null,
+          avatar: r.avatar,
+          level: rankFor(r.totalXp).level,
+          types: r.types,
+          best: b ? { tier: b.tier as RarityTier, typeName: aircraftTypeName(b.typeCode), airlineName: airlineName(b.airlineIcao) } : null,
+        };
+      });
+
+      const you = all.find((e) => e.pilotId === req.query.pilotId) ?? null;
+      const aboveRow = you && you.rank > 1 ? all[you.rank - 2]! : null;
+      const top = (key: 'catches' | 'types') => [...all].sort((a, b) => b[key] - a[key])[0];
+      const rarestEntry = [...all].filter((e) => e.best).sort((a, b) => RARITY_TIERS.indexOf(b.best!.tier) - RARITY_TIERS.indexOf(a.best!.tier))[0];
+      const big = biggestRows[0];
+      const bigPilot = big ? all.find((e) => e.pilotId === big.userId) : undefined;
+      const record = (e: LeaderboardEntry | undefined, value: string, detail: string) => (e ? { pilotId: e.pilotId, displayName: e.displayName, value, detail } : null);
+
       return {
         period,
         entries: all.slice(0, 25),
-        you: all.find((e) => e.pilotId === req.query.pilotId) ?? null,
+        you,
+        above: aboveRow ? { displayName: aboveRow.displayName, gap: aboveRow.xp - you!.xp + 1 } : null,
+        records: {
+          rarest: rarestEntry ? record(rarestEntry, `${rarestEntry.best!.airlineName ?? ''} ${rarestEntry.best!.typeName}`.trim(), rarestEntry.best!.tier) : null,
+          mostCatches: top('catches') ? record(top('catches'), `${top('catches')!.catches} catches`, '') : null,
+          mostTypes: top('types') ? record(top('types'), `${top('types')!.types} types`, '') : null,
+          biggest: big && bigPilot ? record(bigPilot, `+${big.xp} XP`, `${airlineName(big.airlineIcao) ?? ''} ${aircraftTypeName(big.typeCode)}`.trim()) : null,
+        },
       };
     },
   );

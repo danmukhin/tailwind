@@ -4,7 +4,7 @@ import { useSpot } from '../lib/spot.tsx';
 
 /** Where home comes from: your device location, or a spot you picked on the map. */
 export function HomeStatus({ className = '', actions = true }: { className?: string; actions?: boolean }) {
-  const { spot, status, locate } = useSpot();
+  const { spot, status, locate, locError } = useSpot();
   const link = 'font-medium text-ink underline decoration-cloud-300 underline-offset-4 hover:decoration-ink';
   let text: ReactNode;
   if (status === 'locating' && !spot) text = 'Finding your location…';
@@ -15,16 +15,17 @@ export function HomeStatus({ className = '', actions = true }: { className?: str
     text = (
       <>
         Home picked on the map.{' '}
-        <button type="button" onClick={locate} className={link}>
+        <button type="button" onClick={() => void locate()} className={link}>
           Use my location
         </button>
+        {locError && <span className="mt-1 block text-sm text-ink">{locError}</span>}
       </>
     );
   } else {
     text = (
       <>
-        Location is off.{' '}
-        <button type="button" onClick={locate} className={link}>
+        {locError ?? 'Location is off.'}{' '}
+        <button type="button" onClick={() => void locate()} className={link}>
           Try again
         </button>{' '}
         or{' '}

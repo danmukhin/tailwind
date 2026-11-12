@@ -94,6 +94,22 @@ export interface LeaderboardEntry {
   xp: number;
   catches: number;
   bestTier: RarityTier | null;
+  /** Small photo data URL, or null for the default avatar. */
+  avatar: string | null;
+  /** Overall level (from all-time XP), whatever the period. */
+  level: number;
+  /** Different aircraft types caught in the period. */
+  types: number;
+  /** Their rarest catch in the period. */
+  best: { tier: RarityTier; typeName: string; airlineName: string | null } | null;
+}
+
+/** A record for the period and who holds it. */
+export interface LeaderboardRecord {
+  pilotId: string;
+  displayName: string;
+  value: string;
+  detail: string;
 }
 
 export interface LeaderboardResponse {
@@ -101,6 +117,9 @@ export interface LeaderboardResponse {
   entries: LeaderboardEntry[];
   /** Your own row, even if you're outside the top list. */
   you: LeaderboardEntry | null;
+  /** The pilot one place above you and the XP between you (null when you lead or aren't ranked). */
+  above: { displayName: string; gap: number } | null;
+  records: { rarest: LeaderboardRecord | null; mostCatches: LeaderboardRecord | null; mostTypes: LeaderboardRecord | null; biggest: LeaderboardRecord | null };
 }
 
 export interface CatchRequest {

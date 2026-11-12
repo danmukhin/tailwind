@@ -203,9 +203,8 @@ export function TargetCard({ plane, queue, onPick, direction, onEngage }: Target
               Catch for {Math.round(c.reward.xp * bonus.factor)} XP
             </Button>
             <p className="mt-2 text-sm text-ink-muted">
-              {GAME_INFO[kind].name}: {gameSummary(kind, plane.tier)} {Math.round(catchChance(plane.tier, 1, bonus.lure) * 100)}% catch chance, {Math.round(catchChance(plane.tier, 0, bonus.lure) * 100)}% with a clean lock
+              {GAME_INFO[kind].name} game, {Math.round(catchChance(plane.tier, 0, bonus.lure) * 100)}% catch chance with a clean lock
               {bonus.lure ? ' (Lure on)' : ''}.
-              {c.reward.modifiers.length > 0 && ` ${c.reward.modifiers.map((m) => m.label).join(', ')}: reduced XP.`}
             </p>
           </>
         ) : c.status === 'just-caught' ? (

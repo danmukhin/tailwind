@@ -31,7 +31,8 @@ const iconColor = (tier: RarityTier) => (tier === 'common' ? INK : TIER_HEX[tier
 const RATING_COLOR = { low: '#1BAF7A', moderate: '#EDA100', high: '#E87BA4', blocked: DANGER } as const;
 
 export function MapPage() {
-  const { spot, setHomeOnMap } = useSpot();
+  const { spot, setHomeOnMap, locate, here } = useSpot();
+  const [locating, setLocating] = useState(false);
   // Planes are fetched around home, or around the coverage area until there is one.
   const center = spot ?? DEFAULT_COVERAGE;
   const live = useLive(center.lat, center.lon, MAP_RADIUS_KM);
@@ -378,12 +379,14 @@ export function MapPage() {
   useEffect(() => {
     const map = mapRef.current;
     if (!ready || !map) return;
-    (map.getSource('you') as GeoJSONSource).setData(spot ? collection([point(spot.lon, spot.lat)]) : emptyCollection());
+    // Where the device is now if we know it, else your saved home.
+    const me = here ?? spot;
+    (map.getSource('you') as GeoJSONSource).setData(me ? collection([point(me.lon, me.lat)]) : emptyCollection());
     if (spot && !centeredOnHome.current && !userMoved.current) {
       centeredOnHome.current = true;
       map.easeTo({ center: [spot.lon, spot.lat], zoom: HOME_ZOOM, duration: 900 });
     }
-  }, [ready, spot]);
+  }, [ready, spot, here]);
 
   // Zones on the map.
   const zones = zoneState?.zones ?? [];
@@ -530,10 +533,24 @@ export function MapPage() {
       setBusy(false);
     }
   };
-  const goHome = () => {
+  /** Ask the device where you are right now and fly there; if it can't say, explain why. */
+  const goHome = async () => {
     const map = mapRef.current;
-    if (!map || !spot) return;
-    map.easeTo({ center: [spot.lon, spot.lat], zoom: HOME_ZOOM, duration: 800 });
+    if (!map) return;
+    setLocating(true);
+    const { pos, error } = await locate();
+    setLocating(false);
+    const target = pos ?? spot;
+    if (target) map.easeTo({ center: [target.lon, target.lat], zoom: pos ? Math.max(map.getZoom(), 9.5) : HOME_ZOOM, duration: 800 });
+    if (!pos) {
+      toast({
+        id: `loc-${Date.now()}`,
+        icon: LocateFixed,
+        title: spot ? 'Couldn’t find you, showing your home' : 'Couldn’t find your location',
+        body: error ?? undefined,
+        durationMs: 12_000,
+      });
+    }
   };
 
   const showZones = zonesOpen || placing != null;
@@ -590,11 +607,9 @@ export function MapPage() {
               />
             )}
           </div>
-          {spot && (
-            <Button data-tour="map-location" variant="secondary" icon={LocateFixed} onClick={goHome} className="shadow-float">
-              My location
-            </Button>
-          )}
+          <Button data-tour="map-location" variant="secondary" icon={LocateFixed} onClick={() => void goHome()} loading={locating} className="shadow-float">
+            My location
+          </Button>
           <Button
             data-tour="map-layers"
             variant="secondary"

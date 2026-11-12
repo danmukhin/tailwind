@@ -33,7 +33,7 @@ function rangeFor(km: number) {
 }
 
 export function NearbyPage() {
-  const { spot, status, locate } = useSpot();
+  const { spot, status, locate, locError } = useSpot();
   const zoneState = useZones().data;
   // Zones left outside your coverage after a move are drawn like settling ones: not catching.
   const zones = (zoneState?.zones ?? []).map((z, i) => ({ ...z, active: isActive(z) && z.inCoverage, label: String(i + 1) }));
@@ -111,14 +111,9 @@ export function NearbyPage() {
           </div>
           {status !== 'locating' && (
             <>
-              {status === 'denied' && (
-                <p className="mt-4 border-l-2 border-tier-epic pl-3">
-                  Location permission is blocked. Allow it for this site in your browser's address bar, then try again, or pick your home on the
-                  map instead.
-                </p>
-              )}
+              {locError && <p className="mt-4 border-l-2 border-tier-epic pl-3">{locError}</p>}
               <div className="mt-6 flex flex-wrap gap-3">
-                <Button onClick={locate}>Use my location</Button>
+                <Button onClick={() => void locate()}>Use my location</Button>
                 <Link to="/map?home=pick" className={buttonClass('secondary')}>
                   Pick my home on the map
                 </Link>
@@ -147,13 +142,8 @@ export function NearbyPage() {
           {/* The scope */}
           <section aria-label="Radar">
             <h1 className="text-4xl leading-none lg:text-5xl">{spot.source === 'gps' ? 'Above you' : 'Above your home'}</h1>
-            <ZoneStatus active={zones.filter((z) => z.active).length} allowed={zoneState?.allowed ?? null} placed={zones.length} xp={zoneState?.verifiedXp ?? null} />
+            <ZoneStatus active={zones.filter((z) => z.active).length} allowed={zoneState?.allowed ?? null} placed={zones.length} catchable={inRange.length} />
             <ActiveBoosts />
-            <dl className="mt-5 flex flex-wrap gap-x-10 gap-y-3">
-              <Count label="catchable in your zones" value={inRange.length} />
-              <Count label={`airborne within ${RADIUS_KM} km`} value={airborne.length} />
-              <Count label="seen today" value={stats.data?.sightingsToday ?? 0} />
-            </dl>
 
             <div data-tour="scope" data-link-hover className="mt-6 aspect-square w-full max-w-[540px]">
               <Radar planes={planes} center={spot} radiusKm={scopeKm} selected={target?.hex} onSelect={pick} zones={zones} />
@@ -173,18 +163,6 @@ export function NearbyPage() {
               </div>
             )}
 
-            <ul className="mt-4 flex flex-wrap gap-x-5 gap-y-1 text-sm text-ink-muted">
-              {RARITY_TIERS.map((t) => (
-                <li key={t} className="flex items-center gap-1.5">
-                  <span className="size-2 rounded-[2px]" style={{ backgroundColor: TIER_HEX[t] }} aria-hidden />
-                  {TIER_LABEL[t]}
-                </li>
-              ))}
-              <li className="flex items-center gap-1.5">
-                <span className="size-2.5 rounded-full border-2 border-coral" aria-hidden />
-                Your zones ({ZONE_RADIUS_KM} km)
-              </li>
-            </ul>
           </section>
 
           {/* Target */}
@@ -237,32 +215,41 @@ export function NearbyPage() {
   );
 }
 
-/** One line: are your zones working, and what the next level adds. */
-function ZoneStatus({ active, allowed, placed, xp }: { active: number; allowed: number | null; placed: number; xp: number | null }) {
+/** The headline: how many you can catch now, and whether your zones are working. Nothing else. */
+function ZoneStatus({ active, allowed, placed, catchable }: { active: number; allowed: number | null; placed: number; catchable: number }) {
   if (allowed == null) return null;
-  const next = xp != null ? nextUnlock(xp) : null;
   return (
-    <p data-tour="zone-status" className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1">
-      <span className="inline-flex items-center gap-1">
-        <StateTag state={active > 0 ? 'active' : placed > 0 ? 'pending' : 'inactive'}>
-          {active} of {allowed} {allowed === 1 ? 'zone' : 'zones'} active
-        </StateTag>
-        <InfoTip topic="zone" />
-      </span>
-      {placed < allowed && (
-        <Link to="/map?zones=1" className="text-sm font-medium text-coral-dark underline decoration-coral-soft underline-offset-4">
-          {allowed - placed} {allowed - placed === 1 ? 'zone' : 'zones'} ready to place
-        </Link>
-      )}
-      <Link to="/map?zones=1" className="text-sm text-ink-muted underline decoration-cloud-300 underline-offset-4 hover:text-ink">
-        Manage zones
-      </Link>
-      {next && (
-        <Link to="/hangar#progression" className="text-sm text-ink-muted underline decoration-cloud-300 underline-offset-4 hover:text-ink">
-          {next.xpNeeded.toLocaleString()} XP to {next.moreZones ? `zone ${next.zones}` : `${next.reachKm} km reach`}
-        </Link>
-      )}
-    </p>
+    <div data-tour="zone-status" className="mt-3">
+      <p className="text-lg">
+        {catchable > 0 ? (
+          <>
+            <span className="tabular font-semibold text-coral-dark">
+              {catchable} {catchable === 1 ? 'plane' : 'planes'}
+            </span>{' '}
+            you can catch right now.
+          </>
+        ) : (
+          'Nothing to catch right now. Planes show up as they fly into your zones.'
+        )}
+      </p>
+      <p className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-ink-muted">
+        <span className="inline-flex items-center gap-1">
+          <StateTag state={active > 0 ? 'active' : placed > 0 ? 'pending' : 'inactive'}>
+            {active} of {allowed} {allowed === 1 ? 'zone' : 'zones'} active
+          </StateTag>
+          <InfoTip topic="zone" />
+        </span>
+        {placed < allowed ? (
+          <Link to="/map?zones=1" className="font-medium text-coral-dark underline decoration-coral-soft underline-offset-4">
+            Place {allowed - placed === 1 ? 'your new zone' : `${allowed - placed} new zones`}
+          </Link>
+        ) : (
+          <Link to="/map?zones=1" className="underline decoration-cloud-300 underline-offset-4 hover:text-ink">
+            Manage zones
+          </Link>
+        )}
+      </p>
+    </div>
   );
 }
 

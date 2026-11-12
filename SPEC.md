@@ -373,6 +373,19 @@ packages/
 - **Local dev:** Docker Compose (Postgres + Redis)
 - **Deploy:** Railway (api, collector, Postgres, Redis) + Vercel (web)
 
+### Leaderboard
+Last 7 days or all time. A podium for the top three (photos, first in the middle with a crown;
+empty steps invite a friend), a line on where you stand ("You're 2nd. 38 XP more passes Alex."),
+then every pilot: photo, overall level and rank, catches, aircraft types, best catch with its
+rarity, and an XP bar against the leader. Beside it, the period's records: rarest catch, biggest
+single catch, most catches, most types. `GET /leaderboard` returns all of this (`above`, `records`).
+
+### Location
+"My location" (map, Radar) asks the device for a fresh position every time: a quick network fix,
+then high accuracy if that fails, and flies there; a "you are here" dot shows the live position.
+When it can't, it says why and what to do: blocked permission, Windows location services off,
+timeout, or a plain http page (browsers only share location over https; use the share link).
+
 ### Playing with friends
 Everything runs on one laptop. `npm run share` (`apps/api/scripts/share.ts`) checks the app is up,
 starts a Cloudflare quick tunnel to it, and stores the public link in Redis (`share:url`, removed
