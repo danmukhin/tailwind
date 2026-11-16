@@ -15,6 +15,7 @@ import { NearbyPage } from './pages/NearbyPage.tsx';
 import { PracticePage } from './pages/PracticePage.tsx';
 import { HangarPage } from './pages/HangarPage.tsx';
 import { SkyPage } from './pages/SkyPage.tsx';
+import { SkyReportPage } from './pages/SkyReportPage.tsx';
 import { RidePage } from './ride/RidePage.tsx';
 
 const NAV: { to: string; label: string; icon: LucideIcon; end?: boolean }[] = [
@@ -89,6 +90,7 @@ export function App() {
         <Routes>
           <Route path="/" element={<NearbyPage />} />
           <Route path="/sky" element={<SkyPage />} />
+          <Route path="/sky/report" element={<SkyReportPage />} />
           <Route path="/map" element={<MapPage />} />
           <Route path="/hangar" element={<HangarPage />} />
           <Route path="/leaderboard" element={<LeaderboardPage />} />

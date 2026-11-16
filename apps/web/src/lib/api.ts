@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import type { AircraftDetail, LeaderboardResponse, LiveResponse, SkyNowResponse, StatsResponse } from '@tw/shared';
+import type { AircraftDetail, LeaderboardResponse, LiveResponse, SkyNowResponse, SkyReportResponse, StatsResponse } from '@tw/shared';
 import { pilotId } from './pilot.ts';
 
 async function getJson<T>(path: string): Promise<T> {
@@ -48,6 +48,16 @@ export function useSkyNow(homeKey: string) {
     queryKey: ['sky-now', homeKey],
     queryFn: () => getJson<SkyNowResponse>(`/api/sky/now?pilotId=${pilotId()}`),
     refetchInterval: 10_000,
+    placeholderData: (prev) => prev,
+  });
+}
+
+/** Home Sky report for local dates from..to (inclusive). */
+export function useSkyReport(from: string, to: string, homeKey: string) {
+  return useQuery({
+    queryKey: ['sky-report', from, to, homeKey],
+    queryFn: () => getJson<SkyReportResponse>(`/api/sky/report?pilotId=${pilotId()}&from=${from}&to=${to}`),
+    refetchInterval: 60_000,
     placeholderData: (prev) => prev,
   });
 }

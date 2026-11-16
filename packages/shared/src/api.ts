@@ -289,6 +289,31 @@ export interface SkyPass {
   trackDeg: number | null;
 }
 
+/** Home Sky report for a range of local dates (inclusive). Night is NIGHT_START_H to NIGHT_END_H. */
+export interface SkyReportResponse {
+  home: { cell: string; lat: number; lon: number } | null;
+  from: string;
+  to: string;
+  /** When logging began for this home cell (ISO), so partial periods can be flagged. Null if nothing logged. */
+  loggingSince: string | null;
+  totals: {
+    passes: number;
+    overhead: number;
+    night: number;
+    nightOverhead: number;
+    lowestOverheadFt: number | null;
+    medianOverheadFt: number | null;
+  };
+  /** All 24 hours, local time, summed over the range. */
+  byHour: { hour: number; passes: number; overhead: number }[];
+  /** Every date in the range, oldest first. */
+  byDay: { date: string; passes: number; overhead: number; night: number }[];
+  /** The lowest overhead passes, lowest first. */
+  lowest: SkyPass[];
+  topTypes: { typeCode: string; typeName: string; passes: number }[];
+  topAirlines: { airlineIcao: string; airlineName: string | null; passes: number }[];
+}
+
 export interface SkyNowResponse {
   /** Your home cell; null until you've set a home. */
   home: { cell: string; lat: number; lon: number } | null;

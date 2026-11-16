@@ -460,7 +460,7 @@ Web push notifications, friends/leaderboard, replay, aircraft ID quiz.
 
 ---
 
-## 7. Next: Home Sky (approved 2026-11-16; steps 1–2 built)
+## 7. Next: Home Sky (approved 2026-11-16; steps 1–3 built)
 
 > **Know your sky.** See every plane over your home, when it gets busy, what changed, and how to
 > be heard.
@@ -523,7 +523,7 @@ the fallback, and credit both in the footer. This needs an adsb.lol key that you
 | Route | Purpose |
 |---|---|
 | `/` Sky (at `/sky` until step 6) | Overhead now, the last passes, today's count by hour, mini radar |
-| `/sky/report` | Day / week / month report, printable |
+| `/sky/report` | Day / week / 30-day report with earlier/later; hour chart (overhead vs nearby, night shaded, table view), by-day table, lowest passes, top types and airlines, method note. Printable in step 4 |
 | `/sky/changes` | Before/after comparison and flagged changes |
 | `/display` | Full-screen overhead display |
 | `/spotter` | Alert rules and recent matches |
@@ -534,7 +534,7 @@ the fallback, and credit both in the footer. This needs an adsb.lol key that you
 | Method | Path | Purpose |
 |---|---|---|
 | GET | `/api/sky/now` | Plane overhead now plus the last 10 passes for your cell |
-| GET | `/api/sky/report?from&to` | Counts by hour and day, night passes, lowest, top types |
+| GET | `/api/sky/report?pilotId&from&to` | Local dates, inclusive, up to 93 days: totals (overhead, night, lowest and median overhead altitude), by hour, by day, 10 lowest overhead passes, top types and airlines, and when logging began |
 | GET | `/api/sky/changes?before=from,to&after=from,to` | Two periods compared, with flags |
 | GET/POST/DELETE | `/api/spotter/rules` | Your alert rules |
 
@@ -545,7 +545,7 @@ Step 1 ships first because change detection needs weeks of history.
 |---|---|---|---|
 | 1 ✅ | `overflights` table + collector pass logging + nightly prune | M | After an hour of polling, rows for a test home match planes seen passing on the map |
 | 2 ✅ | `/api/sky/now` + Sky page (overhead now, recent passes) | M | A plane flying over the test home shows within one poll |
-| 3 | `/api/sky/report` + report page (hour chart, night count, lowest) | M | Totals match a hand-run SQL count for the same day |
+| 3 ✅ | `/api/sky/report` + report page (hour chart, night count, lowest) | M | Totals match a hand-run SQL count for the same day |
 | 4 | Printable report (print stylesheet, method and source notes) | S | Prints to a clean 1–2 page PDF from the browser |
 | 5 | Display mode (`/display`, Wake Lock) | S | Runs on a phone for 30 min without the screen sleeping |
 | 6 | Navigation: Sky first, game under "Play"; rewrite page tours | S | New visitor lands on Sky; the game is one click away |

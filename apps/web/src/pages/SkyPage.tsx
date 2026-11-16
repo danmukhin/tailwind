@@ -1,5 +1,7 @@
 import { OVERFLIGHT_RANGE_KM, OVERHEAD_KM, type SkyNowResponse, type SkyPass, type SkyPlane } from '@tw/shared';
+import { ArrowRight } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { Link } from 'react-router';
 import { HomeStatus } from '../components/HomeStatus.tsx';
 import { useSkyNow } from '../lib/api.ts';
 import { compass } from '../lib/format.ts';
@@ -139,6 +141,10 @@ function Today({ data }: { data: SkyNowResponse }) {
           </>
         )}
       </p>
+      <Link to="/sky/report" className="mt-3 inline-flex items-center gap-1.5 font-medium text-ink underline decoration-cloud-300 underline-offset-4 hover:decoration-ink">
+        By hour, lowest passes and past days
+        <ArrowRight size={16} strokeWidth={2} aria-hidden />
+      </Link>
     </section>
   );
 }
