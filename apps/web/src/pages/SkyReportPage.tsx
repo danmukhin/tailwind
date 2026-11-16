@@ -6,6 +6,7 @@ import { Button, Segmented } from '../components/Button.tsx';
 import { HomeStatus } from '../components/HomeStatus.tsx';
 import { hourLabel, HourChart } from '../components/HourChart.tsx';
 import { useSkyReport } from '../lib/api.ts';
+import { fmtFt, fmtM } from '../lib/skyFormat.ts';
 import { useSpot } from '../lib/spot.tsx';
 
 type Period = 'day' | 'week' | 'month';
@@ -17,8 +18,6 @@ const isoLocal = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).pad
 const addDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 const asDate = (iso: string) => new Date(`${iso}T12:00:00`);
 const fmtDay = (iso: string, opts: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric' }) => asDate(iso).toLocaleDateString([], opts);
-const fmtFt = (ft: number) => `${ft.toLocaleString()} ft`;
-const fmtM = (m: number) => (m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1)} km`);
 const fmtWhen = (iso: string) =>
   new Date(iso).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 

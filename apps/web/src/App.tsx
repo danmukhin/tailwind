@@ -14,6 +14,7 @@ import { MapPage } from './pages/MapPage.tsx';
 import { NearbyPage } from './pages/NearbyPage.tsx';
 import { PracticePage } from './pages/PracticePage.tsx';
 import { HangarPage } from './pages/HangarPage.tsx';
+import { DisplayPage } from './pages/DisplayPage.tsx';
 import { SkyPage } from './pages/SkyPage.tsx';
 import { SkyReportPage } from './pages/SkyReportPage.tsx';
 import { RidePage } from './ride/RidePage.tsx';
@@ -44,6 +45,8 @@ export function App() {
       </Routes>
     );
   }
+  // Display mode is a full-screen ambient screen: no header or tab bar either.
+  if (location.pathname === '/display') return <DisplayPage />;
 
   return (
     <div className="flex h-full flex-col print:block print:h-auto">

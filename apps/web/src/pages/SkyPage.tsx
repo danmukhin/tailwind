@@ -1,32 +1,13 @@
 import { OVERFLIGHT_RANGE_KM, OVERHEAD_KM, type SkyNowResponse, type SkyPass, type SkyPlane } from '@tw/shared';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, MonitorPlay } from 'lucide-react';
+import { buttonClass } from '../components/Button.tsx';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { HomeStatus } from '../components/HomeStatus.tsx';
 import { useSkyNow } from '../lib/api.ts';
 import { compass } from '../lib/format.ts';
+import { ago, fmtFt, fmtM, fmtTime, motion, planeName } from '../lib/skyFormat.ts';
 import { useSpot } from '../lib/spot.tsx';
-
-const fmtFt = (ft: number) => `${ft.toLocaleString()} ft`;
-const fmtM = (m: number) => (m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1)} km`);
-const fmtTime = (iso: string | number) => new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-
-function ago(iso: string) {
-  const min = Math.round((Date.now() - new Date(iso).getTime()) / 60_000);
-  if (min < 1) return 'just now';
-  if (min < 60) return `${min} min ago`;
-  const h = Math.floor(min / 60);
-  return h < 24 ? `${h} h ${min % 60} min ago` : `at ${fmtTime(iso)}`;
-}
-
-/** "Southwest Boeing 737-800", or the callsign when the airline isn't known. */
-const planeName = (p: { airlineName: string | null; callsign: string; typeName: string }) =>
-  `${p.airlineName ?? p.callsign} ${p.typeName}`.trim();
-
-function motion(fpm: number | null) {
-  if (fpm == null || Math.abs(fpm) < 300) return 'level';
-  return fpm < 0 ? 'descending' : 'climbing';
-}
 
 /**
  * Home Sky: what is flying over your home right now, what passed today, and the latest passes.
@@ -44,7 +25,14 @@ export function SkyPage() {
           Within {OVERFLIGHT_RANGE_KM} km of your home
           {data?.generatedAt ? ` · as of ${new Date(data.generatedAt).toLocaleTimeString()}` : ''}
         </p>
-        <h1 className="mt-1 text-5xl leading-none">Your sky</h1>
+        <div className="mt-1 flex flex-wrap items-end justify-between gap-4">
+          <h1 className="text-5xl leading-none">Your sky</h1>
+          {data?.home && (
+            <Link to="/display" className={buttonClass('secondary', 'sm', 'gap-2')}>
+              <MonitorPlay size={16} strokeWidth={2} aria-hidden /> Display mode
+            </Link>
+          )}
+        </div>
 
         {sky.isError && <p className="mt-8 text-ink-muted">Can’t reach Tailwind’s server right now.</p>}
         {data && !data.collectorOnline && (
