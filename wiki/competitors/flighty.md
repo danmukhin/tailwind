@@ -1,7 +1,7 @@
 # Flighty (flight log and Passport)
 
-> Sources: Apple App Store listing for Flighty, Unknown
-> Raw: [Flighty App Store listing](../../raw/flight-tracking/flighty-app-store-listing-passport-and-pricing.md)
+> Sources: Apple App Store listing for Flighty, Unknown; Flighty pricing page, Unknown
+> Raw: [Flighty App Store listing](../../raw/flight-tracking/flighty-app-store-listing-passport-and-pricing.md); [Flighty pricing page](../../raw/flight-data/flighty-pro-pricing.md)
 > Updated: 2026-11-16
 
 ## Overview
@@ -32,6 +32,7 @@ Flighty is a flight tracker for travellers, not spotters. It's included here bec
   - family plans
   - Pay-As-You-Go $4.99
 - "Pro is free on your first flight."
+- The website prices Pro at "$4.99 per month" or "$59.99 billed annually." The App Store lists "Flexible Monthly $9.99," so the $4.99 figure is likely the annual plan per month. The two sources don't spell this out.
 
 ## Ideas for Tailwind
 

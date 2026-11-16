@@ -39,3 +39,33 @@ Syntheses for planning Tailwind.
 |---------|---------|---------|
 | [How Tailwind differs from similar products](strategy/differentiation.md) | [Archived] Landscape table, where Tailwind is ahead or behind, positioning lines | 2026-11-16 |
 | [Idea bank for Tailwind](strategy/idea-bank.md) | [Archived] Ideas from the wiki, grouped by goal and sized, plus lessons to avoid | 2026-11-16 |
+| [Product directions for Tailwind](strategy/product-directions.md) | [Archived] Five product directions compared; recommends Home Sky with a spotter mode | 2026-11-16 |
+
+## product-needs
+
+Unmet needs of residents, travelers and spotters.
+
+| Article | Summary | Updated |
+|---------|---------|---------|
+| [Aircraft noise and flight-path changes (residents)](product-needs/airport-noise.md) | FAA complaint data, path-change spikes, who decides; product gaps | 2026-11-16 |
+| [Traveler needs (inbound plane, fear of flying)](product-needs/traveler-needs.md) | Tracking the inbound aircraft by hand; reassurance for fearful flyers | 2026-11-16 |
+| [Spotter and tracker-user needs](product-needs/spotter-needs.md) | Rule-based rare alerts at hobby prices; FR24 users' complaints about ads and paywalls | 2026-11-16 |
+
+## product-landscape
+
+Existing aviation products beyond flight trackers, and how they make money.
+
+| Article | Summary | Updated |
+|---------|---------|---------|
+| ["Plane overhead" home displays (FlightWall, NearestPlane, Avioframe)](product-landscape/overhead-displays.md) | Hardware decor showing the plane overhead; proven demand, no history | 2026-11-16 |
+| [Aircraft noise tools (Airnoise, WebTrak)](product-landscape/noise-tools.md) | One-click complaint filing vs airport-side portals; the resident gap | 2026-11-16 |
+| [Turbulence forecast apps (Turbli)](product-landscape/turbulence-apps.md) | Free site plus small paid app for fearful flyers | 2026-11-16 |
+| [Pilot and drone tools (ForeFlight, Aloft)](product-landscape/pilot-and-drone-tools.md) | Pilots pay hundreds a year; drone apps free, funded by enterprise | 2026-11-16 |
+
+## flight-data
+
+What live flight data a product may use, and at what cost.
+
+| Article | Summary | Updated |
+|---------|---------|---------|
+| [Flight data access and licensing](flight-data/data-sources.md) | adsb.fi is non-commercial; adsb.lol, AeroAPI and the FAA registry are product-ready | 2026-11-16 |

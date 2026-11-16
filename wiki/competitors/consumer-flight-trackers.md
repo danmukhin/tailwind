@@ -1,7 +1,7 @@
 # Consumer flight trackers (Flightradar24, Plane Finder)
 
-> Sources: Apple App Store listing for Flightradar24, Unknown; Apple App Store listing for Plane Finder, Unknown
-> Raw: [Flightradar24 App Store listing](../../raw/flight-tracking/flightradar24-app-store-listing.md); [Plane Finder App Store listing](../../raw/flight-tracking/plane-finder-app-store-listing.md)
+> Sources: Apple App Store listing for Flightradar24, Unknown; Apple App Store listing for Plane Finder, Unknown; Flightradar24 subscription plans page, Unknown
+> Raw: [Flightradar24 App Store listing](../../raw/flight-tracking/flightradar24-app-store-listing.md); [Plane Finder App Store listing](../../raw/flight-tracking/plane-finder-app-store-listing.md); [Flightradar24 subscription plans](../../raw/flight-data/flightradar24-subscription-plans.md)
 > Updated: 2026-11-16
 
 ## Overview
@@ -19,6 +19,7 @@ Flightradar24 and Plane Finder are what most people open when they wonder what p
   - **Silver:** 90 days of flight history, aircraft age and serial number, alerts.
   - **Gold:** 365 days of history, weather layers, aeronautical charts, ATC boundaries.
   - Listed prices range from Silver Monthly $2.99 to Gold Plan Annual $39.99.
+- **Commercial use:** its plans page claims "1,000,000+ subscribers." "Commercial use of Flightradar24 using anything but the Business plan is prohibited." Data feeders get an invitation-only Contributor plan.
 - **Privacy:** the listing says it contains advertising. Its privacy label lists Purchases, Location, Contact Info, Identifiers and Usage Data as "Data Used to Track You."
 - **Complaints:**
   - A reviewer calls it "Irresponsible & Mediocre," citing missing small aircraft and data mining for ads.
@@ -47,3 +48,4 @@ Flightradar24 and Plane Finder are what most people open when they wonder what p
 - [Skycards](skycards.md)
 - [Flighty](flighty.md)
 - [Community ADS-B networks](../adjacent-apps/community-adsb-networks.md)
+- [Spotter and tracker-user needs](../product-needs/spotter-needs.md) (recent user complaints)
