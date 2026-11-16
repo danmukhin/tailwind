@@ -298,7 +298,7 @@ hover / pressed / focus / disabled / loading states. `Segmented` and the main na
 selection style: plain labels, the selected one in ink with a short rule under it. Icons only where
 they help (Catch, Ride along, mobile tabs). Actions use `Button`; a raw `<button>` is only for
 text-link style controls and compound rows (status items, list rows, info tips).
-Navigation: Radar, Map, Hangar, Leaderboard, as text tabs after the wordmark on desktop and as icon
+Navigation: Sky, Radar, Map, Hangar, Leaderboard, as text tabs after the wordmark on desktop and as icon
 plus label in a bottom tab bar on mobile. Radar page:
 radar with sweep + pulsing in-range planes beside the target (photo, route as large airport codes,
 Catch button), incoming rare planes, and Nearby traffic as one
@@ -457,3 +457,101 @@ not WebSockets yet. No auth yet.
 
 ### Stretch
 Web push notifications, friends/leaderboard, replay, aircraft ID quiz.
+
+---
+
+## 7. Next: Home Sky (approved 2026-11-16; steps 1–2 built)
+
+> **Know your sky.** See every plane over your home, when it gets busy, what changed, and how to
+> be heard.
+
+Why: the game is too close to Skycards. Research in `wiki/strategy/product-directions.md` found
+an open gap between one-click noise-complaint buttons (Airnoise) and airport-side portals
+(WebTrak): nothing helps a resident *understand and document* what flies over their home. Most of
+Tailwind's parts (live feed, home location, radar, map, rarity, alerts) carry over.
+
+### What it does
+1. **Overhead now:** the plane over you right now, and the last few that passed, in plain words
+   ("Southwest 737, 3,200 ft, 0.6 km away, landing at STL").
+2. **Your sky report:** for a day, week or month: passes by hour, night passes (22:00–07:00), the
+   lowest passes, the most common types and airlines, busiest hour.
+3. **What changed:** compare two periods (for example the last 2 weeks against the 4 weeks before)
+   and flag real changes: more passes, lower passes, new hours, a new direction. Runway direction
+   flips with the wind, so changes are shown split by direction and only flagged when they last.
+4. **A report you can send:** a printable page with the numbers, the method and the data source,
+   to send to the airport's noise office or an elected official. Tailwind never files complaints
+   for you (the FAA ignores automated ones).
+5. **Display mode:** full-screen "what's overhead" for a spare tablet or TV, screen kept awake.
+6. **Spotter mode:** alert rules ("any 747", "any Lufthansa", "anything Rare or better") using the
+   existing rarity engine and in-app alerts.
+
+Catching, XP, levels and the Hangar stay, but become an optional "Play" section.
+
+### Data: the overflight log (new)
+Today `sightings` keeps one row per plane per day, measured to the region center, so it can't
+answer "what flew over *my* home". New table `overflights`, written by the collector:
+
+| Column | Meaning |
+|---|---|
+| `cell` | Home cell: home lat/lon rounded to 0.01° (~1 km). Shared by everyone in that cell; never an address |
+| `hex`, `callsign`, `airline_icao`, `type_code` | The plane |
+| `started_at`, `ended_at` | First and last poll it was within range |
+| `closest_m` | Closest horizontal distance to the cell center |
+| `alt_at_closest_ft` | Altitude at that point (the number that matters for noise) |
+| `track_deg` | Heading at that point (gives runway direction) |
+
+- **Range:** a pass is recorded when a plane comes within 5 km of a cell; reports call ≤2 km
+  "overhead" and 2–5 km "nearby". (Defaults, set in `packages/shared`.)
+- **One row per pass:** the open pass for each cell+plane lives in Redis
+  (`pass:{cell}:{hex}`, 10 min TTL); when it expires, the next sighting starts a new row.
+- **Which cells:** every pilot's home cell (reloaded each minute). Homes already sit inside
+  watched coverage areas, so this adds **no extra API requests**, only maths on each poll.
+- **Keep for 13 months** so a year-on-year comparison works; prune older rows nightly.
+- **Airliners only, for now:** the collector keeps only airliners (callsign with an airline
+  code), so helicopters and private planes aren't logged yet. Residents care about those too;
+  widening the filter is a later step.
+- Code: `apps/collector/src/sky.ts` (logging and prune), `packages/shared/src/sky.ts` (ranges, cell
+  helper). The collector log line shows how many planes were near homes each poll.
+- No loudness or decibel claims: the app reports distance, altitude and aircraft type, and says so.
+
+### Data source
+adsb.fi (today's primary) is "personal, non-commercial use only". For anything beyond a class
+project, make **adsb.lol primary** (ODbL, free API key, paid tiers from €20/month) and adsb.fi
+the fallback, and credit both in the footer. This needs an adsb.lol key that you create.
+
+### Pages
+| Route | Purpose |
+|---|---|
+| `/` Sky (at `/sky` until step 6) | Overhead now, the last passes, today's count by hour, mini radar |
+| `/sky/report` | Day / week / month report, printable |
+| `/sky/changes` | Before/after comparison and flagged changes |
+| `/display` | Full-screen overhead display |
+| `/spotter` | Alert rules and recent matches |
+| `/map`, `/aircraft/:hex` | Kept as they are |
+| Play: `/hangar`, `/practice`, `/leaderboard` | The game, optional |
+
+### API (new)
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/api/sky/now` | Plane overhead now plus the last 10 passes for your cell |
+| GET | `/api/sky/report?from&to` | Counts by hour and day, night passes, lowest, top types |
+| GET | `/api/sky/changes?before=from,to&after=from,to` | Two periods compared, with flags |
+| GET/POST/DELETE | `/api/spotter/rules` | Your alert rules |
+
+### Build order
+Step 1 ships first because change detection needs weeks of history.
+
+| # | Step | Size | Done when |
+|---|---|---|---|
+| 1 ✅ | `overflights` table + collector pass logging + nightly prune | M | After an hour of polling, rows for a test home match planes seen passing on the map |
+| 2 ✅ | `/api/sky/now` + Sky page (overhead now, recent passes) | M | A plane flying over the test home shows within one poll |
+| 3 | `/api/sky/report` + report page (hour chart, night count, lowest) | M | Totals match a hand-run SQL count for the same day |
+| 4 | Printable report (print stylesheet, method and source notes) | S | Prints to a clean 1–2 page PDF from the browser |
+| 5 | Display mode (`/display`, Wake Lock) | S | Runs on a phone for 30 min without the screen sleeping |
+| 6 | Navigation: Sky first, game under "Play"; rewrite page tours | S | New visitor lands on Sky; the game is one click away |
+| 7 | Spotter rules + matches through the existing alert toasts | M | A rule for a common type fires within one poll |
+| 8 | Change detection (`/api/sky/changes` + page) | M | Fake data with a shifted path is flagged; normal days are not |
+| 9 | adsb.lol primary with key, attribution footer | S | Collector logs adsb.lol as source; footer credits both |
+
+### Not in scope
+Decibel estimates, automatic complaint filing, web push (stays out, as before), paid plans.

@@ -295,3 +295,33 @@ export const pilotBoosts = pgTable(
   },
   (t) => [primaryKey({ columns: [t.userId, t.kind] })],
 );
+
+/**
+ * Home Sky overflight log: one row per plane pass within OVERFLIGHT_RANGE_KM of a home cell
+ * (packages/shared/src/sky.ts). Keyed by cell, never by user or address. Pruned after
+ * OVERFLIGHT_KEEP_DAYS. No foreign key to `aircraft`: planes outside the home region aren't there.
+ */
+export const overflights = pgTable(
+  'overflights',
+  {
+    id: serial('id').primaryKey(),
+    /** Home cell key, e.g. "38.63,-90.20". */
+    cell: text('cell').notNull(),
+    hex: text('hex').notNull(),
+    callsign: text('callsign').notNull(),
+    airlineIcao: text('airline_icao').notNull(),
+    typeCode: text('type_code'),
+    registration: text('registration'),
+    startedAt: timestamp('started_at', { withTimezone: true }).notNull(),
+    endedAt: timestamp('ended_at', { withTimezone: true }).notNull(),
+    /** Closest horizontal distance to the cell center, metres. */
+    closestM: integer('closest_m').notNull(),
+    /** Altitude when closest, feet. */
+    altAtClosestFt: integer('alt_at_closest_ft').notNull(),
+    /** Track when closest, degrees (gives the runway direction in use). */
+    trackDeg: real('track_deg'),
+    /** Polls the plane was seen in range. */
+    polls: integer('polls').notNull().default(1),
+  },
+  (t) => [index('overflights_cell_time_idx').on(t.cell, t.startedAt), index('overflights_started_idx').on(t.startedAt)],
+);

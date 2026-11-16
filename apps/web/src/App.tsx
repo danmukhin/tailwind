@@ -1,4 +1,4 @@
-import { CircleHelp, Map as MapIcon, Radar, Trophy, Warehouse, type LucideIcon } from 'lucide-react';
+import { CircleHelp, House, Map as MapIcon, Radar, Trophy, Warehouse, type LucideIcon } from 'lucide-react';
 import { useEffect } from 'react';
 import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router';
 import { AlertBell } from './components/AlertBell.tsx';
@@ -14,9 +14,11 @@ import { MapPage } from './pages/MapPage.tsx';
 import { NearbyPage } from './pages/NearbyPage.tsx';
 import { PracticePage } from './pages/PracticePage.tsx';
 import { HangarPage } from './pages/HangarPage.tsx';
+import { SkyPage } from './pages/SkyPage.tsx';
 import { RidePage } from './ride/RidePage.tsx';
 
 const NAV: { to: string; label: string; icon: LucideIcon; end?: boolean }[] = [
+  { to: '/sky', label: 'Sky', icon: House },
   { to: '/', label: 'Radar', icon: Radar, end: true },
   { to: '/map', label: 'Map', icon: MapIcon },
   { to: '/hangar', label: 'Hangar', icon: Warehouse },
@@ -86,6 +88,7 @@ export function App() {
       <main className="min-h-0 flex-1 pb-16 md:pb-0">
         <Routes>
           <Route path="/" element={<NearbyPage />} />
+          <Route path="/sky" element={<SkyPage />} />
           <Route path="/map" element={<MapPage />} />
           <Route path="/hangar" element={<HangarPage />} />
           <Route path="/leaderboard" element={<LeaderboardPage />} />
@@ -96,7 +99,7 @@ export function App() {
       </main>
 
       {/* Mobile: bottom tab bar */}
-      <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-cloud-200 bg-cloud pb-[env(safe-area-inset-bottom)] md:hidden">
+      <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-cloud-200 bg-cloud pb-[env(safe-area-inset-bottom)] md:hidden">
         {NAV.map(({ to, label, icon: Icon, end }) => (
           <NavLink
             key={to}

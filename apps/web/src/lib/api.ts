@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import type { AircraftDetail, LeaderboardResponse, LiveResponse, StatsResponse } from '@tw/shared';
+import type { AircraftDetail, LeaderboardResponse, LiveResponse, SkyNowResponse, StatsResponse } from '@tw/shared';
 import { pilotId } from './pilot.ts';
 
 async function getJson<T>(path: string): Promise<T> {
@@ -39,6 +39,16 @@ export function useLeaderboard(period: 'week' | 'all', pilotId: string) {
     queryKey: ['leaderboard', period, pilotId],
     queryFn: () => getJson<LeaderboardResponse>(`/api/leaderboard?period=${period}&pilotId=${pilotId}`),
     refetchInterval: 30_000,
+  });
+}
+
+/** Home Sky: planes over your home now, today's totals and recent passes. `homeKey` refetches when home moves. */
+export function useSkyNow(homeKey: string) {
+  return useQuery({
+    queryKey: ['sky-now', homeKey],
+    queryFn: () => getJson<SkyNowResponse>(`/api/sky/now?pilotId=${pilotId()}`),
+    refetchInterval: 10_000,
+    placeholderData: (prev) => prev,
   });
 }
 

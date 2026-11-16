@@ -255,3 +255,49 @@ export interface ProfileResponse {
   verifiedCatches: number;
   joinedAt: string;
 }
+
+/** A plane within OVERFLIGHT_RANGE_KM of your home right now (Home Sky). */
+export interface SkyPlane {
+  hex: string;
+  callsign: string;
+  airlineName: string | null;
+  typeCode: string | null;
+  typeName: string;
+  registration: string | null;
+  /** Horizontal distance from your home cell's center, metres. */
+  distanceM: number;
+  altitudeFt: number;
+  verticalRateFpm: number | null;
+  trackDeg: number | null;
+  /** Compass bearing from your home to the plane. */
+  bearingDeg: number;
+  route: { from: string; to: string; fromName: string | null; toName: string | null } | null;
+}
+
+/** One logged pass over your home cell (from `overflights`). */
+export interface SkyPass {
+  id: number;
+  hex: string;
+  callsign: string;
+  airlineName: string | null;
+  typeCode: string | null;
+  typeName: string;
+  startedAt: string;
+  endedAt: string;
+  closestM: number;
+  altAtClosestFt: number;
+  trackDeg: number | null;
+}
+
+export interface SkyNowResponse {
+  /** Your home cell; null until you've set a home. */
+  home: { cell: string; lat: number; lon: number } | null;
+  collectorOnline: boolean;
+  generatedAt: number | null;
+  /** Planes in range now, closest first. */
+  now: SkyPlane[];
+  /** Today so far (local time): passes in range, how many came overhead, the lowest overhead altitude. */
+  today: { passes: number; overhead: number; lowestOverheadFt: number | null };
+  /** Latest finished passes, newest first (planes still in range are in `now`). */
+  recent: SkyPass[];
+}
