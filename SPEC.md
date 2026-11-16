@@ -45,13 +45,11 @@ Living next to an airport would mean endless easy catches, so (`packages/shared/
 - Same airline + type caught again the same day: ×0.5 for the 2nd, ×0.25 for the 3rd+.
 
 ### Progression
-25 levels by total XP (`RANKS` in progression.ts), from Cadet (0) through Student Pilot (100),
-Solo Pilot (250), Private Pilot (450), Night Rated (700), Instrument Rated (1,000), Multi-Engine
-(1,400), Commercial (1,900), Flight Instructor (2,500), Regional First Officer and Captain, Airline
-First Officer, Captain (7,600), Check and Training Captain, Chief Pilot (15,500), Fleet Captain,
-Director of Flight Ops (22,000), Air Ace, Jet Ace, Sky Legend, Living Legend, up to Tailwind Legend
-(47,000). Every level-up pays a boost (Quick settle every 5th level, otherwise Lure and Tailwind in
-turn; saved once as `level:<n>`). Badges in
+12 levels by total XP (`RANKS` in progression.ts): Cadet 0, Student Pilot 100, Private Pilot 300,
+Instrument Rated 700, Commercial Pilot 1,400, First Officer 2,300, Senior First Officer 3,600,
+Captain 5,500, Senior Captain 8,000, Chief Pilot 11,500, Sky Ace 16,000, Tailwind Legend 22,000.
+(A 25-level ladder was tried and felt like too many.) Every level-up pays a boost (Quick settle every
+5th level, otherwise Lure and Tailwind in turn; saved once as `level:<n>`). Badges in
 `apps/web/src/lib/badges.ts`. The Profile page (`/profile`) shows level, XP, every level's
 unlocks, badges, the aircraft type collection, stats and the logbook.
 
@@ -158,10 +156,9 @@ Forecast per zone with `etaIntoCircle`: the countdown is the time until the plan
 ### Detection zones (catching rules)
 A plane is catchable only inside one of your **active** zones (15 km circles). The server checks
 this on every catch (`POST /api/catches`), so a client can't fake a location.
-- Level → zones (levels 1–25): 1, 2, 3, 3, 3, 3, 4, 4, 4, 4, 4, 5, 5, 5, 5, 6, 6, 6, 6, 6, 7…7.
-  Level → reach (max distance from home to a zone's center): 30, 60, 100, 125, 150, 150, 200, 225,
-  275, 290, 310, 350, 365, 380, 410, then 440 km. Moving from 8 to 25 levels never gave anyone fewer
-  zones or less reach at the same XP. Levels for zones use server-verified XP.
+- Level → zones (levels 1–12): 1, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7. Level → reach (max distance
+  from home to a zone's center): 30, 60, 100, 150, 200, 275, 350, 380, 410, 440, 440, 440 km. Every
+  level up to 11 adds a zone or reach; no XP total gets less than the original 8 levels gave. Levels for zones use server-verified XP.
 - The first zone is placed on your home when it's first set and is active at once. New or moved
   zones activate after 5 minutes (`ZONE_SETTLE_MS`), so zones can't chase planes.
 - Overlap with your own zones: XP × (1 − overlap share); more than 40% is refused. A plane in

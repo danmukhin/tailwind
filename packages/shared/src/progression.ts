@@ -79,33 +79,20 @@ export interface Rank {
   minXp: number;
 }
 
-/** 25 levels on a smooth curve: early ones come fast, later ones take a few weeks each. */
+/** 12 levels. Each adds a zone or more reach (see zones.ts) and pays a boost. */
 export const RANKS: Rank[] = [
   { title: 'Cadet', minXp: 0 },
   { title: 'Student Pilot', minXp: 100 },
-  { title: 'Solo Pilot', minXp: 250 },
-  { title: 'Private Pilot', minXp: 450 },
-  { title: 'Night Rated', minXp: 700 },
-  { title: 'Instrument Rated', minXp: 1000 },
-  { title: 'Multi-Engine Pilot', minXp: 1400 },
-  { title: 'Commercial Pilot', minXp: 1900 },
-  { title: 'Flight Instructor', minXp: 2500 },
-  { title: 'Regional First Officer', minXp: 3200 },
-  { title: 'Regional Captain', minXp: 4000 },
-  { title: 'Airline First Officer', minXp: 5000 },
-  { title: 'Senior First Officer', minXp: 6200 },
-  { title: 'Captain', minXp: 7600 },
-  { title: 'Senior Captain', minXp: 9200 },
-  { title: 'Check Captain', minXp: 11000 },
-  { title: 'Training Captain', minXp: 13000 },
-  { title: 'Chief Pilot', minXp: 15500 },
-  { title: 'Fleet Captain', minXp: 18500 },
-  { title: 'Director of Flight Ops', minXp: 22000 },
-  { title: 'Air Ace', minXp: 26000 },
-  { title: 'Jet Ace', minXp: 30500 },
-  { title: 'Sky Legend', minXp: 35500 },
-  { title: 'Living Legend', minXp: 41000 },
-  { title: 'Tailwind Legend', minXp: 47000 },
+  { title: 'Private Pilot', minXp: 300 },
+  { title: 'Instrument Rated', minXp: 700 },
+  { title: 'Commercial Pilot', minXp: 1400 },
+  { title: 'First Officer', minXp: 2300 },
+  { title: 'Senior First Officer', minXp: 3600 },
+  { title: 'Captain', minXp: 5500 },
+  { title: 'Senior Captain', minXp: 8000 },
+  { title: 'Chief Pilot', minXp: 11500 },
+  { title: 'Sky Ace', minXp: 16000 },
+  { title: 'Tailwind Legend', minXp: 22000 },
 ];
 
 export interface RankProgress {
