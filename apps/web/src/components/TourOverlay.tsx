@@ -198,7 +198,7 @@ export function TourOverlay({ steps: all, onClose }: { steps: TourStep[]; onClos
   const motion = reduce || !settled ? '' : 'transition-all duration-300 ease-out';
 
   return createPortal(
-    <div ref={rootRef} className="pointer-events-none fixed inset-0 z-[70]">
+    <div ref={rootRef} className="pointer-events-none fixed inset-0 z-[70] print:hidden">
       {/* Clicks outside the spotlight are caught; inside it, only interactive steps let them through. */}
       <div className="pointer-events-auto fixed inset-x-0 top-0" style={{ height: hole.top }} />
       <div className="pointer-events-auto fixed inset-x-0 bottom-0" style={{ top: hole.top + hole.height }} />

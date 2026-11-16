@@ -53,3 +53,28 @@ h3 {
 body[data-touring] [data-toaster] {
   visibility: hidden;
 }
+
+/*
+ * Printing (the Sky report's "Print or save as PDF"). On screen each page scrolls inside a
+ * full-height box; on paper the document has to flow, or only the first screenful prints.
+ */
+@media print {
+  @page {
+    size: auto;
+    margin: 14mm 14mm 16mm;
+  }
+  html,
+  body,
+  #root {
+    height: auto;
+    background: #fff;
+  }
+  body {
+    font-size: 12px;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  [data-toaster] {
+    display: none !important;
+  }
+}

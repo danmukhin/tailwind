@@ -1,8 +1,8 @@
 import { NIGHT_END_H, NIGHT_START_H, OVERFLIGHT_RANGE_KM, OVERHEAD_KM, type SkyReportResponse } from '@tw/shared';
-import { ArrowLeft, ChevronLeft, ChevronRight } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
-import { Link } from 'react-router';
-import { Segmented } from '../components/Button.tsx';
+import { ArrowLeft, ChevronLeft, ChevronRight, Printer } from 'lucide-react';
+import { type ReactNode } from 'react';
+import { Link, useSearchParams } from 'react-router';
+import { Button, Segmented } from '../components/Button.tsx';
 import { HomeStatus } from '../components/HomeStatus.tsx';
 import { hourLabel, HourChart } from '../components/HourChart.tsx';
 import { useSkyReport } from '../lib/api.ts';
@@ -22,6 +22,8 @@ const fmtM = (m: number) => (m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m /
 const fmtWhen = (iso: string) =>
   new Date(iso).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 
+const days = (n: number) => (n === 1 ? '1 day' : `${n} days`);
+
 const Num = ({ children }: { children: ReactNode }) => <span className="font-display text-xl font-semibold">{children}</span>;
 
 /**
@@ -31,8 +33,15 @@ const Num = ({ children }: { children: ReactNode }) => <span className="font-dis
 export function SkyReportPage() {
   const { spot } = useSpot();
   const today = isoLocal(new Date());
-  const [period, setPeriod] = useState<Period>('day');
-  const [end, setEnd] = useState(today);
+  // Period and end date live in the URL (?period=week&end=2026-11-16) so a report can be reopened or bookmarked.
+  const [params, setParams] = useSearchParams();
+  const rawPeriod = params.get('period');
+  const period: Period = rawPeriod === 'week' || rawPeriod === 'month' ? rawPeriod : 'day';
+  const rawEnd = params.get('end');
+  const end = rawEnd && /^\d{4}-\d{2}-\d{2}$/.test(rawEnd) && rawEnd <= today ? rawEnd : today;
+  const go = (p: Period, e: string) => setParams(p === 'day' && e === today ? {} : { period: p, end: e }, { replace: true });
+  const setPeriod = (p: Period) => go(p, today);
+  const setEnd = (e: string) => go(period, e);
   const len = LENGTH[period];
   const from = addDays(end, -(len - 1));
   const report = useSkyReport(from, end, spot ? `${spot.lat.toFixed(2)},${spot.lon.toFixed(2)}` : 'none');
@@ -44,22 +53,43 @@ export function SkyReportPage() {
         : fmtDay(end, { weekday: 'short', month: 'short', day: 'numeric' })
       : `${fmtDay(from)} – ${fmtDay(end)}`;
 
+  const fullRange =
+    len === 1
+      ? fmtDay(end, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })
+      : `${fmtDay(from, { month: 'long', day: 'numeric', year: 'numeric' })} to ${fmtDay(end, { month: 'long', day: 'numeric', year: 'numeric' })}`;
+
   return (
-    <div className="h-full overflow-y-auto">
-      <div className="mx-auto max-w-4xl px-4 pb-20 pt-10 lg:px-8">
-        <Link to="/sky" className="inline-flex items-center gap-1.5 text-sm font-medium text-ink-muted hover:text-ink">
+    <div className="h-full overflow-y-auto print:h-auto print:overflow-visible">
+      <div className="mx-auto max-w-4xl px-4 pb-20 pt-10 lg:px-8 print:max-w-none print:p-0">
+        <Link to="/sky" className="inline-flex items-center gap-1.5 text-sm font-medium text-ink-muted hover:text-ink print:hidden">
           <ArrowLeft size={16} strokeWidth={2} aria-hidden /> Your sky
         </Link>
-        <h1 className="mt-2 text-5xl leading-none">Sky report</h1>
+        <h1 className="mt-2 text-5xl leading-none print:mt-0 print:text-3xl">
+          Sky report<span className="hidden print:inline">: aircraft over my home</span>
+        </h1>
 
-        <div className="mt-6 flex flex-wrap items-end justify-between gap-4">
+        {/* Paper only: what, where and when, so the printout stands on its own. */}
+        {data?.home && (
+          <dl className="mt-3 hidden gap-x-4 gap-y-0.5 text-sm print:grid print:grid-cols-[max-content_1fr]">
+            <dt className="text-ink-muted">Period</dt>
+            <dd>
+              {fullRange} ({days(len)}, local time)
+            </dd>
+            <dt className="text-ink-muted">Area</dt>
+            <dd>
+              Within {OVERFLIGHT_RANGE_KM} km of {Math.abs(data.home.lat).toFixed(2)}° {data.home.lat >= 0 ? 'N' : 'S'},{' '}
+              {Math.abs(data.home.lon).toFixed(2)}° {data.home.lon >= 0 ? 'E' : 'W'} (the center of a home area about 1 km across)
+            </dd>
+            <dt className="text-ink-muted">Prepared</dt>
+            <dd>{new Date().toLocaleString([], { dateStyle: 'long', timeStyle: 'short' })} with Tailwind</dd>
+          </dl>
+        )}
+
+        <div className="mt-6 flex flex-wrap items-end justify-between gap-4 print:hidden">
           <Segmented
             label="Report period"
             value={period}
-            onChange={(p) => {
-              setPeriod(p);
-              setEnd(today);
-            }}
+            onChange={setPeriod}
             options={[
               { value: 'day', label: 'Day' },
               { value: 'week', label: 'Week' },
@@ -78,6 +108,13 @@ export function SkyReportPage() {
             </StepButton>
           </div>
         </div>
+        {data?.home && data.loggingSince && (
+          <div className="mt-4 print:hidden">
+            <Button variant="secondary" size="sm" icon={Printer} onClick={() => window.print()}>
+              Print or save as PDF
+            </Button>
+          </div>
+        )}
 
         {report.isError && <p className="mt-8 text-ink-muted">Can’t load the report right now.</p>}
 
@@ -115,6 +152,16 @@ function Report({ data, days }: { data: SkyReportResponse; days: number }) {
   const partial = since != null && since > asDate(data.from).setHours(0, 0, 0, 0) ? data.loggingSince : null;
   const busiest = data.byHour.reduce((a, b) => (b.passes > a.passes ? b : a), data.byHour[0]!);
   const night = `${hourLabel(NIGHT_START_H)}–${hourLabel(NIGHT_END_H)}`;
+  // Days before logging began weren't measured: they are unknown, not zero, so they're left out
+  // of the by-day table and the daily average.
+  const sinceDate = data.loggingSince ? isoLocal(new Date(data.loggingSince)) : null;
+  const logged = sinceDate ? data.byDay.filter((d) => d.date >= sinceDate) : [];
+  const loggedDays = logged.length;
+  const newestFirst = [...logged].reverse();
+  // On paper, long periods print the by-day table in 2 or 3 side-by-side columns to save a page.
+  const printCols = loggedDays > 14 ? 3 : 2;
+  const perCol = Math.ceil(loggedDays / printCols);
+  const dayColumns = Array.from({ length: printCols }, (_, i) => newestFirst.slice(i * perCol, (i + 1) * perCol));
 
   if (since == null || since > asDate(data.to).setHours(23, 59, 59, 999)) {
     return (
@@ -136,10 +183,16 @@ function Report({ data, days }: { data: SkyReportResponse; days: number }) {
         </p>
       )}
 
-      <section aria-label="Summary" className="mt-8 border-t border-cloud-200 pt-6">
-        <p className="max-w-prose text-lg leading-relaxed">
+      <section aria-label="Summary" className="mt-8 border-t border-cloud-200 pt-6 print:mt-4 print:pt-3">
+        <p className="max-w-prose text-lg leading-relaxed print:max-w-none print:text-base">
           <Num>{t.passes.toLocaleString()}</Num> {t.passes === 1 ? 'plane' : 'planes'} passed within {OVERFLIGHT_RANGE_KM} km
-          {days > 1 && t.passes > 0 && <> (about {Math.round(t.passes / days)} a day)</>}. <Num>{t.overhead.toLocaleString()}</Num> came
+          {loggedDays > 1 && t.passes > 0 && (
+            <>
+              {' '}
+              (about {Math.round(t.passes / loggedDays)} a day{loggedDays < days ? ` over ${loggedDays} logged days` : ''})
+            </>
+          )}
+          . <Num>{t.overhead.toLocaleString()}</Num> came
           overhead (within {OVERHEAD_KM} km). <Num>{t.night.toLocaleString()}</Num> passed at night ({night})
           {t.night > 0 && <>, {t.nightOverhead} of them overhead</>}.
           {t.medianOverheadFt != null && t.lowestOverheadFt != null && (
@@ -151,8 +204,8 @@ function Report({ data, days }: { data: SkyReportResponse; days: number }) {
         </p>
       </section>
 
-      <section aria-label="By hour" className="mt-10 border-t border-cloud-200 pt-6">
-        <h2 className="text-2xl">By hour of day</h2>
+      <section aria-label="By hour" className="mt-10 break-inside-avoid border-t border-cloud-200 pt-6 print:mt-5 print:pt-3">
+        <h2 className="text-2xl print:text-lg">By hour of day</h2>
         <p className="mt-1 text-ink-muted">
           {busiest.passes > 0
             ? `Busiest hour: ${hourLabel(busiest.hour)}–${hourLabel((busiest.hour + 1) % 24)}, ${busiest.passes} ${busiest.passes === 1 ? 'pass' : 'passes'}${days > 1 ? ' over the period' : ''}.`
@@ -164,52 +217,48 @@ function Report({ data, days }: { data: SkyReportResponse; days: number }) {
       </section>
 
       {days > 1 && (
-        <section aria-label="By day" className="mt-10 border-t border-cloud-200 pt-6">
-          <h2 className="text-2xl">By day</h2>
-          <table className="mt-4 w-full max-w-lg text-left">
-            <thead className="text-sm text-ink-muted">
-              <tr className="border-b border-cloud-200">
-                <th className="py-2 pr-4 font-medium">Day</th>
-                <th className="py-2 pr-4 text-right font-medium">Passes</th>
-                <th className="py-2 pr-4 text-right font-medium">Overhead</th>
-                <th className="py-2 text-right font-medium">Night</th>
-              </tr>
-            </thead>
-            <tbody className="font-display">
-              {[...data.byDay].reverse().map((d) => (
-                <tr key={d.date} className="border-b border-cloud-200">
-                  <td className="py-1.5 pr-4 text-ink-muted">{fmtDay(d.date, { weekday: 'short', month: 'short', day: 'numeric' })}</td>
-                  <td className="py-1.5 pr-4 text-right">{d.passes}</td>
-                  <td className="py-1.5 pr-4 text-right">{d.overhead}</td>
-                  <td className="py-1.5 text-right">{d.night}</td>
-                </tr>
+        <section aria-label="By day" className="mt-10 break-inside-avoid border-t border-cloud-200 pt-6 print:mt-5 print:pt-3">
+          <h2 className="text-2xl print:text-lg">By day</h2>
+          {/* Screen: one table, newest first. Paper: longer periods split into two columns to save a page. */}
+          <div className={loggedDays > 7 ? 'print:hidden' : ''}>
+            <DayTable rows={newestFirst} />
+          </div>
+          {loggedDays > 7 && (
+            <div className={`hidden gap-6 print:grid ${printCols === 3 ? 'print:grid-cols-3' : 'print:grid-cols-2'}`}>
+              {dayColumns.map((rows, i) => (
+                <DayTable key={i} rows={rows} />
               ))}
-            </tbody>
-          </table>
+            </div>
+          )}
+          {loggedDays < days && sinceDate && (
+            <p className="mt-2 text-sm text-ink-muted print:text-xs">
+              Days before logging began ({fmtDay(data.from)} – {fmtDay(addDays(sinceDate, -1))}) weren’t measured, so they aren’t shown.
+            </p>
+          )}
         </section>
       )}
 
       {data.lowest.length > 0 && (
-        <section aria-label="Lowest overhead passes" className="mt-10 border-t border-cloud-200 pt-6">
-          <h2 className="text-2xl">Lowest overhead passes</h2>
+        <section aria-label="Lowest overhead passes" className="mt-10 break-inside-avoid border-t border-cloud-200 pt-6 print:mt-5 print:pt-3">
+          <h2 className="text-2xl print:text-lg">Lowest overhead passes</h2>
           <table className="mt-4 w-full text-left">
-            <thead className="text-sm text-ink-muted">
+            <thead className="text-sm text-ink-muted print:text-xs">
               <tr className="border-b border-cloud-200">
-                <th className="py-2 pr-4 font-medium">When</th>
-                <th className="py-2 pr-4 font-medium">Plane</th>
-                <th className="py-2 pr-4 text-right font-medium">Closest</th>
-                <th className="py-2 text-right font-medium">Altitude</th>
+                <th className="py-2 pr-4 font-medium print:py-1">When</th>
+                <th className="py-2 pr-4 font-medium print:py-1">Plane</th>
+                <th className="py-2 pr-4 text-right font-medium print:py-1">Closest</th>
+                <th className="py-2 text-right font-medium print:py-1">Altitude</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody className="print:text-xs">
               {data.lowest.map((p) => (
                 <tr key={p.id} className="border-b border-cloud-200 align-baseline">
-                  <td className="whitespace-nowrap py-3 pr-4 font-display text-ink-muted">{fmtWhen(p.startedAt)}</td>
-                  <td className="py-3 pr-4">
+                  <td className="whitespace-nowrap py-3 pr-4 print:py-0.5 font-display text-ink-muted">{fmtWhen(p.startedAt)}</td>
+                  <td className="py-3 pr-4 print:py-0.5">
                     {p.airlineName ?? p.callsign} {p.typeName} <span className="font-display text-ink-faint">{p.callsign}</span>
                   </td>
-                  <td className="whitespace-nowrap py-3 pr-4 text-right font-display">{fmtM(p.closestM)}</td>
-                  <td className="whitespace-nowrap py-3 text-right font-display font-semibold">{fmtFt(p.altAtClosestFt)}</td>
+                  <td className="whitespace-nowrap py-3 pr-4 print:py-0.5 text-right font-display">{fmtM(p.closestM)}</td>
+                  <td className="whitespace-nowrap py-3 text-right font-display font-semibold print:py-0.5">{fmtFt(p.altAtClosestFt)}</td>
                 </tr>
               ))}
             </tbody>
@@ -218,28 +267,68 @@ function Report({ data, days }: { data: SkyReportResponse; days: number }) {
       )}
 
       {t.passes > 0 && (
-        <section aria-label="Most common" className="mt-10 grid gap-10 border-t border-cloud-200 pt-6 sm:grid-cols-2">
+        <section aria-label="Most common" className="mt-10 grid break-inside-avoid gap-10 border-t border-cloud-200 pt-6 sm:grid-cols-2 print:mt-5 print:grid-cols-2 print:gap-8 print:pt-3">
           <TopList title="Most common aircraft" rows={data.topTypes.map((r) => ({ key: r.typeCode, label: r.typeName, n: r.passes }))} />
           <TopList title="Most common airlines" rows={data.topAirlines.map((r) => ({ key: r.airlineIcao, label: r.airlineName ?? r.airlineIcao, n: r.passes }))} />
         </section>
       )}
 
-      <p className="mt-10 max-w-prose border-t border-cloud-200 pt-6 text-sm text-ink-muted">
-        How this is counted: one pass is one airliner coming within {OVERFLIGHT_RANGE_KM} km of the center of your home area (about 1 km
-        across, never your exact address). Distance is measured along the ground; altitude is the plane’s reported altitude at its closest
-        point. Times are local. Helicopters and private planes aren’t counted yet. Live positions from adsb.fi and adsb.lol.
-      </p>
+      <section aria-label="How this is counted" className="mt-10 max-w-prose break-inside-avoid border-t border-cloud-200 pt-6 text-sm text-ink-muted print:mt-5 print:max-w-none print:pt-3 print:text-xs">
+        <h2 className="font-display text-base font-semibold text-ink">How this is counted</h2>
+        <ul className="mt-2 list-disc space-y-1 pl-5">
+          <li>
+            A pass is one airliner coming within {OVERFLIGHT_RANGE_KM} km of the center of the home area (about 1 km across, never an exact
+            address). “Overhead” means within {OVERHEAD_KM} km. Distances are measured along the ground.
+          </li>
+          <li>
+            Positions are sampled every 10 seconds, so a fast plane’s true closest point can be a few hundred metres nearer than shown.
+          </li>
+          <li>
+            Altitude is what the plane reports at its closest sampled point. It is barometric, roughly height above sea level, not height above the ground below.
+          </li>
+          <li>Night is {night}. Times are local.</li>
+          <li>Only airliners are counted: helicopters, private and military aircraft aren’t included yet.</li>
+          <li>
+            Live positions from the community receiver networks adsb.fi and adsb.lol. A plane can be missed when no receiver hears it.
+          </li>
+        </ul>
+      </section>
     </>
+  );
+}
+
+function DayTable({ rows }: { rows: SkyReportResponse['byDay'] }) {
+  return (
+    <table className="mt-4 w-full max-w-lg text-left print:mt-2 print:max-w-none">
+      <thead className="text-sm text-ink-muted print:text-xs">
+        <tr className="border-b border-cloud-200">
+          <th className="py-2 pr-4 font-medium print:py-0.5 print:pr-2">Day</th>
+          <th className="py-2 pr-4 text-right font-medium print:py-1">Passes</th>
+          <th className="py-2 pr-4 text-right font-medium print:py-1">Overhead</th>
+          <th className="py-2 text-right font-medium print:py-1">Night</th>
+        </tr>
+      </thead>
+      <tbody className="font-display print:text-xs">
+        {rows.map((d) => (
+          <tr key={d.date} className="break-inside-avoid border-b border-cloud-200">
+            <td className="whitespace-nowrap py-1.5 pr-4 text-ink-muted print:py-0 print:pr-2">{fmtDay(d.date, { weekday: 'short', month: 'short', day: 'numeric' })}</td>
+            <td className="py-1.5 pr-4 text-right print:py-0 print:pr-2">{d.passes}</td>
+            <td className="py-1.5 pr-4 text-right print:py-0 print:pr-2">{d.overhead}</td>
+            <td className="py-1.5 text-right print:py-0">{d.night}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }
 
 function TopList({ title, rows }: { title: string; rows: { key: string; label: string; n: number }[] }) {
   return (
     <div>
-      <h2 className="text-2xl">{title}</h2>
-      <ol className="mt-3 border-t border-cloud-200">
+      <h2 className="text-2xl print:text-lg">{title}</h2>
+      <ol className="mt-3 border-t border-cloud-200 print:mt-1.5">
         {rows.map((r) => (
-          <li key={r.key} className="flex items-baseline justify-between gap-4 border-b border-cloud-200 py-2">
+          <li key={r.key} className="flex items-baseline justify-between gap-4 border-b border-cloud-200 py-2 print:py-0.5 print:text-xs">
             <span>{r.label}</span>
             <span className="font-display text-ink-muted">{r.n}</span>
           </li>

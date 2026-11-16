@@ -84,7 +84,7 @@ export function HourChart({ byHour, days }: { byHour: SkyReportResponse['byHour'
         <button
           type="button"
           onClick={() => setAsTable((v) => !v)}
-          className="font-medium text-ink underline decoration-cloud-300 underline-offset-4 hover:decoration-ink"
+          className="font-medium text-ink underline decoration-cloud-300 underline-offset-4 hover:decoration-ink print:hidden"
         >
           {asTable ? 'Show as chart' : 'Show as table'}
         </button>
@@ -114,7 +114,15 @@ export function HourChart({ byHour, days }: { byHour: SkyReportResponse['byHour'
         </table>
       ) : (
         <div ref={wrap} className="relative mt-4" onMouseLeave={() => setHover(null)}>
-          <svg width={width} height={H} role="img" aria-label={`Passes by hour of day${perDay}`} className="block overflow-visible">
+          {/* viewBox lets the chart scale down to the paper width when printed */}
+          <svg
+            width={width}
+            height={H}
+            viewBox={`0 0 ${width} ${H}`}
+            role="img"
+            aria-label={`Passes by hour of day${perDay}`}
+            className="block overflow-visible print:h-auto print:w-full"
+          >
             {nightRuns.map(([a, b]) => (
               <rect key={a} x={PAD.left + a * col} y={PAD.top} width={(b - a) * col} height={plotH} fill={NIGHT_BAND} />
             ))}
@@ -168,7 +176,7 @@ export function HourChart({ byHour, days }: { byHour: SkyReportResponse['byHour'
           </svg>
           {hovered && (
             <div
-              className="pointer-events-none absolute z-10 whitespace-nowrap rounded-lg bg-white px-3 py-2 text-sm shadow-float"
+              className="pointer-events-none absolute z-10 whitespace-nowrap rounded-lg bg-white px-3 py-2 text-sm shadow-float print:hidden"
               style={{
                 left: Math.min(Math.max(0, PAD.left + hovered.hour * col + col / 2 - 90), width - 180),
                 top: Math.max(0, y(hovered.passes) - 72),
@@ -181,6 +189,35 @@ export function HourChart({ byHour, days }: { byHour: SkyReportResponse['byHour'
             </div>
           )}
         </div>
+      )}
+
+      {/* Paper only: the exact counts behind the chart, one column per hour. */}
+      {!asTable && (
+        <table className="mt-3 hidden w-full table-fixed border-collapse text-center text-[9px] leading-tight print:table">
+          <tbody className="font-display">
+            <tr className="text-ink-muted">
+              <th className="w-14 py-0.5 pr-1 text-left font-medium">Hour</th>
+              {byHour.map((h) => (
+                <td key={h.hour} className={isNightHour(h.hour) ? 'bg-cloud-100' : ''}>
+                  {h.hour % 12 === 0 ? 12 : h.hour % 12}
+                  {h.hour < 12 ? 'a' : 'p'}
+                </td>
+              ))}
+            </tr>
+            <tr className="border-t border-cloud-200">
+              <th className="py-0.5 pr-1 text-left font-medium text-ink-muted">Passes</th>
+              {byHour.map((h) => (
+                <td key={h.hour}>{h.passes}</td>
+              ))}
+            </tr>
+            <tr className="border-t border-cloud-200">
+              <th className="py-0.5 pr-1 text-left font-medium text-ink-muted">Overhead</th>
+              {byHour.map((h) => (
+                <td key={h.hour}>{h.overhead}</td>
+              ))}
+            </tr>
+          </tbody>
+        </table>
       )}
     </div>
   );

@@ -46,8 +46,8 @@ export function App() {
   }
 
   return (
-    <div className="flex h-full flex-col">
-      <header className="z-20 border-b border-cloud-200 bg-cloud">
+    <div className="flex h-full flex-col print:block print:h-auto">
+      <header className="z-20 border-b border-cloud-200 bg-cloud print:hidden">
         <div className="flex h-14 items-stretch gap-10 px-4 lg:px-8">
           <NavLink to="/" className="flex items-center gap-2 font-display text-xl font-semibold tracking-tight">
             <svg viewBox="0 0 24 24" className="size-5 rotate-45 fill-ink" aria-hidden>
@@ -86,7 +86,7 @@ export function App() {
         </div>
       </header>
 
-      <main className="min-h-0 flex-1 pb-16 md:pb-0">
+      <main className="min-h-0 flex-1 pb-16 md:pb-0 print:pb-0">
         <Routes>
           <Route path="/" element={<NearbyPage />} />
           <Route path="/sky" element={<SkyPage />} />
@@ -101,7 +101,7 @@ export function App() {
       </main>
 
       {/* Mobile: bottom tab bar */}
-      <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-cloud-200 bg-cloud pb-[env(safe-area-inset-bottom)] md:hidden">
+      <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 print:hidden grid grid-cols-5 border-t border-cloud-200 bg-cloud pb-[env(safe-area-inset-bottom)] md:hidden">
         {NAV.map(({ to, label, icon: Icon, end }) => (
           <NavLink
             key={to}
