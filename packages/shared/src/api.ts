@@ -1,6 +1,7 @@
 import type { Coverage, LiveAircraft, RarityTier } from './types.ts';
 import type { BoostKind, SetProgress, XpBonus } from './goals.ts';
 import type { FairnessReport } from './zones.ts';
+import type { SpotterRuleKind } from './sky.ts';
 
 /** Response types shared by apps/api and apps/web. */
 
@@ -325,4 +326,39 @@ export interface SkyNowResponse {
   today: { passes: number; overhead: number; lowestOverheadFt: number | null };
   /** Latest finished passes, newest first (planes still in range are in `now`). */
   recent: SkyPass[];
+}
+
+/** One spotter alert rule, with a plain-words label ("Any Boeing 747-8 (B748)"). */
+export interface SpotterRule {
+  id: number;
+  kind: SpotterRuleKind;
+  value: string;
+  radiusKm: number;
+  label: string;
+}
+
+/** A live plane matching one of your rules, within that rule's distance of home. */
+export interface SpotterMatch {
+  ruleId: number;
+  ruleLabel: string;
+  hex: string;
+  callsign: string;
+  airlineName: string | null;
+  typeCode: string | null;
+  typeName: string;
+  registration: string | null;
+  tier: RarityTier;
+  altitudeFt: number;
+  /** Distance and compass bearing from home right now. */
+  distanceKm: number;
+  bearingDeg: number;
+  /** Forecast closest approach to home in the next 20 minutes (null when it's moving away or unknown). */
+  closestKm: number | null;
+  /** Seconds until it comes within OVERFLIGHT_RANGE_KM of home (0 = already there; null = not forecast to). */
+  overheadInS: number | null;
+}
+
+export interface SpotterResponse {
+  rules: SpotterRule[];
+  matches: SpotterMatch[];
 }

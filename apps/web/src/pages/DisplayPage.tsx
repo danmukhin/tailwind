@@ -90,7 +90,7 @@ export function DisplayPage() {
               </Control>
             )}
             <Link
-              to="/sky"
+              to="/"
               aria-label="Leave display mode"
               title="Leave display mode"
               className={`flex size-11 items-center justify-center rounded-lg transition-colors ${night ? 'hover:bg-white/10' : 'hover:bg-cloud-100'}`}

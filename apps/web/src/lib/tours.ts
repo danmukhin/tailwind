@@ -1,10 +1,10 @@
-import { CATCH_CHANCE, REACH_BY_LEVEL_KM, TIER_XP, ZONE_RADIUS_KM, ZONE_SETTLE_MS, ZONES_BY_LEVEL } from '@tw/shared';
+import { CATCH_CHANCE, OVERFLIGHT_RANGE_KM, OVERHEAD_KM, REACH_BY_LEVEL_KM, TIER_XP, ZONE_RADIUS_KM, ZONE_SETTLE_MS, ZONES_BY_LEVEL } from '@tw/shared';
 
 /**
  * The walkthrough for each page. Each step points at a real element marked `data-tour="…"`;
  * steps whose element isn't on screen are skipped. Numbers come from the game rules.
  */
-export type TourId = 'radar' | 'map' | 'profile' | 'progression' | 'settings' | 'leaderboard';
+export type TourId = 'sky' | 'report' | 'radar' | 'map' | 'profile' | 'progression' | 'settings' | 'leaderboard';
 
 export interface TourStep {
   /** Matches `data-tour` on the element to highlight. */
@@ -64,6 +64,62 @@ export const RADAR_TOUR: TourStep[] = [
     target: 'header-help',
     title: 'Need a refresher?',
     body: 'Every page has its own short tour. Replay it any time from here.',
+  },
+];
+
+export const SKY_TOUR: TourStep[] = [
+  {
+    target: 'sky-now',
+    title: 'What’s over your home',
+    body: `The plane passing over your home right now, how high it is and which way to look. Tailwind counts every airliner within ${OVERFLIGHT_RANGE_KM} km of your home area (about 1 km across, never your exact address).`,
+  },
+  {
+    target: 'sky-today',
+    title: 'Today so far',
+    body: `How many planes have passed today, how many came overhead (within ${OVERHEAD_KM} km) and the lowest one. Every pass is kept, so you build up a record of your sky.`,
+  },
+  {
+    target: 'sky-report',
+    title: 'Your sky report',
+    body: 'Days, weeks and months: when it’s busiest, night flights, the lowest planes. Print it or save it as a PDF to share with your airport or local officials.',
+  },
+  {
+    target: 'sky-display',
+    title: 'Display mode',
+    body: 'Turn a spare tablet, phone or TV into a screen that shows what’s overhead. It keeps the screen on and dims at night.',
+  },
+  {
+    target: 'nav-play',
+    title: 'Want a game?',
+    body: 'Play has the plane-catching game: the radar, your hangar, the leaderboard and practice minigames. It’s optional.',
+  },
+  {
+    target: 'nav-play-mobile',
+    title: 'Want a game?',
+    body: 'Play has the plane-catching game: the radar, your hangar, the leaderboard and practice minigames. It’s optional.',
+  },
+  {
+    target: 'header-help',
+    title: 'Need a refresher?',
+    body: 'Every page has its own short tour. Replay it any time from here.',
+  },
+];
+
+export const REPORT_TOUR: TourStep[] = [
+  {
+    target: 'report-period',
+    title: 'Pick a period',
+    body: 'A day, a week or the last 30 days. The arrows step back to earlier periods.',
+  },
+  {
+    target: 'report-hours',
+    title: 'When planes pass',
+    body: `Passes by hour of day: dark is overhead (within ${OVERHEAD_KM} km), light is nearby. Night hours are shaded. Hover a bar for its numbers, or switch to a table.`,
+  },
+  {
+    target: 'report-print',
+    title: 'Keep a record',
+    body: 'Print the report or save it as a PDF. The printout explains how everything is counted, so it stands on its own.',
   },
 ];
 

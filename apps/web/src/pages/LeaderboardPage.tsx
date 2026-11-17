@@ -58,7 +58,7 @@ export function LeaderboardPage() {
           {data && entries.length === 0 && (
             <div className="mt-8 border-t border-cloud-200 pt-6">
               <p className="text-ink-muted">No verified catches {period === 'week' ? 'in the last 7 days' : 'yet'}. Catch a plane to take first place.</p>
-              <Link to="/" className={buttonClass('primary', 'md', 'mt-4 inline-flex')}>
+              <Link to="/radar" className={buttonClass('primary', 'md', 'mt-4 inline-flex')}>
                 <Radar size={18} strokeWidth={2} aria-hidden /> Go to the radar
               </Link>
             </div>

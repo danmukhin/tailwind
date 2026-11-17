@@ -196,7 +196,7 @@ function Overview({
         <p className="mt-1 max-w-lg text-ink-muted">
           Catch a plane flying inside one of your active zones and it starts your collection, your XP and your badges.
         </p>
-        <Link to="/" className={buttonClass('primary', 'md', 'mt-3 inline-flex')}>
+        <Link to="/radar" className={buttonClass('primary', 'md', 'mt-3 inline-flex')}>
           <Radar size={18} strokeWidth={2} aria-hidden /> Find a plane to catch
         </Link>
       </div>

@@ -325,3 +325,24 @@ export const overflights = pgTable(
   },
   (t) => [index('overflights_cell_time_idx').on(t.cell, t.startedAt), index('overflights_started_idx').on(t.startedAt)],
 );
+
+/**
+ * Spotter alert rules: "tell me when any B748 / any Lufthansa / anything Rare or better / N123AB
+ * comes within N km of home". Matched against the live snapshot by /api/spotter/matches.
+ */
+export const spotterRules = pgTable(
+  'spotter_rules',
+  {
+    id: serial('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    /** 'type' (ICAO type code or its start, e.g. "B74"), 'airline' (ICAO code), 'tier' (at least), 'registration'. */
+    kind: text('kind').notNull(),
+    value: text('value').notNull(),
+    /** Watch this far from home, km. */
+    radiusKm: integer('radius_km').notNull().default(100),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('spotter_rules_user_idx').on(t.userId)],
+);

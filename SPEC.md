@@ -298,7 +298,7 @@ hover / pressed / focus / disabled / loading states. `Segmented` and the main na
 selection style: plain labels, the selected one in ink with a short rule under it. Icons only where
 they help (Catch, Ride along, mobile tabs). Actions use `Button`; a raw `<button>` is only for
 text-link style controls and compound rows (status items, list rows, info tips).
-Navigation: Sky, Radar, Map, Hangar, Leaderboard, as text tabs after the wordmark on desktop and as icon
+Navigation (since Home Sky step 6): Sky, Report, Map, Spotter, Play, as text tabs after the wordmark on desktop and as icon
 plus label in a bottom tab bar on mobile. Radar page:
 radar with sweep + pulsing in-range planes beside the target (photo, route as large airport codes,
 Catch button), incoming rare planes, and Nearby traffic as one
@@ -325,7 +325,8 @@ plane to the new one and the selection pops in.
 
 | Route | Purpose |
 |---|---|
-| `/` Nearby | Home. Cards of catchable planes sorted by rarity, mini radar, Catch button |
+| `/` Sky | Home (Home Sky, section 7): what's over your home now, today, recent passes |
+| `/radar` | The game's radar: catchable planes, scope, Catch button (was `/`) |
 | `/map` | Live map (MapLibre), planes colored by rarity tier |
 | `/aircraft/:hex` | Photo, type, airline, route, rarity, local frequency, your catches |
 | `/hangar` | Level and XP, next unlock; tabs: overview, progression, boosts, badges, collection, stats, settings |
@@ -460,7 +461,7 @@ Web push notifications, friends/leaderboard, replay, aircraft ID quiz.
 
 ---
 
-## 7. Next: Home Sky (approved 2026-11-16; steps 1–5 built)
+## 7. Next: Home Sky (approved 2026-11-16; steps 1–7 built)
 
 > **Know your sky.** See every plane over your home, when it gets busy, what changed, and how to
 > be heard.
@@ -522,13 +523,13 @@ the fallback, and credit both in the footer. This needs an adsb.lol key that you
 ### Pages
 | Route | Purpose |
 |---|---|
-| `/` Sky (at `/sky` until step 6) | Overhead now, the last passes, today's count by hour, mini radar |
+| `/` Sky (`/sky` redirects here) | Overhead now, the last passes, today's count by hour, mini radar |
 | `/sky/report` | Day / week / 30-day report with earlier/later; hour chart (overhead vs nearby, night shaded, table view), by-day table, lowest passes, top types and airlines, method note. Period in the URL (`?period=week&end=YYYY-MM-DD`). "Print or save as PDF": paper adds period, area and date, an exact hourly table, long by-day tables in 2–3 columns, and hides app chrome; any period fits 2 pages. Days before logging began are left out (unknown, not zero) |
 | `/sky/changes` | Before/after comparison and flagged changes |
 | `/display` | Full-screen overhead display, no app chrome: clock, the plane overhead in large type, a compass showing where to look, today's counts. Keeps the screen on (Screen Wake Lock, re-requested when the tab returns; says so when the browser refuses). Controls and cursor fade after 4 s idle; dark theme from 10 pm to 7 am. Opened from "Display mode" on the Sky page |
-| `/spotter` | Alert rules and recent matches |
+| `/spotter` | Alert rules (type code or its start like B74, airline, rarity, registration; 25/50/100/200 km from home; up to 20) and planes matching now, with a forecast of when they pass within 5 km. Matches pop up anywhere in the app while it's open (more than 2 at once become one summary); no push |
 | `/map`, `/aircraft/:hex` | Kept as they are |
-| Play: `/hangar`, `/practice`, `/leaderboard` | The game, optional |
+| Play: `/radar`, `/hangar`, `/leaderboard`, `/practice` | The game, optional. A "Play" tab row under the header links the four pages |
 
 ### API (new)
 | Method | Path | Purpose |
@@ -536,7 +537,9 @@ the fallback, and credit both in the footer. This needs an adsb.lol key that you
 | GET | `/api/sky/now` | Plane overhead now plus the last 10 passes for your cell |
 | GET | `/api/sky/report?pilotId&from&to` | Local dates, inclusive, up to 93 days: totals (overhead, night, lowest and median overhead altitude), by hour, by day, 10 lowest overhead passes, top types and airlines, and when logging began |
 | GET | `/api/sky/changes?before=from,to&after=from,to` | Two periods compared, with flags |
-| GET/POST/DELETE | `/api/spotter/rules` | Your alert rules |
+| GET | `/api/spotter?pilotId` | Your rules (with labels) and live planes matching them near home |
+| POST / DELETE | `/api/spotter/rules`, `/api/spotter/rules/:id` | Add (same rule again updates its distance) or remove a rule |
+| GET | `/api/spotter/airlines` | Airlines seen in the region, for the rule picker |
 
 ### Build order
 Step 1 ships first because change detection needs weeks of history.
@@ -548,8 +551,8 @@ Step 1 ships first because change detection needs weeks of history.
 | 3 ✅ | `/api/sky/report` + report page (hour chart, night count, lowest) | M | Totals match a hand-run SQL count for the same day |
 | 4 ✅ | Printable report (print stylesheet, method and source notes) | S | Prints to a clean 1–2 page PDF from the browser |
 | 5 ✅ | Display mode (`/display`, Wake Lock) | S | Runs on a phone for 30 min without the screen sleeping |
-| 6 | Navigation: Sky first, game under "Play"; rewrite page tours | S | New visitor lands on Sky; the game is one click away |
-| 7 | Spotter rules + matches through the existing alert toasts | M | A rule for a common type fires within one poll |
+| 6 ✅ | Navigation: Sky first, game under "Play"; rewrite page tours | S | New visitor lands on Sky; the game is one click away |
+| 7 ✅ | Spotter rules + matches through the existing alert toasts | M | A rule for a common type fires within one poll |
 | 8 | Change detection (`/api/sky/changes` + page) | M | Fake data with a shifted path is flagged; normal days are not |
 | 9 | adsb.lol primary with key, attribution footer | S | Collector logs adsb.lol as source; footer credits both |
 

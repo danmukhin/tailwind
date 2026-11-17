@@ -10,6 +10,7 @@ import { landmarkRoutes } from './routes/landmarks.ts';
 import { liveRoutes } from './routes/live.ts';
 import { pilotRoutes } from './routes/pilots.ts';
 import { skyRoutes } from './routes/sky.ts';
+import { spotterRoutes } from './routes/spotter.ts';
 import { statsRoutes } from './routes/stats.ts';
 import { zoneRoutes } from './routes/zones.ts';
 
@@ -31,6 +32,7 @@ await app.register(landmarkRoutes, { prefix: '/api', redis });
 await app.register(zoneRoutes, { prefix: '/api', db, redis });
 await app.register(goalRoutes, { prefix: '/api', db, redis });
 await app.register(skyRoutes, { prefix: '/api', db, redis });
+await app.register(spotterRoutes, { prefix: '/api', db, redis });
 
 app.addHook('onClose', async () => {
   redis.disconnect();

@@ -8,6 +8,8 @@ import { useSkyNow } from '../lib/api.ts';
 import { compass } from '../lib/format.ts';
 import { ago, fmtFt, fmtM, fmtTime, motion, planeName } from '../lib/skyFormat.ts';
 import { useSpot } from '../lib/spot.tsx';
+import { usePageTour } from '../lib/tour.tsx';
+import { SKY_TOUR } from '../lib/tours.ts';
 
 /**
  * Home Sky: what is flying over your home right now, what passed today, and the latest passes.
@@ -17,6 +19,7 @@ export function SkyPage() {
   const { spot } = useSpot();
   const sky = useSkyNow(spot ? `${spot.lat.toFixed(2)},${spot.lon.toFixed(2)}` : 'none');
   const data = sky.data;
+  usePageTour('sky', SKY_TOUR, data?.home != null);
 
   return (
     <div className="h-full overflow-y-auto">
@@ -28,7 +31,7 @@ export function SkyPage() {
         <div className="mt-1 flex flex-wrap items-end justify-between gap-4">
           <h1 className="text-5xl leading-none">Your sky</h1>
           {data?.home && (
-            <Link to="/display" className={buttonClass('secondary', 'sm', 'gap-2')}>
+            <Link to="/display" data-tour="sky-display" className={buttonClass('secondary', 'sm', 'gap-2')}>
               <MonitorPlay size={16} strokeWidth={2} aria-hidden /> Display mode
             </Link>
           )}
@@ -63,7 +66,7 @@ function Overhead({ data }: { data: SkyNowResponse }) {
   if (!first) {
     const last = data.recent[0];
     return (
-      <section aria-label="Overhead now" className="mt-10 border-t border-cloud-200 pt-6">
+      <section aria-label="Overhead now" data-tour="sky-now" className="mt-10 border-t border-cloud-200 pt-6">
         <p className="font-display text-4xl font-medium leading-tight">Quiet overhead.</p>
         <p className="mt-2 max-w-prose text-ink-muted">
           {last
@@ -74,7 +77,7 @@ function Overhead({ data }: { data: SkyNowResponse }) {
     );
   }
   return (
-    <section aria-label="Overhead now" className="mt-10 border-t border-cloud-200 pt-6">
+    <section aria-label="Overhead now" data-tour="sky-now" className="mt-10 border-t border-cloud-200 pt-6">
       <p className="text-sm font-medium uppercase tracking-wide text-ink-muted">
         {first.distanceM <= OVERHEAD_KM * 1000 ? 'Overhead now' : 'Passing nearby now'}
       </p>
@@ -111,7 +114,7 @@ const Num = ({ children }: { children: ReactNode }) => <span className="font-dis
 function Today({ data }: { data: SkyNowResponse }) {
   const { passes, overhead, lowestOverheadFt } = data.today;
   return (
-    <section aria-label="Today" className="mt-10 border-t border-cloud-200 pt-6">
+    <section aria-label="Today" data-tour="sky-today" className="mt-10 border-t border-cloud-200 pt-6">
       <h2 className="text-2xl">Today</h2>
       <p className="mt-2 max-w-prose text-lg">
         {passes === 0 ? (
@@ -129,7 +132,7 @@ function Today({ data }: { data: SkyNowResponse }) {
           </>
         )}
       </p>
-      <Link to="/sky/report" className="mt-3 inline-flex items-center gap-1.5 font-medium text-ink underline decoration-cloud-300 underline-offset-4 hover:decoration-ink">
+      <Link to="/sky/report" data-tour="sky-report" className="mt-3 inline-flex items-center gap-1.5 font-medium text-ink underline decoration-cloud-300 underline-offset-4 hover:decoration-ink">
         By hour, lowest passes and past days
         <ArrowRight size={16} strokeWidth={2} aria-hidden />
       </Link>

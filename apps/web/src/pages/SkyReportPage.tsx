@@ -8,6 +8,8 @@ import { hourLabel, HourChart } from '../components/HourChart.tsx';
 import { useSkyReport } from '../lib/api.ts';
 import { fmtFt, fmtM } from '../lib/skyFormat.ts';
 import { useSpot } from '../lib/spot.tsx';
+import { usePageTour } from '../lib/tour.tsx';
+import { REPORT_TOUR } from '../lib/tours.ts';
 
 type Period = 'day' | 'week' | 'month';
 const LENGTH: Record<Period, number> = { day: 1, week: 7, month: 30 };
@@ -45,6 +47,7 @@ export function SkyReportPage() {
   const from = addDays(end, -(len - 1));
   const report = useSkyReport(from, end, spot ? `${spot.lat.toFixed(2)},${spot.lon.toFixed(2)}` : 'none');
   const data = report.data;
+  usePageTour('report', REPORT_TOUR, data?.loggingSince != null);
   const rangeLabel =
     len === 1
       ? end === today
@@ -60,7 +63,7 @@ export function SkyReportPage() {
   return (
     <div className="h-full overflow-y-auto print:h-auto print:overflow-visible">
       <div className="mx-auto max-w-4xl px-4 pb-20 pt-10 lg:px-8 print:max-w-none print:p-0">
-        <Link to="/sky" className="inline-flex items-center gap-1.5 text-sm font-medium text-ink-muted hover:text-ink print:hidden">
+        <Link to="/" className="inline-flex items-center gap-1.5 text-sm font-medium text-ink-muted hover:text-ink print:hidden">
           <ArrowLeft size={16} strokeWidth={2} aria-hidden /> Your sky
         </Link>
         <h1 className="mt-2 text-5xl leading-none print:mt-0 print:text-3xl">
@@ -84,7 +87,7 @@ export function SkyReportPage() {
           </dl>
         )}
 
-        <div className="mt-6 flex flex-wrap items-end justify-between gap-4 print:hidden">
+        <div data-tour="report-period" className="mt-6 flex flex-wrap items-end justify-between gap-4 print:hidden">
           <Segmented
             label="Report period"
             value={period}
@@ -108,7 +111,7 @@ export function SkyReportPage() {
           </div>
         </div>
         {data?.home && data.loggingSince && (
-          <div className="mt-4 print:hidden">
+          <div data-tour="report-print" className="mt-4 print:hidden">
             <Button variant="secondary" size="sm" icon={Printer} onClick={() => window.print()}>
               Print or save as PDF
             </Button>
@@ -203,7 +206,7 @@ function Report({ data, days }: { data: SkyReportResponse; days: number }) {
         </p>
       </section>
 
-      <section aria-label="By hour" className="mt-10 break-inside-avoid border-t border-cloud-200 pt-6 print:mt-5 print:pt-3">
+      <section aria-label="By hour" data-tour="report-hours" className="mt-10 break-inside-avoid border-t border-cloud-200 pt-6 print:mt-5 print:pt-3">
         <h2 className="text-2xl print:text-lg">By hour of day</h2>
         <p className="mt-1 text-ink-muted">
           {busiest.passes > 0
