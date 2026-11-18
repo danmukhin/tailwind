@@ -16,7 +16,10 @@
     "db:push": "npm run push -w @tw/db",
     "db:studio": "npm run studio -w @tw/db",
     "typecheck": "npm run typecheck --workspaces --if-present",
-    "registry:import": "npm run registry -w @tw/collector"
+    "registry:import": "npm run registry -w @tw/collector",
+    "odds:import": "npm run import -w @tw/odds",
+    "guide": "npm run dev -w @tw/guide",
+    "guide:seed": "npm run guide:seed -w @tw/api --"
   },
   "devDependencies": {
     "@types/node": "^22.15.0",

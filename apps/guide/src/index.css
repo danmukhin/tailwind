@@ -1,0 +1,37 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  @apply bg-night font-sans text-[15px] leading-normal text-mist antialiased;
+}
+
+h1,
+h2,
+h3 {
+  @apply font-display font-semibold tracking-tight;
+}
+
+:focus-visible {
+  outline: 2px solid theme('colors.route.DEFAULT');
+  outline-offset: 2px;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* MapLibre's attribution and controls, toned for the dark map. */
+.maplibregl-ctrl-attrib {
+  background: rgb(11 15 23 / 0.7) !important;
+  color: theme('colors.mist.muted');
+}
+.maplibregl-ctrl-attrib a {
+  color: theme('colors.mist.muted') !important;
+}

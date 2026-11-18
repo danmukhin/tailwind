@@ -1,0 +1,17 @@
+{
+  "name": "@tw/odds",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "import": "tsx src/import.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@tw/db": "*",
+    "dotenv": "^16.5.0",
+    "fflate": "^0.8.3",
+    "postgres": "^3.4.7",
+    "zod": "^3.25.0"
+  }
+}

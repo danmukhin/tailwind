@@ -8,7 +8,8 @@
     "start": "tsx src/index.ts",
     "share": "tsx scripts/share.ts",
     "typecheck": "tsc --noEmit",
-    "airports:build": "tsx scripts/buildAirports.ts"
+    "airports:build": "tsx scripts/buildAirports.ts",
+    "guide:seed": "tsx src/guide/seed.ts"
   },
   "dependencies": {
     "@fastify/cors": "^11.0.1",

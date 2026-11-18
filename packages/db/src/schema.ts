@@ -9,6 +9,7 @@ import {
   primaryKey,
   real,
   serial,
+  smallint,
   text,
   timestamp,
   uniqueIndex,
@@ -346,3 +347,71 @@ export const spotterRules = pgTable(
   },
   (t) => [index('spotter_rules_user_idx').on(t.userId)],
 );
+
+// ─── Flight Odds (see FLIGHT_ODDS_PLAN.md) ─────────────────────────────────────
+
+/**
+ * Every US airline flight from the BTS On-Time Performance data (marketing-carrier files), one row
+ * per flight leg. Times are local clock times as BTS gives them: hhmm integers (e.g. 1435), where
+ * 2400 means midnight. Delays are minutes (negative = early). Loaded by apps/odds (npm run odds:import),
+ * one calendar month at a time: a month is deleted and reloaded as a whole.
+ */
+export const ontimeFlights = pgTable(
+  'ontime_flights',
+  {
+    flightDate: date('flight_date').notNull(),
+    /** Airline the ticket is sold under, IATA code (e.g. DL), and its flight number: what passengers see. */
+    mktCarrier: text('mkt_carrier').notNull(),
+    mktFlight: integer('mkt_flight').notNull(),
+    /** Airline that actually flies it (e.g. OO for SkyWest) and its own flight number. */
+    opCarrier: text('op_carrier').notNull(),
+    opFlight: integer('op_flight'),
+    tail: text('tail'),
+    origin: text('origin').notNull(),
+    dest: text('dest').notNull(),
+    crsDep: smallint('crs_dep'),
+    depTime: smallint('dep_time'),
+    depDelay: smallint('dep_delay'),
+    taxiOut: smallint('taxi_out'),
+    wheelsOff: smallint('wheels_off'),
+    wheelsOn: smallint('wheels_on'),
+    taxiIn: smallint('taxi_in'),
+    crsArr: smallint('crs_arr'),
+    arrTime: smallint('arr_time'),
+    arrDelay: smallint('arr_delay'),
+    cancelled: boolean('cancelled').notNull(),
+    /** A carrier, B weather, C National Airspace System, D security. */
+    cancelCode: text('cancel_code'),
+    diverted: boolean('diverted').notNull(),
+    distanceMi: smallint('distance_mi'),
+  },
+  (t) => [
+    index('ontime_flight_idx').on(t.mktCarrier, t.mktFlight, t.flightDate),
+    index('ontime_route_idx').on(t.origin, t.dest, t.flightDate),
+    index('ontime_date_idx').on(t.flightDate),
+  ],
+);
+
+/** Which BTS months are loaded, so imports can skip or replace them. */
+export const ontimeImports = pgTable('ontime_imports', {
+  /** YYYY-MM */
+  month: text('month').primaryKey(),
+  rows: integer('rows').notNull(),
+  importedAt: timestamp('imported_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+// ─── Connection Guide (see CONNECTION_GUIDE_PLAN.md) ───────────────────────────
+
+/**
+ * One airport's map: terminals, bridges, gates, runways, taxiways, aprons and airport trains as a
+ * GeoJSON FeatureCollection, built from OpenStreetMap (Overpass) by apps/api/src/guide/osm.ts.
+ * Fetched once and cached here; refreshed when older than GUIDE_AIRPORT_MAX_AGE_DAYS.
+ */
+export const guideAirports = pgTable('guide_airports', {
+  iata: text('iata').primaryKey(),
+  name: text('name').notNull(),
+  lat: real('lat').notNull(),
+  lon: real('lon').notNull(),
+  geojson: jsonb('geojson').notNull(),
+  fetchedAt: timestamp('fetched_at', { withTimezone: true }).notNull().defaultNow(),
+});

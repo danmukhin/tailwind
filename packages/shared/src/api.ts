@@ -362,3 +362,33 @@ export interface SpotterResponse {
   rules: SpotterRule[];
   matches: SpotterMatch[];
 }
+
+// ─── Connection Guide ─────────────────────────────────────────────────────────
+
+/** What each map feature is. Terminals and bridges are extruded in 3D; gates are points. */
+export type GuideFeatureKind = 'terminal' | 'bridge' | 'gate' | 'runway' | 'taxiway' | 'apron' | 'train' | 'station';
+
+export interface GuideFeatureProps {
+  kind: GuideFeatureKind;
+  /** OSM id, e.g. "way/25487580". */
+  id: string;
+  name: string | null;
+  /** Gate number ("C30") or terminal letter ("C"). */
+  ref: string | null;
+  /** Terminals and bridges: building height in metres (OSM value, or a default). */
+  heightM?: number;
+  /** Gates: which terminal they belong to (its ref, e.g. "C"), or null if unknown. */
+  terminal?: string | null;
+}
+
+export interface GuideAirport {
+  iata: string;
+  name: string;
+  center: { lat: number; lon: number };
+  /** Terminals (ref + name) in display order, with their gate counts. */
+  terminals: { ref: string; name: string; gates: number }[];
+  geojson: { type: 'FeatureCollection'; features: { type: 'Feature'; geometry: unknown; properties: GuideFeatureProps }[] };
+  /** "© OpenStreetMap contributors" must be shown with the map. */
+  attribution: string;
+  fetchedAt: string;
+}
