@@ -1,5 +1,6 @@
 import { RANKS, REACH_BY_LEVEL_KM, rankFor, ZONES_BY_LEVEL } from '@tw/shared';
 import { listText, unlocksAt } from '../lib/milestones.tsx';
+import { ShoulderBoard } from './ShoulderBoard.tsx';
 import { StateTag } from './StateTag.tsx';
 
 /** The next level that adds a zone or more reach, and how far away it is. */
@@ -41,7 +42,7 @@ export function NextUnlock({ xp }: { xp: number }) {
 }
 
 /**
- * Every level, what it unlocks, and exactly what it takes to get there. Uses the same XP that
+ * Every level with its shoulder board, what it unlocks, and exactly what it takes to get there. Uses the same XP that
  * decides your zones (server-verified).
  */
 export function LevelLadder({ xp }: { xp: number }) {
@@ -57,13 +58,16 @@ export function LevelLadder({ xp }: { xp: number }) {
           <li
             key={r.title}
             data-tour={current ? 'ladder-current' : l === level + 1 ? 'ladder-next' : undefined}
-            className={`relative grid gap-x-6 gap-y-1 border-b border-cloud-200 py-3 pl-4 sm:grid-cols-[12rem_minmax(0,1fr)_auto] ${current ? 'bg-white/70' : ''}`}>
+            className={`relative grid gap-x-6 gap-y-1 border-b border-cloud-200 py-3 pl-4 sm:grid-cols-[15rem_minmax(0,1fr)_auto] ${current ? 'bg-white/70' : ''}`}>
             {current && <span className="absolute inset-y-0 left-0 w-[3px] bg-jade" aria-hidden />}
-            <div className={reached ? '' : 'text-ink-faint'}>
-              <p className="font-display text-lg font-semibold leading-tight">
-                Level {l} <span className="font-normal">{r.title}</span>
-              </p>
-              <p className="tabular text-sm">{r.minXp.toLocaleString()} XP</p>
+            <div className={`flex items-center gap-3 ${reached ? '' : 'text-ink-faint'}`}>
+              <ShoulderBoard level={l} width={22} outline={!reached} />
+              <div className="min-w-0">
+                <p className="font-display text-lg font-semibold leading-tight">
+                  Level {l} <span className="font-normal">{r.title}</span>
+                </p>
+                <p className="tabular text-sm">{r.minXp.toLocaleString()} XP</p>
+              </div>
             </div>
             <p className={`text-sm ${reached ? 'text-ink' : 'text-ink-muted'}`}>
               {l === 1 ? `Start: ${ZONES_BY_LEVEL[0]} detection zone, up to ${REACH_BY_LEVEL_KM[0]} km from home.` : adds.length ? `Unlocks ${listText(adds)}.` : 'A new rank title.'}

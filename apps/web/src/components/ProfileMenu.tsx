@@ -15,10 +15,9 @@ gsap.registerPlugin(useGSAP);
 
 const LINKS: { to: string; label: string }[] = [
   { to: '/hangar', label: 'Hangar' },
-  { to: '/hangar#boosts', label: 'Boosts' },
   { to: '/map?zones=1', label: 'Detection zones' },
   { to: '/practice', label: 'Practice games' },
-  { to: '/hangar#settings', label: 'Settings' },
+  { to: '/settings', label: 'Settings' },
 ];
 
 /** Header profile button (your photo in the XP ring) and the menu it opens. */

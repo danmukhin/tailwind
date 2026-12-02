@@ -1,8 +1,7 @@
 import { useGSAP } from '@gsap/react';
 import { Button } from './Button.tsx';
 import { Crosshair, Trophy, X } from 'lucide-react';
-import { CATCH_RADIUS_KM, catchChance, type Award, type CatchXp, type NearbyAircraft, type XpBonus } from '@tw/shared';
-import { useCatchBonus } from '../lib/goals.tsx';
+import { CATCH_RADIUS_KM, catchChance, type Award, type CatchXp, type NearbyAircraft } from '@tw/shared';
 import { useToast } from './Toaster.tsx';
 import gsap from 'gsap';
 import { useEffect, useRef, useState } from 'react';
@@ -75,11 +74,10 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
   const [gameOver, setGameOver] = useState(false);
   const [earnedXp, setEarnedXp] = useState(0);
   const [sync, setSync] = useState<'pending' | 'counted' | string>('pending');
-  const bonus = useCatchBonus(plane);
   const { show: toast } = useToast();
-  /** What the server added: event and boost multipliers, and rewards (sets, streaks). */
-  const [extras, setExtras] = useState<{ bonuses: XpBonus[]; awards: Award[] }>({ bonuses: [], awards: [] });
-  const [chance, setChance] = useState(catchChance(plane.tier, 0, bonus.lure));
+  /** What the server added: sets this catch completed. */
+  const [extras, setExtras] = useState<{ awards: Award[] }>({ awards: [] });
+  const [chance, setChance] = useState(catchChance(plane.tier, 0));
   /** Why it got away: too many misses in the lock game, or the catch roll failed. */
   const [lostTo, setLostTo] = useState<'misses' | 'roll'>('misses');
 
@@ -240,7 +238,7 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
     g.busy = true;
     const misses = g.misses;
     const claim = Math.round(reward.xp * (misses === 0 ? CLEAN_BONUS : 1));
-    const odds = catchChance(plane.tier, misses, bonus.lure);
+    const odds = catchChance(plane.tier, misses);
     setChance(odds);
     setPhase('rolling');
     setMessage(`Locked on. Reeling it in${misses === 0 ? ', clean lock bonus included' : ''}…`);
@@ -253,7 +251,7 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
         if (Math.random() < odds) return land(true, odds, () => caught(claim, r.error ?? 'Saved in this browser only.'));
         return land(false, odds, () => lose('roll'));
       }
-      if (r.ok) return land(true, odds, () => caught(r.xp ?? claim, 'counted', { bonuses: r.bonuses ?? [], awards: r.awards ?? [] }));
+      if (r.ok) return land(true, odds, () => caught(r.xp ?? claim, 'counted', { awards: r.awards ?? [] }));
       if (r.fled) return land(false, odds, () => lose('roll'));
       // Anything else (left your zone, already caught today): nothing was caught.
       stopReel();
@@ -357,7 +355,7 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
     });
   });
 
-  const caught = contextSafe((xp: number, syncState: string, more?: { bonuses: XpBonus[]; awards: Award[] }) => {
+  const caught = contextSafe((xp: number, syncState: string, more?: { awards: Award[] }) => {
     catchPlane(plane, spot?.isRemote ?? false, xp);
     if (more) setExtras(more);
     void queryClient.invalidateQueries({ queryKey: ['progress'] });
@@ -627,7 +625,6 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
                 +0 XP
               </span>
               {misses === 0 && <span>, with the no-miss bonus</span>}
-              {extras.bonuses.length > 0 && <span>, {extras.bonuses.map((b) => `${b.label} ×${b.factor}`).join(', ')}</span>}
             </p>
             {extras.awards.length > 0 && (
               <ul className="mt-3 border-t border-cloud-200">
@@ -680,7 +677,7 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
                 <p className="mt-2 text-center text-xs text-ink-faint">
                   {phase === 'rolling'
                     ? `${Math.round(chance * 100)}% catch chance: the marker has to stop in the jade arc.`
-                    : `Catch chance ${Math.round(catchChance(plane.tier, 1, bonus.lure) * 100)}%, or ${Math.round(catchChance(plane.tier, 0, bonus.lure) * 100)}% with no misses${bonus.lure ? ' (Lure on)' : ''}. Worth ${Math.round(reward.xp * bonus.factor)} XP, ${Math.round(reward.xp * CLEAN_BONUS * bonus.factor)} with no misses${bonus.bonuses.length ? ` (${bonus.bonuses.map((b) => `${b.label} ×${b.factor}`).join(', ')})` : ''}.`}
+                    : `Catch chance ${Math.round(catchChance(plane.tier, 1) * 100)}%, or ${Math.round(catchChance(plane.tier, 0) * 100)}% with no misses. Worth ${reward.xp} XP, ${Math.round(reward.xp * CLEAN_BONUS)} with no misses.`}
                 </p>
               </>
             )}

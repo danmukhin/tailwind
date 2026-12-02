@@ -28,7 +28,7 @@ await app.register(pilotRoutes, { prefix: '/api', db, redis });
 await app.register(alertRoutes, { prefix: '/api', db, redis });
 await app.register(landmarkRoutes, { prefix: '/api', redis });
 await app.register(zoneRoutes, { prefix: '/api', db, redis });
-await app.register(goalRoutes, { prefix: '/api', db, redis });
+await app.register(goalRoutes, { prefix: '/api', db });
 
 app.addHook('onClose', async () => {
   redis.disconnect();

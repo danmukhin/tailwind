@@ -1,12 +1,13 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { useSpot } from '../lib/spot.tsx';
+import { buttonClass } from './Button.tsx';
 
 /** Where home comes from: your device location, or a spot you picked on the map. */
 export function HomeStatus({ className = '', actions = true }: { className?: string; actions?: boolean }) {
   const { spot, status, locate, locError } = useSpot();
-  const link = 'font-medium text-ink underline decoration-cloud-300 underline-offset-4 hover:decoration-ink';
   let text: ReactNode;
+  let buttons: ReactNode = null;
   if (status === 'locating' && !spot) text = 'Finding your location…';
   else if (spot?.source === 'gps') text = 'Using your current location';
   else if (spot?.source === 'map' && !actions) text = 'Home picked on the map';
@@ -14,31 +15,35 @@ export function HomeStatus({ className = '', actions = true }: { className?: str
   else if (spot?.source === 'map') {
     text = (
       <>
-        Home picked on the map.{' '}
-        <button type="button" onClick={() => void locate()} className={link}>
-          Use my location
-        </button>
+        Home picked on the map.
         {locError && <span className="mt-1 block text-sm text-ink">{locError}</span>}
       </>
     );
+    buttons = (
+      <button type="button" onClick={() => void locate()} className={buttonClass('secondary', 'sm')}>
+        Use my location
+      </button>
+    );
   } else {
-    text = (
+    text = locError ?? 'Location is off.';
+    buttons = (
       <>
-        {locError ?? 'Location is off.'}{' '}
-        <button type="button" onClick={() => void locate()} className={link}>
+        <button type="button" onClick={() => void locate()} className={buttonClass('secondary', 'sm')}>
           Try again
-        </button>{' '}
-        or{' '}
-        <Link to="/map?home=pick" className={link}>
-          pick your home on the map
+        </button>
+        <Link to="/map?home=pick" className={buttonClass('secondary', 'sm')}>
+          Pick home on the map
         </Link>
       </>
     );
   }
   return (
-    <p className={`flex items-center gap-2 text-ink-muted ${className}`}>
-      <span className={`size-2 shrink-0 rounded-full ${spot ? 'bg-ink' : 'bg-cloud-300'}`} aria-hidden />
-      <span>{text}</span>
-    </p>
+    <div className={className}>
+      <p className="flex items-center gap-2 text-ink-muted">
+        <span className={`size-2 shrink-0 rounded-full ${spot ? 'bg-ink' : 'bg-cloud-300'}`} aria-hidden />
+        <span>{text}</span>
+      </p>
+      {buttons && <div className="mt-2 flex flex-wrap gap-2 pl-4">{buttons}</div>}
+    </div>
   );
 }

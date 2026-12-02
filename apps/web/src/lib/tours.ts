@@ -21,11 +21,6 @@ const maxReach = REACH_BY_LEVEL_KM[REACH_BY_LEVEL_KM.length - 1];
 
 export const RADAR_TOUR: TourStep[] = [
   {
-    target: 'events',
-    title: 'Right now',
-    body: 'When something makes catches worth more (rush hour, or a legendary bounty heading into your zones), it shows up here. Boosts are in the Hangar.',
-  },
-  {
     target: 'scope',
     title: 'Your radar scope',
     body: 'Every airliner around you, live. Color shows rarity. The jade circles are your detection zones. Tap any plane to make it your target.',
@@ -42,8 +37,8 @@ export const RADAR_TOUR: TourStep[] = [
   },
   {
     target: 'incoming',
-    title: 'Incoming rare planes',
-    body: 'Rare planes about to fly into your zones, with a countdown. Get ready before they arrive.',
+    title: 'Coming soon',
+    body: 'Planes forecast to fly into your zones, with a countdown and how many of that type you have. Get ready before they arrive.',
   },
   {
     target: 'header-profile',
@@ -100,22 +95,27 @@ export const PROFILE_TOUR: TourStep[] = [
   {
     target: 'profile-level',
     title: 'Level and XP',
-    body: `Every catch earns XP: ${TIER_XP.common} for common up to ${TIER_XP.legendary} for legendary. Your total XP sets your level and rank.`,
+    body: `Every catch earns XP: ${TIER_XP.common} for common up to ${TIER_XP.legendary} for legendary. Your total XP sets your level and rank, shown as stripes and stars on your shoulder board.`,
   },
   {
     target: 'profile-next',
     title: 'What’s next',
-    body: 'Exactly how much XP you need and what the next level gives you.',
-  },
-  {
-    target: 'profile-tabs',
-    title: 'Everything about you',
-    body: 'Levels and unlocks, boosts (use them here), badges, your collection, stats and settings, each in its own tab.',
+    body: 'What the next rank unlocks. All ranks shows every shoulder board and what it gives you.',
   },
   {
     target: 'profile-figures',
     title: 'Your numbers',
-    body: 'Planes caught, lock success and your daily streak. Catch something every day to keep the streak going.',
+    body: 'Types and airlines found, catches, finished sets and your daily streak. Catch something every day to keep the streak going.',
+  },
+  {
+    target: 'profile-tabs',
+    title: 'All on one page',
+    body: 'Your collection, sets and logbook are further down, each under a dark strip that stays at the top while you’re in it. Tap a name here to jump there.',
+  },
+  {
+    target: 'hangar-ribbons',
+    title: 'Ribbons',
+    body: 'What your catches earned: badges, finished sets, records and more. Tap one to see which types have it.',
   },
 ];
 

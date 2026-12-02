@@ -80,8 +80,13 @@ export const fmtAge = (yearBuilt: number | null | undefined) => {
 };
 
 /** A word for notably old or new airframes, else null. */
+/** An airframe this old or older is Vintage (card note, badge and ribbon). */
+export const VINTAGE_YEARS = 30;
+/** An airframe this young or younger is Brand new. */
+export const BRAND_NEW_YEARS = 2;
+
 export const ageTag = (yearBuilt: number | null | undefined) =>
-  yearBuilt == null ? null : ageYears(yearBuilt) >= 25 ? 'Vintage' : ageYears(yearBuilt) <= 2 ? 'Brand new' : null;
+  yearBuilt == null ? null : ageYears(yearBuilt) >= VINTAGE_YEARS ? 'Vintage' : ageYears(yearBuilt) <= BRAND_NEW_YEARS ? 'Brand new' : null;
 
 /**
  * Tailwind's planes ("Classic" style, chosen 2026-12-02): one silhouette per aircraft shape, nose up

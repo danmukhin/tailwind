@@ -1,5 +1,5 @@
 import type { Coverage, LiveAircraft, RarityTier } from './types.ts';
-import type { BoostKind, SetProgress, XpBonus } from './goals.ts';
+import type { SetProgress } from './goals.ts';
 import type { FairnessReport } from './zones.ts';
 
 /** Response types shared by apps/api and apps/web. */
@@ -141,9 +141,7 @@ export interface CatchResponse {
   chance?: number;
   /** The roll failed (or failed earlier): the plane got away. */
   fled?: boolean;
-  /** Event and boost multipliers applied to this catch. */
-  bonuses?: XpBonus[];
-  /** Sets completed and boosts earned with this catch. */
+  /** Sets completed with this catch. */
   awards?: Award[];
 }
 
@@ -153,32 +151,11 @@ export interface Award {
   title: string;
   detail: string;
   xp: number;
-  boosts: BoostKind[];
 }
 
-/** Your collection goals, boosts and today's events (GET /pilots/:id/progress). */
+/** Your collection sets (GET /pilots/:id/progress). */
 export interface ProgressResponse {
   sets: SetProgress[];
-  boosts: Record<BoostKind, number>;
-  /** Timed boosts running now. */
-  active: { kind: BoostKind; endsAt: string }[];
-  events: {
-    rushHour: { start: number; end: number; active: boolean } | null;
-    featuredSetId: string;
-    featuredEndsAt: number;
-  };
-}
-
-/** Legendary planes in your coverage right now (GET /events/bounties). */
-export interface Bounty {
-  hex: string;
-  callsign: string;
-  airlineName: string | null;
-  typeName: string;
-  /** Seconds until it enters one of your active zones (0 = inside), or null if it won't soon. */
-  etaS: number | null;
-  /** km from your home. */
-  distanceKm: number;
 }
 
 export interface IncomingAlert {

@@ -6,6 +6,7 @@ import { useCatch } from '../lib/useCatch.tsx';
 import { CallsignTag, PlaneName } from './CallsignTag.tsx';
 import { CatchTicket, CaughtTicket } from './CatchTicket.tsx';
 import { FlightData } from './FlightData.tsx';
+import { NoPhoto } from './NoPhoto.tsx';
 
 interface PlaneRowProps {
   plane: NearbyAircraft;
@@ -81,9 +82,7 @@ function Thumb({ plane, caught }: { plane: NearbyAircraft; caught: boolean }) {
       {photo ? (
         <img src={photo.url} alt="" className={`size-full object-cover ${caught ? 'opacity-60' : ''}`} loading="lazy" onError={() => setFailed(true)} />
       ) : (
-        <svg viewBox="0 0 24 24" className="absolute inset-0 m-auto size-6 rotate-45 fill-cloud-300" aria-hidden>
-          <path d={planePath(plane.typeCode)} />
-        </svg>
+        <NoPhoto tier={plane.tier} typeCode={plane.typeCode} size="sm" />
       )}
     </div>
   );

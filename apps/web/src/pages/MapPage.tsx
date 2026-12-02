@@ -10,7 +10,6 @@ import { HomeStatus } from '../components/HomeStatus.tsx';
 import { nextUnlock } from '../components/LevelLadder.tsx';
 import { useToast } from '../components/Toaster.tsx';
 import { PlaneRow } from '../components/PlaneRow.tsx';
-import { PlaneDetail } from '../components/PlaneDetail.tsx';
 import { TargetCard } from '../components/TargetCard.tsx';
 import { FlightData } from '../components/FlightData.tsx';
 import { ZonesPanel, type Placing, type Proposal } from '../components/ZonesPanel.tsx';
@@ -60,6 +59,8 @@ export function MapPage() {
   const [zonesOpen, setZonesOpen] = useState(() => params.get('zones') === '1' || params.get('home') === 'pick');
   /** The "catchable now" list panel. */
   const [catchOpen, setCatchOpen] = useState(() => params.get('catch') === '1');
+  // The map's rotation, so the corner column can offer "N" to point north again.
+  const [bearing, setBearing] = useState(0);
   const { show: toast } = useToast();
   usePageTour('map', MAP_TOUR, zoneState != null);
   const caughtSet = useCaughtToday();
@@ -90,7 +91,7 @@ export function MapPage() {
     mapRef.current = map;
     // Dev-only handle for automated UI checks; stripped from production builds.
     if (import.meta.env.DEV) (window as unknown as { __tailwindMap?: MlMap }).__tailwindMap = map;
-    map.addControl(new maplibregl.NavigationControl({ showCompass: true }), 'bottom-right');
+    map.on('rotate', () => setBearing(map.getBearing()));
     map.on('movestart', (e) => {
       if ((e as { originalEvent?: unknown }).originalEvent) userMoved.current = true;
     });
@@ -542,102 +543,128 @@ export function MapPage() {
   };
 
   const showZones = zonesOpen || placing != null;
+  const activeZones = zoneState ? zoneState.zones.filter((z) => z.inCoverage && isActive(z)).length : 0;
+  const unlock = zoneState ? nextUnlock(zoneState.verifiedXp) : null;
+  const toggleZones = () => {
+    if (showZones) {
+      stopPlacing();
+      setZonesOpen(false);
+    } else {
+      setSelectedHex(null);
+      setCatchOpen(false);
+      setZonesOpen(true);
+    }
+  };
+  const toggleCatch = () => {
+    stopPlacing();
+    setZonesOpen(false);
+    setSelectedHex(null);
+    setCatchOpen((v) => !v);
+  };
 
   return (
     <div className="relative h-full">
       <div ref={containerRef} className="absolute inset-0" />
 
-      <div className="pointer-events-none absolute inset-x-0 top-0 flex flex-wrap items-start justify-between gap-3 p-4">
-        <div className="pointer-events-auto flex flex-wrap items-center gap-2">
-          {/* Status: the three things to know at a glance; each opens what it describes */}
-          <div className="grid w-full grid-flow-col auto-cols-fr items-stretch overflow-hidden rounded-lg bg-white ring-1 ring-cloud-200 sm:flex sm:w-auto">
-            <StatusItem
-              pressed={showZones}
-              onClick={() => {
-                if (showZones) {
-                  stopPlacing();
-                  setZonesOpen(false);
-                } else {
-                  setSelectedHex(null);
-                  setCatchOpen(false);
-                  setZonesOpen(true);
-                }
-              }}
-              label="ZONES"
-              tour="map-zones"
-              value={zoneState ? `${zoneState.zones.filter((z) => z.inCoverage && isActive(z)).length}/${zoneState.allowed}` : '…'}
-            />
-            <StatusItem
-              pressed={catchOpen && !showZones && !selected}
-              onClick={() => {
-                stopPlacing();
-                setZonesOpen(false);
-                setSelectedHex(null);
-                setCatchOpen((v) => !v);
-              }}
-              label="CATCHABLE"
-              tour="map-catchable"
-              value={String(catchable.length)}
-              highlight={catchable.length > 0}
-            />
-            {zoneState && nextUnlock(zoneState.verifiedXp) && (
-              <StatusItem
-                onClick={() => navigate('/hangar#progression')}
-                label={(() => {
-                  const n = nextUnlock(zoneState.verifiedXp)!;
-                  return n.moreZones ? `ZONE ${n.zones} IN` : `${n.reachKm} KM REACH IN`;
-                })()}
-                tour="map-next"
-                value={`${nextUnlock(zoneState.verifiedXp)!.xpNeeded.toLocaleString()} XP`}
-              />
-            )}
-          </div>
-          <Button data-tour="map-location" variant="secondary" onClick={() => void goHome()} loading={locating}>
-            My location
-          </Button>
-          <Button
-            data-tour="map-layers"
-            variant="secondary"
-            onClick={() => setLayersOn((v) => !v)}
-            aria-pressed={layersOn}
-            title="Airports, approach corridors and traffic"
-            className={layersOn ? '!bg-ink !text-white !ring-ink' : ''}
+      {/* Top left, like the Radar page: one sentence on a white fade, then the next unlock as a readout.
+          The plane count opens the catchable list; "your N zones" opens the zones panel. */}
+      <div className="pointer-events-none absolute inset-x-0 top-0 bg-gradient-to-b from-white/95 from-55% to-white/0 px-4 pb-8 pt-3">
+        <p className="text-xl text-ink-muted">
+          <button
+            type="button"
+            data-tour="map-catchable"
+            onClick={toggleCatch}
+            aria-pressed={catchOpen && !showZones && !selected}
+            className="pointer-events-auto rounded-sm font-semibold text-jade hover:text-jade-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-jade-dark"
           >
-            Layers {layersOn ? 'on' : 'off'}
-          </Button>
-        </div>
-        <div
-          data-tour="map-legend"
-          className={`pointer-events-auto hidden rounded-lg bg-white/95 px-3 py-2 ring-1 ring-cloud-200 ${showZones || selected || catchOpen ? '' : 'md:block'}`}
-        >
-          <p className="text-sm text-ink-muted">
-            <FlightData size="sm" text={planes.length.toLocaleString()} className="text-ink" /> airliners live in your coverage
-          </p>
-          <ul className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5">
-            {RARITY_TIERS.map((t) => (
-              <li key={t} className="flex items-center gap-1 text-sm text-ink-muted">
-                <svg viewBox="0 0 24 24" className="size-3.5" aria-hidden>
-                  <path d={PLANE_PATH} fill={iconColor(t)} />
-                </svg>
-                {TIER_LABEL[t]}
-              </li>
-            ))}
-            <li className="flex items-center gap-1 text-sm text-ink-muted">
-              <span className="size-3 rounded-full border-2 border-jade bg-jade/20" aria-hidden />
-              Catchable now
-            </li>
-            <li className="flex items-center gap-1 text-sm text-ink-muted">
-              <span className="flex size-3.5 items-center justify-center rounded-[3px] bg-caught text-xs font-bold leading-none text-white" aria-hidden>
-                ✓
-              </span>
-              Caught today
-            </li>
-          </ul>
-        </div>
+            {catchable.length === 0 ? 'Nothing' : `${catchable.length} ${catchable.length === 1 ? 'plane' : 'planes'}`}
+          </button>{' '}
+          to catch in{' '}
+          <button
+            type="button"
+            data-tour="map-zones"
+            onClick={toggleZones}
+            aria-pressed={showZones}
+            className="pointer-events-auto rounded-sm text-ink hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-jade-dark"
+          >
+            your {activeZones} {activeZones === 1 ? 'zone' : 'zones'}
+          </button>
+          {catchable.length === 0 && ' right now'}
+        </p>
+        <p className="mt-1 flex flex-wrap gap-x-4 font-mono text-sm text-ink-faint">
+          {unlock && (
+            <button
+              type="button"
+              data-tour="map-next"
+              onClick={() => navigate('/hangar#progression')}
+              className="pointer-events-auto rounded-sm hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-jade-dark"
+            >
+              {unlock.moreZones ? `ZONE ${unlock.zones}` : `${unlock.reachKm} KM REACH`} IN <span className="text-ink">{unlock.xpNeeded.toLocaleString()} XP</span>
+            </button>
+          )}
+          <span>
+            <span className="text-ink">{planes.length.toLocaleString()}</span> AIRLINERS LIVE
+          </span>
+        </p>
       </div>
 
+      {/* Bottom right: zoom, back to you, and layers, as one column */}
+      <div className="absolute bottom-10 right-3 flex w-[4.5rem] flex-col overflow-hidden rounded-lg bg-white font-mono text-xs ring-1 ring-cloud-200">
+        <button type="button" aria-label="Zoom in" onClick={() => mapRef.current?.zoomIn()} className={CORNER_BTN}>
+          <span className="font-sans text-xl leading-none">+</span>
+        </button>
+        <button type="button" aria-label="Zoom out" onClick={() => mapRef.current?.zoomOut()} className={CORNER_BTN}>
+          <span className="font-sans text-xl leading-none">−</span>
+        </button>
+        {Math.abs(bearing) > 0.5 && (
+          <button type="button" aria-label="Point north" onClick={() => mapRef.current?.resetNorth()} className={CORNER_BTN}>
+            N
+          </button>
+        )}
+        <button type="button" data-tour="map-location" onClick={() => void goHome()} disabled={locating} className={CORNER_BTN}>
+          {locating ? '…' : 'LOCATE'}
+        </button>
+        <button
+          type="button"
+          data-tour="map-layers"
+          onClick={() => setLayersOn((v) => !v)}
+          aria-pressed={layersOn}
+          title="Airports, approach corridors and traffic"
+          className={`${CORNER_BTN} ${layersOn ? '!bg-ink text-white' : ''}`}
+        >
+          LAYERS
+        </button>
+      </div>
+
+      {/* Bottom: the legend as one line on a white fade; out of the way while a panel is open */}
+      {spot && !showZones && !selected && !catchOpen && (
+        <ul
+          data-tour="map-legend"
+          className="pointer-events-none absolute bottom-0 left-0 right-24 flex flex-wrap gap-x-4 gap-y-1 bg-gradient-to-t from-white/95 from-45% to-white/0 px-4 pb-3 pt-6 text-sm text-ink-muted"
+        >
+          {RARITY_TIERS.map((t) => (
+            <li key={t} className="flex items-center gap-1.5">
+              <svg viewBox="0 0 24 24" className="size-3.5" aria-hidden>
+                <path d={PLANE_PATH} fill={iconColor(t)} />
+              </svg>
+              {TIER_LABEL[t]}
+            </li>
+          ))}
+          <li className="flex items-center gap-1.5">
+            <span className="size-3 rounded-full border-2 border-jade bg-jade/20" aria-hidden />
+            Catchable now
+          </li>
+          <li className="flex items-center gap-1.5">
+            <span className="flex size-3.5 items-center justify-center rounded-[3px] bg-caught text-xs font-bold leading-none text-white" aria-hidden>
+              ✓
+            </span>
+            Caught today
+          </li>
+        </ul>
+      )}
+
       {zoneState?.coverage && !zoneState.coverage.ready && (
-        <p className="pointer-events-none absolute bottom-4 right-4 max-w-xs rounded-lg bg-white/95 px-3 py-2 text-sm ring-1 ring-cloud-200">
+        <p className="pointer-events-none absolute bottom-14 left-4 max-w-xs rounded-lg bg-white/95 px-3 py-2 text-sm ring-1 ring-cloud-200">
           This is a new coverage area for you. Live planes here start appearing within a minute.
         </p>
       )}
@@ -649,7 +676,7 @@ export function MapPage() {
       )}
 
       {(showZones || selected || catchOpen) && (
-        <div className="absolute inset-x-0 bottom-0 max-h-[70%] overflow-y-auto p-4 sm:inset-x-auto sm:bottom-auto sm:left-4 sm:top-20 sm:max-h-[calc(100%-6rem)] sm:w-[440px]">
+        <div className="absolute inset-x-0 bottom-0 max-h-[70%] overflow-y-auto p-4 sm:inset-x-auto sm:bottom-auto sm:left-4 sm:top-[5.5rem] sm:max-h-[calc(100%-7rem)] sm:w-[440px]">
           <div className="rounded-lg bg-white p-4 ring-1 ring-cloud-200">
             {showZones ? (
               <ZonesPanel
@@ -679,7 +706,6 @@ export function MapPage() {
                     className="!absolute -right-1.5 -top-1.5 z-10 !px-2.5"
                   />
                   <TargetCard key={selected.hex} plane={selected} queue={[]} onPick={setSelectedHex} direction={0} />
-                  <PlaneDetail hex={selected.hex} />
                 </div>
               )
             )}
@@ -690,37 +716,9 @@ export function MapPage() {
   );
 }
 
-/** One segment of the map's status bar, as a flight-data readout ("ZONES 1/1"); opens what it describes. */
-function StatusItem({
-  label,
-  value,
-  onClick,
-  pressed,
-  highlight,
-  tour,
-}: {
-  label: string;
-  value: string;
-  onClick: () => void;
-  pressed?: boolean;
-  highlight?: boolean;
-  tour?: string;
-}) {
-  return (
-    <button
-      type="button"
-      data-tour={tour}
-      onClick={onClick}
-      aria-pressed={pressed}
-      className={`flex min-w-0 items-baseline justify-center gap-2 whitespace-nowrap border-r border-cloud-200 px-3 py-2.5 font-mono text-sm last:border-r-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ink ${
-        pressed ? 'bg-ink text-white' : 'hover:bg-cloud-100'
-      }`}
-    >
-      <span className={pressed ? 'text-white/70' : 'text-ink-faint'}>{label}</span>
-      <span className={pressed ? '' : highlight ? 'text-jade' : 'text-ink'}>{value}</span>
-    </button>
-  );
-}
+/** One square in the map's corner column. */
+const CORNER_BTN =
+  'flex h-9 items-center justify-center border-b border-cloud-200 last:border-b-0 transition-colors hover:bg-cloud-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ink disabled:text-ink-faint';
 
 /** Planes inside your active zones right now, rarest first. */
 function CatchableList({ planes, onSelect, onClose }: { planes: NearbyAircraft[]; onSelect: (hex: string) => void; onClose: () => void }) {

@@ -282,16 +282,3 @@ export const pilotAwards = pgTable(
   },
   (t) => [primaryKey({ columns: [t.userId, t.awardId] })],
 );
-
-/** Boosts a pilot holds but hasn't used (running boosts live in Redis with a TTL). */
-export const pilotBoosts = pgTable(
-  'pilot_boosts',
-  {
-    userId: text('user_id')
-      .notNull()
-      .references(() => users.id, { onDelete: 'cascade' }),
-    kind: text('kind').notNull(),
-    count: integer('count').notNull().default(0),
-  },
-  (t) => [primaryKey({ columns: [t.userId, t.kind] })],
-);

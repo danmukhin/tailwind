@@ -1,5 +1,6 @@
 import { AIRCRAFT_TYPES } from '@tw/shared';
 import type { LocalCatch } from './catches.ts';
+import { ageYears, BRAND_NEW_YEARS, VINTAGE_YEARS } from './format.ts';
 
 /** Achievements, computed from your catches. Ids are stable so they can move server-side later. */
 export interface Badge {
@@ -42,13 +43,13 @@ export const BADGES: Badge[] = [
   {
     id: 'vintage',
     title: 'Vintage',
-    description: 'Catch a plane that is 25 or more years old.',
-    earned: (c) => has(c, (x) => x.yearBuilt != null && new Date().getFullYear() - x.yearBuilt >= 25),
+    description: `Catch a plane that is ${VINTAGE_YEARS} or more years old.`,
+    earned: (c) => has(c, (x) => x.yearBuilt != null && ageYears(x.yearBuilt) >= VINTAGE_YEARS),
   },
   {
     id: 'fresh',
     title: 'Fresh off the line',
-    description: 'Catch a plane built in the last 2 years.',
-    earned: (c) => has(c, (x) => x.yearBuilt != null && new Date().getFullYear() - x.yearBuilt <= 2),
+    description: `Catch a plane built in the last ${BRAND_NEW_YEARS} years.`,
+    earned: (c) => has(c, (x) => x.yearBuilt != null && ageYears(x.yearBuilt) <= BRAND_NEW_YEARS),
   },
 ];

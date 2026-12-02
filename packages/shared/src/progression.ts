@@ -65,9 +65,8 @@ export const CLEAN_LOCK_CHANCE_BONUS = 0.15;
 /** Minutes a plane that broke free stays off limits to you (it has usually left your zone by then). */
 export const ESCAPE_LOCKOUT_MIN = 30;
 
-/** `lure` is the Lure boost's bonus (see goals.ts), 0 when it isn't running. */
-export const catchChance = (tier: RarityTier, misses: number, lure = 0) =>
-  Math.min(0.97, CATCH_CHANCE[tier] + (misses === 0 ? CLEAN_LOCK_CHANCE_BONUS : 0) + lure);
+export const catchChance = (tier: RarityTier, misses: number) =>
+  Math.min(0.97, CATCH_CHANCE[tier] + (misses === 0 ? CLEAN_LOCK_CHANCE_BONUS : 0));
 
 /** Most the radar lock can multiply XP by (the no-miss bonus). The server caps claims at this. */
 export const MAX_LOCK_BONUS = 1.5;
@@ -79,7 +78,7 @@ export interface Rank {
   minXp: number;
 }
 
-/** 12 levels. Each adds a zone or more reach (see zones.ts) and pays a boost. */
+/** 12 levels. Each adds a zone or more reach (see zones.ts). */
 export const RANKS: Rank[] = [
   { title: 'Cadet', minXp: 0 },
   { title: 'Student Pilot', minXp: 100 },
@@ -111,4 +110,32 @@ export function rankFor(xp: number): RankProgress {
   const next = RANKS[i + 1] ?? null;
   const progress = next ? (xp - rank.minXp) / (next.minXp - rank.minXp) : 1;
   return { level: i + 1, rank, next, progress, xpToNext: next ? next.minXp - xp : 0 };
+}
+
+/** Shoulder-board stripes for each level: stripes up to Captain (four), then a star per level above. */
+const STRIPES_BY_LEVEL = [0, 1, 1, 1, 2, 2, 3, 4, 4, 4, 4, 4];
+
+export interface Insignia {
+  stripes: number;
+  stars: number;
+}
+
+export function insigniaFor(level: number): Insignia {
+  const l = Math.min(Math.max(level, 1), RANKS.length);
+  return { stripes: STRIPES_BY_LEVEL[l - 1]!, stars: Math.max(0, l - 8) };
+}
+
+const ORDINALS = ['first', 'second', 'third', 'fourth'];
+
+/**
+ * What the next level adds to your shoulder board, in words: "your fourth stripe", "your first star",
+ * or just the rank's name when the board stays the same. Null at the top rank.
+ */
+export function nextInsigniaText(level: number): string | null {
+  if (level >= RANKS.length) return null;
+  const now = insigniaFor(level);
+  const then = insigniaFor(level + 1);
+  if (then.stars > now.stars) return `your ${ORDINALS[then.stars - 1]} star`;
+  if (then.stripes > now.stripes) return `your ${ORDINALS[then.stripes - 1]} stripe`;
+  return RANKS[level]!.title;
 }

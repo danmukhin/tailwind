@@ -48,8 +48,8 @@ Living next to an airport would mean endless easy catches, so (`packages/shared/
 12 levels by total XP (`RANKS` in progression.ts): Cadet 0, Student Pilot 100, Private Pilot 300,
 Instrument Rated 700, Commercial Pilot 1,400, First Officer 2,300, Senior First Officer 3,600,
 Captain 5,500, Senior Captain 8,000, Chief Pilot 11,500, Sky Ace 16,000, Tailwind Legend 22,000.
-(A 25-level ladder was tried and felt like too many.) Every level-up pays a boost (Quick settle every
-5th level, otherwise Lure and Tailwind in turn; saved once as `level:<n>`). Badges in
+(A 25-level ladder was tried and felt like too many.) Levels unlock zones and reach, nothing else.
+Badges in
 `apps/web/src/lib/badges.ts`. The Profile page (`/profile`) shows level, XP, every level's
 unlocks, badges, the aircraft type collection, stats and the logbook.
 
@@ -64,8 +64,8 @@ the random id for real accounts.
 `GET /api/alerts/incoming?lat&lon&minTier` dead-reckons every plane within 320 km 20 minutes
 ahead (`predictApproach` in `packages/shared/src/geo.ts`, 15 s steps) and returns rare-enough
 planes whose closest approach is still ahead and inside the 15 km catch zone. The web app polls it
-every 10 s and shows a toast once per plane ("Show on map" deep-links to `/map?plane=hex`), an
-"Incoming" list with countdowns on the Radar page, and a header bell with on/off + minimum
+every 10 s and shows a toast once per plane ("Show on map" deep-links to `/map?plane=hex`), the SOON
+rows with countdowns on the Radar page, the "Incoming" list in the bell, and a header bell with on/off + minimum
 rarity (stored per browser). No web push, so nothing is sent to browser push services.
 The collector also drops business jets by operator and by type (`isBusinessJetType`).
 
@@ -76,7 +76,7 @@ git-ignored) into the `registry` table: multi-engine airplanes only, keyed by Mo
 joins directly to our aircraft. Owner names are stored only for organizations (airlines, lessors,
 governments), never individuals. Re-run to refresh (FAA updates daily). The app shows age on the
 target card and rows, an "About this aircraft" section (build year, model, serial, seats, owner,
-registered since), oldest catch / average age in Hangar stats, and Vintage (25+ yrs) and
+registered since), oldest catch / average age in Hangar stats, and Vintage (30+ yrs) and
 Fresh off the line (2 yrs or newer) badges. Planes registered outside the US have no record.
 
 ### Ride Along (immersive 3D)
@@ -183,19 +183,37 @@ and reasons, each tagged with where it comes from:
   (`GET /api/fairness/zones`, `GET /api/fairness/density`).
 
 ### Hangar (`/hangar`)
-One page for you and your planes (`/profile` redirects here, keeping its `#section`). Always on
-top: photo (upload, cropped to a 128 px JPEG in the browser and stored in `users.avatar`, or a
-plane-themed default), name, level and rank, XP with a bar to the next level, and the next unlock
-in words ("97 more XP to level 2, which unlocks zone 2 and zones up to 60 km from home").
-Tabs, selected by URL hash: Overview (figures, zones/badges/collection shortcuts with their state,
-recent catches), Progression (`#progression`: every level with what it unlocks and the exact XP
-still needed), Boosts (`#boosts`: each boost, how many you hold, when to use it, a Use button,
-how to earn more, and the bonuses running today), Badges (earned first, then what each one takes), Collection, Stats (XP chart,
-metrics, records, logbook) and Settings (name, home, rare-plane alerts). Old anchors map over
-(`#unlocks` to Progression; `#progress`, `#records`, `#logbook` to Stats).
+One page for you and your planes, no tabs (redesigned 2026-12-02; `/profile` redirects here). At the
+top, "Jump to" buttons (Collection, Sets, Logbook) and a Settings button. Each section starts with a
+dark flight strip (its name in mono, its numbers on the right) that sticks to the top while you're in
+that section.
+- **Ranks as shoulder boards** (decided 2026-12-02): every level has a pilot's board, stripes up to
+  Captain (0, 1, 1, 1, 2, 2, 3, 4) then a star per level above (`insigniaFor` in shared
+  `progression.ts`, `ShoulderBoard` in web). Progress reads "272 XP to your fourth stripe" (or "first
+  star", or the next rank's name when the board doesn't change).
+- **You:** a pilot's licence as a paper ticket (white: photo, PILOT · SINCE date, name, rank, jade XP
+  bar, "XP to your next stripe" and "5,228 / 5,500 XP"; a jade stub with notches holding your
+  shoulder board and level), what the next rank unlocks with an "All ranks" button that opens the
+  ladder (each rank with its board) in place (`#progression`), then five mono readouts: types (of
+  64), airlines, catches, sets done (of 11) and streak.
+- **Collection** (`lib/hangar.ts`): your five most-caught types as photo prints with one plane mark
+  per catch, then a two-column list that switches between your types (small print, type tag in its
+  rarity colour, name, its first ribbon, count), all 64 airliner types (the ones you don't have
+  outlined and faint) and the airlines you've caught (a photo, ICAO code, name, the types you caught
+  from it, count). Over your types, the ribbons they earned with how many of each; tap one to filter
+  the list. Hangar ribbons: BADGE (its catch earned a badge), SET (in a finished type set), RECORD (your rarest or oldest plane), FIRST,
+  VINTAGE, BRAND NEW. Badges have no grid of their own any more.
+- **Sets:** each set with its difficulty (four bars and a word), its members as plane marks (jade
+  when caught, outlined when not, label under each) and the XP it pays; unfinished first, easiest
+  first, finished ones last.
+- **Logbook:** total XP over 30 days and catches split by rarity, then the last five catches
+  (callsign tag, airline over type, +XP and date) with a link to show them all.
+Old anchors land on the matching section (`#badges` to Collection, `#stats`, `#records`, `#logbook`
+to Logbook). Settings (photo, name, home, rare-plane alerts, tutorials) are their own page,
+`/settings`; `/hangar#settings` redirects there.
 
 Header: your photo in the XP ring opens a menu (keyboard: arrows, Escape) with your level, XP to
-the next unlock, and links to each tab, the zones panel on the map, and the leaderboard.
+the next unlock, and links to the Hangar, the zones panel on the map, practice games and Settings.
 
 ### States, help and feedback
 - One way to show whether something works (`StateTag`): Active, Pending, Inactive, Locked,
@@ -210,30 +228,31 @@ the next unlock, and links to each tab, the zones panel on the map, and the lead
 - Map status strip: zones active, catchable now (opens the list; catchable planes get a ring
   on the map) and the next unlock. Radar page: the same zone status line.
 
-### Goals: sets, boosts and events (`packages/shared/src/goals.ts`, `apps/api/src/routes/goals.ts`)
-Longer goals on top of catching. Rules are shared; everything that changes XP or odds is decided by
-the server.
-- **Collection sets** (10): groups of types or airlines (A320 family, 737 generations, regional jets,
-  the big four, low-cost carriers, cargo haulers, Boeing and Airbus twin-aisles, five foreign
-  airlines, queens of the sky). Completing one pays bonus XP and a boost, once.
-- **Boosts** (held in `pilot_boosts`, running ones in Redis with a 30 min TTL): Lure (+15 points
-  catch chance), Tailwind (×1.5 XP), Quick settle (pending zones start now). Earned from sets, every
-  3 days in a row with a catch, and a welcome kit (Lure + Tailwind) on the first catch.
-  Timed boosts don't stack.
-- **Events**: rush hour (one hour a day between 8 am and 9 pm local solar time, picked by date hash,
-  ×1.5), set of the week (×1.5 for its planes, rotates Monday 00:00 UTC), bounties (legendary planes
-  in your coverage, ×2). Bonuses multiply, capped at ×3. The client shows the same numbers with
-  `xpBonuses`; the server applies them after capping the claimed base XP.
-- Each reward is saved once in `pilot_awards` (`set:<id>`, `streak:<date>`,
-  `welcome`), and its XP is added to that catch's `xp_earned`, so levels and the leaderboard agree.
-- API: `GET /pilots/:id/progress`, `POST /boosts/activate`, `GET /events/bounties`; `POST /catches`
-  now returns `bonuses` and `awards`.
-- UI: one "right now" line at the top of the Radar page, shown only when something is on: rush
-  hour, or a bounty that's in or heading into your zones. Boosts are used in Hangar → Boosts; the
-  ones running show beside the scope ("Lure on, 23 min left").
-  Bonus lines on the target card and in the catch game, rewards in the catch result and as toasts,
-  a rush-hour toast. Profile → Collection has two views: Aircraft types (a tile per type: photo,
-  name, how many caught) and Sets (progress pips, members ticked, reward, set of the week first).
+### Collection sets (`packages/shared/src/goals.ts`, `apps/api/src/routes/goals.ts`)
+Longer goals on top of catching. 11 sets of types or airlines, and every plane in a set is needed
+(no "any three of these"; decided 2026-12-02). Each has a difficulty: easy (the big four, regional
+jets, 100 XP), medium (737 generations, A320 family, northern neighbours, low-cost carriers, Boeing
+twin-aisles, 200 to 250 XP), hard (cargo haulers, across the Atlantic, Airbus twin-aisles, 350 to
+450 XP) and very hard (queens of the sky: A380, 747-8, 747-400, 800 XP). Sets whose rules changed got
+new ids, so they pay once under the new rules; XP already earned from old versions stays.
+Completing one pays bonus XP, once: saved in `pilot_awards`
+(`set:<id>`) and added to that catch's `xp_earned`, so levels and the leaderboard agree.
+- API: `GET /pilots/:id/progress` (set progress); `POST /catches` returns the sets it completed as
+  `awards`, shown in the catch result and as toasts.
+- Removed 2026-12-02 as too much: boosts (Lure, Tailwind, Quick settle), events (rush hour, set of
+  the week, legendary bounties) and every XP multiplier they added. A catch's XP is its rarity XP
+  with the fair-catch rules (low altitude, repeats, zone fairness) and the no-miss lock bonus.
+  `npm run db:push` will offer to drop the old `pilot_boosts` table.
+
+### Ribbons (`apps/web/src/lib/ribbons.ts`, `components/Ribbons.tsx`)
+Corner bands on a plane's photo, each saying one thing, worked out from your catches and the plane's
+data; each has its own colour (picked 2026-12-02). Up to two show, the second tucked behind the first.
+On a live plane, in order: CAUGHT, BADGE (catching it earns a badge you don't have; count-only
+badges don't count), NEW TYPE, NEW AIRLINE, FOR SET (adds a missing piece to an unfinished
+set), RECORD (rarer or older than anything you've caught), VINTAGE (30+ years), BRAND NEW (2 years or
+less). Once caught, only CAUGHT and the age ribbon stay. Hangar-only: SET and FIRST,
+plus a row counting each kind earned (tap to filter), which replaced the badge shelf (see Hangar). A
+"NEW" ribbon for recently added types was tried and dropped: new isn't something you earn.
 - Type mastery was tried and dropped: too many overlapping ideas in the collection.
 
 ### Radar and target, linked
@@ -311,14 +330,16 @@ Brand identity: **jade with the departure-board font** (decided 2026-12-02, afte
   section gets its own width or text size. Shared pieces: `.page`, `<FlightData>`, `Button` /
   `Segmented`, the rarity mark and the hairline rule.
 - **The card's language everywhere** (decided 2026-12-02): every list and panel that shows a plane
-  (Incoming, the traffic table, the map's "Catchable now", the map's plane panel) uses the plane
+  (the Radar page's list, the bell's Incoming, the map's "Catchable now", the map's plane panel) uses the plane
   card's pieces: the callsign tag (`<CallsignTag>`), airline over type as two equal lines with the
   rarity on the type line (`<PlaneName>`), figures as flight-data readouts with units ("4,225 FT",
   "11 KM N", countdowns "3:18 / TO ZONE 1"), the Catch ticket or a greyed ticket (`size="sm"` in
   lists), photos as small prints in a white border. The map's plane panel is the same `TargetCard`
-  as the Radar page, with the aircraft details under it. Map controls are flat: a status bar of
-  readouts ("ZONES 1/1 · CATCHABLE 3 · ZONE 2 IN 100 XP"), text buttons without icons, and hairlines
-  instead of shadows. The NEW ribbon and "NEW TYPE" are coral `#C2462E`, apart from jade CAUGHT.
+  as the Radar page (no aircraft details under it). The Map's controls (layout B, chosen
+  2026-12-02): top left, on a white fade, the Radar page's sentence ("2 planes to catch in your 1
+  zone"; the count opens the catchable list, "your 1 zone" opens the zones panel) over a readout
+  ("ZONE 2 IN 100 XP · 326 AIRLINERS LIVE"); bottom right, one column of +, −, N (when rotated),
+  LOCATE and LAYERS; the legend as one line along the bottom, hidden while a panel is open. The NEW ribbon and "NEW TYPE" are coral `#C2462E`, apart from jade CAUGHT.
 - **Callsign tags** (above the card, one per catchable plane, rarest first) carry rarity: the
   selected tag is filled in its tier's dark shade with white text (passes on all five), the others
   are outlined in their tier colour. The radar's label for the selected plane uses the same fill, and
@@ -326,7 +347,7 @@ Brand identity: **jade with the departure-board font** (decided 2026-12-02, afte
 - **Plane card:** where it is ("8.5 KM NW OF YOU"), the photo as a spotter's print (white border,
   tail number and photographer underneath, a "Ride along in 3D" text button in its corner), then
   airline and type as two equal lines (airline in ink, type in grey) with the rarity on the type
-  line at the same size ("Boeing 737-700 · Common"), under that the Hangar count as a mono readout
+  line at the same size ("Boeing 737-700 · Common"), all centred under the print, under that the Hangar count as a mono readout
   ("×3 IN HANGAR", or "NEW TYPE" in jade), altitude / speed / age with units, then Catch. Catch is a ticket (`CatchTicket`, also the small
   Catch in the traffic table and Hangar rows): "Catch" in jade, a stub in the plane's tier colour
   with the plane mark and "+N XP"; under it only the catch chance ("85% CATCH CHANCE"). The full
@@ -360,15 +381,20 @@ Buttons: one `Button` / `Segmented` component (`apps/web/src/components/Button.t
 variants primary (jade, white text) / secondary (white, outlined) / dark / ghost, sizes 32 / 40 / 48 px,
 hover / pressed / focus / disabled / loading states. `Segmented` and the main navigation share one
 selection style: plain labels, the selected one in ink with a short rule under it. Icons only where
-they help (Catch, Ride along, mobile tabs). Actions use `Button`; a raw `<button>` is only for
-text-link style controls and compound rows (status items, list rows, info tips).
+they help (Catch, Ride along, mobile tabs). Actions use `Button` or `buttonClass` (links too); a raw
+`<button>` is only for compound rows (status items, list rows, ribbon chips, info tips). No underlined
+text as a button or link (decided 2026-12-02).
 Navigation: Radar, Map, Hangar, Leaderboard, as text tabs after the wordmark on desktop and as icon
 plus label in a bottom tab bar on mobile. Radar page:
 radar with sweep + pulsing in-range planes beside the target (photo,
-Catch button), incoming rare planes, and Nearby traffic as one
-departures-board table (airborne only): "In your zones" with Catch buttons first, then "Outside your
-zones"; the same columns throughout (flight, aircraft, altitude, distance, action), the
-current target highlighted. The data freshness reads "Sky as of 3:08:08 PM" with a hairline that
+Catch button), then "The sky around you" (decided 2026-12-02): one list in time order with the
+time down the left, no description line. SOON: planes forecast into your zones (any rarity), soonest
+first, with the countdown "1:37 TO ZONE 1". NEARBY: airborne planes within 60 km outside your zones,
+closest first, each plane listed once. Planes in your zones aren't repeated (they're the card's
+tags). Every row: a small print, the callsign tag, airline over type with the rarity, the Hangar
+count for the type ("×3 IN HANGAR" / coral "NEW TYPE"), then the countdown or "32 KM SW"; no
+altitude. The current target is highlighted. List-size tickets keep the card's proportions
+(fixed width, "Catch" wide, a narrow XP stub). The data freshness reads "Sky as of 3:08:08 PM" with a hairline that
 fills until the next 10 s update. Scrolling is smoothed with Lenis (wheel and trackpad; touch stays
 native) and sections and rows fade up as they come into view; both are off under reduced motion.
 Plane gliding runs inside the scope component so only the scope re-renders each second.
@@ -381,8 +407,7 @@ you hover the scope or the card; otherwise it's hidden so it doesn't cross the s
 The scope opens on every zone you've placed; under it a flight-data readout, "RANGE 25 · 60 · 120 ·
 ALL", picks the radius (ALL only when your zones reach past 120 km; the one showing is ink with
 "KM"). Zones are numbered. The live fetch always reaches your farthest zone, so zooming in never
-hides a plane you could catch; planes past the edge just aren't drawn. The traffic list stays within 60 km plus
-anything in your zones. Flipping targets: the card header lists the planes in your zones as
+hides a plane you could catch; planes past the edge just aren't drawn. The NEARBY rows stay within 60 km. Flipping targets: the card header lists the planes in your zones as
 callsign tags (click one), or swipe the photo, or press ← →. The photo wipes in from the side you
 flipped towards and the details slide after it; on the scope a lock-on ring sweeps from the old
 plane to the new one and the selection pops in.
@@ -394,7 +419,8 @@ plane to the new one and the selection pops in.
 | `/` Nearby | Home. Cards of catchable planes sorted by rarity, mini radar, Catch button |
 | `/map` | Live map (MapLibre), planes colored by rarity tier |
 | `/aircraft/:hex` | Photo, type, airline, rarity, local frequency, your catches |
-| `/hangar` | Level and XP, next unlock; tabs: overview, progression, boosts, badges, collection, stats, settings |
+| `/hangar` | Pilot's licence and numbers, collection, sets, logbook on one page, each under a flight strip |
+| `/settings` | Photo, name, home, alerts, tutorials |
 | `/practice` | Play the catch minigames at any rarity, nothing saved |
 | `/leaderboard` | Weekly / all-time ranking, pilot name |
 | `/report` | Daily Sky Report |

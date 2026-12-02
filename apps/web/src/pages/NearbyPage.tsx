@@ -2,17 +2,15 @@ import { haversineKm, RARITY_TIERS, ZONE_RADIUS_KM, type NearbyAircraft } from '
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { Button, buttonClass } from '../components/Button.tsx';
-import { ActiveBoosts, GoalsStrip } from '../components/GoalsStrip.tsx';
 import { PilotNameForm } from '../components/PilotNameForm.tsx';
 import { InfoTip } from '../components/InfoTip.tsx';
 import { nextUnlock } from '../components/LevelLadder.tsx';
 import { StateTag } from '../components/StateTag.tsx';
-import { IncomingList } from '../components/IncomingList.tsx';
 import { NextPlaneBoard } from '../components/NextPlaneBoard.tsx';
 import { Radar } from '../components/Radar.tsx';
 import { TargetCard } from '../components/TargetCard.tsx';
 import { TargetLink } from '../components/TargetLink.tsx';
-import { TrafficTable } from '../components/TrafficTable.tsx';
+import { SkyList } from '../components/SkyList.tsx';
 import { useLive, useStats } from '../lib/api.ts';
 import { fmtKm, TIER_HEX, TIER_LABEL, TIER_RANK } from '../lib/format.ts';
 import { useReleaseEscapes } from '../lib/escapes.ts';
@@ -73,14 +71,19 @@ export function NearbyPage() {
   // The list and counts stay close by: within 60 km, plus anything inside one of your zones.
   const airborne = planes.filter((p) => !p.onGround && (p.distanceKm <= RADIUS_KM || p.catchable));
   useSmoothScroll(scrollRef, spot != null, [airborne.length]);
-  const grounded = planes.filter((p) => p.onGround && p.distanceKm <= RADIUS_KM).length;
 
   // The target: what you picked, else the best plane in range. Nothing in range: a countdown instead.
   const target = planes.find((p) => p.hex === targetHex) ?? zonePlanes[0] ?? null;
-  const nextQuery = useNextIntoZones(zonePlanes.length === 0);
+  // Forecasts feed the countdown (zones empty) and the list's SOON rows.
+  const nextQuery = useNextIntoZones(true);
   // Includes planes the forecast already sees inside (etaS 0): the live positions can be a few
   // seconds behind, so the countdown holds on them until the card takes over.
   const upcoming = (nextQuery.data?.alerts ?? []).filter((a) => !caughtSet.has(a.hex));
+  // The list's SOON rows: still on their way (planes already inside are under NOW), soonest first.
+  const soon = upcoming
+    .filter((a) => a.etaS > 0 && !zonePlanes.some((p) => p.hex === a.hex))
+    .sort((a, b) => a.seenAt + a.etaS * 1000 - (b.seenAt + b.etaS * 1000))
+    .slice(0, 5);
   const inZones = target != null && zonePlanes.some((p) => p.hex === target.hex);
   const cycle = zonePlanes.length > 1 && inZones ? zonePlanes : [];
   const idx = target ? cycle.findIndex((p) => p.hex === target.hex) : -1;
@@ -170,14 +173,12 @@ export function NearbyPage() {
     <div ref={scrollRef} className="h-full overflow-y-auto overscroll-contain">
       <div id="scope-top" className="page">
         <Notice live={live} />
-        <GoalsStrip />
 
         <div ref={pairRef} className="relative mt-8 grid grid-cols-[minmax(0,1fr)] gap-x-14 gap-y-12 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
           {/* The scope */}
           <section aria-label="Radar">
             <h1 className="text-4xl leading-none lg:text-5xl">{spot.source === 'gps' ? 'Above you' : 'Above your home'}</h1>
             <ZoneStatus active={zones.filter((z) => z.active).length} allowed={zoneState?.allowed ?? null} placed={zones.length} catchable={inRange.length} caught={zonePlanes.length - inRange.length} />
-            <ActiveBoosts />
 
             <div data-tour="scope" data-link-hover className="mt-6 aspect-square w-full max-w-[540px]">
               <Radar planes={planes} center={spot} radiusKm={scopeKm} selected={target?.hex ?? watch?.hex} onSelect={pick} zones={zones} watch={target ? null : watch} />
@@ -206,26 +207,23 @@ export function NearbyPage() {
           <TargetLink container={pairRef} targetKey={target?.hex ?? watch?.hex ?? null} />
         </div>
 
-        {/* Rare planes on their way in: heading beside the list */}
-        <section data-tour="incoming" data-reveal className="mt-16 grid gap-x-14 gap-y-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
-          <div>
-            <h2 className="flex items-center gap-1 text-2xl">
-              Incoming <InfoTip topic="alerts" />
-            </h2>
-            <p className="mt-1 max-w-xs text-ink-muted">Rare planes forecast to fly into one of your zones in the next 20 minutes.</p>
-          </div>
-          <IncomingList />
-        </section>
-
-        {/* Traffic list */}
+        {/* Everything around you as one list, in time order: now, soon, nearby */}
         <section className="mt-16">
-          <h2 data-reveal className="text-2xl">Nearby traffic</h2>
-          <p className="mt-1 text-ink-muted">
-            Airborne within {RADIUS_KM} km, closest first. Pick one to make it your target.
-            {grounded > 0 && ` ${grounded} on the ground aren't listed.`}
-          </p>
+          <h2 data-reveal className="text-2xl">
+            The sky around you
+          </h2>
           <div className="mt-5">
-            <TrafficTable planes={airborne} targetHex={target?.hex ?? null} onPick={pick} />
+            <SkyList
+              soon={soon}
+              nearby={airborne.filter((p) => !p.catchable && !soon.some((a) => a.hex === p.hex))}
+              planes={planes}
+              zoneLabel={(id) => {
+                const i = zones.findIndex((z) => z.id === id);
+                return i === -1 ? 'YOUR ZONE' : `ZONE ${i + 1}`;
+              }}
+              targetHex={target?.hex ?? null}
+              onPick={pick}
+            />
           </div>
         </section>
       </div>

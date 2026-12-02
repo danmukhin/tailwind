@@ -3,15 +3,17 @@ import { useGSAP } from '@gsap/react';
 import gsap from 'gsap';
 import { ArrowLeft, Check } from 'lucide-react';
 import { useNavigate } from 'react-router';
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { ageTag, ageYears, compass, PLANE_PATH, planePath, TIER_HEX, TIER_INK, TIER_SOFT } from '../lib/format.ts';
 import { CatchTicket, CaughtTicket, OutOfRangeTicket } from './CatchTicket.tsx';
-import { useCatchBonus } from '../lib/goals.tsx';
 import { useCatches } from '../lib/catches.ts';
 import { useCatch } from '../lib/useCatch.tsx';
 import { Button } from './Button.tsx';
 import { FlightData } from './FlightData.tsx';
 import { RarityMark } from './RarityMark.tsx';
+import { NoPhoto } from './NoPhoto.tsx';
+import { Ribbons } from './Ribbons.tsx';
+import { planeRibbons } from '../lib/ribbons.ts';
 
 interface TargetCardProps {
   plane: NearbyAircraft;
@@ -39,7 +41,7 @@ export function TargetCard({ plane, queue, onPick, direction, onEngage, backToZo
   const catches = useCatches();
   const inHangar = plane.typeCode == null ? 0 : catches.filter((x) => x.typeCode === plane.typeCode).length;
   const isNew = !caught && plane.typeCode != null && inHangar === 0;
-  const bonus = useCatchBonus(plane);
+  const ribbons = useMemo(() => planeRibbons(plane, catches, caught), [plane, catches, caught]);
   const navigate = useNavigate();
   const [photoFailed, setPhotoFailed] = useState(false);
   // Planespotters' image server can be slow: show the silhouette until the photo has arrived.
@@ -136,15 +138,8 @@ export function TargetCard({ plane, queue, onPick, direction, onEngage, backToZo
             if (Math.abs(dx) > 40) flip(dx < 0 ? 1 : -1);
           }}
         >
-          <div
-            className="relative aspect-[3/2] w-full overflow-hidden"
-            style={!photo || !photoLoaded ? { backgroundColor: TIER_SOFT[plane.tier] } : undefined}
-          >
-            {(!photo || !photoLoaded) && (
-              <svg viewBox="0 0 24 24" className="absolute inset-0 m-auto size-20 rotate-45 fill-white/80" aria-hidden>
-                <path d={planePath(plane.typeCode)} />
-              </svg>
-            )}
+          <div className="relative aspect-[3/2] w-full overflow-hidden">
+            {(!photo || !photoLoaded) && <NoPhoto tier={plane.tier} typeCode={plane.typeCode} />}
             {photo && (
               <img
                 key={plane.hex}
@@ -159,16 +154,8 @@ export function TargetCard({ plane, queue, onPick, direction, onEngage, backToZo
                 onError={() => setPhotoFailed(true)}
               />
             )}
-            {/* A ribbon across the photo's top corner, inside the print: caught, or new to your Hangar. */}
-            {(caught || isNew) && (
-              <span
-                className={`pointer-events-none absolute -right-10 top-5 w-40 rotate-45 py-1 text-center font-mono text-xs tracking-wider text-white ${
-                  caught ? 'bg-caught' : 'bg-[#C2462E]'
-                }`}
-              >
-                {caught ? 'CAUGHT' : 'NEW'}
-              </span>
-            )}
+            {/* Up to two ribbons across the photo's top corner, inside the print (lib/ribbons.ts). */}
+            <Ribbons ids={ribbons} />
             {/* Into the plane: the 3D ride along, from the corner of its photo. */}
             <button
               type="button"
@@ -191,8 +178,9 @@ export function TargetCard({ plane, queue, onPick, direction, onEngage, backToZo
         </figure>
       </div>
 
-      {/* Airline, then type and rarity on one line, all one size; under it, the Hangar count as a readout */}
-      <div data-flip-text className="mt-4">
+      {/* Airline, then type and rarity on one line, all one size; under it, the Hangar count as a readout.
+          Centred under the print, which is itself centred in the column. */}
+      <div data-flip-text className="mt-4 text-center">
         <h2 className="min-w-0 text-xl leading-tight">
           <span className="block truncate">{plane.airlineName ?? plane.airlineIcao}</span>
           <span className="block text-ink-muted">
@@ -223,7 +211,15 @@ export function TargetCard({ plane, queue, onPick, direction, onEngage, backToZo
           label="Age"
           value={plane.yearBuilt != null ? String(ageYears(plane.yearBuilt)) : null}
           unit="yrs"
-          note={ageTag(plane.yearBuilt) ?? (plane.yearBuilt ? `Built ${plane.yearBuilt}` : 'Non-US plane')}
+          note={
+            ageTag(plane.yearBuilt) ??
+            (plane.yearBuilt
+              ? `Built ${plane.yearBuilt}`
+              : // US registrations start with N; the FAA leaves the year blank on some of them
+                /^N\d/.test(plane.registration ?? '')
+                ? 'No year on FAA file'
+                : 'Non-US plane')
+          }
         />
       </dl>
 
@@ -233,14 +229,14 @@ export function TargetCard({ plane, queue, onPick, direction, onEngage, backToZo
             <CatchTicket
               tier={plane.tier}
               typeCode={plane.typeCode}
-              xp={Math.round(c.reward.xp * bonus.factor)}
+              xp={c.reward.xp}
               onClick={() => {
                 onEngage?.();
                 c.start();
               }}
             />
             <p className="mt-2 text-center font-mono text-xs uppercase tracking-wide text-ink-muted">
-              {Math.round(catchChance(plane.tier, 0, bonus.lure) * 100)}% catch chance
+              {Math.round(catchChance(plane.tier, 0) * 100)}% catch chance
             </p>
           </>
         ) : backToZones ? (

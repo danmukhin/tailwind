@@ -6,11 +6,9 @@ import {
   estimateTier,
   haversineKm,
   insideZone,
-  LURE_CHANCE_BONUS,
   ESCAPE_LOCKOUT_MIN,
   MAX_LOCK_BONUS,
   planeZoneFactor,
-  xpBonuses,
   type FairnessReport,
   ZONE_SLACK_KM,
   type CatchResponse,
@@ -26,7 +24,7 @@ import type { Redis } from 'ioredis';
 import { z } from 'zod';
 import { config } from '../config.ts';
 import { findLive } from '../snapshot.ts';
-import { awardCatch, awardLevelUps, isBoostActive } from './goals.ts';
+import { awardCatch } from './goals.ts';
 import { catchingZonesOf } from './zones.ts';
 
 /**
@@ -74,7 +72,7 @@ export const pilotRoutes: FastifyPluginAsync<{ db: Db; redis: Redis }> = async (
     if (!parsed.success) return reply.code(400).send({ ok: false, error: 'Invalid catch' });
     const c = parsed.data;
 
-    const [pilot] = await db.select({ id: users.id, homeLon: users.homeLon, xp: users.xp }).from(users).where(eq(users.id, c.pilotId));
+    const [pilot] = await db.select({ id: users.id }).from(users).where(eq(users.id, c.pilotId));
     if (!pilot) return reply.code(404).send({ ok: false, error: 'Unknown pilot' });
 
     const plane = await findLive(redis, c.hex);
@@ -116,17 +114,15 @@ export const pilotRoutes: FastifyPluginAsync<{ db: Db; redis: Redis }> = async (
     if (await redis.exists(escapedKey)) {
       return reply.code(409).send({ ok: false, fled: true, error: 'That plane already got away from you.' });
     }
-    const [lure, tailwind] = await Promise.all([isBoostActive(redis, c.pilotId, 'lure'), isBoostActive(redis, c.pilotId, 'tailwind')]);
-    const chance = catchChance(tier, c.misses, lure ? LURE_CHANCE_BONUS : 0);
+    const chance = catchChance(tier, c.misses);
     if (Math.random() >= chance) {
       await redis.set(escapedKey, '1', 'EX', ESCAPE_LOCKOUT_MIN * 60);
       return { ok: false, chance, fled: true, error: 'It broke free and got away.' };
     }
 
-    // Events and boosts multiply the catch (capped); sets and streaks add rewards on top.
-    const { factor, bonuses } = xpBonuses({ tier, typeCode: plane.typeCode, airlineIcao: plane.airlineIcao }, { now: Date.now(), homeLon: pilot.homeLon, tailwind });
+    // Sets this catch completes pay their XP on top.
     const awards = await awardCatch(db, c.pilotId, plane);
-    const total = Math.round(xp * factor) + awards.reduce((s, a) => s + a.xp, 0);
+    const total = xp + awards.reduce((s, a) => s + a.xp, 0);
 
     await db.insert(catches).values({
       userId: c.pilotId,
@@ -142,8 +138,7 @@ export const pilotRoutes: FastifyPluginAsync<{ db: Db; redis: Redis }> = async (
       isRemote: c.isRemote,
     });
     await db.update(users).set({ xp: sql`${users.xp} + ${total}` }).where(eq(users.id, c.pilotId));
-    const levelUps = await awardLevelUps(db, c.pilotId, pilot.xp, pilot.xp + total);
-    return { ok: true, xp: total, chance, bonuses, awards: [...awards, ...levelUps] };
+    return { ok: true, xp: total, chance, awards };
   });
 
   /** Top pilots this week or all time, the requesting pilot's own row, and the period's records. */

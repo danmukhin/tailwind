@@ -1,0 +1,37 @@
+import { insigniaFor, RANKS } from '@tw/shared';
+
+/**
+ * A pilot's shoulder board for a level: navy, rounded at the top, with stripes up to Captain and a
+ * star per level above. `outline` draws the one you're working towards, empty and faint.
+ */
+export function ShoulderBoard({ level, width = 28, outline = false, className = '' }: { level: number; width?: number; outline?: boolean; className?: string }) {
+  const { stripes, stars } = insigniaFor(level);
+  const pad = Math.max(3, Math.round(width / 8));
+  const stripeH = Math.max(2, Math.round(width / 11));
+  const star = Math.max(3, Math.round(width / 9));
+  return (
+    <span
+      role="img"
+      aria-label={`${RANKS[level - 1]?.title ?? ''} shoulder board: ${stripes} ${stripes === 1 ? 'stripe' : 'stripes'}${stars ? `, ${stars} ${stars === 1 ? 'star' : 'stars'}` : ''}`}
+      className={`inline-flex shrink-0 flex-col justify-end ${outline ? 'ring-1 ring-inset ring-ink-faint' : 'bg-ink'} ${className}`}
+      style={{
+        width,
+        height: Math.round(width * 1.5),
+        borderRadius: `${width / 2}px ${width / 2}px 3px 3px`,
+        padding: `0 ${pad}px ${pad + 1}px`,
+        gap: Math.max(2, Math.round(stripeH * 0.8)),
+      }}
+    >
+      {stars > 0 && (
+        <span className="mb-auto flex justify-center" style={{ gap: Math.max(1, star / 2), marginTop: width / 3 }}>
+          {Array.from({ length: stars }, (_, i) => (
+            <span key={i} className={`rotate-45 ${outline ? 'bg-ink-faint' : 'bg-cloud-100'}`} style={{ width: star, height: star }} />
+          ))}
+        </span>
+      )}
+      {Array.from({ length: stripes }, (_, i) => (
+        <span key={i} className={`rounded-[1px] ${outline ? 'bg-ink-faint' : 'bg-cloud-100'}`} style={{ height: stripeH }} />
+      ))}
+    </span>
+  );
+}

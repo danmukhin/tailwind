@@ -1,13 +1,5 @@
 import {
   AREA_RADIUS_KM,
-  BOOST_MINUTES,
-  BOUNTY_XP,
-  FEATURED_SET_XP,
-  LURE_CHANCE_BONUS,
-  MAX_BONUS_XP,
-  RUSH_HOUR_XP,
-  STREAK_BOOST_EVERY,
-  TAILWIND_XP,
   CATCH_CHANCE,
   CLEAN_LOCK_CHANCE_BONUS,
   LOW_ALTITUDE_FT,
@@ -56,17 +48,9 @@ export const HELP = {
     title: 'Rare plane alerts',
     text: 'When a plane at or above the rarity you pick is about to fly into one of your zones, you get a notice here with a countdown. Alerts only appear while Tailwind is open.',
   },
-  events: {
-    title: 'Bonuses and boosts',
-    text: `Rush hour: one hour a day, every catch ×${RUSH_HOUR_XP} XP. Bounties: legendary planes, ×${BOUNTY_XP} XP. Set of the week (see Hangar, Collection): its planes ×${FEATURED_SET_XP}. Bonuses stack up to ×${MAX_BONUS_XP}. Boosts come from completing sets and catch streaks: a Lure adds ${Math.round(LURE_CHANCE_BONUS * 100)} points to your catch chance, a Tailwind gives ×${TAILWIND_XP} XP, each for ${BOOST_MINUTES} minutes.`,
-  },
-  boosts: {
-    title: 'Boosts',
-    text: `Earn boosts by completing collection sets and every ${STREAK_BOOST_EVERY} days in a row with a catch. Lure: +${Math.round(LURE_CHANCE_BONUS * 100)} points catch chance. Tailwind: ×${TAILWIND_XP} XP. Both run ${BOOST_MINUTES} minutes. Quick settle: your new or moved zones start catching right away.`,
-  },
   sets: {
     title: 'Collection sets',
-    text: `Catch the planes in a set to complete it, for bonus XP and a boost.`,
+    text: `Catch the planes in a set to complete it, for bonus XP.`,
   },
 } as const;
 

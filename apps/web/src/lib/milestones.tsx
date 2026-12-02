@@ -1,4 +1,4 @@
-import { BOOSTS, levelUpBoost, REACH_BY_LEVEL_KM, RANKS, ZONE_SETTLE_MS, ZONES_BY_LEVEL } from '@tw/shared';
+import { REACH_BY_LEVEL_KM, RANKS, ZONE_SETTLE_MS, ZONES_BY_LEVEL } from '@tw/shared';
 import { Crosshair, Trophy } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router';
@@ -19,7 +19,6 @@ export function unlocksAt(level: number): string[] {
   const out: string[] = [];
   if (ZONES_BY_LEVEL[i]! > ZONES_BY_LEVEL[i - 1]!) out.push(`a ${ordinal(ZONES_BY_LEVEL[i]!)} detection zone`);
   if (REACH_BY_LEVEL_KM[i]! > REACH_BY_LEVEL_KM[i - 1]!) out.push(`zones up to ${REACH_BY_LEVEL_KM[i]} km from home`);
-  out.push(`a ${BOOSTS[levelUpBoost(level)].name} boost`);
   return out;
 }
 

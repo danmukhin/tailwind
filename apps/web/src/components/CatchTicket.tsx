@@ -33,11 +33,11 @@ export function CatchTicket({
       title={title}
       aria-label={`Catch for ${xp} XP`}
       className={`group inline-flex shrink-0 select-none overflow-hidden whitespace-nowrap rounded-lg font-display font-semibold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-cloud ${
-        sm ? 'h-8 text-sm' : 'h-12 text-base'
-      } ${block || !sm ? 'w-full' : ''}`}
+        sm ? 'h-9 text-sm' : 'h-12 text-base'
+      } ${block || !sm ? 'w-full' : 'w-44'}`}
     >
       <span
-        className={`flex flex-1 items-center justify-center bg-jade transition-colors duration-100 group-hover:bg-jade-dark group-active:bg-jade-dark ${sm ? 'px-2.5' : ''}`}
+        className={`flex flex-1 items-center justify-center bg-jade transition-colors duration-100 group-hover:bg-jade-dark group-active:bg-jade-dark`}
       >
         Catch
       </span>
@@ -66,8 +66,8 @@ const STRIPES = { background: 'repeating-linear-gradient(135deg, #F3F6FC 0 6px, 
 export function CaughtTicket({ xp, size = 'lg' }: { xp: number | null; size?: 'sm' | 'lg' }) {
   const sm = size === 'sm';
   return (
-    <div className={`${sm ? `${GREYED} inline-flex h-8 text-sm` : GREYED_LG} text-ink-faint`} style={STRIPES}>
-      <span className={`flex flex-1 items-center justify-center ${sm ? 'px-2.5' : ''}`}>{sm ? 'Caught' : 'Caught today'}</span>
+    <div className={`${sm ? `${GREYED} inline-flex h-9 w-44 text-sm` : GREYED_LG} text-ink-faint`} style={STRIPES}>
+      <span className="flex flex-1 items-center justify-center">{sm ? 'Caught' : 'Caught today'}</span>
       <span className={`flex items-center gap-1 border-l-2 border-dashed border-cloud-300 font-mono font-normal ${sm ? 'px-2' : 'gap-1.5 px-4'}`}>
         <Check size={sm ? 13 : 15} strokeWidth={2.75} aria-hidden />
         {xp != null ? `+${xp} XP` : 'Done'}

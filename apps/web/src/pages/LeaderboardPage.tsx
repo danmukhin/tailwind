@@ -1,5 +1,5 @@
 import { RANKS, type LeaderboardEntry, type LeaderboardRecord, type LeaderboardResponse } from '@tw/shared';
-import { Crown, Layers, Plane, Radar, Trophy, UserPlus, Zap, type LucideIcon } from 'lucide-react';
+import { Crown, Layers, Plane, Radar, Settings, Trophy, UserPlus, Zap, type LucideIcon } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { Avatar } from '../components/Avatar.tsx';
@@ -229,8 +229,8 @@ function YouAre() {
     <section data-tour="board-you">
       <h2 className="text-xl">You appear as</h2>
       <p className="mt-1 font-semibold">{name}</p>
-      <Link to="/hangar#settings" className="mt-1 inline-block text-ink-muted underline decoration-cloud-300 underline-offset-4 hover:text-ink">
-        Change your name or photo in Settings
+      <Link to="/settings" className={buttonClass('secondary', 'sm', 'mt-3')}>
+        <Settings size={16} strokeWidth={2} aria-hidden /> Change name or photo
       </Link>
     </section>
   );

@@ -4,7 +4,6 @@ import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router';
 import { AlertBell } from './components/AlertBell.tsx';
 import { ProfileMenu } from './components/ProfileMenu.tsx';
 import { useRareAlertToasts } from './lib/alerts.tsx';
-import { useEventToasts } from './lib/goals.tsx';
 import { useMilestoneToasts } from './lib/milestones.tsx';
 import { useTour } from './lib/tour.tsx';
 import { PLANE_PATH } from './lib/format.ts';
@@ -14,6 +13,7 @@ import { MapPage } from './pages/MapPage.tsx';
 import { NearbyPage } from './pages/NearbyPage.tsx';
 import { PracticePage } from './pages/PracticePage.tsx';
 import { HangarPage } from './pages/HangarPage.tsx';
+import { SettingsPage } from './pages/SettingsPage.tsx';
 import { RidePage } from './ride/RidePage.tsx';
 
 const NAV: { to: string; label: string; icon: LucideIcon; end?: boolean }[] = [
@@ -27,7 +27,6 @@ export function App() {
   const location = useLocation();
   useRareAlertToasts();
   useMilestoneToasts();
-  useEventToasts();
   useEffect(() => {
     void ensureRegistered();
   }, []);
@@ -89,6 +88,7 @@ export function App() {
           <Route path="/" element={<NearbyPage />} />
           <Route path="/map" element={<MapPage />} />
           <Route path="/hangar" element={<HangarPage />} />
+          <Route path="/settings" element={<SettingsPage />} />
           <Route path="/leaderboard" element={<LeaderboardPage />} />
           <Route path="/practice" element={<PracticePage />} />
           {/* Old profile links land in the Hangar, keeping their section. */}
@@ -138,5 +138,5 @@ function HelpButton() {
 
 function ProfileRedirect() {
   const { hash } = useLocation();
-  return <Navigate to={`/hangar${hash}`} replace />;
+  return <Navigate to={hash === '#settings' ? '/settings' : `/hangar${hash}`} replace />;
 }
