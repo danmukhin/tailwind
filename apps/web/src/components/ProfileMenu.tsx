@@ -80,10 +80,10 @@ export function ProfileMenu() {
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={`Your profile: ${pilot.rank.title}, ${pilot.xp.toLocaleString()} XP`}
-        className={`-mr-1 flex items-center gap-3 rounded-lg py-1 pl-2 pr-1 transition-colors hover:bg-cloud-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral-dark ${open ? 'bg-cloud-100' : ''}`}
+        className={`-mr-1 flex items-center gap-3 rounded-lg py-1 pl-2 pr-1 transition-colors hover:bg-cloud-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink ${open ? 'bg-cloud-100' : ''}`}
       >
         <span className="hidden text-right sm:block">
-          <span className="block font-display text-[15px] font-semibold leading-tight">{pilot.rank.title}</span>
+          <span className="block font-display text-base font-semibold leading-tight">{pilot.rank.title}</span>
           <span className="tabular block text-xs leading-tight text-ink-faint">
             {pilot.next ? `${pilot.xpToNext.toLocaleString()} XP to ${pilot.next.title}` : 'Top rank'}
           </span>
@@ -109,7 +109,7 @@ export function ProfileMenu() {
             </div>
           </div>
           {next && (
-            <p className="mx-2 mb-2 border-l-2 border-coral pl-2 text-sm text-ink-muted">
+            <p className="mx-2 mb-2 border-l-2 border-jade pl-2 text-sm text-ink-muted">
               <span className="tabular font-medium text-ink">{next.xpNeeded.toLocaleString()} XP</span> to {next.moreZones ? `zone ${next.zones}` : `${next.reachKm} km reach`}
             </p>
           )}
@@ -160,7 +160,7 @@ function ProgressRing({ value, avatar }: { value: number; avatar: string | null 
           cy="18"
           r={r}
           fill="none"
-          stroke="#FF8E72"
+          stroke="#0F7A68"
           strokeWidth="3"
           strokeLinecap="round"
           strokeDasharray={`${c * value} ${c}`}

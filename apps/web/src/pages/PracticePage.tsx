@@ -37,7 +37,7 @@ export function PracticePage() {
 
   return (
     <div className="h-full overflow-y-auto">
-      <div className="mx-auto max-w-3xl px-4 pb-24 pt-8 lg:px-8">
+      <div className="page">
         <h1 className="text-5xl leading-none">Practice</h1>
         <p className="mt-3 max-w-xl text-ink-muted">
           The catch games, without catching anything. Each plane you catch uses one of these, picked by the

@@ -1,6 +1,6 @@
 import { useGSAP } from '@gsap/react';
 import { useQuery } from '@tanstack/react-query';
-import { AIRCRAFT_TYPES, haversineKm, type AircraftDetail } from '@tw/shared';
+import { AIRCRAFT_TYPES, type AircraftDetail } from '@tw/shared';
 import gsap from 'gsap';
 import { AppWindow, MapPin, Moon, Orbit, Plane, Sun, Volume2, VolumeX, X, type LucideIcon } from 'lucide-react';
 import maplibregl, { type Map as MlMap } from 'maplibre-gl';
@@ -14,7 +14,7 @@ import { useSpot } from '../lib/spot.tsx';
 import { FOV, placeCamera, type CamControls, type CamMode } from './camera.ts';
 import { EngineAudio } from './engineAudio.ts';
 import { FlightTracker, type FlightPose } from './flight.ts';
-import { AltitudeTape, glass, HeadingRibbon, RouteBar, SpeedTape } from './Hud.tsx';
+import { AltitudeTape, glass, HeadingRibbon, SpeedTape } from './Hud.tsx';
 import { brandFor, liveryFor } from './liveries.ts';
 import { PlaneLayer } from './planeLayer.ts';
 import { sizeForType, type PlaneSize } from './planeModel.ts';
@@ -37,7 +37,6 @@ interface Telemetry {
   pose: FlightPose;
   distanceKm: number;
   modelScale: number;
-  route: { from: string; to: string; progress: number; kmLeft: number; eta: string } | null;
 }
 
 /** Ride Along: a full-screen, live 3D flight following one real plane. */
@@ -66,9 +65,7 @@ export function RidePage() {
   const tracker = useRef(new FlightTracker());
   const audio = useRef(new EngineAudio());
   const cam = useRef<CamControls>({ dist: 9000, yaw: 150, tilt: 22 });
-  const detailRef = useRef<AircraftDetail | undefined>(undefined);
   const sizeRef = useRef<PlaneSize>({ length: 39, span: 35, quad: false });
-  detailRef.current = d;
   // The ride map has no terrain, so its ground is at sea level everywhere.
   // "From the ground" needs a real viewer location, so it's only offered once you have a home.
   const spotRef = useRef({ lat: spot?.lat ?? 0, lon: spot?.lon ?? 0, groundM: 0 });
@@ -193,7 +190,7 @@ export function RidePage() {
       const now = performance.now();
       if (now - lastHud > 120) {
         lastHud = now;
-        setHud({ pose, distanceKm: res.distanceKm, modelScale: res.modelScale, route: routeProgress(detailRef.current, pose) });
+        setHud({ pose, distanceKm: res.distanceKm, modelScale: res.modelScale });
       }
       if (now - lastAudio > 300) {
         lastAudio = now;
@@ -379,7 +376,7 @@ export function RidePage() {
             <div data-hud className={`${glass} pointer-events-auto max-w-[min(360px,60vw)] px-4 py-3`}>
               <div className="flex items-center gap-2">
                 <p className="truncate font-display text-lg font-semibold">{d.airlineName ?? live?.callsign}</p>
-                {live && <RarityMark tier={live.tier} className="shrink-0" />}
+                {live && <RarityMark tier={live.tier} onDark className="shrink-0" />}
               </div>
               <p className="truncate text-sm text-white/80">{type}</p>
               <p className="tabular mt-0.5 text-xs text-white/60">
@@ -458,7 +455,7 @@ export function RidePage() {
               <div data-caption key={caption.id} className={`${glass} flex w-[min(560px,92vw)] gap-3 p-3`}>
                 {caption.thumb && <img src={caption.thumb} alt="" className="size-20 shrink-0 rounded-lg object-cover" />}
                 <div className="min-w-0">
-                  <p className="text-xs font-medium text-coral">{caption.where}</p>
+                  <p className="text-xs font-medium text-ink">{caption.where}</p>
                   <p className="font-display text-lg font-semibold leading-tight">{caption.title}</p>
                   <p className="mt-1 line-clamp-2 text-sm text-white/80">{caption.extract}</p>
                 </div>
@@ -476,12 +473,6 @@ export function RidePage() {
               <p data-hud className="tabular rounded-lg bg-black/25 px-3 py-1.5 text-sm text-white/90 backdrop-blur">
                 {Math.round(hud.pose.altFt).toLocaleString()} ft, {Math.round(hud.pose.gsKt)} kt over the ground
               </p>
-            )}
-
-            {hud?.route && (
-              <div data-hud className="pointer-events-auto">
-                <RouteBar {...hud.route} />
-              </div>
             )}
 
             <div data-hud className="flex w-full items-end justify-between text-xs text-white/70">
@@ -512,11 +503,6 @@ export function RidePage() {
           <p data-board-line className="font-display text-4xl font-semibold sm:text-6xl">
             {d ? `${d.airlineName ?? live?.callsign ?? ''} ${live?.callsign ?? ''}`.trim() : 'Finding your flight'}
           </p>
-          {d?.route && (
-            <p data-board-line className="font-display text-2xl text-coral sm:text-3xl">
-              {d.route.from.iata ?? d.route.from.icao} → {d.route.to.iata ?? d.route.to.icao}
-            </p>
-          )}
           <p data-board-line className="text-white/60">
             {d && live
               ? `${type}, ${Math.round(live.altitudeFt).toLocaleString()} ft`
@@ -567,16 +553,6 @@ function WindowFrame({ wall }: { wall: string }) {
       </div>
     </div>
   );
-}
-
-function routeProgress(d: AircraftDetail | undefined, pose: FlightPose): Telemetry['route'] {
-  const r = d?.route;
-  if (!r || r.from.lat == null || r.from.lon == null || r.to.lat == null || r.to.lon == null) return null;
-  const flown = haversineKm(r.from.lat, r.from.lon, pose.lat, pose.lon);
-  const left = haversineKm(pose.lat, pose.lon, r.to.lat, r.to.lon);
-  const hours = left / Math.max(150, pose.gsKt * 1.852);
-  const eta = new Date(Date.now() + hours * 3600_000).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
-  return { from: r.from.iata ?? r.from.icao ?? '?', to: r.to.iata ?? r.to.icao ?? '?', progress: flown / (flown + left), kmLeft: left, eta };
 }
 
 function applyLighting(map: MlMap, l: Lighting) {

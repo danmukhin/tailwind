@@ -102,3 +102,23 @@ export function aircraftTypeName(code: string | null | undefined): string {
   const info = AIRCRAFT_TYPES[code];
   return info ? `${info.manufacturer} ${info.name}` : code;
 }
+
+/**
+ * The five plane silhouettes drawn on the radar, the map and cards, so a plane looks like what it
+ * is: a 747 has four engines, a CRJ has its engines at the tail, an ATR has propellers.
+ */
+export type PlaneShape = 'narrowbody' | 'widebody' | 'jumbo' | 'rearEngine' | 'turboprop';
+
+const JUMBO = /^(B74|A38|A34)/;
+const TURBOPROP = /^(DH8|AT4|AT7|SB20|SF3|B190|BE20|B350|PC12|C208|C130|A400|E120|JS3|JS4|D328)/;
+/** Engines on the rear fuselage and a T-tail: CRJ, ERJ-135/145, 717, MD-80/90, 727, DC-9, Fokker. */
+const REAR_ENGINE = /^(CRJ|E135|E145|E35L|B712|B72|MD8|MD9|DC9|F100|F70)/;
+
+export function planeShapeFor(typeCode: string | null | undefined): PlaneShape {
+  const t = typeCode?.toUpperCase() ?? '';
+  if (JUMBO.test(t)) return 'jumbo';
+  if (TURBOPROP.test(t)) return 'turboprop';
+  if (REAR_ENGINE.test(t)) return 'rearEngine';
+  if (AIRCRAFT_TYPES[t]?.widebody) return 'widebody';
+  return 'narrowbody';
+}

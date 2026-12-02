@@ -1,5 +1,5 @@
 import type { LocalCatch } from '../lib/catches.ts';
-import { ageYears, fmtDate, PLANE_PATH, TIER_HEX, TIER_LABEL } from '../lib/format.ts';
+import { ageYears, fmtDate, planePath, TIER_HEX, TIER_LABEL } from '../lib/format.ts';
 import { longestStreak, records } from '../lib/stats.ts';
 
 /**
@@ -55,7 +55,7 @@ function Featured({ label, c, detail }: { label: string; c: LocalCatch; detail: 
       ) : (
         <div className="flex aspect-[4/3] w-36 shrink-0 items-center justify-center rounded-md bg-cloud-100">
           <svg viewBox="0 0 24 24" className="size-8 rotate-45" style={{ fill: TIER_HEX[c.tier] }} aria-hidden>
-            <path d={PLANE_PATH} />
+            <path d={planePath(c.typeCode)} />
           </svg>
         </div>
       )}

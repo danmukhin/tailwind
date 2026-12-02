@@ -32,7 +32,7 @@ export function InfoTip({ topic, align = 'left' }: { topic: HelpTopic; align?: '
         aria-expanded={open}
         aria-controls={id}
         aria-label={`What is this? ${title}`}
-        className={`inline-flex size-6 items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral-dark ${
+        className={`inline-flex size-6 items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink ${
           open ? 'bg-ink text-white' : 'text-ink-faint hover:bg-cloud-100 hover:text-ink'
         }`}
       >

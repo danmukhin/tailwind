@@ -6,7 +6,7 @@ const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v
 const POINTS = 64;
 
 /**
- * Tune in. A coral band drifts along the dial; keep the needle inside it and the lock meter
+ * Tune in. A jade band drifts along the dial; keep the needle inside it and the lock meter
  * fills. Drift out and it drains. The waveform above goes from static to a clean signal the
  * closer you are. A miss: the meter drains to empty after you'd got going, or time runs out.
  */
@@ -123,7 +123,7 @@ export function TuneGame({ tier, onMiss, onWin }: MiniGameProps) {
           aria-label="Tuning needle. Use the left and right arrow keys."
           aria-valuemin={0}
           aria-valuemax={100}
-          className="relative mt-1 h-16 cursor-ew-resize touch-none select-none overflow-hidden rounded-md bg-cloud-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral-dark"
+          className="relative mt-1 h-16 cursor-ew-resize touch-none select-none overflow-hidden rounded-md bg-cloud-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
           onPointerDown={(e) => {
             e.currentTarget.setPointerCapture(e.pointerId);
             stateRef.current.dragging = true;
@@ -140,7 +140,7 @@ export function TuneGame({ tier, onMiss, onWin }: MiniGameProps) {
           </div>
           <div
             ref={bandRef}
-            className="absolute inset-y-0 border-x-2 border-coral bg-coral/20 transition-colors data-[on='1']:bg-coral/45"
+            className="absolute inset-y-0 border-x-2 border-jade bg-jade/20 transition-colors data-[on='1']:bg-jade/45"
             aria-hidden
           />
           <div ref={needleRef} className="absolute inset-y-0 w-[3px] -translate-x-1/2 bg-ink" aria-hidden>
@@ -152,7 +152,7 @@ export function TuneGame({ tier, onMiss, onWin }: MiniGameProps) {
       <div>
         <p className="text-xs font-medium text-ink-muted">Lock</p>
         <div className="mt-1 h-2.5 overflow-hidden rounded-sm bg-cloud-200">
-          <div ref={meterRef} className="h-full origin-left bg-coral-dark" style={{ transform: 'scaleX(0)' }} />
+          <div ref={meterRef} className="h-full origin-left bg-jade-dark" style={{ transform: 'scaleX(0)' }} />
         </div>
         <div className="mt-2 h-1 overflow-hidden rounded-sm bg-cloud-200" title="Time left">
           <div ref={timeRef} className="h-full origin-left bg-ink/40" />

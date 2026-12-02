@@ -5,7 +5,6 @@ import { Redis } from 'ioredis';
 import { fetchAirliners } from './adsb.ts';
 import { config } from './config.ts';
 import { Enricher } from './enrich.ts';
-import { logOverflights, pruneOverflights } from './sky.ts';
 import { backfillTraffic, publishSnapshot, pushTrails, recordTraffic, saveSightings } from './store.ts';
 
 const isDryRun = process.argv.includes('--dry-run');
@@ -93,9 +92,7 @@ async function main() {
       if (fetchedAt === 0) throw new Error('no area answered');
       const airliners = [...byHex.values()];
       const source = [...sources].join('+');
-      const [overhead] = await Promise.all([
-        // Home Sky: passes near each pilot's home (all areas, not just the home region).
-        logOverflights(db, redis, airliners).catch((e) => (console.error('[collector] overflight log failed', e), 0)),
+      await Promise.all([
         // Sightings (and so rarity) stay about the home region; other areas only feed live play.
         saveSightings(db, config, airliners.filter((p) => haversineKm(p.lat, p.lon, homeRegion.lat, homeRegion.lon) <= homeRegion.radiusKm)),
         publishSnapshot(redis, airliners, fetchedAt, homeRegion, areas.map(({ lat, lon, radiusKm }) => ({ lat, lon, radiusKm }))),
@@ -103,13 +100,11 @@ async function main() {
         recordTraffic(db, airliners),
       ]);
       enricher.enqueue(airliners);
-      const pruned = await pruneOverflights(db).catch((e) => (console.error('[collector] overflight prune failed', e), 0));
-      if (pruned) console.log(`[collector] pruned ${pruned} old overflights`);
 
       const { routes, photos } = enricher.pending;
       console.log(
         `[collector] ${airliners.length} airliners / ${total} aircraft in ${areas.length} ${areas.length === 1 ? 'area' : 'areas'} via ${source} ` +
-          `(${Date.now() - started} ms) · ${overhead} near homes · enrich queue: ${routes} routes, ${photos} photos`,
+          `(${Date.now() - started} ms) · enrich queue: ${routes} routes, ${photos} photos`,
       );
     } catch (err) {
       console.error('[collector] poll failed:', err instanceof Error ? err.message : err);

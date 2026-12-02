@@ -27,7 +27,7 @@ export function PilotNameForm() {
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           maxLength={24}
-          className="h-10 min-w-0 flex-1 rounded-lg bg-white px-3 outline-none ring-1 ring-inset ring-cloud-300 focus:ring-2 focus:ring-coral-dark"
+          className="h-10 min-w-0 flex-1 rounded-lg bg-white px-3 outline-none ring-1 ring-inset ring-cloud-300 focus:ring-2 focus:ring-ink"
         />
         <Button type="submit" variant="dark" loading={status === 'Saving…'} disabled={draft.trim() === name}>
           Save

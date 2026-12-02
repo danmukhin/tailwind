@@ -116,7 +116,7 @@ function BoostRow({ kind, count, busy, onUse }: { kind: BoostKind; count: number
   return (
     <li className="grid gap-x-6 gap-y-2 border-b border-cloud-200 py-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
       <div className="flex gap-3">
-        <Icon size={22} strokeWidth={2} className={`mt-0.5 shrink-0 ${running ? 'text-coral-dark' : 'text-ink'}`} aria-hidden />
+        <Icon size={22} strokeWidth={2} className={`mt-0.5 shrink-0 ${running ? 'text-ink' : 'text-ink'}`} aria-hidden />
         <div>
           <p className="font-display text-xl font-semibold leading-tight">
             {BOOSTS[kind].name} <span className="tabular font-sans text-base font-normal text-ink-muted">you have {count}</span>
@@ -144,7 +144,7 @@ function Bonus({ icon: Icon, title, on, children }: { icon: LucideIcon; title: s
   return (
     <li>
       <p className="flex items-center gap-1.5 font-display text-lg font-semibold leading-tight">
-        <Icon size={17} strokeWidth={2.25} className={on ? 'text-coral-dark' : 'text-ink-muted'} aria-hidden />
+        <Icon size={17} strokeWidth={2.25} className={on ? 'text-ink' : 'text-ink-muted'} aria-hidden />
         {title}
       </p>
       <p className="mt-0.5 text-sm text-ink-muted">{children}</p>

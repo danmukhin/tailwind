@@ -65,7 +65,7 @@ function ToastCard({ toast, onDismiss }: { toast: Toast; onDismiss: () => void }
   const reduce = useReducedMotion();
   const timer = useRef<gsap.core.Tween | null>(null);
   const Icon = toast.icon;
-  const accent = toast.accent ?? '#FF8E72';
+  const accent = toast.accent ?? '#0F7A68';
   const duration = toast.durationMs ?? 12_000;
 
   const { contextSafe } = useGSAP(

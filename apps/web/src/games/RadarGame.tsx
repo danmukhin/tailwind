@@ -1,6 +1,6 @@
 import gsap from 'gsap';
 import { useEffect, useRef, useState } from 'react';
-import { CORAL, INK, PLANE_PATH, SKY_200 } from '../lib/format.ts';
+import { JADE, INK, PLANE_PATH, SCOPE_BG, SCOPE_LINE, SKY_200 } from '../lib/format.ts';
 import { DRIFT_SECONDS, judgeTap, LOCK_RULES, polar, SPEEDUP, wedgePath } from '../lib/radarLock.ts';
 import type { MiniGameProps } from './index.ts';
 
@@ -9,7 +9,7 @@ const TRAIL_DEG = 36;
 
 /**
  * Radar lock on its own, for practice: the same rules as in a real catch (`LOCK_RULES`). Tap (or
- * press Space) while the sweep is inside the coral zone; after each lock the sweep reverses and
+ * press Space) while the sweep is inside the green zone; after each lock the sweep reverses and
  * speeds up a little.
  */
 export function RadarGame({ tier, onMiss, onWin }: MiniGameProps) {
@@ -120,20 +120,20 @@ export function RadarGame({ tier, onMiss, onWin }: MiniGameProps) {
           tap();
         }}
         role="button"
-        aria-label="Radar. Tap or press Space when the sweep is inside the coral zone."
+        aria-label="Radar. Tap or press Space when the sweep is inside the green zone."
       >
-        <circle r={R} fill="#FFFFFF" stroke={SKY_200} strokeWidth="1" />
-        <circle r={R * 0.66} fill="none" stroke={SKY_200} strokeWidth="0.6" />
-        <circle r={R * 0.33} fill="none" stroke={SKY_200} strokeWidth="0.6" />
+        <circle r={R} fill={SCOPE_BG} stroke={SCOPE_LINE} strokeWidth="1" />
+        <circle r={R * 0.66} fill="none" stroke={SCOPE_LINE} strokeWidth="0.6" />
+        <circle r={R * 0.33} fill="none" stroke={SCOPE_LINE} strokeWidth="0.6" />
         <g ref={zoneRef}>
-          <path ref={fillRef} d={wedgePath(R, -rules.zoneDeg / 2, rules.zoneDeg / 2)} fill={CORAL} fillOpacity="0.14" stroke={CORAL} strokeOpacity="0.7" strokeWidth="0.7" />
+          <path ref={fillRef} d={wedgePath(R, -rules.zoneDeg / 2, rules.zoneDeg / 2)} fill={JADE} fillOpacity="0.14" stroke={JADE} strokeOpacity="0.7" strokeWidth="0.7" />
         </g>
         <g ref={sweepRef}>
           <path d={dir === 1 ? wedgePath(R, -TRAIL_DEG, 0) : wedgePath(R, 0, TRAIL_DEG)} fill={INK} fillOpacity="0.07" />
           <line x1="0" y1="0" x2="0" y2={-R} stroke={INK} strokeWidth="1.4" strokeLinecap="round" />
         </g>
         <g transform={`translate(${pos.x.toFixed(2)} ${pos.y.toFixed(2)})`}>
-          <rect ref={ringRef} x="-7" y="-7" width="14" height="14" rx="2" fill="none" stroke={CORAL} strokeWidth="1.4" opacity="0" />
+          <rect ref={ringRef} x="-7" y="-7" width="14" height="14" rx="2" fill="none" stroke={JADE} strokeWidth="1.4" opacity="0" />
           <path d={PLANE_PATH} transform="translate(-6 -6) scale(0.5)" fill={INK} />
         </g>
         <circle r="2.4" fill={INK} />

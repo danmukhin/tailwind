@@ -26,7 +26,7 @@ const NON_AIRLINE_OPERATORS = new Set([
  * callsigns, so they're dropped by type as well as by operator.
  */
 const BUSINESS_TYPES = new Set([
-  'CL30', 'CL35', 'CL60', 'GLEX', 'GL5T', 'GL7T', 'GLF4', 'GLF5', 'GLF6', 'G280', 'GALX',
+  'CL30', 'CL35', 'CL60', 'GLEX', 'GL5T', 'GL7T', 'GLF4', 'GLF5', 'GLF6', 'G280', 'GALX', 'GA5C', 'GA6C', 'GA7C', 'GA8C', 'G150',
   'C25A', 'C25B', 'C25C', 'C510', 'C525', 'C550', 'C560', 'C56X', 'C650', 'C680', 'C68A', 'C700', 'C750',
   'LJ35', 'LJ40', 'LJ45', 'LJ60', 'LJ75', 'FA10', 'FA20', 'FA50', 'FA7X', 'FA8X', 'F2TH', 'F900',
   'H25B', 'H25C', 'BE40', 'E50P', 'E55P', 'E545', 'E550', 'PC12', 'PC24', 'B350', 'BE20', 'HDJT', 'SF50',

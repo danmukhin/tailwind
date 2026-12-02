@@ -13,11 +13,11 @@ import type { ReactNode } from 'react';
 export type FeatureState = 'active' | 'pending' | 'inactive' | 'locked' | 'available';
 
 const LOOK: Record<FeatureState, { icon: LucideIcon; color: string; word: string }> = {
-  active: { icon: CircleCheck, color: '#12734F', word: 'Active' },
-  pending: { icon: Clock, color: '#8A5D00', word: 'Pending' },
+  active: { icon: CircleCheck, color: '#0C6354', word: 'Active' },
+  pending: { icon: Clock, color: '#826819', word: 'Pending' },
   inactive: { icon: CirclePause, color: '#56617F', word: 'Inactive' },
   locked: { icon: Lock, color: '#8590AA', word: 'Locked' },
-  available: { icon: CircleDashed, color: '#C2502F', word: 'Available' },
+  available: { icon: CircleDashed, color: '#1E2A4A', word: 'Available' },
 };
 
 export function StateTag({ state, children, className = '' }: { state: FeatureState; children?: ReactNode; className?: string }) {

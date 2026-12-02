@@ -1,7 +1,7 @@
 import { AIRCRAFT_TYPES } from '@tw/shared';
 import { useMemo, useState } from 'react';
 import type { LocalCatch } from '../lib/catches.ts';
-import { PLANE_PATH, TIER_RANK } from '../lib/format.ts';
+import { planePath, TIER_RANK } from '../lib/format.ts';
 import { Segmented } from './Button.tsx';
 
 /** Types that aren't airliners; left out of the collection. */
@@ -99,7 +99,7 @@ function TypeTile({ entry }: { entry: TypeEntry }) {
       ) : (
         <div className={`flex aspect-[3/2] w-full items-center justify-center rounded-md ${best ? 'bg-cloud-200' : 'border border-dashed border-cloud-300'}`}>
           <svg viewBox="0 0 24 24" className="size-8 rotate-45" aria-hidden>
-            <path d={PLANE_PATH} fill={best ? '#1E2A4A' : 'none'} stroke={best ? 'none' : '#C7D1EC'} strokeWidth="1" />
+            <path d={planePath(entry.code)} fill={best ? '#1E2A4A' : 'none'} stroke={best ? 'none' : '#C7D1EC'} strokeWidth="1" />
           </svg>
         </div>
       )}

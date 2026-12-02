@@ -5,7 +5,7 @@ import { useMemo, useRef, useState } from 'react';
 import { AnimatedNumber } from './AnimatedNumber.tsx';
 import type { LocalCatch } from '../lib/catches.ts';
 import { currentStreak } from '../lib/stats.ts';
-import { CORAL, INK, INK_FAINT, SKY_200, TIER_HEX, TIER_LABEL } from '../lib/format.ts';
+import { JADE, INK, INK_FAINT, SKY_200, TIER_HEX, TIER_LABEL } from '../lib/format.ts';
 
 const DAY = 86_400_000;
 const dayKey = (ms: number) => new Date(ms).toDateString();
@@ -140,7 +140,7 @@ function PerDayChart({ data }: { data: { ms: number; count: number; xp: number }
         {[0, Math.round(top / 2), top].map((v) => (
           <g key={v}>
             <line x1={L} x2={W} y1={y(v)} y2={y(v)} stroke={SKY_200} strokeWidth="1" />
-            <text x={L - 6} y={y(v) + 3.5} textAnchor="end" fontSize="10" fill={INK_FAINT} fontFamily="Barlow">
+            <text x={L - 6} y={y(v) + 3.5} textAnchor="end" fontSize="10" fill={INK_FAINT} fontFamily="Barlow Semi Condensed">
               {v}
             </text>
           </g>
@@ -155,12 +155,12 @@ function PerDayChart({ data }: { data: { ms: number; count: number; xp: number }
               {d.count > 0 && (
                 <path
                   d={`M${x} ${H - B} V${y(d.count) + Math.min(4, barH)} q0 -4 4 -4 H${x + barW - 4} q4 0 4 4 V${H - B} Z`}
-                  fill={CORAL}
+                  fill={JADE}
                   opacity={hover == null || hover === i ? 1 : 0.45}
                 />
               )}
               {(i === 0 || i === data.length - 1 || i === 7) && (
-                <text x={x + barW / 2} y={H - 5} textAnchor="middle" fontSize="10" fill={INK_FAINT} fontFamily="Barlow">
+                <text x={x + barW / 2} y={H - 5} textAnchor="middle" fontSize="10" fill={INK_FAINT} fontFamily="Barlow Semi Condensed">
                   {i === data.length - 1 ? 'Today' : fmt(d.ms)}
                 </text>
               )}

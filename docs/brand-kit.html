@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tailwind brand board</title>
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700;800&family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<style>
+@font-face{font-family:'Departure Mono';src:url('https://cdn.jsdelivr.net/gh/rektdeckard/departure-mono@v1.500/public/assets/DepartureMono-Regular.woff2') format('woff2');font-display:swap}
+:root{--sky:#F3F6FC;--ink:#1E2A4A;--muted:#56617F;--faint:#8590AA;--line:#DCE3F5;--jade:#0F7A68;--jade-dark:#0C6354;--jade-soft:#DDECEA;--jade-night:#0E2A26;--scope:#F2F8F6;--scope-line:#D3E5E0;
+ --title:'Public Sans',sans-serif;--titlew:800;--titlecase:none;--body:'Public Sans',sans-serif}
+body.barlow{--title:'Barlow Semi Condensed',sans-serif;--titlew:700;--body:'Barlow',sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:var(--sky);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.5}
+.mono{font-family:'Departure Mono',ui-monospace,monospace;letter-spacing:.02em}
+.t{font-family:var(--title);font-weight:var(--titlew)}
+main{max-width:1100px;margin:0 auto;padding:30px 18px 80px}
+.kick{font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.sec{margin-top:40px;border-top:1px solid var(--line);padding-top:26px}
+.sec h2{font-family:var(--title);font-weight:var(--titlew);font-size:26px;margin:0 0 4px}
+.sec>p{color:var(--muted);margin:0 0 16px;max-width:680px}
+.sw{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px}
+.chip{height:52px;border-radius:8px;border:1px solid rgba(0,0,0,.08)}
+.nm{font-size:14px;font-weight:700;margin-top:6px}.hx{font-size:12px;color:var(--muted);font-family:ui-monospace,monospace}
+.toggle{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;margin:2px 0 14px;background:#fff}
+.toggle button{font:inherit;font-weight:600;border:0;padding:9px 16px;background:#fff;color:var(--ink);cursor:pointer}
+.toggle button[aria-pressed="true"]{background:var(--ink);color:#fff}
+.card{background:#fff;border:1px solid var(--line);border-radius:10px}
+table{border-collapse:collapse;width:100%}
+td,th{padding:10px 14px;border-bottom:1px solid var(--line);text-align:left;vertical-align:baseline}
+th{font-size:12px;color:var(--muted)}tr:last-child td{border-bottom:none}
+</style>
+</head>
+<body>
+<main>
+<p class="kick">Tailwind brand kit · jade with the departure-board font (decided 2026-12-02)</p>
+<div style="display:flex;flex-wrap:wrap;align-items:center;gap:28px;margin-top:10px" id="logos"></div>
+
+<section class="sec">
+<h2>The look</h2>
+<p>Barlow Semi Condensed for titles, Barlow for reading, Departure Mono for flight data as plain text with its unit. The Radar page:</p>
+<div class="card" id="mock" style="overflow:hidden"></div>
+</section>
+
+<section class="sec">
+<h2>Colour</h2>
+<p>Jade is the one brand and action colour; white text on it (5.2:1). Everything else is quiet: ink text on a pale sky background.</p>
+<div class="sw" id="core"></div>
+</section>
+
+<section class="sec">
+<h2>Rarity · Sea glass</h2>
+<p>Greens drifting into teal and deep petrol, with gold for Legendary, in the same family as the brand. Checked for colour blindness (worst pair 7.3, so the name is always shown too). Common planes draw in ink on the radar and map.</p>
+<div class="card" style="padding:16px;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px" id="tiers"></div>
+</section>
+
+<section class="sec">
+<h2>Planes</h2>
+<p>The Classic family, with cockpit windows; the shape follows the real aircraft.</p>
+<div style="display:flex;flex-wrap:wrap;gap:26px;align-items:flex-end" id="planes"></div>
+</section>
+
+<section class="sec">
+<h2>Type</h2>
+<p>Seven sizes only. Flight data is Departure Mono as plain characters (no tiles), always with its unit.</p>
+<div class="card"><table id="type"></table></div>
+</section>
+
+<section class="sec">
+<h2>Layout</h2>
+<p>One page container for every page: max 1200 px wide, 16 px sides on phones and 32 px on wide screens, 32 px top, 96 px bottom. Spacing steps 8 / 16 / 32 / 64 px. Pages are built only from shared pieces: the page container, Button, Segmented, the rarity mark, the hairline rule and the flight-data text style.</p>
+</section>
+</main>
+<script>
+const P={"narrowbody": "M12 1.5 12.35 1.55 12.65 1.71 12.91 1.95 13.12 2.27 13.29 2.65 13.4 3.08 13.48 3.55 13.5 4.05 13.5 18 13.46 18.72 13.36 19.38 13.2 19.99 13 20.52 12.77 21 12.52 21.4 12.26 21.74 12 22 11.74 21.74 11.48 21.4 11.23 21 11 20.52 10.8 19.99 10.64 19.38 10.54 18.72 10.5 18 10.5 4.05 10.52 3.55 10.6 3.08 10.71 2.65 10.88 2.27 11.09 1.95 11.35 1.71 11.65 1.55ZM13.35 8.5 22.25 13.75 22.25 15.35 13.35 12.75ZM13.35 18.25 17.25 20.4 17.25 21.6 13.35 20.55ZM15.65 10 15.74 9.65 16 9.39 16.35 9.3 16.7 9.39 16.96 9.65 17.05 10 17.05 11.6 16.96 11.95 16.7 12.21 16.35 12.3 16 12.21 15.74 11.95 15.65 11.6ZM10.65 12.75 1.75 15.35 1.75 13.75 10.65 8.5ZM10.65 20.55 6.75 21.6 6.75 20.4 10.65 18.25ZM6.95 10 7.04 9.65 7.3 9.39 7.65 9.3 8 9.39 8.26 9.65 8.35 10 8.35 11.6 8.26 11.95 8 12.21 7.65 12.3 7.3 12.21 7.04 11.95 6.95 11.6ZM11.52 4.6 11.76 4.51 12 4.47 12.24 4.51 12.48 4.6 12.73 4.75 12.93 4.1 12.62 3.88 12.31 3.74 12 3.7 11.69 3.74 11.38 3.88 11.07 4.1Z", "widebody": "M12 1.25 12.43 1.32 12.8 1.51 13.12 1.81 13.38 2.2 13.59 2.67 13.73 3.2 13.82 3.78 13.85 4.39 13.85 18.5 13.8 19.22 13.68 19.88 13.48 20.49 13.24 21.02 12.95 21.5 12.64 21.9 12.32 22.24 12 22.5 11.68 22.24 11.36 21.9 11.05 21.5 10.76 21.02 10.52 20.49 10.32 19.88 10.2 19.22 10.15 18.5 10.15 4.39 10.18 3.78 10.27 3.2 10.41 2.67 10.62 2.2 10.88 1.81 11.2 1.51 11.57 1.32ZM13.7 8 22.75 14 22.75 15.5 13.7 13ZM13.7 18.25 17.75 20.75 17.75 21.95 13.7 20.85ZM15.85 9.45 15.96 9.02 16.27 8.71 16.7 8.6 17.12 8.71 17.44 9.02 17.55 9.45 17.55 11.25 17.44 11.68 17.12 11.99 16.7 12.1 16.27 11.99 15.96 11.68 15.85 11.25ZM10.3 13 1.25 15.5 1.25 14 10.3 8ZM10.3 20.85 6.25 21.95 6.25 20.75 10.3 18.25ZM6.45 9.45 6.56 9.02 6.88 8.71 7.3 8.6 7.73 8.71 8.04 9.02 8.15 9.45 8.15 11.25 8.04 11.68 7.73 11.99 7.3 12.1 6.88 11.99 6.56 11.68 6.45 11.25ZM11.4 4.84 11.7 4.75 12 4.71 12.3 4.75 12.6 4.84 12.89 4.99 13.15 4.34 12.76 4.12 12.38 3.98 12 3.94 11.62 3.98 11.24 4.12 10.85 4.34Z", "jumbo": "M12 1 12.46 1.07 12.87 1.28 13.21 1.6 13.5 2.03 13.72 2.53 13.87 3.11 13.97 3.74 14 4.4 14 18.5 13.95 19.22 13.81 19.88 13.6 20.49 13.34 21.02 13.03 21.5 12.69 21.9 12.34 22.24 12 22.5 11.66 22.24 11.31 21.9 10.97 21.5 10.66 21.02 10.4 20.49 10.19 19.88 10.05 19.22 10 18.5 10 4.4 10.03 3.74 10.13 3.11 10.28 2.53 10.5 2.03 10.79 1.6 11.13 1.28 11.54 1.07ZM13.85 7.75 23 14.25 23 15.75 13.85 13ZM13.85 18 18 20.7 18 22 13.85 20.8ZM15.2 8.9 15.29 8.55 15.55 8.29 15.9 8.2 16.25 8.29 16.51 8.55 16.6 8.9 16.6 10.6 16.51 10.95 16.25 11.21 15.9 11.3 15.55 11.21 15.29 10.95 15.2 10.6ZM18.65 10.95 18.74 10.63 18.98 10.39 19.3 10.3 19.62 10.39 19.86 10.63 19.95 10.95 19.95 12.55 19.86 12.88 19.62 13.11 19.3 13.2 18.98 13.11 18.74 12.88 18.65 12.55ZM10.15 13 1 15.75 1 14.25 10.15 7.75ZM10.15 20.8 6 22 6 20.7 10.15 18ZM7.4 8.9 7.49 8.55 7.75 8.29 8.1 8.2 8.45 8.29 8.71 8.55 8.8 8.9 8.8 10.6 8.71 10.95 8.45 11.21 8.1 11.3 7.75 11.21 7.49 10.95 7.4 10.6ZM4.05 10.95 4.14 10.63 4.37 10.39 4.7 10.3 5.02 10.39 5.26 10.63 5.35 10.95 5.35 12.55 5.26 12.88 5.02 13.11 4.7 13.2 4.37 13.11 4.14 12.88 4.05 12.55ZM11.36 4.8 11.68 4.71 12 4.67 12.32 4.71 12.64 4.8 12.97 4.95 13.24 4.3 12.83 4.08 12.41 3.94 12 3.9 11.59 3.94 11.17 4.08 10.76 4.3Z", "rearEngine": "M12 2 12.31 2.05 12.59 2.19 12.82 2.41 13.01 2.69 13.16 3.03 13.26 3.42 13.33 3.85 13.35 4.29 13.35 17.5 13.32 18.22 13.22 18.88 13.08 19.49 12.9 20.02 12.69 20.5 12.47 20.9 12.23 21.24 12 21.5 11.77 21.24 11.53 20.9 11.31 20.5 11.1 20.02 10.92 19.49 10.78 18.88 10.68 18.22 10.65 17.5 10.65 4.29 10.67 3.85 10.74 3.42 10.84 3.03 10.99 2.69 11.18 2.41 11.41 2.19 11.69 2.05ZM13.2 9.25 21 13.5 21 14.9 13.2 12.55ZM12 19.6 16.2 20.9 16.2 22 12 20.9ZM13.5 15.25 13.6 14.88 13.88 14.6 14.25 14.5 14.62 14.6 14.9 14.88 15 15.25 15 17.35 14.9 17.73 14.62 18 14.25 18.1 13.88 18 13.6 17.73 13.5 17.35ZM10.8 12.55 3 14.9 3 13.5 10.8 9.25ZM12 20.9 7.8 22 7.8 20.9 12 19.6ZM9 15.25 9.1 14.88 9.38 14.6 9.75 14.5 10.12 14.6 10.4 14.88 10.5 15.25 10.5 17.35 10.4 17.73 10.12 18 9.75 18.1 9.38 18 9.1 17.73 9 17.35ZM11.56 4.89 11.78 4.8 12 4.76 12.22 4.8 12.44 4.89 12.65 5.04 12.84 4.39 12.56 4.17 12.28 4.03 12 3.99 11.72 4.03 11.44 4.17 11.16 4.39Z", "turboprop": "M12 2.5 12.3 2.55 12.57 2.68 12.79 2.89 12.97 3.17 13.11 3.5 13.22 3.87 13.28 4.28 13.3 4.71 13.3 17.7 13.27 18.42 13.18 19.08 13.04 19.69 12.87 20.22 12.67 20.7 12.45 21.1 12.22 21.44 12 21.7 11.78 21.44 11.55 21.1 11.33 20.7 11.13 20.22 10.96 19.69 10.82 19.08 10.73 18.42 10.7 17.7 10.7 4.71 10.72 4.28 10.78 3.87 10.89 3.5 11.03 3.17 11.21 2.89 11.43 2.68 11.7 2.55ZM13.15 9.3 22.3 9.8 22.3 11.4 13.15 12ZM13.15 18.5 17.25 18.7 17.25 19.8 13.15 20.1ZM15.3 8.05 15.4 7.68 15.68 7.4 16.05 7.3 16.43 7.4 16.7 7.68 16.8 8.05 16.8 11.05 16.7 11.43 16.43 11.7 16.05 11.8 15.68 11.7 15.4 11.43 15.3 11.05ZM14.3 6.8 17.8 6.8 17.8 7.4 14.3 7.4ZM10.85 12 1.7 11.4 1.7 9.8 10.85 9.3ZM10.85 20.1 6.75 19.8 6.75 18.7 10.85 18.5ZM7.2 8.05 7.3 7.68 7.57 7.4 7.95 7.3 8.32 7.4 8.6 7.68 8.7 8.05 8.7 11.05 8.6 11.43 8.32 11.7 7.95 11.8 7.57 11.7 7.3 11.43 7.2 11.05ZM6.2 6.8 9.7 6.8 9.7 7.4 6.2 7.4ZM11.58 5.32 11.79 5.23 12 5.2 12.21 5.23 12.42 5.32 12.63 5.47 12.81 4.82 12.54 4.6 12.27 4.46 12 4.42 11.73 4.46 11.46 4.6 11.19 4.82Z"};
+const pl=(k,s,c,r)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" style="flex:none;transform:rotate(${r||0}deg)"><path d="${P[k]}" fill="${c}"/></svg>`;
+const J='#0F7A68',INK='#1E2A4A',MU='#56617F';
+const TIER={common:'#B6C7C6',uncommon:'#55A69C',rare:'#2A8C95',epic:'#18506A',legendary:'#E0A410'};
+document.getElementById('logos').innerHTML=`
+<div class="card" style="padding:18px 22px;display:flex;align-items:center;gap:12px">${pl('narrowbody',40,INK,45)}<span class="mono" style="font-size:34px;color:${INK}">TAILWIND</span></div>
+<div class="card" style="padding:18px 22px;display:flex;align-items:center;gap:12px">${pl('narrowbody',40,INK,45)}<span class="t" style="font-size:34px;color:${INK}">Tailwind</span></div>
+<div style="padding:18px 22px;display:flex;align-items:center;gap:12px;background:${J};border-radius:10px">${pl('narrowbody',40,'#FFFFFF',45)}<span class="mono" style="font-size:34px;color:#fff">TAILWIND</span></div>
+<span style="width:72px;height:72px;border-radius:18px;background:${J};display:flex;align-items:center;justify-content:center">${pl('narrowbody',50,'#FFFFFF',45)}</span>
+<span style="font-size:12px;color:${MU};max-width:200px">The wordmark is set in Departure Mono (left). The jade versions are for the app icon and dark spots.</span>`;
+function mock(){return `
+<div style="display:flex;align-items:center;gap:22px;padding:12px 20px;border-bottom:1px solid #DCE3F5">
+ <span style="display:flex;align-items:center;gap:8px">${pl('narrowbody',24,INK,45)}<span class="mono" style="font-size:20px">TAILWIND</span></span>
+ <span style="font-weight:600;border-bottom:2px solid ${INK};padding:4px 0">Radar</span><span style="color:${MU}">Map</span><span style="color:${MU}">Hangar</span><span style="color:${MU}">Leaderboard</span></div>
+<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:30px;padding:24px 22px">
+ <div><div class="t" style="font-size:44px;line-height:1">Above you</div>
+  <div style="display:flex;align-items:baseline;gap:10px;margin-top:12px"><span class="mono" style="font-size:40px;color:${J};line-height:1">6</span><span style="color:${MU}">to catch in your 4 zones</span></div>
+  <svg viewBox="-110 -110 220 220" width="100%" style="max-width:280px;display:block;margin-top:18px"><circle r="105" fill="#F2F8F6" stroke="#D3E5E0"/><circle r="70" fill="none" stroke="#D3E5E0"/><circle r="35" fill="none" stroke="#D3E5E0"/><circle r="27" fill="${J}" fill-opacity=".12" stroke="${J}" stroke-width="1.5"/><circle r="3.5" fill="${INK}"/>${[['common',-60,-50,30],['common',50,-66,200],['rare',70,18,250],['common',-80,30,120],['legendary',-18,68,80],['epic',30,56,330],['uncommon',-45,-8,300]].map(([t,x,y,r])=>`<g transform="translate(${x} ${y}) rotate(${r}) translate(-10 -10)"><svg width="20" height="20" viewBox="0 0 24 24"><path d="${P.narrowbody}" fill="${t==='common'?INK:TIER[t]}"/></svg></g>`).join('')}</svg></div>
+ <div>
+  <div class="mono" style="font-size:14px;color:${MU}">UAL1510 · 14 KM NW</div>
+  <div style="margin-top:8px;aspect-ratio:3/2;border-radius:8px;background:linear-gradient(180deg,#9DB9DD,#D7E3F2);display:flex;align-items:center;justify-content:center">${pl('narrowbody',90,'rgba(255,255,255,.85)',45)}</div>
+  <div style="display:flex;justify-content:space-between;margin-top:14px;font-size:14px;color:${MU}"><span>United Airlines</span><span style="color:#607175;font-weight:600">■ Common</span></div>
+  <div class="t" style="font-size:22px">Boeing 737-800</div>
+  <div style="display:flex;align-items:center;gap:12px;margin-top:12px"><span class="mono" style="font-size:40px;line-height:1">IAD</span><span style="flex:1;border-top:1px solid #C7D1EC"></span>${pl('narrowbody',20,INK,90)}<span style="flex:1;border-top:1px solid #C7D1EC"></span><span class="mono" style="font-size:40px;line-height:1">PHX</span></div>
+  <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:16px;border-top:1px solid #DCE3F5;padding-top:12px">${[['Altitude','38,000','FT'],['Speed','395','KT'],['Age','18','YRS']].map(([l,v,u])=>`<div><div style="font-size:12px;color:${MU}">${l}</div><div class="mono" style="font-size:20px">${v} <span style="font-size:13px;color:${MU}">${u}</span></div></div>`).join('')}</div>
+  <div style="margin-top:16px;background:${J};color:#fff;font-weight:600;border-radius:8px;padding:11px 16px;text-align:center">Catch for 3 XP</div>
+ </div></div>`;}
+function draw(){document.body.classList.add('barlow');document.getElementById('mock').innerHTML=mock();}
+document.getElementById('core').innerHTML=[['Jade','#0F7A68','Buttons, zones, XP'],['Jade dark','#0C6354','Hover, links, caught'],['Jade soft','#DDECEA','Tints, selected rows'],['Jade night','#0E2A26','Photo strip'],['Ink','#1E2A4A','Text, the logo'],['Sky','#F3F6FC','Page background'],['Hairline','#DCE3F5','Rules and borders']].map(([n,h,r])=>`<div><div class="chip" style="background:${h}"></div><div class="nm">${n}</div><div class="hx">${h}</div><div style="font-size:12px;color:#8590AA">${r}</div></div>`).join('');
+document.getElementById('tiers').innerHTML=Object.entries(TIER).map(([n,h])=>`<div style="display:flex;flex-direction:column;align-items:center;gap:6px">${pl('narrowbody',30,h,45)}<span style="height:6px;width:100%;border-radius:3px;background:${h}"></span><span style="font-size:13px;font-weight:700;text-transform:capitalize">${n}</span><span class="hx">${h}</span></div>`).join('');
+document.getElementById('planes').innerHTML=[['narrowbody','Narrowbody'],['widebody','Widebody'],['jumbo','Jumbo'],['rearEngine','Rear engines'],['turboprop','Turboprop']].map(([k,n])=>`<span style="display:flex;flex-direction:column;align-items:center;gap:4px">${pl(k,46,INK)}<span style="font-size:12px;color:${MU}">${n}</span></span>`).join('');
+document.getElementById('type').innerHTML=`<tr><th style="width:150px">Role</th><th style="width:110px">Size</th><th>Sample</th></tr>`+[
+ ['Page title','44 px','t','Above you',44],['Section title','28 px','t','Incoming',28],['Card title','22 px','t','Boeing 737-800',22],['Body','16 px','','Rare planes forecast to fly into one of your zones.',16],['Small','14 px','','United Airlines · photo by Justin Stöckel',14],['Label','12 px','','Altitude',12],['Flight data','56 / 40 / 20 px','mono','SDF  38,000 FT',40]
+].map(([r,s,c,t,z])=>`<tr><td style="font-size:14px;font-weight:700">${r}</td><td class="hx">${s}</td><td class="${c}" style="font-size:${z}px;line-height:1.15;${r==='Small'||r==='Label'?'color:#56617F':''}">${t}</td></tr>`).join('');
+draw();
+</script>
+</body>
+</html>

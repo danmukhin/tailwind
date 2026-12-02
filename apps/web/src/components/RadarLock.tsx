@@ -9,7 +9,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { catchPlane } from '../lib/catches.ts';
-import { CORAL, CORAL_DARK, DANGER, INK, INK_MUTED, PLANE_PATH, SKY_200, TIER_HEX } from '../lib/format.ts';
+import { JADE, JADE_DARK, INK, DANGER, INK_MUTED, planePath, SKY_200, TIER_HEX } from '../lib/format.ts';
 import { submitCatch } from '../lib/pilot.ts';
 import { markEscaped } from '../lib/escapes.ts';
 import {
@@ -52,7 +52,7 @@ const SPARKS = 16;
 const RING = 30;
 /** Least time the reel-in runs before the result shows, so the moment has some suspense. */
 const REEL_MS = 2200;
-const PROMPT = 'Tap when the sweep is inside the coral zone.';
+const PROMPT = 'Tap when the sweep is inside the green zone.';
 
 /**
  * Catch mini-game. GSAP tweens plain objects for the sweep angle and the zone drift;
@@ -231,7 +231,7 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
   /**
    * Locked on. Now the catch roll (on the server). While it decides, the plane is reeled in to the
    * middle of the scope and a ring shows the real odds: a marker spins around it and comes to rest
-   * inside the coral arc (caught) or in the gap (it breaks free).
+   * inside the jade arc (caught) or in the gap (it breaks free).
    */
   const win = contextSafe(() => {
     const g = game.current;
@@ -533,7 +533,7 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
             onTap();
           }}
           role="button"
-          aria-label="Radar. Tap when the sweep is inside the coral zone."
+          aria-label="Radar. Tap when the sweep is inside the green zone."
         >
           <circle data-anim="ring" r={R} fill="#FFFFFF" />
           <circle data-anim="ring" r={R} fill="none" stroke={SKY_200} strokeWidth="1" />
@@ -541,7 +541,7 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
           <circle data-anim="ring" r={R * 0.33} fill="none" stroke={SKY_200} strokeWidth="0.6" />
 
           <g ref={zoneRef}>
-            <path ref={zoneFillRef} d={zonePath} fill={CORAL} fillOpacity="0.14" stroke={CORAL} strokeOpacity="0.7" strokeWidth="0.7" />
+            <path ref={zoneFillRef} d={zonePath} fill={JADE} fillOpacity="0.14" stroke={JADE} strokeOpacity="0.7" strokeWidth="0.7" />
           </g>
 
           <g ref={sweepRef}>
@@ -555,56 +555,56 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
           {/* Reel-in: ripples pulling toward the middle, the line to the plane, the catch shockwave */}
           <g pointerEvents="none">
             {[0, 1, 2].map((i) => (
-              <circle key={i} data-anim="pull" r={R} fill="none" stroke={CORAL} strokeWidth="0.8" opacity="0" />
+              <circle key={i} data-anim="pull" r={R} fill="none" stroke={JADE} strokeWidth="0.8" opacity="0" />
             ))}
-            <line ref={tetherRef} x1="0" y1="0" x2={target.x} y2={target.y} stroke={CORAL_DARK} strokeWidth="1.3" strokeDasharray="4 3" strokeLinecap="round" opacity="0" />
-            <circle ref={shockRef} r="12" fill="none" stroke={CORAL} strokeWidth="2" opacity="0" />
+            <line ref={tetherRef} x1="0" y1="0" x2={target.x} y2={target.y} stroke={INK} strokeWidth="1.3" strokeDasharray="4 3" strokeLinecap="round" opacity="0" />
+            <circle ref={shockRef} r="12" fill="none" stroke={JADE} strokeWidth="2" opacity="0" />
           </g>
 
-          {/* The odds ring: the coral arc is your catch chance, the marker shows the roll */}
+          {/* The odds ring: the jade arc is your catch chance, the marker shows the roll */}
           <g ref={ringRef} opacity="0" pointerEvents="none">
             <circle r={RING} fill="none" stroke={SKY_200} strokeWidth="3" />
             <path ref={gapRef} d={arcPath(RING, chance * 360, 360)} fill="none" stroke={DANGER} strokeWidth="3.5" opacity="0" />
-            <path ref={arcRef} d={arcPath(RING, 0, chance * 360)} fill="none" stroke={CORAL} strokeWidth="3.5" strokeLinecap="round" pathLength={1} strokeDasharray="1 1" strokeDashoffset="1" />
+            <path ref={arcRef} d={arcPath(RING, 0, chance * 360)} fill="none" stroke={JADE} strokeWidth="3.5" strokeLinecap="round" pathLength={1} strokeDasharray="1 1" strokeDashoffset="1" />
             <g ref={markerRef}>
               <path d={`M0 ${-RING + 5} L-3.6 ${-RING - 5} L3.6 ${-RING - 5} Z`} fill={INK} stroke="#FFFFFF" strokeWidth="1" strokeLinejoin="round" />
             </g>
-            <text y={RING + 15} textAnchor="middle" fill={INK_MUTED} fontSize="9" fontWeight="600" fontFamily="Barlow">
+            <text y={RING + 15} textAnchor="middle" fill={INK_MUTED} fontSize="9" fontWeight="600" fontFamily="Barlow Semi Condensed">
               {Math.round(chance * 100)}% chance
             </text>
           </g>
 
           <g ref={targetRef} transform={`translate(${target.x.toFixed(2)} ${target.y.toFixed(2)})`}>
-            <rect ref={lockRingRef} x="-7" y="-7" width="14" height="14" rx="2" fill="none" stroke={CORAL} strokeWidth="1.4" opacity="0" />
+            <rect ref={lockRingRef} x="-7" y="-7" width="14" height="14" rx="2" fill="none" stroke={JADE} strokeWidth="1.4" opacity="0" />
             <g ref={planeRef} data-anim="target">
               <path
-                d={PLANE_PATH}
+                d={planePath(plane.typeCode)}
                 transform={`rotate(${plane.trackDeg ?? 0}) translate(-6 -6) scale(0.5)`}
                 fill={tierColor}
                 style={{ filter: `drop-shadow(0 0 3px ${tierColor})` }}
               />
             </g>
-            <g ref={bracketsRef} opacity="0" stroke={CORAL} strokeWidth="1.6" fill="none" strokeLinecap="round">
+            <g ref={bracketsRef} opacity="0" stroke={JADE} strokeWidth="1.6" fill="none" strokeLinecap="round">
               <path d="M-13 -7 V-13 H-7" />
               <path d="M7 -13 H13 V-7" />
               <path d="M13 7 V13 H7" />
               <path d="M-7 13 H-13 V7" />
             </g>
             <g ref={burstRef} pointerEvents="none">
-              <circle data-anim="burst-ring" r="4" fill="none" stroke={CORAL} strokeWidth="1.5" opacity="0" />
+              <circle data-anim="burst-ring" r="4" fill="none" stroke={JADE} strokeWidth="1.5" opacity="0" />
               {Array.from({ length: SPARKS }, (_, i) => (
-                <circle key={i} data-anim="spark" r={i % 2 ? 1.6 : 2.2} fill={i % 3 ? CORAL : tierColor} opacity="0" />
+                <circle key={i} data-anim="spark" r={i % 2 ? 1.6 : 2.2} fill={i % 3 ? JADE : tierColor} opacity="0" />
               ))}
             </g>
           </g>
 
-          <text ref={xpFloatRef} y={-RING - 8} textAnchor="middle" fill={CORAL_DARK} fontSize="13" fontWeight="700" fontFamily="Barlow Semi Condensed" opacity="0" pointerEvents="none">
+          <text ref={xpFloatRef} y={-RING - 8} textAnchor="middle" fill={INK} fontSize="13" fontWeight="700" fontFamily="Barlow Semi Condensed" opacity="0" pointerEvents="none">
             +XP
           </text>
 
           <g ref={caughtStampRef} opacity="0" pointerEvents="none" transform="translate(0 56)">
-            <rect x="-38" y="-13" width="76" height="26" rx="5" fill="#FFFFFF" stroke={CORAL_DARK} strokeWidth="2" />
-            <text y="5" textAnchor="middle" fill={CORAL_DARK} fontSize="14" fontWeight="700" fontFamily="Barlow Semi Condensed" letterSpacing="0.5">
+            <rect x="-38" y="-13" width="76" height="26" rx="5" fill="#FFFFFF" stroke={INK} strokeWidth="2" />
+            <text y="5" textAnchor="middle" fill={INK} fontSize="14" fontWeight="700" fontFamily="Barlow Semi Condensed" letterSpacing="0.5">
               Caught!
             </text>
           </g>
@@ -623,7 +623,7 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
           <div data-anim="result" className="px-5 pb-5 pt-3">
             <p className="text-2xl font-semibold">Caught</p>
             <p className="mt-1 text-ink-muted">
-              <span ref={xpRef} className="tabular font-display font-semibold text-coral-dark">
+              <span ref={xpRef} className="tabular font-display font-semibold text-ink">
                 +0 XP
               </span>
               {misses === 0 && <span>, with the no-miss bonus</span>}
@@ -633,7 +633,7 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
               <ul className="mt-3 border-t border-cloud-200">
                 {extras.awards.map((a) => (
                   <li key={a.id} className="flex items-start gap-2 border-b border-cloud-200 py-2">
-                    <Trophy size={18} strokeWidth={2} className="mt-0.5 shrink-0 text-coral-dark" aria-hidden />
+                    <Trophy size={18} strokeWidth={2} className="mt-0.5 shrink-0 text-ink" aria-hidden />
                     <span>
                       <span className="block font-medium">{a.title}</span>
                       <span className="block text-sm text-ink-muted">{a.detail}</span>
@@ -652,7 +652,7 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
         ) : (
           <div className="px-5 pb-5 pt-3">
             <div className="flex items-center justify-between text-sm text-ink-muted">
-              {kind === 'radar' ? <Tally label="Locks" count={rules.locks} filled={locks} color={CORAL} /> : <span>{GAME_INFO[kind].name}</span>}
+              {kind === 'radar' ? <Tally label="Locks" count={rules.locks} filled={locks} color={JADE} /> : <span>{GAME_INFO[kind].name}</span>}
               <Tally label="Misses" count={MAX_MISSES} filled={misses} color={DANGER} />
             </div>
             <p className="mt-3 min-h-[1.5rem] text-ink" aria-live="polite">
@@ -679,7 +679,7 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
                 )}
                 <p className="mt-2 text-center text-xs text-ink-faint">
                   {phase === 'rolling'
-                    ? `${Math.round(chance * 100)}% catch chance: the marker has to stop in the coral arc.`
+                    ? `${Math.round(chance * 100)}% catch chance: the marker has to stop in the jade arc.`
                     : `Catch chance ${Math.round(catchChance(plane.tier, 1, bonus.lure) * 100)}%, or ${Math.round(catchChance(plane.tier, 0, bonus.lure) * 100)}% with no misses${bonus.lure ? ' (Lure on)' : ''}. Worth ${Math.round(reward.xp * bonus.factor)} XP, ${Math.round(reward.xp * CLEAN_BONUS * bonus.factor)} with no misses${bonus.bonuses.length ? ` (${bonus.bonuses.map((b) => `${b.label} ×${b.factor}`).join(', ')})` : ''}.`}
                 </p>
               </>

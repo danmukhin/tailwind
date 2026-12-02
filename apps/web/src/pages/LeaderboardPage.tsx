@@ -32,7 +32,7 @@ export function LeaderboardPage() {
 
   return (
     <div className="h-full overflow-y-auto">
-      <div className="mx-auto grid max-w-5xl gap-x-16 gap-y-12 px-4 pb-20 pt-10 lg:grid-cols-[minmax(0,1fr)_260px] lg:px-8">
+      <div className="page grid gap-x-16 gap-y-12 lg:grid-cols-[minmax(0,1fr)_260px]">
         <section>
           <div className="flex flex-wrap items-end justify-between gap-4">
             <h1 className="text-5xl leading-none">Leaderboard</h1>
@@ -58,7 +58,7 @@ export function LeaderboardPage() {
           {data && entries.length === 0 && (
             <div className="mt-8 border-t border-cloud-200 pt-6">
               <p className="text-ink-muted">No verified catches {period === 'week' ? 'in the last 7 days' : 'yet'}. Catch a plane to take first place.</p>
-              <Link to="/radar" className={buttonClass('primary', 'md', 'mt-4 inline-flex')}>
+              <Link to="/" className={buttonClass('primary', 'md', 'mt-4 inline-flex')}>
                 <Radar size={18} strokeWidth={2} aria-hidden /> Go to the radar
               </Link>
             </div>
@@ -104,8 +104,8 @@ function Podium({ entries, me, onInvite }: { entries: LeaderboardEntry[]; me: st
       {order.map((e, i) =>
         e ? (
           <div key={e.pilotId} className="flex min-w-0 flex-col items-center text-center">
-            {e.rank === 1 && <Crown size={22} strokeWidth={2.25} className="mb-1 text-coral-dark" aria-label="Leader" />}
-            <Avatar src={e.avatar} seed={e.pilotId} size={e.rank === 1 ? 72 : 56} className={e.pilotId === me ? 'ring-2 ring-coral ring-offset-2 ring-offset-cloud' : ''} />
+            {e.rank === 1 && <Crown size={22} strokeWidth={2.25} className="mb-1 text-ink" aria-label="Leader" />}
+            <Avatar src={e.avatar} seed={e.pilotId} size={e.rank === 1 ? 72 : 56} className={e.pilotId === me ? 'ring-2 ring-ink ring-offset-2 ring-offset-cloud' : ''} />
             <p className="mt-2 w-full truncate font-semibold">{e.displayName}</p>
             <p className="tabular text-sm text-ink-muted">{e.xp.toLocaleString()} XP</p>
             <div className={`mt-2 flex w-full items-start justify-center rounded-t-md pt-1.5 ${height[i]} ${e.rank === 1 ? 'bg-ink text-white' : 'bg-cloud-200 text-ink'}`}>
@@ -135,11 +135,11 @@ function Podium({ entries, me, onInvite }: { entries: LeaderboardEntry[]; me: st
 function Standing({ data }: { data: LeaderboardResponse }) {
   const you = data.you;
   if (!you) {
-    return <p className="mt-6 border-l-2 border-coral pl-3">You're not on the board {data.period === 'week' ? 'this week' : 'yet'}. One catch puts you on it.</p>;
+    return <p className="mt-6 border-l-2 border-jade pl-3">You're not on the board {data.period === 'week' ? 'this week' : 'yet'}. One catch puts you on it.</p>;
   }
   const second = data.entries[1];
   return (
-    <p className="mt-6 border-l-2 border-coral pl-3">
+    <p className="mt-6 border-l-2 border-jade pl-3">
       You're <span className="font-semibold">{ordinal(you.rank)}</span>
       {data.above ? (
         <>
@@ -159,7 +159,7 @@ function Standing({ data }: { data: LeaderboardResponse }) {
 function Row({ entry, isYou, leaderXp }: { entry: LeaderboardEntry; isYou: boolean; leaderXp: number }) {
   return (
     <li className={`relative grid grid-cols-[2.5rem_auto_minmax(0,1fr)_auto] items-center gap-x-3 border-b border-cloud-200 py-3 pr-1 ${isYou ? 'bg-white/70' : ''}`}>
-      {isYou && <span className="absolute inset-y-0 left-0 w-[3px] bg-coral" aria-hidden />}
+      {isYou && <span className="absolute inset-y-0 left-0 w-[3px] bg-jade" aria-hidden />}
       <span className={`tabular text-right font-display text-2xl font-semibold leading-none ${entry.rank <= 3 ? 'text-ink' : 'text-ink-faint'}`}>{entry.rank}</span>
       <Avatar src={entry.avatar} seed={entry.pilotId} size={40} />
       <div className="min-w-0">
@@ -181,7 +181,7 @@ function Row({ entry, isYou, leaderXp }: { entry: LeaderboardEntry; isYou: boole
         )}
         {/* XP against the leader */}
         <div className="mt-1.5 h-1 max-w-xs overflow-hidden rounded-sm bg-cloud-200" aria-hidden>
-          <div className={`h-full ${isYou ? 'bg-coral' : 'bg-ink/60'}`} style={{ width: `${leaderXp ? Math.max(3, (entry.xp / leaderXp) * 100) : 0}%` }} />
+          <div className={`h-full ${isYou ? 'bg-jade' : 'bg-ink/60'}`} style={{ width: `${leaderXp ? Math.max(3, (entry.xp / leaderXp) * 100) : 0}%` }} />
         </div>
       </div>
       <span className="tabular text-right">
@@ -206,7 +206,7 @@ function Records({ records, period, me }: { records: LeaderboardResponse['record
         {items.map(({ icon: Icon, label, r }) =>
           r ? (
             <li key={label} className="flex gap-2.5">
-              <Icon size={18} strokeWidth={2} className="mt-0.5 shrink-0 text-coral-dark" aria-hidden />
+              <Icon size={18} strokeWidth={2} className="mt-0.5 shrink-0 text-ink" aria-hidden />
               <div className="min-w-0">
                 <p className="text-sm text-ink-muted">{label}</p>
                 <p className="font-semibold leading-tight">{r.value}</p>

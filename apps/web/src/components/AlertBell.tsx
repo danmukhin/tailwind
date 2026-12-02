@@ -71,13 +71,13 @@ export function AlertBell() {
         }}
         aria-expanded={open}
         aria-label={enabled ? `Rare plane alerts, ${count} incoming` : 'Rare plane alerts, off'}
-        className="relative flex size-10 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-cloud-100 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral-dark"
+        className="relative flex size-10 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-cloud-100 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
       >
         <span data-bell className="flex">
           <Icon size={20} strokeWidth={2} aria-hidden />
         </span>
         {count > 0 && (
-          <span className="tabular absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-coral px-1 text-[11px] font-bold text-ink ring-2 ring-white">
+          <span className="tabular absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-jade px-1 text-xs font-bold text-white ring-2 ring-white">
             {count}
           </span>
         )}
@@ -143,10 +143,10 @@ export function Switch({ checked, onChange, label }: { checked: boolean; onChang
       aria-checked={checked}
       aria-label={label}
       onClick={() => onChange(!checked)}
-      className="-mr-1 inline-flex h-10 shrink-0 items-center gap-2 rounded-lg px-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral-dark"
+      className="-mr-1 inline-flex h-10 shrink-0 items-center gap-2 rounded-lg px-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
     >
       <span
-        className={`flex h-6 w-11 items-center rounded-full p-0.5 transition-colors duration-150 ${checked ? 'bg-coral' : 'bg-cloud-300'}`}
+        className={`flex h-6 w-11 items-center rounded-full p-0.5 transition-colors duration-150 ${checked ? 'bg-jade' : 'bg-cloud-300'}`}
         aria-hidden
       >
         <span

@@ -2,6 +2,14 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Departure Mono (Helena Zhang, SIL Open Font License): the departure-board font for flight data.
+   Not on Google Fonts, so it comes from the project's GitHub release through jsDelivr, pinned. */
+@font-face {
+  font-family: 'Departure Mono';
+  src: url('https://cdn.jsdelivr.net/gh/rektdeckard/departure-mono@v1.500/public/assets/DepartureMono-Regular.woff2') format('woff2');
+  font-display: swap;
+}
+
 :root {
   color-scheme: light;
 }
@@ -13,7 +21,7 @@ body,
 }
 
 body {
-  @apply bg-cloud font-sans text-[15px] leading-normal text-ink antialiased;
+  @apply bg-cloud font-sans text-body text-ink antialiased;
 }
 
 h1,
@@ -22,9 +30,17 @@ h3 {
   @apply font-display font-semibold tracking-tight;
 }
 
+@layer components {
+  /* The one page container: every page sits in it, with the same width and padding. */
+  .page {
+    @apply mx-auto w-full max-w-[1200px] px-4 pb-24 pt-8 lg:px-8;
+  }
+
+}
+
 /* Visible keyboard focus everywhere. */
 :focus-visible {
-  outline: 2px solid theme('colors.coral.dark');
+  outline: 2px solid theme('colors.jade.dark');
   outline-offset: 2px;
 }
 
@@ -41,6 +57,25 @@ h3 {
   }
 }
 
+/* Flip clock: the old digit's top half falls, then the new digit's bottom half lands. */
+.flip-top {
+  animation: flip-top 0.28s ease-in forwards;
+}
+.flip-bottom {
+  transform: rotateX(90deg);
+  animation: flip-bottom 0.28s ease-out 0.28s forwards;
+}
+@keyframes flip-top {
+  to {
+    transform: rotateX(-90deg);
+  }
+}
+@keyframes flip-bottom {
+  to {
+    transform: rotateX(0deg);
+  }
+}
+
 /* Sideways-scrolling tab rows: still scrollable, without a scrollbar under the labels. */
 .no-scrollbar {
   scrollbar-width: none;
@@ -52,29 +87,4 @@ h3 {
 /* Toasts step aside while a page tour is running. */
 body[data-touring] [data-toaster] {
   visibility: hidden;
-}
-
-/*
- * Printing (the Sky report's "Print or save as PDF"). On screen each page scrolls inside a
- * full-height box; on paper the document has to flow, or only the first screenful prints.
- */
-@media print {
-  @page {
-    size: auto;
-    margin: 14mm 14mm 16mm;
-  }
-  html,
-  body,
-  #root {
-    height: auto;
-    background: #fff;
-  }
-  body {
-    font-size: 12px;
-    -webkit-print-color-adjust: exact;
-    print-color-adjust: exact;
-  }
-  [data-toaster] {
-    display: none !important;
-  }
 }

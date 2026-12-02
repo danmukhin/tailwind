@@ -30,9 +30,9 @@ export interface Proposal {
 }
 
 const RATING: Record<FairnessRating, { label: string; color: string }> = {
-  low: { label: 'Low penalty', color: '#12734F' },
-  moderate: { label: 'Moderate penalty', color: '#8A5D00' },
-  high: { label: 'High penalty', color: '#A3355F' },
+  low: { label: 'Low penalty', color: '#0C6354' },
+  moderate: { label: 'Moderate penalty', color: '#826819' },
+  high: { label: 'High penalty', color: '#A32D2D' },
   blocked: { label: 'Not allowed', color: DANGER },
 };
 
@@ -327,7 +327,7 @@ function Legend() {
         Airport protection: no zone centers (verified runways)
       </li>
       <li className="flex items-center gap-2">
-        <span className="h-3 w-5 shrink-0 rounded-sm border border-dashed border-[#B07A00] bg-[#EDA100]/15" aria-hidden />
+        <span className="h-3 w-5 shrink-0 rounded-sm border border-dashed border-[#B98000] bg-[#B98000]/15" aria-hidden />
         Approach and departure corridors (estimated)
       </li>
       <li className="flex items-center gap-2">

@@ -38,8 +38,8 @@ export const WAYPOINTS: Record<RarityTier, { count: number; seconds: number; dri
 };
 
 export const GAME_INFO: Record<GameKind, { name: string; how: string }> = {
-  radar: { name: 'Radar lock', how: 'Tap when the sweep is inside the coral zone.' },
-  tune: { name: 'Tune in', how: 'Drag the needle (or hold ← →) into the coral band and keep it there until the signal locks.' },
+  radar: { name: 'Radar lock', how: 'Tap when the sweep is inside the green zone.' },
+  tune: { name: 'Tune in', how: 'Drag the needle (or hold ← →) into the green band and keep it there until the signal locks.' },
   waypoints: { name: 'Waypoints', how: 'Tap the waypoints in order, starting at 1, before the time runs out.' },
 };
 

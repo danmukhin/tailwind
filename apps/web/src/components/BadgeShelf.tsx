@@ -46,9 +46,9 @@ export function BadgeShelf({ catches }: { catches: LocalCatch[] }) {
                 className="group flex w-20 flex-col items-center gap-2 focus-visible:outline-none"
               >
                 <span
-                  className={`flex size-16 items-center justify-center rounded-full transition-colors duration-100 group-focus-visible:ring-2 group-focus-visible:ring-coral-dark ${
+                  className={`flex size-16 items-center justify-center rounded-full transition-colors duration-100 group-focus-visible:ring-2 group-focus-visible:ring-ink ${
                     b.has ? 'bg-ink text-white' : 'border border-dashed border-cloud-300 text-ink-faint group-hover:border-ink-faint'
-                  } ${active ? 'ring-2 ring-coral ring-offset-2 ring-offset-cloud' : ''}`}
+                  } ${active ? 'ring-2 ring-ink ring-offset-2 ring-offset-cloud' : ''}`}
                 >
                   <b.Icon size={24} strokeWidth={1.75} aria-hidden />
                 </span>

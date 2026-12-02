@@ -198,7 +198,7 @@ export function TourOverlay({ steps: all, onClose }: { steps: TourStep[]; onClos
   const motion = reduce || !settled ? '' : 'transition-all duration-300 ease-out';
 
   return createPortal(
-    <div ref={rootRef} className="pointer-events-none fixed inset-0 z-[70] print:hidden">
+    <div ref={rootRef} className="pointer-events-none fixed inset-0 z-[70]">
       {/* Clicks outside the spotlight are caught; inside it, only interactive steps let them through. */}
       <div className="pointer-events-auto fixed inset-x-0 top-0" style={{ height: hole.top }} />
       <div className="pointer-events-auto fixed inset-x-0 bottom-0" style={{ top: hole.top + hole.height }} />
@@ -206,11 +206,11 @@ export function TourOverlay({ steps: all, onClose }: { steps: TourStep[]; onClos
       <div className="pointer-events-auto fixed right-0" style={{ top: hole.top, height: hole.height, left: hole.left + hole.width }} />
       {!step.interactive && <div className="pointer-events-auto fixed" style={hole} />}
 
-      {/* The dim with a hole in it, and a coral frame around the element */}
+      {/* The dim with a hole in it, and a jade frame around the element */}
       <div
         data-tour-dim
         aria-hidden
-        className={`pointer-events-none fixed rounded-lg ring-2 ring-coral ${motion}`}
+        className={`pointer-events-none fixed rounded-lg ring-2 ring-ink ${motion}`}
         style={{ ...hole, boxShadow: '0 0 0 9999px rgba(30, 42, 74, 0.5)' }}
       />
 
@@ -229,14 +229,14 @@ export function TourOverlay({ steps: all, onClose }: { steps: TourStep[]; onClos
           </p>
           <span className="flex gap-1" aria-hidden>
             {steps.map((s, k) => (
-              <span key={s.target} className={`h-1 w-4 rounded-sm ${k <= i ? 'bg-coral' : 'bg-cloud-200'}`} />
+              <span key={s.target} className={`h-1 w-4 rounded-sm ${k <= i ? 'bg-jade' : 'bg-cloud-200'}`} />
             ))}
           </span>
         </div>
         <h2 id="tour-title" className="mt-2 font-display text-xl font-semibold leading-tight">
           {step.title}
         </h2>
-        <p id="tour-body" className="mt-1 text-[15px] leading-snug text-ink-muted">
+        <p id="tour-body" className="mt-1 text-base leading-snug text-ink-muted">
           {step.body}
         </p>
         <div className="mt-4 flex items-center justify-between gap-2">

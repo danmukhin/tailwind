@@ -1,7 +1,7 @@
 import { untilText } from '@tw/shared';
 import { useRef, useState, type ChangeEvent } from 'react';
 import { Link } from 'react-router';
-import { CORAL, INK_FAINT, SKY_200 } from '../lib/format.ts';
+import { JADE, INK, INK_FAINT, SKY_200 } from '../lib/format.ts';
 import { pilotId } from '../lib/pilot.ts';
 import { fileToAvatar, useSaveAvatar } from '../lib/profile.ts';
 import { useSpot } from '../lib/spot.tsx';
@@ -145,21 +145,21 @@ export function XpChart({ data }: { data: { ms: number; xp: number; gained: numb
         {[0, nice / 2, nice].map((v) => (
           <g key={v}>
             <line x1={L} x2={W - 8} y1={y(v)} y2={y(v)} stroke={SKY_200} strokeWidth="1" />
-            <text x={L - 6} y={y(v) + 3.5} textAnchor="end" fontSize="11" fill={INK_FAINT} fontFamily="Barlow">
+            <text x={L - 6} y={y(v) + 3.5} textAnchor="end" fontSize="11" fill={INK_FAINT} fontFamily="Barlow Semi Condensed">
               {v.toLocaleString()}
             </text>
           </g>
         ))}
         {[0, 15, data.length - 1].map((i) => (
-          <text key={i} x={x(i)} y={H - 5} textAnchor={i === 0 ? 'start' : i === data.length - 1 ? 'end' : 'middle'} fontSize="11" fill={INK_FAINT} fontFamily="Barlow">
+          <text key={i} x={x(i)} y={H - 5} textAnchor={i === 0 ? 'start' : i === data.length - 1 ? 'end' : 'middle'} fontSize="11" fill={INK_FAINT} fontFamily="Barlow Semi Condensed">
             {i === data.length - 1 ? 'Today' : fmt(data[i]!.ms)}
           </text>
         ))}
-        <path d={path} fill="none" stroke={CORAL} strokeWidth="2" strokeLinejoin="round" />
+        <path d={path} fill="none" stroke={JADE} strokeWidth="2" strokeLinejoin="round" />
         {h && hover != null && (
           <g>
             <line x1={x(hover)} x2={x(hover)} y1={8} y2={H - B} stroke="#1E2A4A" strokeOpacity="0.25" />
-            <circle cx={x(hover)} cy={y(h.xp)} r="4.5" fill={CORAL} stroke="#FFFFFF" strokeWidth="2" />
+            <circle cx={x(hover)} cy={y(h.xp)} r="4.5" fill={JADE} stroke="#FFFFFF" strokeWidth="2" />
           </g>
         )}
       </svg>

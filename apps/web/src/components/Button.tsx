@@ -4,13 +4,13 @@ import type { ButtonHTMLAttributes, ReactNode, Ref } from 'react';
 /**
  * One button for the whole app: variants (primary / secondary / dark / ghost), sizes
  * sm 32px / md 40px / lg 48px, and every state: hover, pressed, focus-visible ring,
- * disabled, loading. Flat fills; coral is reserved for the main action (catching).
+ * disabled, loading. Flat fills; jade is reserved for the main action (catching).
  */
 export type ButtonVariant = 'primary' | 'secondary' | 'dark' | 'ghost';
 export type ButtonSize = 'sm' | 'md' | 'lg';
 
 const VARIANTS: Record<ButtonVariant, string> = {
-  primary: 'bg-coral text-ink hover:bg-coral-dark active:bg-coral-dark',
+  primary: 'bg-jade text-white hover:bg-jade-dark active:bg-jade-dark',
   secondary: 'bg-white text-ink ring-1 ring-inset ring-cloud-300 hover:bg-cloud-100 active:bg-cloud-200',
   dark: 'bg-ink text-white hover:bg-ink-hover active:bg-ink-press',
   ghost: 'bg-transparent text-ink-muted hover:bg-cloud-100 hover:text-ink active:bg-cloud-200',
@@ -18,8 +18,8 @@ const VARIANTS: Record<ButtonVariant, string> = {
 
 const SIZES: Record<ButtonSize, string> = {
   sm: 'h-8 gap-1.5 px-3 text-sm',
-  md: 'h-10 gap-2 px-4 text-[15px]',
-  lg: 'h-12 gap-2 px-6 text-[17px]',
+  md: 'h-10 gap-2 px-4 text-base',
+  lg: 'h-12 gap-2 px-6 text-base',
 };
 
 const ICON: Record<ButtonSize, number> = { sm: 16, md: 18, lg: 20 };
@@ -28,7 +28,7 @@ export function buttonClass(variant: ButtonVariant = 'primary', size: ButtonSize
   return [
     'inline-flex select-none items-center justify-center rounded-lg font-display font-semibold',
     'transition-colors duration-100 ease-out',
-    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral-dark focus-visible:ring-offset-2 focus-visible:ring-offset-cloud',
+    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-cloud',
     'disabled:pointer-events-none disabled:opacity-50',
     VARIANTS[variant],
     SIZES[size],
@@ -118,8 +118,8 @@ export function Segmented<T extends string>({
             role="radio"
             aria-checked={active}
             onClick={() => onChange(o.value)}
-            className={`relative shrink-0 whitespace-nowrap rounded-sm font-medium transition-colors duration-100 after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral-dark ${
-              size === 'sm' ? 'pb-1 text-sm' : 'pb-1.5 text-[15px]'
+            className={`relative shrink-0 whitespace-nowrap rounded-sm font-medium transition-colors duration-100 after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink ${
+              size === 'sm' ? 'pb-1 text-sm' : 'pb-1.5 text-base'
             } ${active ? 'text-ink after:bg-ink' : 'text-ink-muted after:bg-transparent hover:text-ink'}`}
           >
             {o.label}

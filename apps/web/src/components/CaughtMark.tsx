@@ -1,7 +1,7 @@
 import { Check } from 'lucide-react';
 
 /** The colour that means "you caught this today", everywhere a plane is shown. */
-export const CAUGHT = '#12734F';
+export const CAUGHT = '#0C6354';
 
 /** A small green tag: "✓ Caught today". */
 export function CaughtTag({ className = '' }: { className?: string }) {

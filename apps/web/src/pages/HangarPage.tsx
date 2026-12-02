@@ -20,7 +20,7 @@ import { StateTag } from '../components/StateTag.tsx';
 import { BADGES } from '../lib/badges.ts';
 import { usePilot, type LocalCatch } from '../lib/catches.ts';
 import { escapeCount } from '../lib/escapes.ts';
-import { fmtDate, PLANE_PATH, TIER_HEX } from '../lib/format.ts';
+import { fmtDate, planePath, TIER_HEX } from '../lib/format.ts';
 import { usePilotName } from '../lib/pilot.ts';
 import { useProfile } from '../lib/profile.ts';
 import { usePageTour, useTour } from '../lib/tour.tsx';
@@ -78,7 +78,7 @@ export function HangarPage() {
 
   return (
     <div className="h-full overflow-y-auto">
-      <div ref={rootRef} className="mx-auto max-w-5xl px-4 pb-24 pt-8 lg:px-8">
+      <div ref={rootRef} className="page">
         {/* Primary: who you are, your level, and what's next */}
         <header className="grid items-end gap-x-10 gap-y-6 sm:grid-cols-[auto_minmax(0,1fr)]">
           <PhotoEditor src={profile?.avatar ?? null} />
@@ -101,7 +101,7 @@ export function HangarPage() {
               )}
             </p>
             <div className="mt-3 h-1.5 max-w-lg overflow-hidden rounded-sm bg-cloud-200" role="progressbar" aria-valuenow={Math.round(pilot.progress * 100)} aria-valuemin={0} aria-valuemax={100} aria-label="Progress to the next level">
-              <div data-xp-bar className="h-full bg-coral" style={{ width: `${Math.max(2, Math.round(pilot.progress * 100))}%` }} />
+              <div data-xp-bar className="h-full bg-jade" style={{ width: `${Math.max(2, Math.round(pilot.progress * 100))}%` }} />
             </div>
             <p data-tour="profile-next" className="mt-2">
               {next ? (
@@ -191,12 +191,12 @@ function Overview({
 
   if (catches.length === 0) {
     return (
-      <div className="border-l-2 border-coral pl-4">
+      <div className="border-l-2 border-jade pl-4">
         <p className="font-medium">No catches yet.</p>
         <p className="mt-1 max-w-lg text-ink-muted">
           Catch a plane flying inside one of your active zones and it starts your collection, your XP and your badges.
         </p>
-        <Link to="/radar" className={buttonClass('primary', 'md', 'mt-3 inline-flex')}>
+        <Link to="/" className={buttonClass('primary', 'md', 'mt-3 inline-flex')}>
           <Radar size={18} strokeWidth={2} aria-hidden /> Find a plane to catch
         </Link>
       </div>
@@ -377,7 +377,7 @@ function Thumb({ c, className }: { c: LocalCatch; className: string }) {
   ) : (
     <div className={`${className} flex shrink-0 items-center justify-center bg-cloud-100`}>
       <svg viewBox="0 0 24 24" className="size-6 rotate-45" style={{ fill: TIER_HEX[c.tier] }} aria-hidden>
-        <path d={PLANE_PATH} />
+        <path d={planePath(c.typeCode)} />
       </svg>
     </div>
   );

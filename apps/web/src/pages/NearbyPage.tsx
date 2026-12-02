@@ -1,14 +1,14 @@
 import { haversineKm, RARITY_TIERS, ZONE_RADIUS_KM, type NearbyAircraft } from '@tw/shared';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router';
-import { Button, buttonClass, Segmented } from '../components/Button.tsx';
+import { Button, buttonClass } from '../components/Button.tsx';
 import { ActiveBoosts, GoalsStrip } from '../components/GoalsStrip.tsx';
-import { HomeStatus } from '../components/HomeStatus.tsx';
 import { PilotNameForm } from '../components/PilotNameForm.tsx';
 import { InfoTip } from '../components/InfoTip.tsx';
 import { nextUnlock } from '../components/LevelLadder.tsx';
 import { StateTag } from '../components/StateTag.tsx';
 import { IncomingList } from '../components/IncomingList.tsx';
+import { NextPlaneBoard } from '../components/NextPlaneBoard.tsx';
 import { Radar } from '../components/Radar.tsx';
 import { TargetCard } from '../components/TargetCard.tsx';
 import { TargetLink } from '../components/TargetLink.tsx';
@@ -18,6 +18,7 @@ import { fmtKm, TIER_HEX, TIER_LABEL, TIER_RANK } from '../lib/format.ts';
 import { useReleaseEscapes } from '../lib/escapes.ts';
 import { useSmoothScroll } from '../lib/smoothScroll.ts';
 import { useCaughtToday } from '../lib/catches.ts';
+import { useNextIntoZones } from '../lib/alerts.tsx';
 import { useSpot } from '../lib/spot.tsx';
 import { usePageTour } from '../lib/tour.tsx';
 import { RADAR_TOUR } from '../lib/tours.ts';
@@ -25,6 +26,9 @@ import { isActive, useZones } from '../lib/zones.ts';
 
 /** The close-up scope range, and the distance the traffic list covers. */
 const RADIUS_KM = 60;
+
+/** Radar radii you can pick, closest first; "ALL" (fits every zone) joins them when it's farther. */
+const RANGE_STEPS = [25, 60, 120] as const;
 
 /** A scope range that fits everything out to `km`, in thirds that make round ring labels. */
 function rangeFor(km: number) {
@@ -37,15 +41,20 @@ export function NearbyPage() {
   const zoneState = useZones().data;
   // Zones left outside your coverage after a move are drawn like settling ones: not catching.
   const zones = (zoneState?.zones ?? []).map((z, i) => ({ ...z, active: isActive(z) && z.inCoverage, label: String(i + 1) }));
-  // The scope zooms out to show every zone you've placed; "Close up" goes back to 60 km.
+  // The scope opens on every zone you've placed; the range readout under it zooms to 25/60/120 km.
   const farthest = spot ? Math.max(0, ...zones.map((z) => haversineKm(spot.lat, spot.lon, z.lat, z.lon) + z.radiusKm)) : 0;
   const zonesRange = rangeFor(farthest * 1.05);
-  const [rangeMode, setRangeMode] = useState<'zones' | 'near'>('zones');
-  const scopeKm = rangeMode === 'zones' && zonesRange > RADIUS_KM ? zonesRange : RADIUS_KM;
-  const live = useLive(spot?.lat ?? 0, spot?.lon ?? 0, scopeKm, spot != null);
+  const [range, setRange] = useState<number | 'all'>('all');
+  const allKm = zonesRange > RANGE_STEPS[2] ? zonesRange : null;
+  // Opens on the radius that fits every zone: ALL when they're far, else the step that covers them.
+  const scopeKm = range === 'all' ? (allKm ?? RANGE_STEPS.find((s) => s >= zonesRange) ?? RADIUS_KM) : range;
+  // Always fetch out to your farthest zone, so zooming in never hides a plane you could catch.
+  const live = useLive(spot?.lat ?? 0, spot?.lon ?? 0, Math.max(zonesRange, RADIUS_KM, scopeKm), spot != null);
   const stats = useStats();
   const [targetHex, setTargetHex] = useState<string | null>(null);
   const [flipDir, setFlipDir] = useState<1 | -1 | 0>(0);
+  // The plane the countdown is waiting for (nothing in your zones), marked on the radar.
+  const [watch, setWatch] = useState<{ hex: string; arriveAt: number } | null>(null);
   const pairRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   usePageTour('radar', RADAR_TOUR, spot != null);
@@ -53,17 +62,32 @@ export function NearbyPage() {
   const planes = live.data?.aircraft ?? [];
   useReleaseEscapes(planes);
   const caughtSet = useCaughtToday();
+  // Planes you can catch now, and every plane in your zones (caught ones too, after the rest):
+  // caught planes stay in the list while they're overhead, so the countdown only shows when
+  // your zones are really empty.
   const inRange = useMemo(() => planes.filter((p) => p.catchable && !caughtSet.has(p.hex)).sort(byRarityThenDistance), [planes, caughtSet]);
+  const zonePlanes = useMemo(
+    () => [...inRange, ...planes.filter((p) => p.catchable && caughtSet.has(p.hex)).sort(byRarityThenDistance)],
+    [inRange, planes, caughtSet],
+  );
   // The list and counts stay close by: within 60 km, plus anything inside one of your zones.
   const airborne = planes.filter((p) => !p.onGround && (p.distanceKm <= RADIUS_KM || p.catchable));
   useSmoothScroll(scrollRef, spot != null, [airborne.length]);
   const grounded = planes.filter((p) => p.onGround && p.distanceKm <= RADIUS_KM).length;
 
-  // The target: what you picked, else the best plane in range, else the closest airborne one.
-  const target = planes.find((p) => p.hex === targetHex) ?? inRange[0] ?? airborne[0] ?? null;
-  const cycle = inRange.length > 1 && target && inRange.some((p) => p.hex === target.hex) ? inRange : [];
+  // The target: what you picked, else the best plane in range. Nothing in range: a countdown instead.
+  const target = planes.find((p) => p.hex === targetHex) ?? zonePlanes[0] ?? null;
+  const nextQuery = useNextIntoZones(zonePlanes.length === 0);
+  // Includes planes the forecast already sees inside (etaS 0): the live positions can be a few
+  // seconds behind, so the countdown holds on them until the card takes over.
+  const upcoming = (nextQuery.data?.alerts ?? []).filter((a) => !caughtSet.has(a.hex));
+  const inZones = target != null && zonePlanes.some((p) => p.hex === target.hex);
+  const cycle = zonePlanes.length > 1 && inZones ? zonePlanes : [];
   const idx = target ? cycle.findIndex((p) => p.hex === target.hex) : -1;
+  // Looking at a plane outside your zones: a way back to the ones in them.
+  const backToZones = !inZones && zonePlanes.length > 0 ? { count: zonePlanes.length, go: () => (setFlipDir(-1), setTargetHex(zonePlanes[0]!.hex)) } : undefined;
   const step = (d: 1 | -1) => {
+    if (backToZones) return backToZones.go();
     if (cycle.length < 2) return;
     setFlipDir(d);
     setTargetHex(cycle[(idx + d + cycle.length) % cycle.length]!.hex);
@@ -74,6 +98,23 @@ export function NearbyPage() {
     setFlipDir(j > idx ? 1 : -1);
     setTargetHex(hex);
   };
+  // The plane you were looking at flies out of your zones: move on to one you can still catch.
+  // Only when it left on its own (not caught, not a plane you picked from outside your zones),
+  // and never while a catch game or another dialog is open.
+  const lastInZone = useRef<string | null>(null);
+  useEffect(() => {
+    if (!target) return;
+    if (inZones) {
+      lastInZone.current = target.hex;
+      return;
+    }
+    if (lastInZone.current !== target.hex || !zonePlanes.length) return;
+    if (document.querySelector('[role=dialog]')) return;
+    lastInZone.current = null;
+    setFlipDir(1);
+    setTargetHex(zonePlanes[0]!.hex);
+  }, [target, inZones, zonePlanes]);
+
   const stepRef = useRef(step);
   stepRef.current = step;
   // ← → flip between planes in your zones (not while typing or while a game is open).
@@ -99,7 +140,7 @@ export function NearbyPage() {
   if (!spot) {
     return (
       <div className="h-full overflow-y-auto">
-        <div className="mx-auto max-w-2xl px-4 pb-20 pt-16 lg:px-8">
+        <div className="page">
           <h1 className="text-4xl leading-tight lg:text-5xl">{status === 'locating' ? 'Finding your location…' : 'Where are you spotting from?'}</h1>
           <p className="mt-4 max-w-lg text-ink-muted">
             Tailwind centers the scope on where you are, and your first detection zone goes around it. Your location is rounded to
@@ -127,14 +168,7 @@ export function NearbyPage() {
 
   return (
     <div ref={scrollRef} className="h-full overflow-y-auto overscroll-contain">
-      <div id="scope-top" className="mx-auto max-w-7xl px-4 pb-20 pt-6 lg:px-8">
-        <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
-          <div data-tour="home-status">
-            <HomeStatus />
-          </div>
-          <LiveStatus generatedAt={live.data?.generatedAt ?? null} fetchedAt={live.dataUpdatedAt} online={!live.isError && live.data?.collectorOnline !== false} />
-        </div>
-
+      <div id="scope-top" className="page">
         <Notice live={live} />
         <GoalsStrip />
 
@@ -142,26 +176,13 @@ export function NearbyPage() {
           {/* The scope */}
           <section aria-label="Radar">
             <h1 className="text-4xl leading-none lg:text-5xl">{spot.source === 'gps' ? 'Above you' : 'Above your home'}</h1>
-            <ZoneStatus active={zones.filter((z) => z.active).length} allowed={zoneState?.allowed ?? null} placed={zones.length} catchable={inRange.length} />
+            <ZoneStatus active={zones.filter((z) => z.active).length} allowed={zoneState?.allowed ?? null} placed={zones.length} catchable={inRange.length} caught={zonePlanes.length - inRange.length} />
             <ActiveBoosts />
 
             <div data-tour="scope" data-link-hover className="mt-6 aspect-square w-full max-w-[540px]">
-              <Radar planes={planes} center={spot} radiusKm={scopeKm} selected={target?.hex} onSelect={pick} zones={zones} />
+              <Radar planes={planes} center={spot} radiusKm={scopeKm} selected={target?.hex ?? watch?.hex} onSelect={pick} zones={zones} watch={target ? null : watch} />
             </div>
-            {zonesRange > RADIUS_KM && (
-              <div className="mt-3">
-                <Segmented
-                  label="Scope range"
-                  size="sm"
-                  value={rangeMode}
-                  onChange={setRangeMode}
-                  options={[
-                    { value: 'zones', label: `All zones (${zonesRange} km)` },
-                    { value: 'near', label: `Close up (${RADIUS_KM} km)` },
-                  ]}
-                />
-              </div>
-            )}
+            <RangeReadout steps={RANGE_STEPS} allKm={allKm} value={scopeKm} onChange={(km) => setRange(km === allKm ? 'all' : km)} />
 
           </section>
 
@@ -170,22 +191,19 @@ export function NearbyPage() {
             <TargetCard
               key={target.hex}
               plane={target}
-              queue={cycle.map((p) => ({ hex: p.hex, callsign: p.callsign }))}
+              queue={cycle.map((p) => ({ hex: p.hex, callsign: p.callsign, tier: p.tier, caught: caughtSet.has(p.hex) }))}
               onPick={pickInQueue}
               direction={flipDir}
+              backToZones={backToZones}
               // Pin it: a rarer plane flying in mid-catch mustn't swap the target and close the game.
               onEngage={() => setTargetHex(target.hex)}
+              onShowCountdown={zonePlanes.length === 0 ? () => setTargetHex(null) : undefined}
             />
           ) : (
-            <section data-tour="target" className="self-center">
-              <p className="font-display text-2xl font-semibold">{live.isLoading ? 'Scanning the sky…' : 'The sky is quiet here right now.'}</p>
-              <Link to="/map?zones=1" className={buttonClass('secondary', 'md', 'mt-4')}>
-                Manage your zones
-              </Link>
-            </section>
+            <NextPlaneBoard upcoming={upcoming} loading={live.isLoading} onNext={setWatch} />
           )}
           {/* On top of both, so the line reaches the tags */}
-          <TargetLink container={pairRef} targetKey={target?.hex ?? null} />
+          <TargetLink container={pairRef} targetKey={target?.hex ?? watch?.hex ?? null} />
         </div>
 
         {/* Rare planes on their way in: heading beside the list */}
@@ -215,40 +233,37 @@ export function NearbyPage() {
   );
 }
 
-/** The headline: how many you can catch now, and whether your zones are working. Nothing else. */
-function ZoneStatus({ active, allowed, placed, catchable }: { active: number; allowed: number | null; placed: number; catchable: number }) {
+/**
+ * One line under the heading: how many you can catch, in the departure-board font, and a link to your zones.
+ * A second line only when something needs you: a new zone to place, or zones still settling.
+ */
+function ZoneStatus({ active, allowed, placed, catchable, caught }: { active: number; allowed: number | null; placed: number; catchable: number; caught: number }) {
   if (allowed == null) return null;
+  const settling = placed - active;
+  const zonesLink = (
+    <Link to="/map?zones=1" className="text-ink hover:underline hover:underline-offset-4">
+      {active > 0 ? `your ${active} ${active === 1 ? 'zone' : 'zones'}` : 'your zones'}
+    </Link>
+  );
   return (
-    <div data-tour="zone-status" className="mt-3">
-      <p className="text-lg">
-        {catchable > 0 ? (
-          <>
-            <span className="tabular font-semibold text-coral-dark">
-              {catchable} {catchable === 1 ? 'plane' : 'planes'}
-            </span>{' '}
-            you can catch right now.
-          </>
-        ) : (
-          'Nothing to catch right now. Planes show up as they fly into your zones.'
-        )}
-      </p>
-      <p className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-ink-muted">
-        <span className="inline-flex items-center gap-1">
-          <StateTag state={active > 0 ? 'active' : placed > 0 ? 'pending' : 'inactive'}>
-            {active} of {allowed} {allowed === 1 ? 'zone' : 'zones'} active
+    <div data-tour="zone-status" className="mt-4">
+      {catchable > 0 ? (
+        <p className="text-xl text-ink-muted">
+          <strong className="font-semibold text-jade">
+            {catchable} {catchable === 1 ? 'plane' : 'planes'}
+          </strong>{' '}
+          to catch in {zonesLink}
+        </p>
+      ) : (
+        <p className="text-xl text-ink-muted">{caught > 0 ? <>You've caught everything in {zonesLink}.</> : <>Nothing in {zonesLink} right now.</>}</p>
+      )}
+      {settling > 0 && (
+        <p className="mt-2 text-sm">
+          <StateTag state="pending">
+            {settling} {settling === 1 ? 'zone' : 'zones'} settling
           </StateTag>
-          <InfoTip topic="zone" />
-        </span>
-        {placed < allowed ? (
-          <Link to="/map?zones=1" className="font-medium text-coral-dark underline decoration-coral-soft underline-offset-4">
-            Place {allowed - placed === 1 ? 'your new zone' : `${allowed - placed} new zones`}
-          </Link>
-        ) : (
-          <Link to="/map?zones=1" className="underline decoration-cloud-300 underline-offset-4 hover:text-ink">
-            Manage zones
-          </Link>
-        )}
-      </p>
+        </p>
+      )}
     </div>
   );
 }
@@ -257,33 +272,60 @@ function byRarityThenDistance(a: NearbyAircraft, b: NearbyAircraft) {
   return TIER_RANK[b.tier] - TIER_RANK[a.tier] || a.distanceKm - b.distanceKm;
 }
 
+/**
+ * The radar's radius as a flight-data readout: "RANGE 25 · 60 · 120 · ALL". The one showing is ink
+ * with its unit; tap another to zoom. ALL fits every zone you've placed.
+ */
+function RangeReadout({
+  steps,
+  allKm,
+  value,
+  onChange,
+}: {
+  steps: readonly number[];
+  allKm: number | null;
+  value: number;
+  onChange: (km: number) => void;
+}) {
+  const opts = [...steps.map((km) => ({ km, text: String(km) })), ...(allKm != null ? [{ km: allKm, text: 'ALL' }] : [])];
+  return (
+    <div role="radiogroup" aria-label="Radar range" className="mt-3 flex max-w-[540px] items-baseline justify-center gap-2.5 font-mono text-sm">
+      <span className="text-ink-faint" aria-hidden>
+        RANGE
+      </span>
+      {opts.map((o, i) => {
+        const on = o.km === value;
+        return (
+          <span key={o.text} className="contents">
+            {i > 0 && (
+              <span className="text-cloud-300" aria-hidden>
+                ·
+              </span>
+            )}
+            <button
+              type="button"
+              role="radio"
+              aria-checked={on}
+              aria-label={o.text === 'ALL' ? `All zones, ${o.km} km` : `${o.km} km`}
+              onClick={() => onChange(o.km)}
+              className={`rounded-sm px-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-jade-dark ${on ? 'text-ink' : 'text-ink-faint hover:text-ink'}`}
+            >
+              {o.text}
+              {on && o.text !== 'ALL' && ' KM'}
+            </button>
+          </span>
+        );
+      })}
+    </div>
+  );
+}
+
 /** A figure with its label beside it, read as a short phrase: "1 in catch range". */
 function Count({ label, value }: { label: string; value: number }) {
   return (
     <div className="flex items-baseline gap-2">
       <dt className="order-2 text-ink-muted">{label}</dt>
       <dd className="tabular order-1 font-display text-3xl font-semibold leading-none">{value.toLocaleString()}</dd>
-    </div>
-  );
-}
-
-/**
- * When the sky was last read, as a clock time, with a hairline that fills until the next read
- * (every 10 s). Restarts whenever new data lands.
- */
-function LiveStatus({ generatedAt, fetchedAt, online }: { generatedAt: number | null; fetchedAt: number; online: boolean }) {
-  if (!online) return <p className="text-sm font-medium text-ink">No live data</p>;
-  return (
-    <div className="text-right" aria-live="off">
-      <p className="tabular text-sm text-ink-muted">
-        Sky as of{' '}
-        <time className="font-medium text-ink" dateTime={generatedAt ? new Date(generatedAt).toISOString() : undefined}>
-          {generatedAt ? new Date(generatedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' }) : '…'}
-        </time>
-      </p>
-      <div className="ml-auto mt-1 h-px w-full max-w-[9rem] bg-cloud-200" title="Next update" aria-hidden>
-        <div key={fetchedAt} className="h-full origin-left bg-ink/50 motion-safe:animate-refill" />
-      </div>
     </div>
   );
 }

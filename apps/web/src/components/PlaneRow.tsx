@@ -1,118 +1,89 @@
 import type { NearbyAircraft } from '@tw/shared';
-import { Crosshair } from 'lucide-react';
 import { useState } from 'react';
-import { compass, fmtAge, fmtAlt, fmtKm, PLANE_PATH } from '../lib/format.ts';
+import { compass, planePath } from '../lib/format.ts';
+import { useCatches } from '../lib/catches.ts';
 import { useCatch } from '../lib/useCatch.tsx';
-import { Button } from './Button.tsx';
-import { CaughtCorner, CaughtTag } from './CaughtMark.tsx';
-import { PlaneDetail } from './PlaneDetail.tsx';
-import { RarityMark } from './RarityMark.tsx';
+import { CallsignTag, PlaneName } from './CallsignTag.tsx';
+import { CatchTicket, CaughtTicket } from './CatchTicket.tsx';
+import { FlightData } from './FlightData.tsx';
 
 interface PlaneRowProps {
   plane: NearbyAircraft;
   selected?: boolean;
-  /** Large photo on top with route and details (the map's side panel). */
-  expanded?: boolean;
   onSelect?: () => void;
 }
 
-/** One plane: photo, who and what it is, where it's going, and the catch action. */
-export function PlaneRow({ plane, selected = false, expanded = false, onSelect }: PlaneRowProps) {
+/**
+ * One plane in a list (the map's "Catchable now"), in the plane card's language: a small print, the
+ * callsign tag, airline over type with the rarity, altitude and distance as readouts, then Catch.
+ */
+export function PlaneRow({ plane, selected = false, onSelect }: PlaneRowProps) {
   const c = useCatch(plane);
+  const catches = useCatches();
+  const caught = c.status === 'caught' || c.status === 'just-caught';
 
   return (
-    <article id={`plane-${plane.hex}`} className={expanded ? '' : `border-b border-cloud-200 ${selected ? 'bg-white' : ''}`}>
+    <article id={`plane-${plane.hex}`} className={`border-b border-cloud-200 ${selected ? 'bg-white' : ''}`}>
       <div
         onClick={onSelect}
         onKeyDown={(e) => onSelect && (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), onSelect())}
         role={onSelect ? 'button' : undefined}
         tabIndex={onSelect ? 0 : undefined}
-        className={`flex gap-4 ${expanded ? 'flex-col' : 'items-center py-3'} ${
-          onSelect
-            ? '-mx-2 rounded-md px-2 hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral-dark cursor-pointer'
-            : ''
+        className={`flex items-start gap-4 py-3 ${
+          onSelect ? '-mx-2 cursor-pointer px-2 hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink' : ''
         }`}
       >
-        <Photo plane={plane} expanded={expanded} caught={c.status === 'caught' || c.status === 'just-caught'} />
+        <Thumb plane={plane} caught={caught} />
 
-        <div className="flex min-w-0 flex-1 items-center gap-4">
-          <div className="min-w-0 flex-1">
-            <div className="flex items-baseline gap-2.5">
-              <h3 className={`truncate font-sans font-semibold tracking-normal ${expanded ? 'text-lg' : 'text-[15px]'}`}>
-                {plane.airlineName ?? plane.callsign}
-              </h3>
-              {c.status === 'caught' ? <CaughtTag /> : <RarityMark tier={plane.tier} className="shrink-0" />}
-            </div>
-            <p className="truncate text-ink-muted">
-              {plane.typeCode ? plane.typeName : 'Model not broadcast'}
-              {plane.route && (
-                <span className="font-display font-semibold text-ink">
-                  {' '}
-                  {plane.route.from} → {plane.route.to}
-                </span>
+        <div className="min-w-0 flex-1">
+          {/* The tag and Catch share the top line, so the names below get the full width */}
+          <div className="flex items-center justify-between gap-3">
+            <CallsignTag callsign={plane.callsign} tier={plane.tier} caught={caught} />
+            <div className="shrink-0 text-right" onClick={(e) => e.stopPropagation()}>
+              {c.status === 'ready' ? (
+                <CatchTicket size="sm" tier={plane.tier} typeCode={plane.typeCode} xp={c.reward.xp} onClick={c.start} />
+              ) : c.status === 'just-caught' ? (
+                <FlightData size="md" tone="jade" className="animate-rise" text={`+${c.justCaught} XP`} />
+              ) : c.status === 'caught' ? (
+                <CaughtTicket
+                  size="sm"
+                  xp={catches.find((x) => x.hex === plane.hex && new Date(x.caughtAt).toDateString() === new Date().toDateString())?.xp ?? null}
+                />
+              ) : (
+                <p className="max-w-[8.5rem] text-sm text-ink-muted">{c.label}</p>
               )}
-            </p>
-            <p className="tabular mt-0.5 flex flex-wrap gap-x-3 text-sm text-ink-faint">
-              <span>{plane.callsign}</span>
-              {plane.yearBuilt != null && <span>{fmtAge(plane.yearBuilt)} old</span>}
-              <span>{fmtAlt(plane.altitudeFt, plane.onGround)}</span>
-              <span>
-                {fmtKm(plane.distanceKm)} {compass(plane.bearingDeg)}
-              </span>
-            </p>
+            </div>
           </div>
-
-          <div className="w-[6.5rem] shrink-0 text-right" onClick={(e) => e.stopPropagation()}>
-            {c.status === 'ready' ? (
-              <Button size="sm" icon={Crosshair} onClick={c.start} sublabel={`${c.reward.xp} XP`} block>
-                Catch
-              </Button>
-            ) : c.status === 'just-caught' ? (
-              <p className="animate-rise font-display text-lg font-semibold">+{c.justCaught} XP</p>
-            ) : (
-              <p className="text-sm text-ink-faint">{c.label}</p>
-            )}
+          <div className="mt-1.5">
+            <PlaneName airline={plane.airlineName ?? plane.airlineIcao} type={plane.typeCode ? plane.typeName : 'Model not broadcast'} tier={plane.tier} caught={caught} />
           </div>
+          <p className="mt-1 flex flex-wrap gap-x-4">
+            <FlightData size="sm" text={plane.onGround ? 'GND' : Math.round(plane.altitudeFt).toLocaleString()} unit={plane.onGround ? undefined : 'ft'} />
+            <FlightData
+              size="sm"
+              text={plane.distanceKm < 10 ? plane.distanceKm.toFixed(1) : String(Math.round(plane.distanceKm))}
+              unit={`km ${compass(plane.bearingDeg)}`}
+            />
+          </p>
         </div>
       </div>
-
-      {expanded && <PlaneDetail hex={plane.hex} />}
       {c.game}
     </article>
   );
 }
 
-function Photo({ plane, expanded, caught }: { plane: NearbyAircraft; expanded: boolean; caught: boolean }) {
+/** A small spotter's print: the photo in a white border. */
+function Thumb({ plane, caught }: { plane: NearbyAircraft; caught: boolean }) {
   const [failed, setFailed] = useState(false);
   const photo = !failed ? plane.photo : null;
-
   return (
-    <div className={expanded ? '' : 'hidden shrink-0 sm:block'}>
-      <div className={`relative overflow-hidden bg-cloud-100 ${expanded ? 'aspect-[3/2] w-full rounded-md' : 'h-14 w-20 rounded'}`}>
-        {photo ? (
-          <img
-            src={photo.url}
-            alt={`${plane.airlineName ?? plane.airlineIcao} ${plane.typeName}`}
-            className="size-full object-cover"
-            loading="lazy"
-            onError={() => setFailed(true)}
-          />
-        ) : (
-          <svg viewBox="0 0 24 24" className="absolute inset-0 m-auto size-6 rotate-45 fill-cloud-300" aria-hidden>
-            <path d={PLANE_PATH} />
-          </svg>
-        )}
-        {caught && <CaughtCorner large={expanded} />}
-      </div>
-      {expanded && photo?.credit && (
-        <a
-          href={photo.link ?? 'https://www.planespotters.net'}
-          target="_blank"
-          rel="noreferrer"
-          className="mt-1 block text-right text-xs text-ink-faint hover:text-ink-muted"
-        >
-          Photo: {photo.credit}
-        </a>
+    <div className="relative hidden h-14 w-20 shrink-0 overflow-hidden border-[3px] border-white bg-cloud-100 ring-1 ring-cloud-200 sm:block">
+      {photo ? (
+        <img src={photo.url} alt="" className={`size-full object-cover ${caught ? 'opacity-60' : ''}`} loading="lazy" onError={() => setFailed(true)} />
+      ) : (
+        <svg viewBox="0 0 24 24" className="absolute inset-0 m-auto size-6 rotate-45 fill-cloud-300" aria-hidden>
+          <path d={planePath(plane.typeCode)} />
+        </svg>
       )}
     </div>
   );

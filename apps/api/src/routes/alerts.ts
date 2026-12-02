@@ -20,7 +20,7 @@ import { catchingZonesOf } from './zones.ts';
 const querySchema = z.object({
   lat: z.coerce.number().min(-90).max(90),
   lon: z.coerce.number().min(-180).max(180),
-  minTier: z.enum(['uncommon', 'rare', 'epic', 'legendary']).default('rare'),
+  minTier: z.enum(['common', 'uncommon', 'rare', 'epic', 'legendary']).default('rare'),
   pilotId: z.string().uuid().optional(),
 });
 

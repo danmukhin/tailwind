@@ -1,7 +1,7 @@
 import { PLANE_PATH } from '../lib/format.ts';
 
 /** Pastel skies for the default avatar; each pilot always gets the same one. */
-const SKIES = ['#CFE1FF', '#FFE3DA', '#DDF5EC', '#FDF0D2', '#FBE4EE', '#DCE3F5'];
+const SKIES = ['#FFF1C2', '#E8EDFA', '#DFF1E8', '#E0EAF5', '#E5E0EF', '#F5EDDB'];
 
 function pick(seed: string) {
   let h = 0;

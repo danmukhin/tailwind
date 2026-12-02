@@ -15,7 +15,7 @@ product is the **collection**, the **rarity engine**, and **alerts**.
 
 ### Core loop
 1. Open the app → **Nearby** shows airliners within catch range, sorted by rarity.
-2. Tap a plane → photo, airline, type, route, rarity tier, "you've caught this N×".
+2. Tap a plane → photo, airline, type, rarity tier, "you've caught this N×".
 3. Tap **Catch** → earn XP, fill in your Collection ("Dex"), unlock badges.
 4. Get alerted when a rare plane will pass near you soon.
 5. Read the daily **Sky Report** for your region.
@@ -92,15 +92,13 @@ from climb rate, soft contrails above 26,000 ft, and nav/strobe/beacon lights.
 `FlightTracker` dead-reckons between 5 s polls and blends corrections (no snapping). Cameras:
 chase (drag/scroll), window seat (cabin frame, wider lens, over the wing), orbit, and from the
 ground at your spot (horizon kept in frame, a reticle marks the plane, model scaled up when far).
-A Daylight toggle shows the flight in afternoon light. Glass-cockpit HUD (speed/altitude tapes, heading ribbon, route bar),
+A Daylight toggle shows the flight in afternoon light. Glass-cockpit HUD (speed/altitude tapes, heading ribbon),
 Wikipedia landmark narration via `GET /api/landmarks` (cached per ~2 km cell for 7 days,
 ranked by article length), and a synthesized Web Audio engine. Boarding-card intro with a
 GSAP camera swoop; camera cuts dip to black. Render loop is rAF only and pauses when hidden.
 
 ### Plane details
-Selecting a plane shows `GET /api/aircraft/:hex`: route with airport names and % flown (only
-when the route is confirmed: plane airborne, within 8% + 40 km of the direct route, and its
-track within 40° of the bearing to the destination; unconfirmed routes are never shown), a ~30 min track (collector keeps
+Selecting a plane shows `GET /api/aircraft/:hex`: a ~30 min track (collector keeps
 `trail:{hex}` lists in Redis), an altitude chart, and sighting history from `sightings`.
 
 ### Home location
@@ -117,8 +115,8 @@ track within 40° of the bearing to the destination; unconfirmed routes are neve
 - Each plane has one of three lock games, picked from its hex (`gameFor` in `apps/web/src/games/`),
   so a plane always plays the same game; the target card names it. All end the same way: lock on
   (then the catch roll) or three misses (it gets away). Rarer planes make each a little harder:
-  - Radar lock: tap when the sweep is in the coral zone (below).
-  - Tune in: drag the needle (or hold ← →) into a drifting coral band until the lock meter fills; the
+  - Radar lock: tap when the sweep is in the green zone (below).
+  - Tune in: drag the needle (or hold ← →) into a drifting green band until the lock meter fills; the
     waveform clears as you get close. A miss: the meter drains to empty, or 12 s runs out. Band
     17% of the dial (common) down to 10% (legendary); it drains faster than it fills.
   - Waypoints: tap numbered points in order before the timer ends; they drift on epic+. A wrong tap
@@ -132,7 +130,7 @@ track within 40° of the bearing to the destination; unconfirmed routes are neve
   if it fails, the plane breaks free and gets away (Redis `escaped:*`, 30 min), so it's off limits
   until it leaves your zones and comes back. No second tries.
 - The roll is shown, not hidden: the plane is reeled in to the middle of the scope (a line pulls it,
-  it fights back harder the rarer it is), and a ring around it shows the real odds as a coral arc.
+  it fights back harder the rarer it is), and a ring around it shows the real odds as a jade arc.
   A marker spins until the server answers, then slows and stops inside the arc (caught: burst,
   rising XP, "Caught!" stamp) or in the gap (the line snaps and it flies off the scope: "Got away"). The animation only
   displays the server's result (`landingAngle` in `radarLock.ts`).
@@ -209,7 +207,7 @@ the next unlock, and links to each tab, the zones panel on the map, and the lead
   settling, overlap, fairness, catching, XP and levels, coverage and alerts where they come up.
 - Feedback: toasts for zone placed/moved (active or pending), a zone turning active, home set, and
   level up with what it unlocked (`lib/milestones.tsx`).
-- Map status strip: zones active, catchable now (opens the list; catchable planes get a coral ring
+- Map status strip: zones active, catchable now (opens the list; catchable planes get a ring
   on the map) and the next unlock. Radar page: the same zone status line.
 
 ### Goals: sets, boosts and events (`packages/shared/src/goals.ts`, `apps/api/src/routes/goals.ts`)
@@ -250,7 +248,7 @@ interface (`lib/tour.tsx`, `components/TourOverlay.tsx`, steps in `lib/tours.ts`
 catchable now, next unlock, my location, layers), Profile, Progression, Settings and Leaderboard.
 - A page registers its tour with `usePageTour`; elements are marked `data-tour="…"`. A step whose
   element isn't on the page is skipped; late-rendering elements join as they appear.
-- The rest of the screen dims, a coral-framed spotlight follows the element (scrolling it into
+- The rest of the screen dims, a jade-framed spotlight follows the element (scrolling it into
   view), and a small pop-up sits beside it without covering it, kept on screen on desktop and
   mobile. Step N of M with a progress bar, Back / Next / Done, Skip tutorial; arrow keys and Escape.
   Clicks outside the spotlight are blocked; a step can let clicks through (map Layers). Toasts wait
@@ -278,32 +276,98 @@ airlines start at Rare or higher.
 ---
 
 ### Visual design
-Light pastel "clear sky" theme. Background `#F3F6FC`, deep indigo ink `#1E2A4A`, hairline rules
-`#DCE3F5`, soft coral `#FF8E72` as the one action color (Catch, catch ring, XP progress). Each rarity
-has pastel / solid / ink steps; the solid steps (common neutral, uncommon `#1BAF7A`, rare
-`#2A78D6`, epic `#E87BA4`, legendary `#EDA100`) pass the dataviz skill's validate_palette.js in
-light mode (contrast WARN, so charts always carry text labels). Rarity shows as a small square in
-the solid color plus the name in the ink step (no chips).
+Brand identity: **jade with the departure-board font** (decided 2026-12-02, after trying a yellow
+"Day terminal" look). The full kit, with a mock-up, is `docs/brand-kit.html`.
+- **Planes:** the "Classic" family (chosen 2026-12-02, replacing the Tail wind mark and the stock
+  Material icon): plain plane silhouettes, nose up, each with a cut-out cockpit window. The icon
+  matches the real aircraft, with five shapes picked by `planeShapeFor(typeCode)` in
+  `packages/shared/src/aircraftTypes.ts`:
+  - narrowbody (737, A320 family, A220, 757, E-Jets), widebody (787, 777, 767, A330, A350),
+    jumbo with four engines (747, A380, A340), rear engines with a T-tail (CRJ, ERJ-135/145, 717,
+    MD-80/90, 727), turboprop (Dash 8, ATR, Saab, Beech 1900).
+  - One filled path per shape (`PLANE_PATHS`, `planePath()` in `apps/web/src/lib/format.ts`), wound
+    so the window is a real hole in SVG, canvas and map icons. The radar, map (25 icons: shape ×
+    rarity), cards, lists, Hangar and the collection's "still to find" outlines all use it.
+  - The logo is the Classic narrowbody in ink, tilted 45°, with "TAILWIND" in Departure Mono; the
+    browser tab icon is the same plane in jade.
+- **Colour:** light "clear sky" surfaces (background `#F3F6FC`, ink `#1E2A4A`, hairlines `#DCE3F5`)
+  with **jade `#0F7A68`** as the one brand and action colour (Catch, zones, the radar sweep, XP).
+  White text on jade (5.2:1); jade dark `#0C6354` for hover, links and "caught"; jade soft
+  `#DDECEA` for tints; jade night `#0E2A26` behind plane photos.
+- **Rarity, "Sea glass":** common `#B6C7C6`, uncommon `#55A69C`, rare `#2A8C95`, epic `#18506A`,
+  legendary `#E0A410`, each with soft / solid / ink steps (ink 4.5:1 on white and soft). Checked for
+  protan, deutan and tritan colour blindness (worst pair dE 7.3), so the rarity name is always shown
+  too. Common planes draw in ink on the radar and map. Warnings use jade / gold / red.
+- **Type:** seven sizes only (`theme.fontSize` maps every Tailwind size name onto them): label 12,
+  small 14, body 16, card title 22, section title 28, page title 44, flight data 56 px, with role
+  names (`text-label` … `text-data`) for new code. Titles are Barlow Semi Condensed, reading text is
+  Barlow. Rarity is marked by the plane in the tier colour plus the tier name (`<RarityMark>`).
+  Flight data (airport codes, the catch count, altitude, speed, age, distance) is set in
+  Departure Mono as plain text (`<FlightData>`), always with its unit: `38,000 FT`, `395 KT`,
+  `18 YRS`, `14 KM`. Departure Mono (SIL OFL) loads pinned from its GitHub release through jsDelivr,
+  since it isn't on Google Fonts.
+- **Layout:** one page container for every page (`.page` in `index.css`: max 1200 px, 16 / 32 px
+  sides, 32 px top, 96 px bottom); only the full-screen Map and Ride along skip it. No page or
+  section gets its own width or text size. Shared pieces: `.page`, `<FlightData>`, `Button` /
+  `Segmented`, the rarity mark and the hairline rule.
+- **The card's language everywhere** (decided 2026-12-02): every list and panel that shows a plane
+  (Incoming, the traffic table, the map's "Catchable now", the map's plane panel) uses the plane
+  card's pieces: the callsign tag (`<CallsignTag>`), airline over type as two equal lines with the
+  rarity on the type line (`<PlaneName>`), figures as flight-data readouts with units ("4,225 FT",
+  "11 KM N", countdowns "3:18 / TO ZONE 1"), the Catch ticket or a greyed ticket (`size="sm"` in
+  lists), photos as small prints in a white border. The map's plane panel is the same `TargetCard`
+  as the Radar page, with the aircraft details under it. Map controls are flat: a status bar of
+  readouts ("ZONES 1/1 · CATCHABLE 3 · ZONE 2 IN 100 XP"), text buttons without icons, and hairlines
+  instead of shadows. The NEW ribbon and "NEW TYPE" are coral `#C2462E`, apart from jade CAUGHT.
+- **Callsign tags** (above the card, one per catchable plane, rarest first) carry rarity: the
+  selected tag is filled in its tier's dark shade with white text (passes on all five), the others
+  are outlined in their tier colour. The radar's label for the selected plane uses the same fill, and
+  a dashed leader line always joins the two while both are on screen.
+- **Plane card:** where it is ("8.5 KM NW OF YOU"), the photo as a spotter's print (white border,
+  tail number and photographer underneath, a "Ride along in 3D" text button in its corner), then
+  airline and type as two equal lines (airline in ink, type in grey) with the rarity on the type
+  line at the same size ("Boeing 737-700 · Common"), under that the Hangar count as a mono readout
+  ("×3 IN HANGAR", or "NEW TYPE" in jade), altitude / speed / age with units, then Catch. Catch is a ticket (`CatchTicket`, also the small
+  Catch in the traffic table and Hangar rows): "Catch" in jade, a stub in the plane's tier colour
+  with the plane mark and "+N XP"; under it only the catch chance ("85% CATCH CHANCE"). The full
+  flight details live in the Hangar rows, not on this card. States: new to your Hangar (a type you've
+  never caught) = an ink "NEW" ribbon across the photo's top corner; caught = a jade "CAUGHT" ribbon
+  there, a check in the callsign tag, and the greyed ticket "Caught today | ✓ +N XP"; with your
+  zones empty, any plane you open has an outlined "Back to the countdown" button; outside your zones with planes in
+  them = an outlined "Back to N planes in your zones" button plus one short reason; outside with
+  your zones empty = the greyed, striped ticket whose stub is a jade "Move zone →" link to the map.
+- **Your zones' list:** every plane in your zones, the ones you can catch first and caught ones after
+  (checked and faded tags). When a plane you were looking at flies out, the card moves to the next.
+- **Nothing in your zones:** instead of a plane, a flip-clock countdown (`FlipClock`) to the next
+  plane forecast to fly in (`/api/alerts/incoming?minTier=common`): "Next into your zones", the
+  clock, then that plane's callsign tag and name. The radar marks that plane with a ring (no
+  callsign label on the radar: the card or board shows it), with a dashed line to where it enters your zone, and the leader line
+  joins the two tags. At 00:00 the clock holds up to 30 s ("Entering your zones now") for the live
+  positions to catch up, then drops a forecast that didn't arrive. The clock stays on one plane
+  until it arrives or stops being forecast (or another is forecast 2+ min sooner); each 10 s
+  re-forecast eases 30% of a small ETA change in, and changes over 3 min apply at once.
+- **Radar scale:** planes keep their size relative to the zones: full size at 60 km, smaller when the
+  scope zooms out (down to 42%), with a fixed tap target.
+- **No routes anywhere (decided 2026-12-02).** adsbdb's callsign routes were wrong too often, so no
+  screen shows an origin or destination (card, tables, map line, Ride along). The backend still
+  caches them; nothing displays them.
 
-Type: Barlow (text) and Barlow Semi Condensed (headings, numbers, airport codes, callsigns), a
-family drawn from highway signage that suits flight data. Structure comes from type, spacing and
-thin rules, not boxes: page sections and list rows sit directly on the background; only layers
-that float (map panel, popovers, toasts, the catch dialog) get a white surface and `shadow-float`.
-Motion only where it means something (radar sweep, in-range pulse, the XP bar filling, opening and
-closing things); no page or list entrance animations.
+Structure comes from type, spacing and thin rules, not boxes; only layers that float (map panel,
+popovers, toasts, the catch dialog) get a white surface and `shadow-float`. Motion only where it
+means something (radar sweep, in-range pulse, the XP bar filling, opening and closing things).
 
 Buttons: one `Button` / `Segmented` component (`apps/web/src/components/Button.tsx`): flat
-variants primary (coral) / secondary (white, outlined) / dark / ghost, sizes 32 / 40 / 48 px,
+variants primary (jade, white text) / secondary (white, outlined) / dark / ghost, sizes 32 / 40 / 48 px,
 hover / pressed / focus / disabled / loading states. `Segmented` and the main navigation share one
 selection style: plain labels, the selected one in ink with a short rule under it. Icons only where
 they help (Catch, Ride along, mobile tabs). Actions use `Button`; a raw `<button>` is only for
 text-link style controls and compound rows (status items, list rows, info tips).
-Navigation (since Home Sky step 6): Sky, Report, Map, Spotter, Play, as text tabs after the wordmark on desktop and as icon
+Navigation: Radar, Map, Hangar, Leaderboard, as text tabs after the wordmark on desktop and as icon
 plus label in a bottom tab bar on mobile. Radar page:
-radar with sweep + pulsing in-range planes beside the target (photo, route as large airport codes,
+radar with sweep + pulsing in-range planes beside the target (photo,
 Catch button), incoming rare planes, and Nearby traffic as one
 departures-board table (airborne only): "In your zones" with Catch buttons first, then "Outside your
-zones"; the same columns throughout (flight, aircraft and route, altitude, distance, action), the
+zones"; the same columns throughout (flight, aircraft, altitude, distance, action), the
 current target highlighted. The data freshness reads "Sky as of 3:08:08 PM" with a hairline that
 fills until the next 10 s update. Scrolling is smoothed with Lenis (wheel and trackpad; touch stays
 native) and sections and rows fade up as they come into view; both are off under reduced motion.
@@ -311,11 +375,13 @@ Plane gliding runs inside the scope component so only the scope re-renders each 
 Planes you caught today are marked the same way everywhere: faded with a green tick on the scope
 and the map (and listed in the map legend), a green "Caught today" tag in the traffic list, map
 panel and incoming list, and a badge on the card photo. They don't count as catchable, so they
-leave the "catchable" counts, the flip queue and the map's coral rings.
+leave the "catchable" counts, the flip queue and the map's rings.
 The leader line from the scope to the card shows for a moment after you pick a plane, and while
 you hover the scope or the card; otherwise it's hidden so it doesn't cross the scope.
-The scope fits every zone you've placed ("All zones (150 km)"), with "Close up (60 km)" to zoom in;
-zones are numbered. The live fetch follows the range; the traffic list stays within 60 km plus
+The scope opens on every zone you've placed; under it a flight-data readout, "RANGE 25 · 60 · 120 ·
+ALL", picks the radius (ALL only when your zones reach past 120 km; the one showing is ink with
+"KM"). Zones are numbered. The live fetch always reaches your farthest zone, so zooming in never
+hides a plane you could catch; planes past the edge just aren't drawn. The traffic list stays within 60 km plus
 anything in your zones. Flipping targets: the card header lists the planes in your zones as
 callsign tags (click one), or swipe the photo, or press ← →. The photo wipes in from the side you
 flipped towards and the details slide after it; on the scope a lock-on ring sweeps from the old
@@ -325,10 +391,9 @@ plane to the new one and the selection pops in.
 
 | Route | Purpose |
 |---|---|
-| `/` Sky | Home (Home Sky, section 7): what's over your home now, today, recent passes |
-| `/radar` | The game's radar: catchable planes, scope, Catch button (was `/`) |
+| `/` Nearby | Home. Cards of catchable planes sorted by rarity, mini radar, Catch button |
 | `/map` | Live map (MapLibre), planes colored by rarity tier |
-| `/aircraft/:hex` | Photo, type, airline, route, rarity, local frequency, your catches |
+| `/aircraft/:hex` | Photo, type, airline, rarity, local frequency, your catches |
 | `/hangar` | Level and XP, next unlock; tabs: overview, progression, boosts, badges, collection, stats, settings |
 | `/practice` | Play the catch minigames at any rarity, nothing saved |
 | `/leaderboard` | Weekly / all-time ranking, pilot name |
@@ -458,103 +523,3 @@ not WebSockets yet. No auth yet.
 
 ### Stretch
 Web push notifications, friends/leaderboard, replay, aircraft ID quiz.
-
----
-
-## 7. Next: Home Sky (approved 2026-11-16; steps 1–7 built)
-
-> **Know your sky.** See every plane over your home, when it gets busy, what changed, and how to
-> be heard.
-
-Why: the game is too close to Skycards. Research in `wiki/strategy/product-directions.md` found
-an open gap between one-click noise-complaint buttons (Airnoise) and airport-side portals
-(WebTrak): nothing helps a resident *understand and document* what flies over their home. Most of
-Tailwind's parts (live feed, home location, radar, map, rarity, alerts) carry over.
-
-### What it does
-1. **Overhead now:** the plane over you right now, and the last few that passed, in plain words
-   ("Southwest 737, 3,200 ft, 0.6 km away, landing at STL").
-2. **Your sky report:** for a day, week or month: passes by hour, night passes (22:00–07:00), the
-   lowest passes, the most common types and airlines, busiest hour.
-3. **What changed:** compare two periods (for example the last 2 weeks against the 4 weeks before)
-   and flag real changes: more passes, lower passes, new hours, a new direction. Runway direction
-   flips with the wind, so changes are shown split by direction and only flagged when they last.
-4. **A report you can send:** a printable page with the numbers, the method and the data source,
-   to send to the airport's noise office or an elected official. Tailwind never files complaints
-   for you (the FAA ignores automated ones).
-5. **Display mode:** full-screen "what's overhead" for a spare tablet or TV, screen kept awake.
-6. **Spotter mode:** alert rules ("any 747", "any Lufthansa", "anything Rare or better") using the
-   existing rarity engine and in-app alerts.
-
-Catching, XP, levels and the Hangar stay, but become an optional "Play" section.
-
-### Data: the overflight log (new)
-Today `sightings` keeps one row per plane per day, measured to the region center, so it can't
-answer "what flew over *my* home". New table `overflights`, written by the collector:
-
-| Column | Meaning |
-|---|---|
-| `cell` | Home cell: home lat/lon rounded to 0.01° (~1 km). Shared by everyone in that cell; never an address |
-| `hex`, `callsign`, `airline_icao`, `type_code` | The plane |
-| `started_at`, `ended_at` | First and last poll it was within range |
-| `closest_m` | Closest horizontal distance to the cell center |
-| `alt_at_closest_ft` | Altitude at that point (the number that matters for noise) |
-| `track_deg` | Heading at that point (gives runway direction) |
-
-- **Range:** a pass is recorded when a plane comes within 5 km of a cell; reports call ≤2 km
-  "overhead" and 2–5 km "nearby". (Defaults, set in `packages/shared`.)
-- **One row per pass:** the open pass for each cell+plane lives in Redis
-  (`pass:{cell}:{hex}`, 10 min TTL); when it expires, the next sighting starts a new row.
-- **Which cells:** every pilot's home cell (reloaded each minute). Homes already sit inside
-  watched coverage areas, so this adds **no extra API requests**, only maths on each poll.
-- **Keep for 13 months** so a year-on-year comparison works; prune older rows nightly.
-- **Airliners only, for now:** the collector keeps only airliners (callsign with an airline
-  code), so helicopters and private planes aren't logged yet. Residents care about those too;
-  widening the filter is a later step.
-- Code: `apps/collector/src/sky.ts` (logging and prune), `packages/shared/src/sky.ts` (ranges, cell
-  helper). The collector log line shows how many planes were near homes each poll.
-- No loudness or decibel claims: the app reports distance, altitude and aircraft type, and says so.
-
-### Data source
-adsb.fi (today's primary) is "personal, non-commercial use only". For anything beyond a class
-project, make **adsb.lol primary** (ODbL, free API key, paid tiers from €20/month) and adsb.fi
-the fallback, and credit both in the footer. This needs an adsb.lol key that you create.
-
-### Pages
-| Route | Purpose |
-|---|---|
-| `/` Sky (`/sky` redirects here) | Overhead now, the last passes, today's count by hour, mini radar |
-| `/sky/report` | Day / week / 30-day report with earlier/later; hour chart (overhead vs nearby, night shaded, table view), by-day table, lowest passes, top types and airlines, method note. Period in the URL (`?period=week&end=YYYY-MM-DD`). "Print or save as PDF": paper adds period, area and date, an exact hourly table, long by-day tables in 2–3 columns, and hides app chrome; any period fits 2 pages. Days before logging began are left out (unknown, not zero) |
-| `/sky/changes` | Before/after comparison and flagged changes |
-| `/display` | Full-screen overhead display, no app chrome: clock, the plane overhead in large type, a compass showing where to look, today's counts. Keeps the screen on (Screen Wake Lock, re-requested when the tab returns; says so when the browser refuses). Controls and cursor fade after 4 s idle; dark theme from 10 pm to 7 am. Opened from "Display mode" on the Sky page |
-| `/spotter` | Alert rules (type code or its start like B74, airline, rarity, registration; 25/50/100/200 km from home; up to 20) and planes matching now, with a forecast of when they pass within 5 km. Matches pop up anywhere in the app while it's open (more than 2 at once become one summary); no push |
-| `/map`, `/aircraft/:hex` | Kept as they are |
-| Play: `/radar`, `/hangar`, `/leaderboard`, `/practice` | The game, optional. A "Play" tab row under the header links the four pages |
-
-### API (new)
-| Method | Path | Purpose |
-|---|---|---|
-| GET | `/api/sky/now` | Plane overhead now plus the last 10 passes for your cell |
-| GET | `/api/sky/report?pilotId&from&to` | Local dates, inclusive, up to 93 days: totals (overhead, night, lowest and median overhead altitude), by hour, by day, 10 lowest overhead passes, top types and airlines, and when logging began |
-| GET | `/api/sky/changes?before=from,to&after=from,to` | Two periods compared, with flags |
-| GET | `/api/spotter?pilotId` | Your rules (with labels) and live planes matching them near home |
-| POST / DELETE | `/api/spotter/rules`, `/api/spotter/rules/:id` | Add (same rule again updates its distance) or remove a rule |
-| GET | `/api/spotter/airlines` | Airlines seen in the region, for the rule picker |
-
-### Build order
-Step 1 ships first because change detection needs weeks of history.
-
-| # | Step | Size | Done when |
-|---|---|---|---|
-| 1 ✅ | `overflights` table + collector pass logging + nightly prune | M | After an hour of polling, rows for a test home match planes seen passing on the map |
-| 2 ✅ | `/api/sky/now` + Sky page (overhead now, recent passes) | M | A plane flying over the test home shows within one poll |
-| 3 ✅ | `/api/sky/report` + report page (hour chart, night count, lowest) | M | Totals match a hand-run SQL count for the same day |
-| 4 ✅ | Printable report (print stylesheet, method and source notes) | S | Prints to a clean 1–2 page PDF from the browser |
-| 5 ✅ | Display mode (`/display`, Wake Lock) | S | Runs on a phone for 30 min without the screen sleeping |
-| 6 ✅ | Navigation: Sky first, game under "Play"; rewrite page tours | S | New visitor lands on Sky; the game is one click away |
-| 7 ✅ | Spotter rules + matches through the existing alert toasts | M | A rule for a common type fires within one poll |
-| 8 | Change detection (`/api/sky/changes` + page) | M | Fake data with a shifted path is flagged; normal days are not |
-| 9 | adsb.lol primary with key, attribution footer | S | Collector logs adsb.lol as source; footer credits both |
-
-### Not in scope
-Decibel estimates, automatic complaint filing, web push (stays out, as before), paid plans.

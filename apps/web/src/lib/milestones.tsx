@@ -48,7 +48,7 @@ export function useMilestoneToasts() {
     show({
       id: `level-${level}`,
       icon: Trophy,
-      accent: '#EDA100',
+      accent: '#E0A410',
       title: `Level ${level}: ${RANKS[level - 1]!.title}`,
       body: unlocked.length ? `Unlocked: ${listText(unlocked)}.` : 'Keep catching to unlock more zones.',
       action: unlocked.some((u) => u.includes('zone')) ? { label: 'Place a zone', onClick: () => navigate('/map?zones=1') } : undefined,
@@ -73,7 +73,7 @@ export function useMilestoneToasts() {
           show({
             id: `zone-active-${key}`,
             icon: Crosshair,
-            accent: '#FF8E72',
+            accent: '#0F7A68',
             title: `Zone ${i + 1} is active`,
             body: 'Planes inside it can be caught now.',
             action: { label: 'Show on map', onClick: () => navigate('/map?zones=1') },

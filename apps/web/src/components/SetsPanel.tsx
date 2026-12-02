@@ -35,7 +35,7 @@ export function SetsPanel() {
               <div className="flex items-baseline justify-between gap-3">
                 <p className="font-display text-lg font-semibold leading-tight">
                   {set.name}
-                  {set.id === featured && <span className="ml-2 font-sans text-sm font-medium text-coral-dark">×{FEATURED_SET_XP} XP this week</span>}
+                  {set.id === featured && <span className="ml-2 font-sans text-sm font-medium text-ink">×{FEATURED_SET_XP} XP this week</span>}
                 </p>
                 {p.complete ? (
                   <span className="inline-flex shrink-0 items-center gap-1 text-sm font-medium">
@@ -51,7 +51,7 @@ export function SetsPanel() {
               {/* One pip per plane needed */}
               <div className="mt-2 flex gap-1" aria-hidden>
                 {Array.from({ length: p.need }, (_, i) => (
-                  <span key={i} className={`h-1.5 flex-1 rounded-sm ${i < p.have ? (p.complete ? 'bg-ink' : 'bg-coral') : 'bg-cloud-200'}`} />
+                  <span key={i} className={`h-1.5 flex-1 rounded-sm ${i < p.have ? (p.complete ? 'bg-ink' : 'bg-jade') : 'bg-cloud-200'}`} />
                 ))}
               </div>
 

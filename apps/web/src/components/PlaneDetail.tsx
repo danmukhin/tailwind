@@ -1,9 +1,10 @@
-import { haversineKm, type AircraftDetail, type RouteEnd } from '@tw/shared';
+import type { AircraftDetail } from '@tw/shared';
 import type { ReactNode } from 'react';
 import { useAircraft } from '../lib/api.ts';
 import { ageTag, fmtAge, fmtDate } from '../lib/format.ts';
+import { FlightData } from './FlightData.tsx';
 
-/** Route, what the plane is doing right now, the airframe, and sighting history. */
+/** Under the plane card on the map: what the plane is doing, the airframe, and sighting history. */
 export function PlaneDetail({ hex }: { hex: string }) {
   const { data, isLoading, isError } = useAircraft(hex);
 
@@ -12,7 +13,6 @@ export function PlaneDetail({ hex }: { hex: string }) {
 
   return (
     <div className="mt-5 grid min-w-0 gap-5">
-      <RouteBlock d={data} />
       <RightNow d={data} />
       <About d={data} />
       <History d={data} />
@@ -33,64 +33,6 @@ function Part({ title, aside, children }: { title: string; aside?: ReactNode; ch
   );
 }
 
-const place = (e: RouteEnd) =>
-  e.name?.replace(/International Airport| International| Airport/g, '').trim() || e.icao || 'Unknown airport';
-
-/** Origin and destination, then how far along the flight is. */
-function RouteBlock({ d }: { d: AircraftDetail }) {
-  const r = d.route;
-  if (!r) {
-    return (
-      <Part title="Route">
-        <p className="mt-1">We can't confirm where this flight is going right now.</p>
-      </Part>
-    );
-  }
-
-  // How far along: distance flown / (flown + remaining).
-  let progress = 0;
-  let kmLeft: number | null = null;
-  let eta: string | null = null;
-  if (d.live && r.from.lat != null && r.from.lon != null && r.to.lat != null && r.to.lon != null) {
-    const flown = haversineKm(r.from.lat, r.from.lon, d.live.lat, d.live.lon);
-    kmLeft = haversineKm(d.live.lat, d.live.lon, r.to.lat, r.to.lon);
-    progress = flown / (flown + kmLeft);
-    // Rough arrival: remaining distance at current ground speed, plus ~15 min for approach.
-    const kmh = (d.live.groundSpeedKt ?? 0) * 1.852;
-    // Skip it when the plane is down low far from its destination (likely diverting).
-    if (kmh > 250 && (d.live.altitudeFt > 10_000 || kmLeft < 150)) {
-      eta = new Date(Date.now() + (kmLeft / kmh + 0.25) * 3600_000).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
-    }
-  }
-
-  return (
-    <Part title="Route">
-      <div className="mt-1.5 grid gap-1">
-        <Endpoint code={r.from.iata ?? r.from.icao} name={place(r.from)} />
-        <Endpoint code={r.to.iata ?? r.to.icao} name={place(r.to)} />
-      </div>
-      <div className="mt-3 h-1 overflow-hidden rounded-sm bg-cloud-200">
-        <div className="h-full bg-ink" style={{ width: `${Math.round(progress * 100)}%` }} />
-      </div>
-      <p className="tabular mt-1.5 text-sm text-ink-muted">
-        {Math.round(progress * 100)}% of the way{kmLeft != null ? `, ${Math.round(kmLeft).toLocaleString()} km to go` : ''}
-        {eta ? `, lands about ${eta}` : ''}
-      </p>
-    </Part>
-  );
-}
-
-function Endpoint({ code, name }: { code: string | null; name: string }) {
-  return (
-    <div className="flex min-w-0 items-baseline gap-3">
-      <span className="w-12 shrink-0 font-display text-2xl font-semibold leading-tight">{code ?? '—'}</span>
-      <span className="min-w-0 truncate" title={name}>
-        {name}
-      </span>
-    </div>
-  );
-}
-
 const COMPASS = ['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest'];
 
 /** One plain sentence about what the plane is doing. */
@@ -104,22 +46,17 @@ function RightNow({ d }: { d: AircraftDetail }) {
       </Part>
     );
   }
+  // Altitude and speed are on the card above; this says which way it's going.
   const vr = l.verticalRateFpm ?? 0;
-  const phase = vr > 400 ? 'climbing' : vr < -400 ? 'descending' : 'level';
-  const mph = l.groundSpeedKt != null ? Math.round(l.groundSpeedKt * 1.151) : null;
+  const phase = vr > 400 ? 'Climbing' : vr < -400 ? 'Descending' : 'Flying level';
+  const rate = Math.abs(Math.round(vr / 100) * 100).toLocaleString();
   const heading = l.trackDeg != null ? COMPASS[Math.round(l.trackDeg / 45) % 8] : null;
-  const verb = phase === 'level' ? 'Flying level at' : phase === 'climbing' ? 'Climbing through' : 'Descending through';
   return (
     <Part title="Right now">
       <p className="mt-1 leading-relaxed">
-        {verb} <span className="tabular font-semibold">{Math.round(l.altitudeFt).toLocaleString()} ft</span>
-        {mph != null && (
-          <>
-            {' '}at <span className="tabular font-semibold">{mph} mph</span>
-          </>
-        )}
-        {heading && <>, heading {heading}</>}
-        {phase !== 'level' && <span className="text-ink-muted"> ({Math.abs(Math.round(vr / 100) * 100).toLocaleString()} ft a minute)</span>}.
+        {phase}
+        {phase !== 'Flying level' && ` ${rate} ft a minute`}
+        {heading && `, heading ${heading}`}.
       </p>
     </Part>
   );
@@ -155,7 +92,9 @@ function About({ d }: { d: AircraftDetail }) {
         tag && <span className={`text-sm font-medium ${tag === 'Vintage' ? 'text-tier-legendary-ink' : 'text-tier-uncommon-ink'}`}>{tag}</span>
       }
     >
-      <p className="mt-1 font-display text-2xl font-semibold">{r.nNumber}</p>
+      <p className="mt-1.5">
+        <FlightData text={r.nNumber} />
+      </p>
       <dl className="mt-2 grid grid-cols-[auto_minmax(0,1fr)] gap-x-5 gap-y-1">
         {facts
           .filter(([, v]) => v)
@@ -197,10 +136,10 @@ function History({ d }: { d: AircraftDetail }) {
               <th className="py-1 text-right font-normal">Highest</th>
             </tr>
           </thead>
-          <tbody className="tabular">
+          <tbody className="font-mono text-sm uppercase">
             {recent.slice(0, 6).map((r) => (
               <tr key={r.day}>
-                <td className="py-1">{fmtDate(r.day)}</td>
+                <td className="py-1 font-sans normal-case">{fmtDate(r.day)}</td>
                 <td className="py-1">{r.callsign}</td>
                 <td className="py-1 text-right">{r.closestKm} km</td>
                 <td className="py-1 text-right">{r.maxAltitudeFt.toLocaleString()} ft</td>

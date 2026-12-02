@@ -43,7 +43,7 @@ export function GoalsStrip() {
   }
   if (items.length === 0) return null;
   return (
-    <div data-tour="events" className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2 text-[15px]">
+    <div data-tour="events" className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2 text-base">
       {items}
       <InfoTip topic="events" />
     </div>
@@ -53,7 +53,7 @@ export function GoalsStrip() {
 function Now({ icon: Icon, hot, children }: { icon: LucideIcon; hot?: boolean; children: React.ReactNode }) {
   return (
     <p className="flex items-center gap-1.5">
-      <Icon size={17} strokeWidth={2.25} className={`shrink-0 ${hot ? 'text-coral-dark' : 'text-ink-muted'}`} aria-hidden />
+      <Icon size={17} strokeWidth={2.25} className={`shrink-0 ${hot ? 'text-ink' : 'text-ink-muted'}`} aria-hidden />
       <span>{children}</span>
     </p>
   );
@@ -71,7 +71,7 @@ export function ActiveBoosts() {
         const Icon = BOOST_ICON[a.kind];
         return (
           <span key={a.kind} className="inline-flex items-center gap-1 font-medium">
-            <Icon size={15} strokeWidth={2.25} className="text-coral-dark" aria-hidden />
+            <Icon size={15} strokeWidth={2.25} className="text-ink" aria-hidden />
             {BOOSTS[a.kind].name} on, {mins(new Date(a.endsAt).getTime() - now)} left
           </span>
         );

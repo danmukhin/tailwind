@@ -1,6 +1,6 @@
-import { DEFAULT_COVERAGE, RARITY_TIERS, type Coverage, type NearbyAircraft, type RarityTier } from '@tw/shared';
+import { DEFAULT_COVERAGE, planeShapeFor, RARITY_TIERS, type Coverage, type NearbyAircraft, type PlaneShape, type RarityTier } from '@tw/shared';
 import type { Feature, FeatureCollection, Polygon } from 'geojson';
-import { ChevronRight, Crosshair, Layers, LocateFixed, Plane, Trophy, X } from 'lucide-react';
+import { ChevronRight, Crosshair, LocateFixed, X } from 'lucide-react';
 import maplibregl, { type GeoJSONSource, type Map as MlMap } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -10,11 +10,14 @@ import { HomeStatus } from '../components/HomeStatus.tsx';
 import { nextUnlock } from '../components/LevelLadder.tsx';
 import { useToast } from '../components/Toaster.tsx';
 import { PlaneRow } from '../components/PlaneRow.tsx';
+import { PlaneDetail } from '../components/PlaneDetail.tsx';
+import { TargetCard } from '../components/TargetCard.tsx';
+import { FlightData } from '../components/FlightData.tsx';
 import { ZonesPanel, type Placing, type Proposal } from '../components/ZonesPanel.tsx';
 import { InfoTip } from '../components/InfoTip.tsx';
 import { useAircraft, useLive } from '../lib/api.ts';
 import { useReleaseEscapes } from '../lib/escapes.ts';
-import { CORAL, DANGER, INK, PLANE_PATH, TIER_HEX, TIER_LABEL, TIER_RANK } from '../lib/format.ts';
+import { JADE, INK, DANGER, PLANE_PATH, PLANE_PATHS, TIER_HEX, TIER_LABEL, TIER_RANK } from '../lib/format.ts';
 import { useCaughtToday } from '../lib/catches.ts';
 import { useGlide } from '../lib/glide.ts';
 import { useSpot } from '../lib/spot.tsx';
@@ -28,7 +31,7 @@ const HOME_ZOOM = 8.5;
 
 /** Common planes in ink so the rarer colors stand out. */
 const iconColor = (tier: RarityTier) => (tier === 'common' ? INK : TIER_HEX[tier]);
-const RATING_COLOR = { low: '#1BAF7A', moderate: '#EDA100', high: '#E87BA4', blocked: DANGER } as const;
+const RATING_COLOR = { low: '#0F7A68', moderate: '#E0A410', high: '#D9534F', blocked: DANGER } as const;
 
 export function MapPage() {
   const { spot, setHomeOnMap, locate, here } = useSpot();
@@ -93,7 +96,8 @@ export function MapPage() {
     });
 
     map.on('load', () => {
-      for (const tier of RARITY_TIERS) map.addImage(`plane-${tier}`, planeIcon(iconColor(tier)), { pixelRatio: 2 });
+      for (const shape of Object.keys(PLANE_PATHS) as PlaneShape[])
+        for (const tier of RARITY_TIERS) map.addImage(`plane-${shape}-${tier}`, planeIcon(iconColor(tier), PLANE_PATHS[shape]), { pixelRatio: 2 });
       map.addImage('caught-badge', caughtBadge(), { pixelRatio: 2 });
 
       // Everything outside live coverage is washed out, with a labeled dashed edge.
@@ -142,7 +146,7 @@ export function MapPage() {
         source: 'fairness',
         filter: ['==', ['get', 'kind'], 'corridor'],
         layout: { visibility: 'none' },
-        paint: { 'fill-color': '#EDA100', 'fill-opacity': 0.12 },
+        paint: { 'fill-color': '#E0A410', 'fill-opacity': 0.12 },
       });
       map.addLayer({
         id: 'corridor-line',
@@ -150,7 +154,7 @@ export function MapPage() {
         source: 'fairness',
         filter: ['==', ['get', 'kind'], 'corridor'],
         layout: { visibility: 'none' },
-        paint: { 'line-color': '#B07A00', 'line-width': 1, 'line-dasharray': [3, 2] },
+        paint: { 'line-color': '#E0A410', 'line-width': 1, 'line-dasharray': [3, 2] },
       });
       map.addLayer({
         id: 'protected-fill',
@@ -180,17 +184,17 @@ export function MapPage() {
         type: 'fill',
         source: 'zones',
         paint: {
-          'fill-color': ['case', ['get', 'out'], '#8590AA', CORAL],
+          'fill-color': ['case', ['get', 'out'], '#8590AA', JADE],
           'fill-opacity': ['case', ['get', 'out'], 0.08, ['get', 'active'], 0.14, 0.06],
         },
       });
-      map.addLayer({ id: 'zones-line', type: 'line', source: 'zones', filter: ['all', ['get', 'active'], ['!', ['get', 'out']]], paint: { 'line-color': CORAL, 'line-width': 2 } });
+      map.addLayer({ id: 'zones-line', type: 'line', source: 'zones', filter: ['all', ['get', 'active'], ['!', ['get', 'out']]], paint: { 'line-color': JADE, 'line-width': 2 } });
       map.addLayer({
         id: 'zones-line-settling',
         type: 'line',
         source: 'zones',
         filter: ['any', ['!', ['get', 'active']], ['get', 'out']],
-        paint: { 'line-color': ['case', ['get', 'out'], '#8590AA', CORAL], 'line-width': 2, 'line-dasharray': [3, 2] },
+        paint: { 'line-color': ['case', ['get', 'out'], '#8590AA', JADE], 'line-width': 2, 'line-dasharray': [3, 2] },
       });
       map.addSource('zone-labels', { type: 'geojson', data: emptyCollection() });
       map.addLayer({
@@ -198,7 +202,7 @@ export function MapPage() {
         type: 'symbol',
         source: 'zone-labels',
         layout: { 'text-field': ['get', 'label'], 'text-font': ['Montserrat Medium', 'Open Sans Regular'], 'text-size': 12, 'text-offset': [0, -1.4] },
-        paint: { 'text-color': '#B0472C', 'text-halo-color': '#FFFFFF', 'text-halo-width': 1.5 },
+        paint: { 'text-color': INK, 'text-halo-color': '#FFFFFF', 'text-halo-width': 1.5 },
       });
 
       // A proposed placement, colored by its fairness rating.
@@ -220,21 +224,14 @@ export function MapPage() {
         paint: { 'circle-radius': 6, 'circle-color': INK, 'circle-stroke-color': '#FFFFFF', 'circle-stroke-width': 2.5 },
       });
 
-      // Selected plane: its recent track and its route line.
-      map.addSource('sel-route', { type: 'geojson', data: emptyLine() });
-      map.addLayer({
-        id: 'sel-route',
-        type: 'line',
-        source: 'sel-route',
-        paint: { 'line-color': INK, 'line-opacity': 0.45, 'line-width': 1.5, 'line-dasharray': [3, 3] },
-      });
+      // Selected plane: its recent track.
       map.addSource('sel-trail', { type: 'geojson', data: emptyLine() });
       map.addLayer({
         id: 'sel-trail',
         type: 'line',
         source: 'sel-trail',
         layout: { 'line-cap': 'round', 'line-join': 'round' },
-        paint: { 'line-color': CORAL, 'line-width': 3 },
+        paint: { 'line-color': JADE, 'line-width': 3 },
       });
 
       map.addSource('planes', { type: 'geojson', data: toGeoJson([]) });
@@ -245,9 +242,9 @@ export function MapPage() {
         filter: ['get', 'catchable'],
         paint: {
           'circle-radius': ['interpolate', ['linear'], ['zoom'], 5, 7, 9, 14],
-          'circle-color': CORAL,
+          'circle-color': JADE,
           'circle-opacity': 0.18,
-          'circle-stroke-color': CORAL,
+          'circle-stroke-color': JADE,
           'circle-stroke-width': 2,
         },
       });
@@ -256,7 +253,7 @@ export function MapPage() {
         type: 'symbol',
         source: 'planes',
         layout: {
-          'icon-image': ['concat', 'plane-', ['get', 'tier']],
+          'icon-image': ['concat', 'plane-', ['get', 'shape'], '-', ['get', 'tier']],
           'icon-rotate': ['get', 'track'],
           'icon-rotation-alignment': 'map',
           'icon-allow-overlap': true,
@@ -327,22 +324,13 @@ export function MapPage() {
     (mapRef.current?.getSource('planes') as GeoJSONSource | undefined)?.setData(toGeoJson(gliding, caughtSet));
   }, [ready, gliding, caughtSet]);
 
-  // Draw the selected plane's track and route.
+  // Draw the selected plane's track.
   useEffect(() => {
     const map = mapRef.current;
     if (!ready || !map) return;
     const d = detail && detail.hex === selectedHex ? detail : null;
     const trail = d ? d.trail.map(([lat, lon]) => [lon, lat] as [number, number]) : [];
-    const r = d?.route?.confirmed ? d.route : null;
-    const route: [number, number][] =
-      r && r.from.lat != null && r.from.lon != null && r.to.lat != null && r.to.lon != null
-        ? [
-            [r.from.lon, r.from.lat],
-            [r.to.lon, r.to.lat],
-          ]
-        : [];
     (map.getSource('sel-trail') as GeoJSONSource).setData(line(trail));
-    (map.getSource('sel-route') as GeoJSONSource).setData(line(route));
   }, [ready, detail, selectedHex]);
 
   // Opened from an alert (?plane=hex): fly to that plane once it's on the map.
@@ -562,9 +550,8 @@ export function MapPage() {
       <div className="pointer-events-none absolute inset-x-0 top-0 flex flex-wrap items-start justify-between gap-3 p-4">
         <div className="pointer-events-auto flex flex-wrap items-center gap-2">
           {/* Status: the three things to know at a glance; each opens what it describes */}
-          <div className="grid w-full grid-flow-col auto-cols-fr items-stretch overflow-hidden rounded-lg bg-white shadow-float sm:flex sm:w-auto">
+          <div className="grid w-full grid-flow-col auto-cols-fr items-stretch overflow-hidden rounded-lg bg-white ring-1 ring-cloud-200 sm:flex sm:w-auto">
             <StatusItem
-              icon={Crosshair}
               pressed={showZones}
               onClick={() => {
                 if (showZones) {
@@ -576,12 +563,11 @@ export function MapPage() {
                   setZonesOpen(true);
                 }
               }}
-              label="Zones"
+              label="ZONES"
               tour="map-zones"
-              value={zoneState ? `${zoneState.zones.filter((z) => z.inCoverage && isActive(z)).length} of ${zoneState.allowed} active` : '…'}
+              value={zoneState ? `${zoneState.zones.filter((z) => z.inCoverage && isActive(z)).length}/${zoneState.allowed}` : '…'}
             />
             <StatusItem
-              icon={Plane}
               pressed={catchOpen && !showZones && !selected}
               onClick={() => {
                 stopPlacing();
@@ -589,42 +575,43 @@ export function MapPage() {
                 setSelectedHex(null);
                 setCatchOpen((v) => !v);
               }}
-              label="Catchable now"
+              label="CATCHABLE"
               tour="map-catchable"
-              value={`${catchable.length} ${catchable.length === 1 ? 'plane' : 'planes'}`}
+              value={String(catchable.length)}
               highlight={catchable.length > 0}
             />
             {zoneState && nextUnlock(zoneState.verifiedXp) && (
               <StatusItem
-                icon={Trophy}
                 onClick={() => navigate('/hangar#progression')}
-                label="Next unlock"
-                tour="map-next"
-                value={(() => {
+                label={(() => {
                   const n = nextUnlock(zoneState.verifiedXp)!;
-                  return `${n.xpNeeded.toLocaleString()} XP to ${n.moreZones ? `zone ${n.zones}` : `${n.reachKm} km reach`}`;
+                  return n.moreZones ? `ZONE ${n.zones} IN` : `${n.reachKm} KM REACH IN`;
                 })()}
+                tour="map-next"
+                value={`${nextUnlock(zoneState.verifiedXp)!.xpNeeded.toLocaleString()} XP`}
               />
             )}
           </div>
-          <Button data-tour="map-location" variant="secondary" icon={LocateFixed} onClick={() => void goHome()} loading={locating} className="shadow-float">
+          <Button data-tour="map-location" variant="secondary" onClick={() => void goHome()} loading={locating}>
             My location
           </Button>
           <Button
             data-tour="map-layers"
             variant="secondary"
-            icon={Layers}
             onClick={() => setLayersOn((v) => !v)}
             aria-pressed={layersOn}
             title="Airports, approach corridors and traffic"
-            className={`shadow-float ${layersOn ? '!bg-ink !text-white !ring-ink' : ''}`}
+            className={layersOn ? '!bg-ink !text-white !ring-ink' : ''}
           >
             Layers {layersOn ? 'on' : 'off'}
           </Button>
         </div>
-        <div data-tour="map-legend" className="pointer-events-auto hidden rounded-md bg-white/95 px-3 py-2 shadow-float md:block">
+        <div
+          data-tour="map-legend"
+          className={`pointer-events-auto hidden rounded-lg bg-white/95 px-3 py-2 ring-1 ring-cloud-200 ${showZones || selected || catchOpen ? '' : 'md:block'}`}
+        >
           <p className="text-sm text-ink-muted">
-            <span className="tabular font-display text-lg font-semibold text-ink">{planes.length}</span> airliners live in your coverage
+            <FlightData size="sm" text={planes.length.toLocaleString()} className="text-ink" /> airliners live in your coverage
           </p>
           <ul className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5">
             {RARITY_TIERS.map((t) => (
@@ -636,11 +623,11 @@ export function MapPage() {
               </li>
             ))}
             <li className="flex items-center gap-1 text-sm text-ink-muted">
-              <span className="size-3 rounded-full border-2 border-coral bg-coral/20" aria-hidden />
+              <span className="size-3 rounded-full border-2 border-jade bg-jade/20" aria-hidden />
               Catchable now
             </li>
             <li className="flex items-center gap-1 text-sm text-ink-muted">
-              <span className="flex size-3.5 items-center justify-center rounded-[3px] bg-caught text-[9px] font-bold leading-none text-white" aria-hidden>
+              <span className="flex size-3.5 items-center justify-center rounded-[3px] bg-caught text-xs font-bold leading-none text-white" aria-hidden>
                 ✓
               </span>
               Caught today
@@ -650,20 +637,20 @@ export function MapPage() {
       </div>
 
       {zoneState?.coverage && !zoneState.coverage.ready && (
-        <p className="pointer-events-none absolute bottom-4 right-4 max-w-xs rounded-md bg-white/95 px-3 py-2 text-sm shadow-float">
+        <p className="pointer-events-none absolute bottom-4 right-4 max-w-xs rounded-lg bg-white/95 px-3 py-2 text-sm ring-1 ring-cloud-200">
           This is a new coverage area for you. Live planes here start appearing within a minute.
         </p>
       )}
 
       {!spot && !showZones && (
-        <div className="pointer-events-auto absolute bottom-4 left-4 right-4 max-w-md rounded-card bg-white p-4 shadow-float sm:right-auto">
+        <div className="pointer-events-auto absolute bottom-4 left-4 right-4 max-w-md rounded-lg bg-white p-4 ring-1 ring-cloud-200 sm:right-auto">
           <HomeStatus />
         </div>
       )}
 
       {(showZones || selected || catchOpen) && (
         <div className="absolute inset-x-0 bottom-0 max-h-[70%] overflow-y-auto p-4 sm:inset-x-auto sm:bottom-auto sm:left-4 sm:top-20 sm:max-h-[calc(100%-6rem)] sm:w-[440px]">
-          <div className="rounded-card bg-white p-4 shadow-float">
+          <div className="rounded-lg bg-white p-4 ring-1 ring-cloud-200">
             {showZones ? (
               <ZonesPanel
                 state={zoneState}
@@ -683,15 +670,17 @@ export function MapPage() {
               <CatchableList planes={catchable} onSelect={(hex) => setSelectedHex(hex)} onClose={() => setCatchOpen(false)} />
             ) : (
               selected && (
-                <>
-                  <div className="mb-3 flex items-center gap-2">
-                    <Button variant="dark" icon={Plane} onClick={() => navigate(`/ride/${selected.hex}`)} className="flex-1">
-                      Ride along in 3D
-                    </Button>
-                    <Button variant="ghost" icon={X} onClick={() => setSelectedHex(null)} aria-label={catchOpen ? 'Back to the catchable list' : 'Close plane details'} className="!px-2.5" />
-                  </div>
-                  <PlaneRow plane={selected} expanded />
-                </>
+                <div className="relative">
+                  <Button
+                    variant="ghost"
+                    icon={X}
+                    onClick={() => setSelectedHex(null)}
+                    aria-label={catchOpen ? 'Back to the catchable list' : 'Close plane details'}
+                    className="!absolute -right-1.5 -top-1.5 z-10 !px-2.5"
+                  />
+                  <TargetCard key={selected.hex} plane={selected} queue={[]} onPick={setSelectedHex} direction={0} />
+                  <PlaneDetail hex={selected.hex} />
+                </div>
               )
             )}
           </div>
@@ -701,9 +690,8 @@ export function MapPage() {
   );
 }
 
-/** One segment of the map's status bar: a label over a value, opening what it describes. */
+/** One segment of the map's status bar, as a flight-data readout ("ZONES 1/1"); opens what it describes. */
 function StatusItem({
-  icon: Icon,
   label,
   value,
   onClick,
@@ -711,7 +699,6 @@ function StatusItem({
   highlight,
   tour,
 }: {
-  icon: typeof Plane;
   label: string;
   value: string;
   onClick: () => void;
@@ -725,15 +712,12 @@ function StatusItem({
       data-tour={tour}
       onClick={onClick}
       aria-pressed={pressed}
-      className={`flex min-w-0 items-center gap-2 border-r border-cloud-200 px-2.5 py-1.5 text-left last:border-r-0 transition-colors sm:px-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-coral-dark ${
+      className={`flex min-w-0 items-baseline justify-center gap-2 whitespace-nowrap border-r border-cloud-200 px-3 py-2.5 font-mono text-sm last:border-r-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ink ${
         pressed ? 'bg-ink text-white' : 'hover:bg-cloud-100'
       }`}
     >
-      <Icon size={18} strokeWidth={2} className={`hidden shrink-0 sm:block ${pressed ? '' : highlight ? 'text-coral-dark' : 'text-ink-muted'}`} aria-hidden />
-      <span>
-        <span className={`block text-xs ${pressed ? 'text-white/75' : 'text-ink-muted'}`}>{label}</span>
-        <span className="tabular block font-display font-semibold leading-tight">{value}</span>
-      </span>
+      <span className={pressed ? 'text-white/70' : 'text-ink-faint'}>{label}</span>
+      <span className={pressed ? '' : highlight ? 'text-jade' : 'text-ink'}>{value}</span>
     </button>
   );
 }
@@ -743,13 +727,14 @@ function CatchableList({ planes, onSelect, onClose }: { planes: NearbyAircraft[]
   return (
     <div>
       <div className="mb-2 flex items-start justify-between gap-3">
-        <h2 className="flex items-center gap-1 text-2xl">
-          Catchable now <InfoTip topic="catch" />
+        <h2 className="flex items-baseline gap-2.5 text-2xl">
+          Catchable now <span className="font-mono font-normal text-ink-muted">{planes.length}</span>
+          <InfoTip topic="catch" />
         </h2>
         <Button variant="ghost" icon={X} onClick={onClose} aria-label="Close" className="!px-2.5" />
       </div>
       {planes.length === 0 ? (
-        <p className="text-ink-muted">Nothing is inside your active zones right now. Planes show up here, and get a coral ring on the map, as they fly in.</p>
+        <p className="text-ink-muted">Nothing is inside your active zones right now. Planes show up here, and get a green ring on the map, as they fly in.</p>
       ) : (
         <>
           <p className="text-ink-muted">Inside your active zones, rarest first. Tap one for details.</p>
@@ -774,6 +759,7 @@ function toGeoJson(planes: NearbyAircraft[], caught: Set<string> = new Set()): F
         hex: p.hex,
         callsign: p.callsign,
         tier: p.tier,
+        shape: planeShapeFor(p.typeCode),
         track: p.trackDeg ?? 0,
         rank: TIER_RANK[p.tier],
         catchable: p.catchable && !caught.has(p.hex),
@@ -833,7 +819,7 @@ function caughtBadge(): ImageData {
   ctx.beginPath();
   ctx.roundRect(0, 0, size, size, 5);
   ctx.fill();
-  ctx.fillStyle = '#12734F';
+  ctx.fillStyle = '#0C6354';
   ctx.beginPath();
   ctx.roundRect(2, 2, size - 4, size - 4, 4);
   ctx.fill();
@@ -849,14 +835,14 @@ function caughtBadge(): ImageData {
   return ctx.getImageData(0, 0, size, size);
 }
 
-function planeIcon(color: string): ImageData {
+function planeIcon(color: string, d: string): ImageData {
   const size = 48;
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = size;
   const ctx = canvas.getContext('2d')!;
   ctx.translate(2, 2);
   ctx.scale((size - 4) / 24, (size - 4) / 24);
-  const path = new Path2D(PLANE_PATH);
+  const path = new Path2D(d);
   ctx.lineWidth = 1.6;
   ctx.strokeStyle = '#FFFFFF';
   ctx.lineJoin = 'round';

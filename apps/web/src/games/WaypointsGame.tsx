@@ -107,8 +107,8 @@ export function WaypointsGame({ tier, onMiss, onWin }: MiniGameProps) {
             type="button"
             onClick={() => tap(i)}
             aria-label={`Waypoint ${i + 1}${i < next ? ', done' : ''}`}
-            className={`tabular absolute flex size-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full font-display text-lg font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral-dark ${
-              i < next ? 'bg-ink text-white' : 'bg-white text-ink ring-2 ring-inset ring-ink hover:bg-coral-soft'
+            className={`tabular absolute flex size-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full font-display text-lg font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink ${
+              i < next ? 'bg-ink text-white' : 'bg-white text-ink ring-2 ring-inset ring-ink hover:bg-jade-soft'
             }`}
             style={{ left: `${q.x * 100}%`, top: `${q.y * 100}%` }}
           >

@@ -1,15 +1,18 @@
 # CLAUDE.md
 
-CSE2004 final project. **Current focus: Connection Guide — read `CONNECTION_GUIDE_PLAN.md` first.**
-Tailwind (the plane-spotting game, `SPEC.md`) is paused: keep it working, don't extend it.
+Tailwind is a plane-spotting collection game (CSE2004 final project). **Read `SPEC.md` first** —
+it is the source of truth for features, data model, and the weekly plan.
+
+Set aside (decided 2026-11-30, back to Tailwind): Home Sky (commits `27de99f`–`31d4afb`, in history
+only) and Connection Guide (branch `connection-guide`). Don't bring either back unless asked. The local
+Postgres may still have their tables (`overflights`, `spotter_rules`, `ontime_flights`,
+`ontime_imports`, `guide_airports`); Tailwind ignores them, and `npm run db:push` may offer to drop them.
 
 ## Repo
 npm workspaces monorepo:
 - `apps/collector` — worker polling adsb.lol → Redis + Postgres
 - `apps/api` — Fastify REST + WebSocket (week 2)
 - `apps/web` — React + Vite (week 2)
-- `apps/odds` — BTS on-time data importer for Connection Guide (see `CONNECTION_GUIDE_PLAN.md`)
-- `apps/guide` — Connection Guide website (React + Vite + MapLibre), port 5175
 - `packages/db` — Drizzle schema + client (`@tw/db`)
 - `packages/shared` — shared types + pure helpers (`@tw/shared`)
 
@@ -20,8 +23,6 @@ npm workspaces monorepo:
 - `npm run db:push` — sync Drizzle schema to the DB
 - `npm run collector` — run the collector
 - `npm run collector:dry` — fetch + print airliners, no DB/Redis needed
-- `npm run odds:import` — load downloaded BTS months (data/bts/) into Postgres
-- `npm run api` + `npm run guide` — run Connection Guide (http://localhost:5175)
 - `npm run typecheck`
 
 ## Conventions

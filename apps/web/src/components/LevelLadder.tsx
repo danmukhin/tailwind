@@ -34,7 +34,7 @@ export function NextUnlock({ xp }: { xp: number }) {
         {n.moreZones ? `${n.zones} zones, ` : ''}up to {n.reachKm} km from home.
       </p>
       <div className="mt-1.5 h-1 max-w-sm overflow-hidden rounded-sm bg-cloud-200">
-        <div className="h-full bg-coral" style={{ width: `${Math.max(2, Math.round(n.progress * 100))}%` }} />
+        <div className="h-full bg-jade" style={{ width: `${Math.max(2, Math.round(n.progress * 100))}%` }} />
       </div>
     </div>
   );
@@ -58,7 +58,7 @@ export function LevelLadder({ xp }: { xp: number }) {
             key={r.title}
             data-tour={current ? 'ladder-current' : l === level + 1 ? 'ladder-next' : undefined}
             className={`relative grid gap-x-6 gap-y-1 border-b border-cloud-200 py-3 pl-4 sm:grid-cols-[12rem_minmax(0,1fr)_auto] ${current ? 'bg-white/70' : ''}`}>
-            {current && <span className="absolute inset-y-0 left-0 w-[3px] bg-coral" aria-hidden />}
+            {current && <span className="absolute inset-y-0 left-0 w-[3px] bg-jade" aria-hidden />}
             <div className={reached ? '' : 'text-ink-faint'}>
               <p className="font-display text-lg font-semibold leading-tight">
                 Level {l} <span className="font-normal">{r.title}</span>

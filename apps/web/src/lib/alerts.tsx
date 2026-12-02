@@ -51,6 +51,25 @@ export function useAlertSettings() {
 }
 
 /** Rare planes forecast to pass through one of your zones in the next 20 minutes. */
+/**
+ * Every plane (any rarity) forecast to fly into your zones in the next 20 minutes, soonest first.
+ * Drives the countdown on the radar page when nothing is in your zones; always on, unlike alerts.
+ */
+export function useNextIntoZones(enabled: boolean) {
+  const { spot } = useSpot();
+  return useQuery({
+    queryKey: ['incoming-all', spot?.lat.toFixed(3), spot?.lon.toFixed(3)],
+    queryFn: async () => {
+      const res = await fetch(`/api/alerts/incoming?lat=${spot!.lat}&lon=${spot!.lon}&minTier=common&pilotId=${pilotId()}`);
+      if (!res.ok) throw new Error(`incoming → ${res.status}`);
+      return (await res.json()) as IncomingResponse;
+    },
+    enabled: enabled && spot != null,
+    refetchInterval: 10_000,
+    placeholderData: (prev) => prev,
+  });
+}
+
 export function useIncoming() {
   const { spot } = useSpot();
   const { enabled, minTier } = useAlertSettings();

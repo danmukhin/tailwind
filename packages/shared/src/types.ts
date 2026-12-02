@@ -58,8 +58,6 @@ export const REDIS_KEYS = {
   liveChannel: 'live:updates',
   /** List of "lat,lon,altFt,seenAtMs" strings, oldest first. */
   trail: (hex: string) => `trail:${hex}`,
-  /** Row id of the open overflight pass for a plane near a home cell (expires after PASS_GAP_S). */
-  pass: (cell: string, hex: string) => `pass:${cell}:${hex}`,
 } as const;
 
 /** Points kept per trail: 180 polls × 10s ≈ 30 minutes. */

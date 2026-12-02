@@ -71,7 +71,7 @@ export function arcPath(r: number, fromDeg: number, toDeg: number): string {
 }
 
 /**
- * Where the catch-roll marker comes to rest. The ring shows the real odds: the coral arc covers
+ * Where the catch-roll marker comes to rest. The ring shows the real odds: the jade arc covers
  * `chance` of the circle from north, clockwise. A catch lands inside it, a breakout in the gap.
  * The server already decided the outcome; this only shows it.
  */
