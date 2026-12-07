@@ -1,14 +1,26 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
-import { useSpot } from '../lib/spot.tsx';
+import { useSpot, WAITING_HINT } from '../lib/spot.tsx';
 import { buttonClass } from './Button.tsx';
 
 /** Where home comes from: your device location, or a spot you picked on the map. */
 export function HomeStatus({ className = '', actions = true }: { className?: string; actions?: boolean }) {
-  const { spot, status, locate, locError } = useSpot();
+  const { spot, status, slow, locate, locError } = useSpot();
   let text: ReactNode;
   let buttons: ReactNode = null;
-  if (status === 'locating' && !spot) text = 'Finding your location…';
+  if (status === 'locating' && !spot) {
+    text = (
+      <>
+        Finding your location…
+        {slow && <span className="mt-1 block text-sm text-ink">{WAITING_HINT}</span>}
+      </>
+    );
+    buttons = actions && (
+      <Link to="/map?home=pick" className={buttonClass('secondary', 'sm')}>
+        Pick home on the map
+      </Link>
+    );
+  }
   else if (spot?.source === 'gps') text = 'Using your current location';
   else if (spot?.source === 'map' && !actions) text = 'Home picked on the map';
   else if (!spot && !actions) text = 'No home set yet';

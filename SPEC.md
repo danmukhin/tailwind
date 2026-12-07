@@ -491,6 +491,10 @@ single catch, most catches, most types. `GET /leaderboard` returns all of this (
 then high accuracy if that fails, and flies there; a "you are here" dot shows the live position.
 When it can't, it says why and what to do: blocked permission, Windows location services off,
 timeout, or a plain http page (browsers only share location over https; use the share link).
+Chrome often asks with a small address-bar icon instead of a popup and waits, with no timeout,
+until it's clicked. So the buttons never hide while locating ("Use my location" spins, "Pick my
+home on the map" stays), a hint after 5 s says where to click, and a permission granted later
+(Permissions API `onchange`) is picked up without a reload.
 
 ### Playing with friends
 Everything runs on one laptop. `npm run share` (`apps/api/scripts/share.ts`) checks the app is up,

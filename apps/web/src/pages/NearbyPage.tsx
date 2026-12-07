@@ -17,7 +17,7 @@ import { useReleaseEscapes } from '../lib/escapes.ts';
 import { useSmoothScroll } from '../lib/smoothScroll.ts';
 import { useCaughtToday } from '../lib/catches.ts';
 import { useNextIntoZones } from '../lib/alerts.tsx';
-import { useSpot } from '../lib/spot.tsx';
+import { useSpot, WAITING_HINT } from '../lib/spot.tsx';
 import { usePageTour } from '../lib/tour.tsx';
 import { RADAR_TOUR } from '../lib/tours.ts';
 import { isActive, useZones } from '../lib/zones.ts';
@@ -35,7 +35,7 @@ function rangeFor(km: number) {
 }
 
 export function NearbyPage() {
-  const { spot, status, locate, locError } = useSpot();
+  const { spot, status, slow, locate, locError } = useSpot();
   const zoneState = useZones().data;
   // Zones left outside your coverage after a move are drawn like settling ones: not catching.
   const zones = (zoneState?.zones ?? []).map((z, i) => ({ ...z, active: isActive(z) && z.inCoverage, label: String(i + 1) }));
@@ -153,17 +153,20 @@ export function NearbyPage() {
           <div className="mt-8 max-w-md border-y border-cloud-200 py-5">
             <PilotNameForm />
           </div>
-          {status !== 'locating' && (
-            <>
-              {locError && <p className="mt-4 border-l-2 border-tier-epic pl-3">{locError}</p>}
-              <div className="mt-6 flex flex-wrap gap-3">
-                <Button onClick={() => void locate()}>Use my location</Button>
-                <Link to="/map?home=pick" className={buttonClass('secondary')}>
-                  Pick my home on the map
-                </Link>
-              </div>
-            </>
-          )}
+          {/* The buttons stay while locating: the browser may wait on a prompt indefinitely. */}
+          <div aria-live="polite">
+            {status === 'locating'
+              ? slow && <p className="mt-4 border-l-2 border-cloud-300 pl-3">{WAITING_HINT}</p>
+              : locError && <p className="mt-4 border-l-2 border-tier-epic pl-3">{locError}</p>}
+          </div>
+          <div className="mt-6 flex flex-wrap gap-3">
+            <Button onClick={() => void locate()} loading={status === 'locating'}>
+              Use my location
+            </Button>
+            <Link to="/map?home=pick" className={buttonClass('secondary')}>
+              Pick my home on the map
+            </Link>
+          </div>
         </div>
       </div>
     );

@@ -26,6 +26,8 @@ interface SpotContextValue {
   /** Null until we have a real location (GPS, or picked on the map). */
   spot: Spot | null;
   status: LocateStatus;
+  /** Still locating after a few seconds: the browser may be waiting on a permission prompt. */
+  slow: boolean;
   /** Why the last location request failed, in plain words (null when it worked). */
   locError: string | null;
   /** Where the device is right now (not rounded), for the "you are here" dot. */
@@ -42,6 +44,17 @@ let synced = false;
 const KEY = 'tailwind.home.v1';
 /** Ignore GPS wobble: only move home when you've really moved this far. */
 const MOVE_KM = 1;
+/** After this long without an answer, say what the browser may be waiting for. */
+const SLOW_MS = 5_000;
+/** A press that fails instantly still shows the button working for this long, so it's visibly tried. */
+const MIN_TRY_MS = 700;
+
+/**
+ * Shown while the browser still hasn't answered. Chrome often asks with a small icon in the
+ * address bar instead of a popup, and waits (with no timeout) until you click it.
+ */
+export const WAITING_HINT =
+  'Still waiting for the browser. If it didn’t ask you, click the location icon at the end of the address bar and choose Allow, or pick your home on the map.';
 
 /** Turn a geolocation failure into what to actually do about it. */
 function explain(err: GeolocationPositionError | null): string {
@@ -50,7 +63,7 @@ function explain(err: GeolocationPositionError | null): string {
   }
   if (!err) return 'This browser can’t share its location. Pick your home on the map instead.';
   if (err.code === err.PERMISSION_DENIED) {
-    return 'Location is blocked for this site. Allow it from the icon next to the address bar (on a phone, also check Settings > your browser > Location), then try again.';
+    return 'Location is blocked for this site. Click the icon at the left end of the address bar, switch Location to Allow, and Tailwind will pick it up (on a phone, also check Settings > your browser > Location).';
   }
   if (err.code === err.POSITION_UNAVAILABLE) {
     return 'Your device couldn’t work out where it is. On Windows, turn on Settings > Privacy & security > Location, including “Let desktop apps access your location”. On a phone, turn on Location services.';
@@ -91,10 +104,21 @@ export function SpotProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const [spot, setSpotState] = useState<Spot | null>(readCached);
   const [status, setStatus] = useState<LocateStatus>('idle');
+  const [slow, setSlow] = useState(false);
   const [locError, setLocError] = useState<string | null>(null);
   const [here, setHere] = useState<SpotContextValue['here']>(null);
   const spotRef = useRef(spot);
   spotRef.current = spot;
+  const statusRef = useRef(status);
+  statusRef.current = status;
+
+  // Locating for a while: the browser is probably waiting on a permission prompt.
+  useEffect(() => {
+    setSlow(false);
+    if (status !== 'locating') return;
+    const t = setTimeout(() => setSlow(true), SLOW_MS);
+    return () => clearTimeout(t);
+  }, [status]);
 
   const save = useCallback(
     (state: ZonesResponse | undefined) => {
@@ -138,6 +162,7 @@ export function SpotProvider({ children }: { children: ReactNode }) {
       return { pos: null, error: explain(null) };
     }
     setStatus('locating');
+    const started = Date.now();
     const ask = (highAccuracy: boolean, timeout: number) =>
       new Promise<GeolocationPosition>((resolve, reject) =>
         navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: highAccuracy, timeout, maximumAge: 0 }),
@@ -153,10 +178,33 @@ export function SpotProvider({ children }: { children: ReactNode }) {
       onPosition(pos);
       return { pos: { lat: pos.coords.latitude, lon: pos.coords.longitude }, error: null };
     } catch (err) {
+      // A blocked site fails instantly; without a beat of "trying", the press looks ignored.
+      const wait = MIN_TRY_MS - (Date.now() - started);
+      if (wait > 0) await new Promise((r) => setTimeout(r, wait));
       onError(err as GeolocationPositionError);
       return { pos: null, error: explain(err as GeolocationPositionError) };
     }
   }, [onPosition, onError]);
+
+  // Location allowed later (from the address-bar icon or site settings): pick it up right away.
+  useEffect(() => {
+    let perm: PermissionStatus | undefined;
+    let cancelled = false;
+    navigator.permissions
+      ?.query({ name: 'geolocation' })
+      .then((p) => {
+        if (cancelled) return;
+        perm = p;
+        p.onchange = () => {
+          if (p.state === 'granted' && statusRef.current !== 'locating') void locate();
+        };
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+      if (perm) perm.onchange = null;
+    };
+  }, [locate]);
 
   // On start: ask for the location, then follow it gently (only real moves update home).
   useEffect(() => {
@@ -196,7 +244,10 @@ export function SpotProvider({ children }: { children: ReactNode }) {
     [save],
   );
 
-  const value = useMemo(() => ({ spot, status, locError, here, locate, setHomeOnMap }), [spot, status, locError, here, locate, setHomeOnMap]);
+  const value = useMemo(
+    () => ({ spot, status, slow, locError, here, locate, setHomeOnMap }),
+    [spot, status, slow, locError, here, locate, setHomeOnMap],
+  );
   return <SpotContext.Provider value={value}>{children}</SpotContext.Provider>;
 }
 
