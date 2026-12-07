@@ -3,17 +3,51 @@
 Catch the airliners flying over you, discover which ones are actually rare in your area,
 and get alerted when something special is coming. See [SPEC.md](SPEC.md) for the full plan.
 
-## Setup (first time)
+## Quick start (for graders)
 
-1. Install **Node.js 22+** and **Docker Desktop** (https://www.docker.com/products/docker-desktop/).
-2. From this folder:
+**You need:**
+- [Node.js](https://nodejs.org) **22 or newer**, which includes npm. Check with `node --version`.
+- [Docker Desktop](https://www.docker.com/products/docker-desktop/), **open and running**. It runs
+  the database (Postgres) and cache (Redis), so you don't install either yourself.
+- An internet connection: planes come live from free flight-tracking feeds.
 
-   ```bash
-   cp .env.example .env      # then edit if you like
-   npm install
-   docker compose up -d      # starts Postgres + Redis
-   npm run db:push           # creates the tables
-   ```
+**You don't need:** accounts, API keys or a `.env` file.
+
+```bash
+git clone <this repository's URL>
+cd <the cloned folder>
+npm install
+npm run dev
+```
+
+Then open **http://localhost:5173**.
+- Warnings during `npm install` are normal.
+- The first `npm run dev` starts Postgres and Redis in Docker (downloading them takes about a
+  minute) and creates the tables. After that it starts in seconds.
+- If Docker isn't installed or isn't open, `npm run dev` says so and stops. Open Docker Desktop
+  and run it again.
+- Stop with **Ctrl+C**. `docker compose down` stops the database too (your data is kept).
+
+**Things to try:**
+- **Radar** (home page): pick a pilot name, then allow location or pick your home on the map. The
+  airliners flying near you appear within a few seconds, rarest first.
+- **Catch a plane:** press **Catch**, then tap or press Space while the sweep is inside the zone.
+  Rarer planes need more locks.
+- **Map:** every plane around you, colored by rarity.
+- **Ride along in 3D** (bottom corner of a plane's photo): fly with that plane.
+- **Hangar:** your pilot's licence, rank, collection, sets and logbook.
+- **Leaderboard**, and **Practice** (profile menu) to play the catch game at any rarity.
+- First visits show a short tour of each page; the **?** button replays it.
+
+If planes are scarce (late at night, or somewhere quiet), pick a home near a big airport on the map.
+
+## Setup notes
+
+- `npm run setup` does the database part of the first run on its own (start Postgres + Redis,
+  create the tables) without starting the app.
+- Settings are optional: copy `.env.example` to `.env` to change them.
+- Plane photos come from Planespotters, which needs a contact in each request. By default that's
+  this project's GitHub link; `PLANESPOTTERS_USER_AGENT` in `.env` changes it (empty turns photos off).
 
 ## Everyday commands
 

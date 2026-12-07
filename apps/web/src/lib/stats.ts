@@ -47,6 +47,30 @@ export function xpOverTime(catches: LocalCatch[], days = 30, now = Date.now()) {
   return out;
 }
 
+/**
+ * The last seven days, today last: XP and catches for each day, the week's totals, and its best
+ * catch (rarest, then most XP, then latest).
+ */
+export function thisWeek(catches: LocalCatch[], now = Date.now()) {
+  const days = Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(now);
+    d.setHours(0, 0, 0, 0);
+    d.setDate(d.getDate() - (6 - i));
+    return { ms: d.getTime(), key: d.toDateString(), xp: 0, count: 0 };
+  });
+  const byKey = new Map(days.map((d) => [d.key, d]));
+  let best: LocalCatch | null = null;
+  for (const c of catches) {
+    const day = byKey.get(dayKey(c.caughtAt));
+    if (!day) continue;
+    day.xp += c.xp;
+    day.count++;
+    const cmp = best ? TIER_RANK[c.tier] - TIER_RANK[best.tier] || c.xp - best.xp || c.caughtAt - best.caughtAt : 1;
+    if (cmp > 0) best = c;
+  }
+  return { days, xp: days.reduce((s, d) => s + d.xp, 0), count: days.reduce((s, d) => s + d.count, 0), best };
+}
+
 /** Personal bests worth showing off. */
 export function records(catches: LocalCatch[]) {
   // Rarest: a known model (not "Unknown type"), rarest tier, preferring one with a photo.

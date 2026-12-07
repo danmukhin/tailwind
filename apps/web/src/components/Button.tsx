@@ -2,31 +2,32 @@ import { Loader2, type LucideIcon } from 'lucide-react';
 import type { ButtonHTMLAttributes, ReactNode, Ref } from 'react';
 
 /**
- * One button for the whole app: variants (primary / secondary / dark / ghost), sizes
- * sm 32px / md 40px / lg 48px, and every state: hover, pressed, focus-visible ring,
- * disabled, loading. Flat fills; jade is reserved for the main action (catching).
+ * One button for the whole app, styled as flight-deck keys (decided 2026-12-02): square corners,
+ * mono capitals, a thin ink outline. Variants primary (jade, the main action) / secondary
+ * (outlined) / dark (filled ink) / ghost; sizes sm 32px / md 40px / lg 48px, and every state:
+ * hover, pressed, focus-visible ring, disabled, loading.
  */
 export type ButtonVariant = 'primary' | 'secondary' | 'dark' | 'ghost';
 export type ButtonSize = 'sm' | 'md' | 'lg';
 
 const VARIANTS: Record<ButtonVariant, string> = {
   primary: 'bg-jade text-white hover:bg-jade-dark active:bg-jade-dark',
-  secondary: 'bg-white text-ink ring-1 ring-inset ring-cloud-300 hover:bg-cloud-100 active:bg-cloud-200',
+  secondary: 'bg-white text-ink ring-1 ring-inset ring-ink hover:bg-cloud-100 active:bg-cloud-200',
   dark: 'bg-ink text-white hover:bg-ink-hover active:bg-ink-press',
   ghost: 'bg-transparent text-ink-muted hover:bg-cloud-100 hover:text-ink active:bg-cloud-200',
 };
 
 const SIZES: Record<ButtonSize, string> = {
-  sm: 'h-8 gap-1.5 px-3 text-sm',
-  md: 'h-10 gap-2 px-4 text-base',
-  lg: 'h-12 gap-2 px-6 text-base',
+  sm: 'h-8 gap-1.5 px-3 text-xs',
+  md: 'h-10 gap-2 px-4 text-xs',
+  lg: 'h-12 gap-2 px-6 text-sm',
 };
 
 const ICON: Record<ButtonSize, number> = { sm: 16, md: 18, lg: 20 };
 
 export function buttonClass(variant: ButtonVariant = 'primary', size: ButtonSize = 'md', extra = '') {
   return [
-    'inline-flex select-none items-center justify-center rounded-lg font-display font-semibold',
+    'inline-flex select-none items-center justify-center rounded-[3px] font-mono uppercase tracking-[0.04em]',
     'transition-colors duration-100 ease-out',
     'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-cloud',
     'disabled:pointer-events-none disabled:opacity-50',
@@ -75,7 +76,7 @@ export function Button({
       {sublabel ? (
         <span className="flex flex-col items-start leading-tight">
           <span>{children}</span>
-          <span className="font-sans text-xs font-medium opacity-80">{sublabel}</span>
+          <span className="font-sans text-xs font-medium normal-case tracking-normal opacity-80">{sublabel}</span>
         </span>
       ) : (
         children
@@ -91,8 +92,7 @@ interface SegmentOption<T extends string> {
 }
 
 /**
- * Pick one of a few options. Same look as the main navigation everywhere: plain labels,
- * the selected one in ink with a short rule under it.
+ * Pick one of a few options: one joined bar of keys in an ink outline, the selected one filled ink.
  */
 export function Segmented<T extends string>({
   options,
@@ -108,8 +108,8 @@ export function Segmented<T extends string>({
   size?: 'sm' | 'md';
 }) {
   return (
-    <div role="radiogroup" aria-label={label} className={`inline-flex max-w-full overflow-x-auto no-scrollbar ${size === 'sm' ? 'gap-4' : 'gap-5'}`}>
-      {options.map((o) => {
+    <div role="radiogroup" aria-label={label} className="inline-flex max-w-full overflow-x-auto rounded-[3px] ring-1 ring-inset ring-ink no-scrollbar">
+      {options.map((o, i) => {
         const active = o.value === value;
         return (
           <button
@@ -118,9 +118,9 @@ export function Segmented<T extends string>({
             role="radio"
             aria-checked={active}
             onClick={() => onChange(o.value)}
-            className={`relative shrink-0 whitespace-nowrap rounded-sm font-medium transition-colors duration-100 after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink ${
-              size === 'sm' ? 'pb-1 text-sm' : 'pb-1.5 text-base'
-            } ${active ? 'text-ink after:bg-ink' : 'text-ink-muted after:bg-transparent hover:text-ink'}`}
+            className={`inline-flex shrink-0 select-none items-center whitespace-nowrap font-mono uppercase tracking-[0.04em] transition-colors duration-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-jade ${
+              size === 'sm' ? 'h-8 px-3 text-xs' : 'h-10 px-4 text-xs'
+            } ${i > 0 ? 'border-l border-ink' : ''} ${active ? 'bg-ink text-white' : 'bg-white text-ink hover:bg-cloud-100'}`}
           >
             {o.label}
           </button>

@@ -1,7 +1,6 @@
-import { RANKS, REACH_BY_LEVEL_KM, rankFor, ZONES_BY_LEVEL } from '@tw/shared';
-import { listText, unlocksAt } from '../lib/milestones.tsx';
+import { insigniaFor, RANKS, REACH_BY_LEVEL_KM, rankFor, ZONES_BY_LEVEL } from '@tw/shared';
+import { useState } from 'react';
 import { ShoulderBoard } from './ShoulderBoard.tsx';
-import { StateTag } from './StateTag.tsx';
 
 /** The next level that adds a zone or more reach, and how far away it is. */
 export function nextUnlock(xp: number) {
@@ -41,52 +40,121 @@ export function NextUnlock({ xp }: { xp: number }) {
   );
 }
 
+/** What reaching a level adds, as short tags: "ZONE 6", "410 KM", or "NEW TITLE". */
+function levelTags(l: number): string[] {
+  if (l === 1) return [`${ZONES_BY_LEVEL[0]} ZONE`, `${REACH_BY_LEVEL_KM[0]} KM`];
+  const tags: string[] = [];
+  if (ZONES_BY_LEVEL[l - 1]! > ZONES_BY_LEVEL[l - 2]!) tags.push(`ZONE ${ZONES_BY_LEVEL[l - 1]}`);
+  if (REACH_BY_LEVEL_KM[l - 1]! > REACH_BY_LEVEL_KM[l - 2]!) tags.push(`${REACH_BY_LEVEL_KM[l - 1]} KM`);
+  return tags.length ? tags : ['NEW TITLE'];
+}
+
 /**
- * Every level with its shoulder board, what it unlocks, and exactly what it takes to get there. Uses the same XP that
- * decides your zones (server-verified).
+ * Every rank as a stop on a climb: a thin line with each rank's shoulder board on it, jade up to
+ * where you are. Ranks behind you are small and quiet, yours is large, and the ones ahead show what
+ * they unlock as tags; the next one in full ink with the XP still to go. Tap a rank to open it in
+ * place (the ones below move down) and see what it gives you. Uses the same XP that decides your
+ * zones (server-verified).
  */
-export function LevelLadder({ xp }: { xp: number }) {
+export function RankClimb({ xp }: { xp: number }) {
   const { level } = rankFor(xp);
+  const [open, setOpen] = useState<number | null>(null);
   return (
-    <ol className="border-t border-cloud-200">
+    <ol>
       {RANKS.map((r, i) => {
         const l = i + 1;
         const current = l === level;
-        const reached = l <= level;
-        const adds = unlocksAt(l);
+        const past = l < level;
+        const next = l === level + 1;
+        const isOpen = open === l;
+        const panelId = `rank-${l}-details`;
         return (
-          <li
-            key={r.title}
-            data-tour={current ? 'ladder-current' : l === level + 1 ? 'ladder-next' : undefined}
-            className={`relative grid gap-x-6 gap-y-1 border-b border-cloud-200 py-3 pl-4 sm:grid-cols-[15rem_minmax(0,1fr)_auto] ${current ? 'bg-white/70' : ''}`}>
-            {current && <span className="absolute inset-y-0 left-0 w-[3px] bg-jade" aria-hidden />}
-            <div className={`flex items-center gap-3 ${reached ? '' : 'text-ink-faint'}`}>
-              <ShoulderBoard level={l} width={22} outline={!reached} />
-              <div className="min-w-0">
-                <p className="font-display text-lg font-semibold leading-tight">
-                  Level {l} <span className="font-normal">{r.title}</span>
-                </p>
-                <p className="tabular text-sm">{r.minXp.toLocaleString()} XP</p>
-              </div>
-            </div>
-            <p className={`text-sm ${reached ? 'text-ink' : 'text-ink-muted'}`}>
-              {l === 1 ? `Start: ${ZONES_BY_LEVEL[0]} detection zone, up to ${REACH_BY_LEVEL_KM[0]} km from home.` : adds.length ? `Unlocks ${listText(adds)}.` : 'A new rank title.'}
-              <span className="block text-ink-faint">
-                {ZONES_BY_LEVEL[i]} {ZONES_BY_LEVEL[i] === 1 ? 'zone' : 'zones'}, reach {REACH_BY_LEVEL_KM[i]} km
+          <li key={r.title} data-tour={current ? 'ladder-current' : next ? 'ladder-next' : undefined} aria-current={current ? 'step' : undefined}>
+            <button
+              type="button"
+              aria-expanded={isOpen}
+              aria-controls={panelId}
+              onClick={() => setOpen(isOpen ? null : l)}
+              className={`relative grid w-full grid-cols-[32px_minmax(0,1fr)_auto] items-center gap-x-4 rounded-[3px] text-left transition-colors hover:bg-cloud-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-jade ${
+                current ? 'py-2.5' : 'py-1'
+              } ${isOpen ? 'bg-white shadow-[inset_3px_0_0_theme(colors.jade.DEFAULT)] hover:bg-white' : ''}`}
+            >
+              {/* The line: the half above each stop is jade once you've reached it, the half below once you've passed it */}
+              {l > 1 && <span className={`absolute left-[15px] top-0 h-1/2 w-0.5 ${l <= level ? 'bg-jade' : 'bg-cloud-300'}`} aria-hidden />}
+              {(l < RANKS.length || isOpen) && <span className={`absolute bottom-0 left-[15px] h-1/2 w-0.5 ${l < level ? 'bg-jade' : 'bg-cloud-300'}`} aria-hidden />}
+              <span className="relative flex justify-center">
+                <span className={`py-0.5 ${isOpen ? 'bg-white' : 'bg-cloud'}`}>
+                  <ShoulderBoard level={l} width={current ? 28 : past ? 16 : 18} outline={!past && !current} />
+                </span>
               </span>
-            </p>
-            <div className="sm:text-right">
-              {current ? (
-                <StateTag state="active">Your level</StateTag>
-              ) : reached ? (
-                <StateTag state="active">Unlocked</StateTag>
-              ) : (
-                <StateTag state="locked">Earn {(r.minXp - xp).toLocaleString()} more XP</StateTag>
-              )}
+              <span className="min-w-0">
+                {current ? (
+                  <>
+                    <span className="font-display text-2xl font-semibold leading-none">{r.title}</span>
+                    <span className="ml-2 font-mono text-xs text-jade">YOU</span>
+                  </>
+                ) : (
+                  <span className={past ? 'text-sm text-ink-muted' : next ? 'font-semibold' : ''}>{r.title}</span>
+                )}
+                {!past && !current && (
+                  <span className="ml-2 inline-flex flex-wrap gap-1 align-middle">
+                    {levelTags(l).map((t) => (
+                      <span key={t} className={`rounded-[3px] px-1.5 py-px font-mono text-xs ${next ? 'bg-jade-soft text-jade-dark' : 'bg-cloud-100 text-ink-muted'}`}>
+                        {t}
+                      </span>
+                    ))}
+                  </span>
+                )}
+              </span>
+              <span className={`pr-2 font-mono text-xs ${next ? 'text-jade' : 'text-ink-faint'}`}>
+                {next ? `${(r.minXp - xp).toLocaleString()} XP TO GO` : past || current ? '' : `${r.minXp.toLocaleString()} XP`}
+              </span>
+            </button>
+
+            {/* The details: opens in place, pushing the ranks below down */}
+            <div
+              id={panelId}
+              role="region"
+              aria-label={`${r.title}: what it gives you`}
+              className={`grid transition-[grid-template-rows] duration-200 ease-out motion-reduce:transition-none ${isOpen ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'}`}
+            >
+              <div className="relative overflow-hidden" inert={!isOpen}>
+                {l < RANKS.length && <span className={`absolute inset-y-0 left-[15px] w-0.5 ${l < level ? 'bg-jade' : 'bg-cloud-300'}`} aria-hidden />}
+                <RankDetails level={l} xp={xp} you={level} />
+              </div>
             </div>
           </li>
         );
       })}
     </ol>
+  );
+}
+
+/** What a rank gives you, in plain lines: zones, reach, its board, and where you stand with it. */
+function RankDetails({ level: l, xp, you }: { level: number; xp: number; you: number }) {
+  const r = RANKS[l - 1]!;
+  const zones = ZONES_BY_LEVEL[l - 1]!;
+  const reach = REACH_BY_LEVEL_KM[l - 1]!;
+  const prevZones = l > 1 ? ZONES_BY_LEVEL[l - 2]! : null;
+  const prevReach = l > 1 ? REACH_BY_LEVEL_KM[l - 2]! : null;
+  const { stripes, stars } = insigniaFor(l);
+  const lines: [string, string][] = [
+    ['Detection zones', prevZones != null && zones > prevZones ? `${zones}, one more than ${RANKS[l - 2]!.title}` : `${zones}`],
+    ['Zone reach', `Up to ${reach} km from home${prevReach != null && reach > prevReach ? ` (was ${prevReach} km)` : ''}`],
+    ['Shoulder board', `${stripes} ${stripes === 1 ? 'stripe' : 'stripes'}${stars ? `, ${stars} ${stars === 1 ? 'star' : 'stars'}` : ''}`],
+  ];
+  const status = l < you ? 'You reached this rank.' : l === you ? 'Your rank now.' : `Starts at ${r.minXp.toLocaleString()} XP: ${(r.minXp - xp).toLocaleString()} XP to go.`;
+  return (
+    <div className="bg-white pb-4 pl-12 pr-3 pt-1">
+      <dl className="grid gap-y-1.5 text-sm sm:grid-cols-[9rem_minmax(0,1fr)]">
+        {lines.map(([k, v]) => (
+          <div key={k} className="contents">
+            <dt className="font-mono text-xs uppercase text-ink-faint sm:pt-0.5">{k}</dt>
+            <dd className="text-ink">{v}</dd>
+          </div>
+        ))}
+      </dl>
+      <p className={`mt-3 font-mono text-xs uppercase ${l > you ? 'text-jade' : 'text-ink-muted'}`}>{status}</p>
+    </div>
   );
 }

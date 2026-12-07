@@ -13,7 +13,9 @@ const schema = z.object({
   REGION_RADIUS_NM: z.coerce.number().min(1).max(250).default(250),
   REGION_TZ: z.string().default('America/Chicago'),
   POLL_INTERVAL_MS: z.coerce.number().min(5000).default(10000),
-  PLANESPOTTERS_USER_AGENT: z.string().optional().default(''),
+  /** Planespotters requires a contact in the User-Agent; the project's repo is the default one.
+   *  Set it to an empty value in .env to skip photo lookups. */
+  PLANESPOTTERS_USER_AGENT: z.string().optional().default('Tailwind-student-project/0.1 (+https://github.com/danmukhin/tailwind)'),
 });
 
 export const config = schema.parse(process.env);

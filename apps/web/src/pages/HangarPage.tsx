@@ -1,15 +1,14 @@
 import { useGSAP } from '@gsap/react';
-import { COLLECTION_SETS, DIFFICULTY_LABEL, DIFFICULTY_RANK, nextInsigniaText, setProgress, type RarityTier } from '@tw/shared';
+import { COLLECTION_SETS, DIFFICULTY_LABEL, DIFFICULTY_RANK, nextInsigniaText, RANKS, setProgress, type RarityTier } from '@tw/shared';
 import gsap from 'gsap';
-import { Check, Radar, Settings } from 'lucide-react';
+import { Check, Radar } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { Avatar } from '../components/Avatar.tsx';
 import { buttonClass, Segmented } from '../components/Button.tsx';
 import { CallsignTag } from '../components/CallsignTag.tsx';
 import { FlightData } from '../components/FlightData.tsx';
-import { InfoTip } from '../components/InfoTip.tsx';
-import { LevelLadder, nextUnlock } from '../components/LevelLadder.tsx';
+import { RankClimb } from '../components/LevelLadder.tsx';
 import { NoPhoto } from '../components/NoPhoto.tsx';
 import { ShoulderBoard } from '../components/ShoulderBoard.tsx';
 import { XpChart } from '../components/PilotParts.tsx';
@@ -19,9 +18,9 @@ import { AIRLINER_CODES, AIRLINER_TYPES, hangarAirlines, hangarTypes, HANGAR_RIB
 import { pilotId, usePilotName } from '../lib/pilot.ts';
 import { useProfile } from '../lib/profile.ts';
 import { RIBBONS, type RibbonId } from '../lib/ribbons.ts';
-import { currentStreak, xpOverTime } from '../lib/stats.ts';
+import { currentStreak, thisWeek, xpOverTime } from '../lib/stats.ts';
 import { usePageTour } from '../lib/tour.tsx';
-import { PROFILE_TOUR, PROGRESSION_TOUR } from '../lib/tours.ts';
+import { PROFILE_TOUR } from '../lib/tours.ts';
 
 gsap.registerPlugin(useGSAP);
 
@@ -30,7 +29,6 @@ const SECTIONS = [
   { id: 'sets', label: 'Sets' },
   { id: 'logbook', label: 'Logbook' },
 ] as const;
-type SectionId = (typeof SECTIONS)[number]['id'];
 
 /** Old tab links (#badges, #stats, …) land on the section that took their place. */
 const ALIASES: Record<string, string> = {
@@ -60,7 +58,8 @@ function scrollToSection(root: HTMLElement | null, id: string, smooth: boolean) 
 /**
  * You as a pilot, on one page: your licence (level, XP, what's next) and numbers, then your collection
  * (most-caught types, then every type), the sets to finish, and the logbook. Each section starts with
- * a dark strip that sticks to the top while you're in it. Settings live on their own page.
+ * a jade rule and its heading, which stick to the top while you're in it. Settings live on their own
+ * page (from the profile menu).
  */
 export function HangarPage() {
   const pilot = usePilot();
@@ -71,11 +70,9 @@ export function HangarPage() {
   const navigate = useNavigate();
   const scrollRef = useRef<HTMLDivElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
-  const [levelsOpen, setLevelsOpen] = useState(false);
   const [view, setView] = useState<CollectionView>('types');
-  const next = nextUnlock(pilot.xp);
 
-  usePageTour(levelsOpen ? 'progression' : 'profile', levelsOpen ? PROGRESSION_TOUR : PROFILE_TOUR);
+  usePageTour('profile', PROFILE_TOUR);
 
   const types = useMemo(() => hangarTypes(catches), [catches]);
   const airlineList = useMemo(() => hangarAirlines(catches), [catches]);
@@ -94,17 +91,11 @@ export function HangarPage() {
       navigate('/settings', { replace: true });
       return;
     }
-    if (key === 'progression' || key === 'unlocks') setLevelsOpen(true);
     const id = key === 'you' || SECTIONS.some((s) => s.id === key) ? key : ALIASES[key];
     if (!id) return;
     const frame = requestAnimationFrame(() => scrollToSection(scrollRef.current, id, false));
     return () => cancelAnimationFrame(frame);
   }, [key, navigate]);
-
-  const jump = (id: SectionId) => {
-    const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    scrollToSection(scrollRef.current, id, smooth);
-  };
 
   // One moment of motion: the XP bar on the licence fills to where you are.
   useGSAP(
@@ -124,32 +115,17 @@ export function HangarPage() {
   return (
     <div ref={scrollRef} className="h-full overflow-y-auto">
       <div ref={rootRef} className="page pt-6">
-        <nav data-tour="profile-tabs" aria-label="Hangar sections" className="flex flex-wrap items-center gap-x-1 gap-y-2">
-          <span className="mr-2 hidden text-sm text-ink-muted sm:inline">Jump to</span>
-          {SECTIONS.map((s) => (
-            <button key={s.id} type="button" onClick={() => jump(s.id)} className={buttonClass('ghost', 'sm')}>
-              {s.label}
-            </button>
-          ))}
-          <Link to="/settings" aria-label="Settings" className={buttonClass('secondary', 'sm', 'ml-auto')}>
-            <Settings size={16} strokeWidth={2} aria-hidden /> <span className="hidden sm:inline">Settings</span>
-          </Link>
-        </nav>
-
-        {/* You: the licence, what's next, and your numbers */}
-        <section id="hangar-you" aria-label="You" className="pt-5">
-          {/* The licence: a paper ticket, its jade stub holding your shoulder board and level */}
+        {/* You: the licence and your numbers, with the rank climb beside them (under them on a phone) */}
+        <section id="hangar-you" aria-label="You" className="grid gap-x-14 gap-y-10 lg:grid-cols-[minmax(0,40rem)_minmax(0,1fr)]">
+          <div>
+          {/* The licence: a paper ticket, its jade stub holding your shoulder board and rank */}
           <div data-tour="profile-level" className="flex max-w-2xl">
             <div className="flex min-w-0 flex-1 items-center gap-5 rounded-l-[10px] bg-white px-5 py-5 ring-1 ring-inset ring-cloud-200 sm:px-6">
               <span className="hidden shrink-0 sm:block">
                 <Avatar src={profile?.avatar ?? null} seed={pilotId()} size={68} />
               </span>
               <div className="min-w-0 flex-1">
-                <p className="truncate font-mono text-xs text-ink-faint">
-                  PILOT{profile && ` · SINCE ${fmtDate(new Date(profile.joinedAt).getTime()).toUpperCase()}`}
-                </p>
-                <h1 className="mt-1.5 truncate text-[34px] leading-none">{name}</h1>
-                <p className="mt-1 truncate text-ink-muted">{pilot.rank.title}</p>
+                <h1 className="truncate text-[34px] leading-none">{name}</h1>
                 <div
                     className="mt-3 h-1.5 overflow-hidden rounded-sm bg-cloud-200"
                     role="progressbar"
@@ -175,44 +151,16 @@ export function HangarPage() {
                 </p>
               </div>
             </div>
-            <div className="relative flex shrink-0 flex-col items-center justify-center gap-3 rounded-r-[10px] border-l-2 border-dashed border-white bg-jade px-4 text-white sm:flex-row sm:px-5">
+            <div className="relative flex w-32 shrink-0 flex-col items-center justify-center gap-2.5 rounded-r-[10px] border-l-2 border-dashed border-white bg-jade px-3 py-4 text-white sm:w-36">
               <span className="absolute -left-[10px] -top-[9px] size-[18px] rounded-full bg-cloud" aria-hidden />
               <span className="absolute -bottom-[9px] -left-[10px] size-[18px] rounded-full bg-cloud" aria-hidden />
               <ShoulderBoard level={pilot.level} width={34} />
-              <span className="flex flex-col items-center">
-                <span className="font-mono text-xs text-white/80">LEVEL</span>
-                <span className="font-mono text-5xl leading-none">{pilot.level}</span>
+              <span className="text-balance text-center font-mono text-xs uppercase leading-snug tracking-[0.04em]">
+                {pilot.rank.title}
+                <span className="sr-only">, level {pilot.level}</span>
               </span>
             </div>
           </div>
-
-          <div data-tour="profile-next" className="mt-4 flex max-w-2xl flex-wrap items-center justify-between gap-x-6 gap-y-3">
-            <p className="text-ink-muted">
-              {!next
-                ? 'Every zone and the farthest reach are unlocked.'
-                : next.level === pilot.level + 1
-                  ? `${next.title} unlocks ${next.moreZones ? `zone ${next.zones} and ` : ''}zones up to ${next.reachKm} km from home.`
-                  : `Level ${next.level}, ${next.title}, ${next.xpNeeded.toLocaleString()} XP away, unlocks ${next.moreZones ? `zone ${next.zones} and ` : ''}zones up to ${next.reachKm} km from home.`}
-            </p>
-            <button type="button" aria-expanded={levelsOpen} onClick={() => setLevelsOpen((o) => !o)} className={buttonClass('secondary', 'sm', 'shrink-0')}>
-              {levelsOpen ? 'Hide ranks' : 'All ranks'}
-            </button>
-          </div>
-
-          {levelsOpen && (
-            <div id="hangar-levels" className="mt-8">
-              <h2 className="flex items-center gap-1 text-2xl">
-                Ranks and unlocks <InfoTip topic="zone" />
-              </h2>
-              <p className="mt-1 text-ink-muted">Every rank has its own shoulder board: stripes up to Captain, then a star for each rank above.</p>
-              <div className="mt-5">
-                <LevelLadder xp={pilot.xp} />
-              </div>
-              <Link data-tour="manage-zones" to="/map?zones=1" className={buttonClass('secondary', 'md', 'mt-5')}>
-                Manage zones on the map
-              </Link>
-            </div>
-          )}
 
           <dl data-tour="profile-figures" className="mt-8 flex flex-wrap gap-x-12 gap-y-5 border-t border-cloud-200 pt-5">
             <Readout label="Types" value={types.length} unit={`of ${AIRLINER_TYPES}`} />
@@ -221,27 +169,36 @@ export function HangarPage() {
             <Readout label="Sets" value={setsDone} unit={`of ${sets.length}`} />
             <Readout label="Streak" value={streak} unit={streak === 1 ? 'day' : 'days'} />
           </dl>
+          <ThisWeek catches={catches} />
+          </div>
+
+          <div id="hangar-levels" data-tour="profile-next" aria-label="Ranks">
+            <p className="mb-2 font-mono text-xs text-ink-faint">
+              RANKS · {pilot.level} OF {RANKS.length} · TAP ONE TO SEE WHAT IT GIVES YOU
+            </p>
+            <RankClimb xp={pilot.xp} />
+          </div>
         </section>
 
         <section id="hangar-collection" aria-labelledby="collection-title" className="mt-14">
-          <Strip id="collection-title" title="Collection">
+          <SectionHeader id="collection-title" title="Your collection" tour="profile-tabs">
             {types.length} of {AIRLINER_TYPES} types · {catches.length.toLocaleString()} {catches.length === 1 ? 'catch' : 'catches'}
-          </Strip>
+          </SectionHeader>
           {types.length === 0 ? <EmptyCollection /> : <Collection types={types} airlines={airlineList} view={view} setView={setView} />}
         </section>
 
         <section id="hangar-sets" aria-labelledby="sets-title" className="mt-14">
-          <Strip id="sets-title" title="Sets">
+          <SectionHeader id="sets-title" title="Sets">
             {setsDone} of {sets.length} done
-          </Strip>
+          </SectionHeader>
           <p className="mt-4 text-ink-muted">Catch every plane in a set for bonus XP.</p>
           <Sets sets={sets} />
         </section>
 
         <section id="hangar-logbook" aria-labelledby="logbook-title" className="mt-14">
-          <Strip id="logbook-title" title="Logbook">
+          <SectionHeader id="logbook-title" title="Logbook">
             {catches.length.toLocaleString()} {catches.length === 1 ? 'entry' : 'entries'}
-          </Strip>
+          </SectionHeader>
           <Logbook catches={catches} />
         </section>
       </div>
@@ -250,18 +207,72 @@ export function HangarPage() {
 }
 
 /**
- * A section's header: a dark strip like one on a controller's board, its name on the left and its
- * numbers on the right. It sticks to the top while you're in its section, so it says where you are.
+ * A section's header: a jade rule across the page, the name large, its numbers in mono on the
+ * right. It sticks to the top while you're in its section, so it says where you are.
  */
-function Strip({ id, title, children }: { id: string; title: string; children?: ReactNode }) {
+function SectionHeader({ id, title, tour, children }: { id: string; title: string; tour?: string; children?: ReactNode }) {
   return (
-    <div className="sticky top-0 z-10 flex items-center gap-3 rounded bg-ink px-3.5 py-2.5 text-white">
-      <span className="h-4 w-1 shrink-0 rounded-sm bg-jade-light" aria-hidden />
-      <h2 id={id} className="font-mono text-sm uppercase leading-none tracking-wide text-white">
-        {title}
-      </h2>
-      {children && <p className="ml-auto truncate font-mono text-xs uppercase text-white/75">{children}</p>}
+    <div data-tour={tour} className="sticky top-0 z-10 bg-cloud pb-3">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 border-t-2 border-jade pt-3">
+        <h2 id={id} className="text-3xl leading-none">
+          {title}
+        </h2>
+        {children && <p className="font-mono text-sm uppercase text-ink-muted">{children}</p>}
+      </div>
     </div>
+  );
+}
+
+/**
+ * The last seven days as a small bar chart: XP per day (your best day in jade, today last), the
+ * week's totals, and the best plane you caught this week.
+ */
+function ThisWeek({ catches }: { catches: LocalCatch[] }) {
+  const week = useMemo(() => thisWeek(catches), [catches]);
+  const max = Math.max(1, ...week.days.map((d) => d.xp));
+  const bestDay = week.days.reduce((b, d) => (d.xp > b.xp ? d : b), week.days[0]!);
+  const weekday = (ms: number, style: 'long' | 'narrow') => new Date(ms).toLocaleDateString(undefined, { weekday: style });
+  const best = week.best;
+  return (
+    <section aria-labelledby="week-title" className="mt-10">
+      <h2 id="week-title" className="font-mono text-xs text-ink-faint">
+        THIS WEEK · {week.xp.toLocaleString()} XP · {week.count} {week.count === 1 ? 'CATCH' : 'CATCHES'}
+      </h2>
+      <ol className="mt-3 flex h-28 items-end gap-2.5 border-b border-cloud-300">
+        {week.days.map((d, i) => (
+          <li key={d.ms} className="flex h-full flex-1 flex-col items-center justify-end gap-1" title={`${weekday(d.ms, 'long')}: ${d.xp} XP, ${d.count} ${d.count === 1 ? 'catch' : 'catches'}`}>
+            <span className="font-mono text-[11px] text-ink-faint" aria-hidden>
+              {d.xp > 0 ? d.xp.toLocaleString() : ''}
+            </span>
+            <span
+              className={`w-full max-w-[38px] rounded-t-sm ${d === bestDay && d.xp > 0 ? 'bg-jade' : 'bg-ink-faint/45'}`}
+              style={{ height: d.xp > 0 ? Math.max(3, Math.round((d.xp / max) * 80)) : 2 }}
+              aria-hidden
+            />
+            <span className="sr-only">
+              {i === 6 ? 'Today' : weekday(d.ms, 'long')}: {d.xp} XP from {d.count} {d.count === 1 ? 'catch' : 'catches'}
+            </span>
+          </li>
+        ))}
+      </ol>
+      <div className="mt-1.5 flex gap-2.5" aria-hidden>
+        {week.days.map((d, i) => (
+          <span key={d.ms} className={`flex-1 text-center font-mono text-xs ${i === 6 ? 'text-ink' : 'text-ink-faint'}`}>
+            {weekday(d.ms, 'narrow')}
+          </span>
+        ))}
+      </div>
+      <p className="mt-4">
+        {best ? (
+          <>
+            Best this week: <span className="font-semibold">{typeFullName(best.typeCode ?? '', best.typeName)}</span>, {best.airlineName ?? best.airlineIcao},{' '}
+            {weekday(best.caughtAt, 'long')} <FlightData size="sm" text={`+${best.xp}`} unit="XP" />
+          </>
+        ) : (
+          <span className="text-ink-muted">No catches in the last seven days. Your week starts with the next one.</span>
+        )}
+      </p>
+    </section>
   );
 }
 
@@ -399,7 +410,7 @@ function Collection({
             <button
               key={id}
               type="button"
-              title={RIBBONS[id].meaning}
+              title={filter === id ? `${RIBBONS[id].meaning} Tap again to show every type.` : RIBBONS[id].meaning}
               aria-pressed={filter === id}
               onClick={() => setFilter((f) => (f === id ? null : id))}
               className={`inline-flex items-center gap-1.5 transition-opacity ${filter && filter !== id ? 'opacity-45 hover:opacity-80' : ''}`}
@@ -408,11 +419,6 @@ function Collection({
               <span className="font-mono text-xs text-ink-muted">×{n}</span>
             </button>
           ))}
-          {filter && (
-            <button type="button" onClick={() => setFilter(null)} className={buttonClass('ghost', 'sm')}>
-              Show all
-            </button>
-          )}
         </div>
       )}
 

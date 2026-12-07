@@ -99,8 +99,8 @@ export const PROFILE_TOUR: TourStep[] = [
   },
   {
     target: 'profile-next',
-    title: 'What’s next',
-    body: 'What the next rank unlocks. All ranks shows every shoulder board and what it gives you.',
+    title: 'Your ranks',
+    body: 'Every rank and its shoulder board. The ones ahead show what they unlock; the next one shows the XP still to go.',
   },
   {
     target: 'profile-figures',
@@ -110,32 +110,15 @@ export const PROFILE_TOUR: TourStep[] = [
   {
     target: 'profile-tabs',
     title: 'All on one page',
-    body: 'Your collection, sets and logbook are further down, each under a dark strip that stays at the top while you’re in it. Tap a name here to jump there.',
+    body: 'Your collection, sets and logbook each start under a green line. The heading stays at the top while you’re in that section, so you always know where you are.',
   },
   {
     target: 'hangar-ribbons',
     title: 'Ribbons',
-    body: 'What your catches earned: badges, finished sets, records and more. Tap one to see which types have it.',
+    body: 'What your catches earned: badges, finished sets, records and more. Tap one to see which types have it, and tap it again to show them all.',
   },
 ];
 
-export const PROGRESSION_TOUR: TourStep[] = [
-  {
-    target: 'ladder-current',
-    title: 'You are here',
-    body: 'Your level, and what it already gives you: how many zones you have and how far from home they can go.',
-  },
-  {
-    target: 'ladder-next',
-    title: 'Next level',
-    body: 'What you unlock next and the exact XP still needed. Rarer catches get you there faster.',
-  },
-  {
-    target: 'manage-zones',
-    title: 'Use your unlocks',
-    body: 'New zones and longer reach show up on the map. Place them here.',
-  },
-];
 
 export const SETTINGS_TOUR: TourStep[] = [
   {

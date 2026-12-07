@@ -183,19 +183,24 @@ and reasons, each tagged with where it comes from:
   (`GET /api/fairness/zones`, `GET /api/fairness/density`).
 
 ### Hangar (`/hangar`)
-One page for you and your planes, no tabs (redesigned 2026-12-02; `/profile` redirects here). At the
-top, "Jump to" buttons (Collection, Sets, Logbook) and a Settings button. Each section starts with a
-dark flight strip (its name in mono, its numbers on the right) that sticks to the top while you're in
-that section.
+One page for you and your planes, no tabs (redesigned 2026-12-02; `/profile` redirects here). Few
+buttons (decided 2026-12-02): no jump row and no Settings button here (Settings is in the profile
+menu). Each section starts with a jade rule across the page, its name large and its numbers in mono
+on the right; the header sticks to the top while you're in that section. (Dark "flight strip"
+headers were tried and dropped: too dark for the theme.)
 - **Ranks as shoulder boards** (decided 2026-12-02): every level has a pilot's board, stripes up to
   Captain (0, 1, 1, 1, 2, 2, 3, 4) then a star per level above (`insigniaFor` in shared
   `progression.ts`, `ShoulderBoard` in web). Progress reads "272 XP to your fourth stripe" (or "first
   star", or the next rank's name when the board doesn't change).
-- **You:** a pilot's licence as a paper ticket (white: photo, PILOT · SINCE date, name, rank, jade XP
-  bar, "XP to your next stripe" and "5,228 / 5,500 XP"; a jade stub with notches holding your
-  shoulder board and level), what the next rank unlocks with an "All ranks" button that opens the
-  ladder (each rank with its board) in place (`#progression`), then five mono readouts: types (of
-  64), airlines, catches, sets done (of 11) and streak.
+- **You:** a pilot's licence as a paper ticket (white: photo, name, jade XP bar, "XP to your next
+  stripe" and "5,228 / 5,500 XP"; a jade stub with notches holding your shoulder board and your rank's
+  name in place of the level number; decided 2026-12-02), then five mono readouts: types (of 64), airlines, catches, sets done
+  (of 11) and streak. Beside them (under them on a phone), the rank climb (`#progression`): every
+  rank on a thin line with its board, jade up to you; ranks behind you small and quiet, yours large,
+  ranks ahead with what they unlock as tags ("ZONE 6", "410 KM") and the XP they start at, the next
+  one with the XP still to go. Always shown; no toggle. Tap a rank to open it in place (the ranks below
+  move down): its detection zones, zone reach, shoulder board, and whether you've reached it or how
+  much XP it still needs.
 - **Collection** (`lib/hangar.ts`): your five most-caught types as photo prints with one plane mark
   per catch, then a two-column list that switches between your types (small print, type tag in its
   rarity colour, name, its first ribbon, count), all 64 airliner types (the ones you don't have
@@ -377,10 +382,11 @@ Structure comes from type, spacing and thin rules, not boxes; only layers that f
 popovers, toasts, the catch dialog) get a white surface and `shadow-float`. Motion only where it
 means something (radar sweep, in-range pulse, the XP bar filling, opening and closing things).
 
-Buttons: one `Button` / `Segmented` component (`apps/web/src/components/Button.tsx`): flat
-variants primary (jade, white text) / secondary (white, outlined) / dark / ghost, sizes 32 / 40 / 48 px,
-hover / pressed / focus / disabled / loading states. `Segmented` and the main navigation share one
-selection style: plain labels, the selected one in ink with a short rule under it. Icons only where
+Buttons: one `Button` / `Segmented` component (`apps/web/src/components/Button.tsx`), styled as
+flight-deck keys (decided 2026-12-02): square corners (3px), mono capitals, a thin ink outline.
+Variants primary (jade, white text) / secondary (white, ink outline) / dark / ghost, sizes 32 / 40 / 48 px,
+hover / pressed / focus / disabled / loading states. `Segmented` is one joined bar of keys in an ink
+outline, the selected one filled ink. Icons only where
 they help (Catch, Ride along, mobile tabs). Actions use `Button` or `buttonClass` (links too); a raw
 `<button>` is only for compound rows (status items, list rows, ribbon chips, info tips). No underlined
 text as a button or link (decided 2026-12-02).
@@ -455,6 +461,10 @@ apps/
 packages/
   db/          Drizzle schema, DB client, migrations
   shared/      Shared types + pure helpers (geo, callsign parsing)
+scripts/
+  preflight.ts Runs before `npm run dev` (also `npm run setup`): starts Postgres + Redis with
+               Docker if they're down, creates the tables on a new database, and explains what
+               to do if Docker is missing or closed. A fresh clone needs only install + dev.
 ```
 
 ### Stack
@@ -491,7 +501,8 @@ tunnel, it shows that page's own address. Vite allows `.trycloudflare.com` hosts
 first screen asks for a pilot name before location.
 
 ### Plane photos
-Planespotters, looked up by the collector one at a time. Airframes someone is viewing go first: the
+Planespotters, looked up by the collector one at a time. Their required contact defaults to the
+project's GitHub repo (`PLANESPOTTERS_USER_AGENT`), so a fresh clone gets photos with no setup. Airframes someone is viewing go first: the
 API pushes unchecked hexes onto Redis `photo:priority` (once per 10 min each). No photo under the
 transponder code: try the registration. "No photo" results are rechecked after 14 days. Until an
 airframe has its own photo, the API lends one of the same type (and airline when possible), marked

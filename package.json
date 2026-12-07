@@ -7,6 +7,8 @@
     "packages/*"
   ],
   "scripts": {
+    "setup": "tsx scripts/preflight.ts",
+    "predev": "tsx scripts/preflight.ts",
     "dev": "concurrently -k -n collector,api,web -c cyan,magenta,yellow \"npm:start -w @tw/collector\" \"npm:dev -w @tw/api\" \"npm:dev -w @tw/web\"",
     "api": "npm run dev -w @tw/api",
     "web": "npm run dev -w @tw/web",
@@ -15,7 +17,7 @@
     "collector:dry": "npm run dry -w @tw/collector",
     "db:push": "npm run push -w @tw/db",
     "db:studio": "npm run studio -w @tw/db",
-    "typecheck": "npm run typecheck --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present && tsc -p scripts",
     "registry:import": "npm run registry -w @tw/collector"
   },
   "devDependencies": {
