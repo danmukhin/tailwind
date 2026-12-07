@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { TourOverlay } from '../components/TourOverlay.tsx';
-import type { TourId, TourStep } from './tours.ts';
+import { TOUR_LABEL, type TourId, type TourStep } from './tours.ts';
 
 /**
  * First-visit walkthroughs, one per page (or profile tab). A page registers its tour with
@@ -9,10 +9,12 @@ import type { TourId, TourStep } from './tours.ts';
  * The header's help button (and Settings) can replay it.
  */
 
-const KEY = 'tailwind.tours.v1';
+// v2: the tours were cut to three steps each (2026-12-07), so everyone sees the new ones once.
+const KEY = 'tailwind.tours.v2';
 type TourStatus = 'done' | 'skipped';
 
-function readStatus(): Partial<Record<TourId, TourStatus>> {
+/** Which tours you've finished or skipped in this browser. */
+export function readStatus(): Partial<Record<TourId, TourStatus>> {
   try {
     return JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Record<TourId, TourStatus>>;
   } catch {
@@ -97,7 +99,7 @@ export function TourProvider({ children }: { children: ReactNode }) {
   return (
     <TourContext.Provider value={{ register, current, replay, resetAll }}>
       {children}
-      {active && <TourOverlay key={active.id} steps={active.steps} onClose={close} />}
+      {active && <TourOverlay key={active.id} steps={active.steps} label={TOUR_LABEL[active.id]} onClose={close} />}
     </TourContext.Provider>
   );
 }

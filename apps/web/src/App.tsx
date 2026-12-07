@@ -1,11 +1,11 @@
 import { useEffect } from 'react';
 import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router';
 import { AlertBell } from './components/AlertBell.tsx';
+import { HelpMenu } from './components/HelpMenu.tsx';
 import { HereMark } from './components/HereMark.tsx';
 import { ProfileMenu } from './components/ProfileMenu.tsx';
 import { useRareAlertToasts } from './lib/alerts.tsx';
 import { useMilestoneToasts } from './lib/milestones.tsx';
-import { useTour } from './lib/tour.tsx';
 import { PLANE_PATH } from './lib/format.ts';
 import { ensureRegistered } from './lib/pilot.ts';
 import { LeaderboardPage } from './pages/LeaderboardPage.tsx';
@@ -81,7 +81,7 @@ export function App() {
           </nav>
 
           <div className="ml-auto flex items-center gap-2 sm:gap-3">
-            <HelpButton />
+            <HelpMenu />
             <div data-tour="header-alerts">
               <AlertBell />
             </div>
@@ -130,22 +130,6 @@ export function App() {
 }
 
 /** Replays the walkthrough for the page you're on. */
-function HelpButton() {
-  const { current, replay } = useTour();
-  return (
-    <button
-      type="button"
-      data-tour="header-help"
-      onClick={replay}
-      disabled={!current}
-      title="Show this page's tutorial"
-      className={`flex h-10 items-center rounded-[3px] px-1.5 ${SIGN} text-ink-muted transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:opacity-40 disabled:hover:text-ink-muted`}
-    >
-      Help
-    </button>
-  );
-}
-
 function ProfileRedirect() {
   const { hash } = useLocation();
   return <Navigate to={hash === '#settings' ? '/settings' : `/hangar${hash}`} replace />;

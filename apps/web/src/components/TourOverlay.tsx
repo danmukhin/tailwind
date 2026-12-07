@@ -97,7 +97,16 @@ const same = (a: Box | null, b: Box | null) =>
  * element being explained, and a small pop-up sits next to it with Back / Next / Skip and the step
  * count. Steps whose element isn't on the page right now are left out.
  */
-export function TourOverlay({ steps: all, onClose }: { steps: TourStep[]; onClose: (how: 'done' | 'skipped') => void }) {
+export function TourOverlay({
+  steps: all,
+  label,
+  onClose,
+}: {
+  steps: TourStep[];
+  /** The page's name, shown opposite the step count ("RADAR"). */
+  label: string;
+  onClose: (how: 'done' | 'skipped') => void;
+}) {
   // Which steps have their element on the page; rechecked as the page fills in.
   const available = () => all.filter((s) => visible(find(s.target)));
   const [steps, setSteps] = useState(available);
@@ -210,7 +219,7 @@ export function TourOverlay({ steps: all, onClose }: { steps: TourStep[]; onClos
       <div
         data-tour-dim
         aria-hidden
-        className={`pointer-events-none fixed rounded-lg ring-2 ring-ink ${motion}`}
+        className={`pointer-events-none fixed rounded-[4px] ring-2 ring-ink ${motion}`}
         style={{ ...hole, boxShadow: '0 0 0 9999px rgba(30, 42, 74, 0.5)' }}
       />
 
@@ -220,28 +229,25 @@ export function TourOverlay({ steps: all, onClose }: { steps: TourStep[]; onClos
         aria-modal="true"
         aria-labelledby="tour-title"
         aria-describedby="tour-body"
-        className={`pointer-events-auto fixed w-[min(340px,calc(100vw-24px))] rounded-xl bg-white p-4 shadow-float ${reduce || !settled ? '' : 'transition-[top,left] duration-300 ease-out'}`}
+        // A flat sign like the rest of the app: hairline ink border, no shadow.
+        className={`pointer-events-auto fixed w-[min(320px,calc(100vw-24px))] rounded-[3px] border border-ink bg-white px-4 pb-3.5 pt-3 ${reduce || !settled ? '' : 'transition-[top,left] duration-300 ease-out'}`}
         style={{ top: pos?.top ?? -9999, left: pos?.left ?? 0 }}
       >
-        <div className="flex items-center justify-between gap-3">
-          <p className="tabular text-xs font-medium text-ink-muted" aria-live="polite">
+        <div className="flex items-center justify-between gap-3 font-mono text-[10px] uppercase tracking-[0.06em] text-ink-faint">
+          <p className="tabular" aria-live="polite">
             Step {i + 1} of {steps.length}
           </p>
-          <span className="flex gap-1" aria-hidden>
-            {steps.map((s, k) => (
-              <span key={s.target} className={`h-1 w-4 rounded-sm ${k <= i ? 'bg-jade' : 'bg-cloud-200'}`} />
-            ))}
-          </span>
+          <span aria-hidden>{label}</span>
         </div>
-        <h2 id="tour-title" className="mt-2 font-display text-xl font-semibold leading-tight">
+        <h2 id="tour-title" className="mt-1.5 font-display text-xl font-semibold leading-tight">
           {step.title}
         </h2>
-        <p id="tour-body" className="mt-1 text-base leading-snug text-ink-muted">
+        <p id="tour-body" className="mt-1 text-[15px] leading-snug text-ink-muted">
           {step.body}
         </p>
-        <div className="mt-4 flex items-center justify-between gap-2">
+        <div className="mt-3.5 flex items-center justify-between gap-2">
           <Button variant="ghost" size="sm" onClick={() => onClose('skipped')} className="-ml-2">
-            Skip tutorial
+            Skip
           </Button>
           <div className="flex gap-2">
             {i > 0 && (

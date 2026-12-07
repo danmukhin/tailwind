@@ -121,7 +121,7 @@ Selecting a plane shows `GET /api/aircraft/:hex`: a ~30 min track (collector kee
     17% of the dial (common) down to 10% (legendary); it drains faster than it fills.
   - Waypoints: tap numbered points in order before the timer ends; they drift on epic+. A wrong tap
     or running out of time is a miss (time-out deals a new set).
-  `/practice` (its link moved out of the profile menu; new home still to decide) plays all three at any rarity; nothing is saved.
+  `/practice` (from Help) plays all three at any rarity; nothing is saved.
   (Squawk, a memory game, was tried and dropped.)
 - Radar lock difficulty is gentle and rises a little with rarity (common/uncommon 1 lock, rare and
   epic 2, legendary 3; slightly narrower and drifting targets for epic+), see `radarLock.ts`.
@@ -269,19 +269,28 @@ the plane (`TargetLink`).
 
 ### Page tours (first-visit onboarding)
 No permanent instruction blocks: each page explains itself once, with a walkthrough over the real
-interface (`lib/tour.tsx`, `components/TourOverlay.tsx`, steps in `lib/tours.ts`). Tours: Radar
-(location, scope, zones, catching, incoming, level ring, alerts, help), Map (live sky, zones,
-catchable now, next unlock, my location, layers), Profile, Progression, Settings and Leaderboard.
+interface (`lib/tour.tsx`, `components/TourOverlay.tsx`, steps in `lib/tours.ts`). **Three steps a
+page at most** (decided 2026-12-07: pointers, not a lesson). Radar: the scope and zones, Catch, where
+Help is. Map: placing zones, catchable now, the layers. Hangar: rank, numbers, ribbons. Settings and
+Leaderboard: three each.
 - A page registers its tour with `usePageTour`; elements are marked `data-tour="…"`. A step whose
   element isn't on the page is skipped; late-rendering elements join as they appear.
-- The rest of the screen dims, a jade-framed spotlight follows the element (scrolling it into
-  view), and a small pop-up sits beside it without covering it, kept on screen on desktop and
-  mobile. Step N of M with a progress bar, Back / Next / Done, Skip tutorial; arrow keys and Escape.
+- The rest of the screen dims, an ink-framed spotlight follows the element (scrolling it into
+  view), and a flat sign sits beside it without covering it (white, hairline ink border, no shadow),
+  kept on screen on desktop and mobile. "STEP 1 OF 3" and the page name in mono caps, Back / Next /
+  Done, Skip; arrow keys and Escape.
   Clicks outside the spotlight are blocked; a step can let clicks through (map Layers). Toasts wait
   while a tour runs.
-- Finishing or skipping is saved per page in this browser (`tailwind.tours.v1`), so a tour starts
-  by itself only on the first visit. The header's Help replays the current page's tour;
-  Settings can show all of them again.
+- Finishing or skipping is saved per page in this browser (`tailwind.tours.v2`, bumped when the
+  tours were cut so everyone sees the new ones once), so a tour starts by itself only on the first
+  visit. Settings can show all of them again.
+- **Header drop-downs are boarding passes** (decided 2026-12-07; `components/Pass.tsx`,
+  `components/menu.tsx`): mono fields above a perforated tear line, what you can do below it, a
+  one-line footer. Profile: pilot, level, XP, catches / Settings, Invite friends / next unlock.
+  Help: page, its tour / Tour this page, Practice catches, How rarity works (shown in place: each
+  tier's XP and clean-lock catch chance) / "N of 5 page tours seen". Alerts: on/off, minimum rarity,
+  incoming, rarest / the rarity picker, the incoming list, Turn alerts on/off / "Shown while
+  Tailwind is open".
 
 ### Rarity
 Based on how often a **type + airline** combo (e.g. `B738 / SWA`) appears in the region over

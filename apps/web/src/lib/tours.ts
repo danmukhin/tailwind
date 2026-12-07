@@ -1,10 +1,24 @@
 import { CATCH_CHANCE, REACH_BY_LEVEL_KM, TIER_XP, ZONE_RADIUS_KM, ZONE_SETTLE_MS, ZONES_BY_LEVEL } from '@tw/shared';
 
 /**
- * The walkthrough for each page. Each step points at a real element marked `data-tour="…"`;
- * steps whose element isn't on screen are skipped. Numbers come from the game rules.
+ * The walkthrough for each page: three steps at most (decided 2026-12-07), so it's a few pointers,
+ * not a lesson. Each step points at a real element marked `data-tour="…"`; steps whose element isn't
+ * on screen are skipped. Numbers come from the game rules.
  */
 export type TourId = 'radar' | 'map' | 'profile' | 'progression' | 'settings' | 'leaderboard';
+
+/** The pages that have a tour (no page uses "progression" any more). */
+export const TOUR_PAGES: TourId[] = ['radar', 'map', 'profile', 'settings', 'leaderboard'];
+
+/** What each tour is called in Help ("pointers for the radar") and on its card. */
+export const TOUR_LABEL: Record<TourId, string> = {
+  radar: 'radar',
+  map: 'map',
+  profile: 'Hangar',
+  progression: 'ranks',
+  settings: 'settings',
+  leaderboard: 'leaderboard',
+};
 
 export interface TourStep {
   /** Matches `data-tour` on the element to highlight. */
@@ -22,71 +36,36 @@ const maxReach = REACH_BY_LEVEL_KM[REACH_BY_LEVEL_KM.length - 1];
 export const RADAR_TOUR: TourStep[] = [
   {
     target: 'scope',
-    title: 'Your radar scope',
-    body: 'Every airliner around you, live. Color shows rarity. The jade circles are your detection zones. Tap any plane to make it your target.',
-  },
-  {
-    target: 'zone-status',
-    title: 'Detection zones',
-    body: `A zone is a ${ZONE_RADIUS_KM} km circle. Only planes flying inside one of your active zones can be caught. You start with ${ZONES_BY_LEVEL[0]}; levels give you up to ${maxZones}.`,
+    title: 'Every plane around you',
+    body: `Live, with colour for rarity. The jade circle is your detection zone (${ZONE_RADIUS_KM} km): only planes inside a zone can be caught. Tap a plane to pick it.`,
   },
   {
     target: 'target',
     title: 'Catch it',
-    body: `When your target is inside one of your zones, a Catch button shows up here. Press it, lock on in the radar game, then the catch is rolled: ${pct(CATCH_CHANCE.common)} for common down to ${pct(CATCH_CHANCE.legendary)} for legendary.`,
-  },
-  {
-    target: 'incoming',
-    title: 'Coming soon',
-    body: 'Planes forecast to fly into your zones, with a countdown and how many of that type you have. Get ready before they arrive.',
-  },
-  {
-    target: 'header-profile',
-    title: 'Your level',
-    body: 'Your rank, its shoulder board and the XP to the next one. Open it for your pilot pass, settings and invites.',
-  },
-  {
-    target: 'header-alerts',
-    title: 'Rare plane alerts',
-    body: 'Get a heads-up when a rare plane is headed into your zones. Pick the rarity or turn alerts off here.',
+    body: `When your pick is inside a zone, Catch shows up here. Lock on in the radar game and the catch is rolled: ${pct(CATCH_CHANCE.common)} for common down to ${pct(CATCH_CHANCE.legendary)} for legendary.`,
   },
   {
     target: 'header-help',
-    title: 'Need a refresher?',
-    body: 'Every page has its own short tour. Replay it any time from here.',
+    title: 'Help is up here',
+    body: 'This tour again, practice catches with nothing at stake, and how rarity works.',
   },
 ];
 
 export const MAP_TOUR: TourStep[] = [
   {
-    target: 'map-legend',
-    title: 'The live sky',
-    body: 'Every airliner in your coverage area, updated every few seconds. Color shows rarity, and a green ring means you can catch it right now.',
-  },
-  {
     target: 'map-zones',
-    title: 'Place and move your zones',
-    body: `Open this to place, move or remove your detection zones. A new or moved zone starts catching after ${ZONE_SETTLE_MS / 60_000} minutes.`,
+    title: 'Place your zones',
+    body: `Put your detection zones where planes fly. You start with ${ZONES_BY_LEVEL[0]} and earn up to ${maxZones}; they reach ${REACH_BY_LEVEL_KM[0]} km from home at first, ${maxReach} km later. A new or moved zone starts catching after ${ZONE_SETTLE_MS / 60_000} minutes.`,
   },
   {
     target: 'map-catchable',
     title: 'Catchable now',
-    body: 'Planes inside your active zones right now, rarest first. Tap to see the list and pick one.',
-  },
-  {
-    target: 'map-next',
-    title: 'Your next unlock',
-    body: `How much XP until your next zone or a longer reach. Zones can go up to ${REACH_BY_LEVEL_KM[0]} km from home at first, ${maxReach} km at the top level.`,
-  },
-  {
-    target: 'map-location',
-    title: 'Back to you',
-    body: 'Recenters the map on your home.',
+    body: 'Planes inside your zones right now, rarest first. On the map they wear a green ring.',
   },
   {
     target: 'map-layers',
     title: 'Why zones are rated',
-    body: 'Shows airports, approach corridors and measured traffic. Busy spots near runways give less XP, quiet ones more, so living by an airport isn’t an unfair edge. Try it.',
+    body: 'Shows airports, approach paths and measured traffic. Busy spots by runways give less XP and quiet ones more, so living next to an airport isn’t an unfair edge. Try it.',
     interactive: true,
   },
 ];
@@ -94,13 +73,8 @@ export const MAP_TOUR: TourStep[] = [
 export const PROFILE_TOUR: TourStep[] = [
   {
     target: 'profile-level',
-    title: 'Level and XP',
-    body: `Every catch earns XP: ${TIER_XP.common} for common up to ${TIER_XP.legendary} for legendary. Your total XP sets your level and rank, shown as stripes and stars on your shoulder board.`,
-  },
-  {
-    target: 'profile-next',
-    title: 'Your ranks',
-    body: 'Every rank and its shoulder board. The ones ahead show what they unlock; the next one shows the XP still to go.',
+    title: 'Your rank',
+    body: `Every catch earns XP, ${TIER_XP.common} for common up to ${TIER_XP.legendary} for legendary. XP sets your rank and its shoulder board; open the ladder to see what each rank unlocks.`,
   },
   {
     target: 'profile-figures',
@@ -108,17 +82,11 @@ export const PROFILE_TOUR: TourStep[] = [
     body: 'Types and airlines found, catches, finished sets and your daily streak. Catch something every day to keep the streak going.',
   },
   {
-    target: 'profile-tabs',
-    title: 'All on one page',
-    body: 'Your collection, sets and logbook each start under a green line. The heading stays at the top while you’re in that section, so you always know where you are.',
-  },
-  {
     target: 'hangar-ribbons',
     title: 'Ribbons',
-    body: 'What your catches earned: badges, finished sets, records and more. Tap one to see which types have it, and tap it again to show them all.',
+    body: 'What your catches earned: badges, finished sets, records and more. Tap one to see which types have it.',
   },
 ];
-
 
 export const SETTINGS_TOUR: TourStep[] = [
   {
@@ -129,17 +97,12 @@ export const SETTINGS_TOUR: TourStep[] = [
   {
     target: 'settings-home',
     title: 'Home location',
-    body: 'Where your scope and zones are centered. Use your device location, or pick a spot on the map.',
+    body: 'Where your radar and zones are centred. Use your device location, or pick a spot on the map.',
   },
   {
     target: 'settings-alerts',
-    title: 'Notifications',
-    body: 'Rare plane alerts appear while Tailwind is open. Choose the lowest rarity you want to hear about, or turn them off.',
-  },
-  {
-    target: 'settings-tutorials',
-    title: 'Tutorials',
-    body: 'Want the walkthroughs again? Show them all from here.',
+    title: 'Alerts',
+    body: 'Rare plane alerts show while Tailwind is open. Pick the lowest rarity you want to hear about, or turn them off.',
   },
 ];
 

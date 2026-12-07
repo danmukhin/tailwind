@@ -52,7 +52,7 @@ function TutorialSettings() {
   return (
     <section data-tour="settings-tutorials">
       <h2 className="text-2xl">Tutorials</h2>
-      <p className="mt-1 text-ink-muted">Each page has a short walkthrough the first time you open it. The ? button at the top replays the one for the page you're on.</p>
+      <p className="mt-1 text-ink-muted">Each page has a short walkthrough the first time you open it. Help at the top replays the one for the page you're on.</p>
       <div className="mt-3 flex flex-wrap items-center gap-3">
         <Button
           variant="secondary"

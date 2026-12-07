@@ -2,15 +2,30 @@ import { useGSAP } from '@gsap/react';
 import gsap from 'gsap';
 import { useEffect, useRef, useState } from 'react';
 import { markAlertsSeen, setAlertSettings, useAlertSettings, useIncoming, useSeenAlerts, type AlertSettings } from '../lib/alerts.tsx';
+import { RARITY_TIERS } from '@tw/shared';
+import { TIER_LABEL } from '../lib/format.ts';
 import { useReducedMotion } from '../lib/motion.ts';
 import { Segmented } from './Button.tsx';
 import { IncomingList } from './IncomingList.tsx';
+import { MENU_ITEM, MenuItemLabel } from './menu.tsx';
+import { PASS_BOTTOM, PASS_FOOT, PASS_TOP, PassField, Perforation } from './Pass.tsx';
 
 gsap.registerPlugin(useGSAP);
 
-/** Header "Alerts": count of incoming rare planes, and a panel with alert settings. */
+const MIN_TIER_OPTIONS: { value: AlertSettings['minTier']; label: string }[] = [
+  { value: 'uncommon', label: 'Uncommon+' },
+  { value: 'rare', label: 'Rare+' },
+  { value: 'epic', label: 'Epic+' },
+  { value: 'legendary', label: 'Legendary' },
+];
+
+/**
+ * Header "Alerts": count of incoming rare planes, and a panel shaped like the profile menu's boarding
+ * pass: your alert settings and what's incoming as fields, then the rarity picker and the planes on
+ * their way, and turning alerts on or off.
+ */
 export function AlertBell() {
-  const { enabled } = useAlertSettings();
+  const { enabled, minTier } = useAlertSettings();
   const incoming = useIncoming();
   const seen = useSeenAlerts();
   const alerts = incoming.data?.alerts ?? [];
@@ -19,6 +34,8 @@ export function AlertBell() {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const reduce = useReducedMotion();
+
+  const rarest = [...RARITY_TIERS].reverse().find((t) => alerts.some((a) => a.tier === t));
 
   // While the panel is open, anything new in it counts as seen too.
   const alertKey = alerts.map((a) => a.hex).join();
@@ -41,7 +58,7 @@ export function AlertBell() {
 
   useGSAP(
     () => {
-      if (open && !reduce) gsap.from('[data-panel]', { y: -8, opacity: 0, scale: 0.97, transformOrigin: 'top right', duration: 0.25, ease: 'power2.out' });
+      if (open && !reduce) gsap.from('[data-panel]', { y: -6, opacity: 0, duration: 0.2, ease: 'power2.out' });
     },
     { scope: rootRef, dependencies: [open] },
   );
@@ -77,15 +94,31 @@ export function AlertBell() {
       </button>
 
       {open && (
-        <div
-          data-panel
-          role="dialog"
-          aria-label="Rare plane alerts"
-          className="absolute right-0 top-12 z-40 w-[min(92vw,360px)] rounded-card bg-white p-4 shadow-float"
-        >
-          <AlertPreferences />
-          <div className={`mt-4 ${enabled ? '' : 'hidden'}`}>
-            <IncomingList compact onNavigate={() => setOpen(false)} />
+        <div data-panel role="dialog" aria-label="Rare plane alerts" className="absolute right-0 top-12 z-40 w-[min(92vw,360px)]">
+          <dl className={PASS_TOP}>
+            <PassField label="Alerts">{enabled ? 'On' : 'Off'}</PassField>
+            <PassField label="Alert me for">{enabled ? MIN_TIER_OPTIONS.find((o) => o.value === minTier)?.label : '—'}</PassField>
+            <PassField label="Incoming">{enabled ? alerts.length : '—'}</PassField>
+            <PassField label="Rarest">{enabled && rarest ? TIER_LABEL[rarest] : '—'}</PassField>
+          </dl>
+          <Perforation />
+          <div className={PASS_BOTTOM}>
+            {enabled && (
+              <div className="px-4 pb-3 pt-2">
+                <MinTierPicker />
+                <div className="mt-3">
+                  <IncomingList compact onNavigate={() => setOpen(false)} />
+                </div>
+              </div>
+            )}
+            <button
+              type="button"
+              onClick={() => setAlertSettings({ enabled: !enabled })}
+              className={`${MENU_ITEM} ${enabled ? 'border-t border-cloud-100' : ''}`}
+            >
+              <MenuItemLabel>{enabled ? 'Turn alerts off' : 'Turn alerts on'}</MenuItemLabel>
+            </button>
+            <p className={PASS_FOOT}>Shown while Tailwind is open</p>
           </div>
         </div>
       )}
@@ -95,7 +128,7 @@ export function AlertBell() {
 
 /** Alerts on/off and the minimum rarity. Used in the bell panel and on your profile. */
 export function AlertPreferences() {
-  const { enabled, minTier } = useAlertSettings();
+  const { enabled } = useAlertSettings();
   return (
     <div>
       <div className="flex items-start justify-between gap-4">
@@ -107,20 +140,23 @@ export function AlertPreferences() {
       </div>
       <div className={`mt-4 ${enabled ? '' : 'pointer-events-none opacity-40'}`} aria-disabled={!enabled}>
         <p className="mb-2 text-sm font-medium">Alert me for</p>
-        <Segmented<AlertSettings['minTier']>
-          label="Minimum rarity"
-          size="sm"
-          value={minTier}
-          onChange={(v) => setAlertSettings({ minTier: v })}
-          options={[
-            { value: 'uncommon', label: 'Uncommon+' },
-            { value: 'rare', label: 'Rare+' },
-            { value: 'epic', label: 'Epic+' },
-            { value: 'legendary', label: 'Legendary' },
-          ]}
-        />
+        <MinTierPicker />
       </div>
     </div>
+  );
+}
+
+/** The lowest rarity you want alerts for. */
+function MinTierPicker() {
+  const { minTier } = useAlertSettings();
+  return (
+    <Segmented<AlertSettings['minTier']>
+      label="Minimum rarity"
+      size="sm"
+      value={minTier}
+      onChange={(v) => setAlertSettings({ minTier: v })}
+      options={MIN_TIER_OPTIONS}
+    />
   );
 }
 
