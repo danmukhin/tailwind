@@ -121,7 +121,7 @@ Selecting a plane shows `GET /api/aircraft/:hex`: a ~30 min track (collector kee
     17% of the dial (common) down to 10% (legendary); it drains faster than it fills.
   - Waypoints: tap numbered points in order before the timer ends; they drift on epic+. A wrong tap
     or running out of time is a miss (time-out deals a new set).
-  `/practice` (from the profile menu) plays all three at any rarity; nothing is saved.
+  `/practice` (its link moved out of the profile menu; new home still to decide) plays all three at any rarity; nothing is saved.
   (Squawk, a memory game, was tried and dropped.)
 - Radar lock difficulty is gentle and rises a little with rarity (common/uncommon 1 lock, rare and
   epic 2, legendary 3; slightly narrower and drifting targets for epic+), see `radarLock.ts`.
@@ -217,9 +217,10 @@ Old anchors land on the matching section (`#badges` to Collection, `#stats`, `#r
 to Logbook). Settings (photo, name, home, rare-plane alerts, tutorials) are their own page,
 `/settings`; `/hangar#settings` redirects there.
 
-Header: your shoulder board, rank and XP to the next rank open a menu (keyboard: arrows, Escape)
-with your level, XP to the next unlock, and links to the Hangar, the zones panel on the map,
-practice games and Settings.
+Header: your shoulder board, rank and XP to the next rank open a menu shaped like a boarding pass
+(keyboard: arrows, Escape; decided 2026-12-07): pilot name, level, total XP and catches as mono
+fields, a perforated tear line, then Settings and Invite friends, and the next unlock at the foot
+("Zone 2 in 100 XP"). No Hangar or zones links, since the top bar and the map already have them.
 
 ### States, help and feedback
 - One way to show whether something works (`StateTag`): Active, Pending, Inactive, Locked,
@@ -351,9 +352,12 @@ Brand identity: **jade with the departure-board font** (decided 2026-12-02, afte
   are outlined in their tier colour. The radar's label for the selected plane uses the same fill, and
   a dashed leader line always joins the two while both are on screen.
 - **Plane card:** where it is ("8.5 KM NW OF YOU"), the photo as a spotter's print (white border,
-  tail number and photographer underneath, a "Ride along in 3D" text button in its corner), then
-  airline and type as two equal lines (airline in ink, type in grey) with the rarity on the type
-  line at the same size ("Boeing 737-700 · Common"), all centred under the print, under that the Hangar count as a mono readout
+  airline and tail number written across the bottom with the photo credit small under them, a
+  "Ride along in 3D" text button in its corner, and the rarity as an ink stamp on the photo's
+  bottom-left corner: double border in the tier's ink, plane mark, "RARITY / COMMON"; it lands with
+  a small thump when the card arrives). Under the print, centred, the model as the headline ("737-800",
+  big) with its maker small in mono above it ("BOEING"); decided 2026-12-07, because the type and its
+  rarity are what you collect. Under that the Hangar count as a mono readout
   ("×3 IN HANGAR", or "NEW TYPE" in jade), altitude / speed / age with units, then Catch. Catch is a ticket (`CatchTicket`, also the small
   Catch in the traffic table and Hangar rows): "Catch" in jade, a stub in the plane's tier colour
   with the plane mark and "+N XP"; under it only the catch chance ("85% CATCH CHANCE"). The full

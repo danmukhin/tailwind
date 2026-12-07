@@ -1,16 +1,15 @@
-import { catchChance, ZONE_SETTLE_MS, type NearbyAircraft, type RarityTier } from '@tw/shared';
+import { AIRCRAFT_TYPES, catchChance, ZONE_SETTLE_MS, type NearbyAircraft, type RarityTier } from '@tw/shared';
 import { useGSAP } from '@gsap/react';
 import gsap from 'gsap';
 import { ArrowLeft, Check } from 'lucide-react';
 import { useNavigate } from 'react-router';
 import { useMemo, useRef, useState } from 'react';
-import { ageTag, ageYears, compass, PLANE_PATH, planePath, TIER_HEX, TIER_INK, TIER_SOFT } from '../lib/format.ts';
+import { ageTag, ageYears, compass, PLANE_PATH, planePath, TIER_HEX, TIER_INK, TIER_LABEL, TIER_SOFT } from '../lib/format.ts';
 import { CatchTicket, CaughtTicket, OutOfRangeTicket } from './CatchTicket.tsx';
 import { useCatches } from '../lib/catches.ts';
 import { useCatch } from '../lib/useCatch.tsx';
 import { Button } from './Button.tsx';
 import { FlightData } from './FlightData.tsx';
-import { RarityMark } from './RarityMark.tsx';
 import { NoPhoto } from './NoPhoto.tsx';
 import { Ribbons } from './Ribbons.tsx';
 import { planeRibbons } from '../lib/ribbons.ts';
@@ -41,6 +40,8 @@ export function TargetCard({ plane, queue, onPick, direction, onEngage, backToZo
   const catches = useCatches();
   const inHangar = plane.typeCode == null ? 0 : catches.filter((x) => x.typeCode === plane.typeCode).length;
   const isNew = !caught && plane.typeCode != null && inHangar === 0;
+  // Maker and model apart, so the model can be the headline ("Bombardier" over "CRJ-700").
+  const type = plane.typeCode ? AIRCRAFT_TYPES[plane.typeCode] : undefined;
   const ribbons = useMemo(() => planeRibbons(plane, catches, caught), [plane, catches, caught]);
   const navigate = useNavigate();
   const [photoFailed, setPhotoFailed] = useState(false);
@@ -70,6 +71,8 @@ export function TargetCard({ plane, queue, onPick, direction, onEngage, backToZo
         tl.from('[data-flip-photo]', { opacity: 0, duration: 0.35 });
       }
       tl.from('[data-flip-text]', { x: direction * 22, y: direction ? 0 : 8, opacity: 0, duration: 0.45, stagger: 0.05 }, 0.12);
+      // The rarity stamp lands on the print once the photo is in.
+      tl.from('[data-stamp]', { scale: 1.6, opacity: 0, duration: 0.3, ease: 'back.out(2)' }, direction ? 0.45 : 0.2);
     },
     { scope: rootRef },
   );
@@ -166,31 +169,40 @@ export function TargetCard({ plane, queue, onPick, direction, onEngage, backToZo
               Ride along in 3D
             </button>
             {photo?.similar && (
-              <span className="absolute bottom-2 left-2 rounded-[3px] bg-white/90 px-1.5 py-0.5 text-xs font-medium text-ink">Similar plane</span>
+              <span className="absolute left-2 top-2 rounded-[3px] bg-white/90 px-1.5 py-0.5 text-xs font-medium text-ink">Similar plane</span>
             )}
+            <RarityStamp tier={plane.tier} />
           </div>
-          <figcaption className="flex items-center justify-between gap-3 px-0.5 py-2">
-            <FlightData size="sm" text={plane.registration ?? plane.callsign} />
-            <span className="truncate text-xs text-ink-muted">
-              {photo?.credit ? `${photo.similar ? 'Same type · ' : ''}${photo.credit}` : 'No photo yet'}
-            </span>
+          {/* Written on the print like a spotter would: airline and tail number, the credit under them. */}
+          <figcaption className="px-0.5 pb-1.5 pt-2">
+            <div className="flex items-baseline justify-between gap-3">
+              <span className="min-w-0 truncate font-display text-[17px] font-semibold leading-tight">
+                {plane.airlineName ?? plane.airlineIcao ?? 'Unknown airline'}
+              </span>
+              <FlightData size="sm" text={plane.registration ?? plane.callsign} />
+            </div>
+            <p className="mt-0.5 truncate text-right text-[11px] text-ink-muted">
+              {photo?.credit ? `Photo ${photo.credit}` : 'No photo yet'}
+            </p>
           </figcaption>
         </figure>
       </div>
 
-      {/* Airline, then type and rarity on one line, all one size; under it, the Hangar count as a readout.
-          Centred under the print, which is itself centred in the column. */}
-      <div data-flip-text className="mt-4 text-center">
-        <h2 className="min-w-0 text-xl leading-tight">
-          <span className="block truncate">{plane.airlineName ?? plane.airlineIcao}</span>
-          <span className="block text-ink-muted">
+      {/* What you're collecting: the model as the headline, its maker small above it (the rarity is
+          stamped on the print). Under it, the Hangar count as a readout. */}
+      <div data-flip-text className="mt-5 text-center">
+        {type ? (
+          <>
+            <p className="font-mono text-xs uppercase tracking-[0.06em] text-ink-muted">{type.manufacturer}</p>
+            <h2 className="mt-1 font-display text-5xl font-bold leading-none [text-wrap:balance]">{type.name}</h2>
+          </>
+        ) : (
+          <h2 className={`font-display font-bold leading-none ${plane.typeCode ? 'text-5xl' : 'text-2xl text-ink-muted'}`}>
             {plane.typeCode ? plane.typeName : 'Model not broadcast'}
-            <span aria-hidden> · </span>
-            <RarityMark tier={plane.tier} inherit className="whitespace-nowrap align-baseline" />
-          </span>
-        </h2>
+          </h2>
+        )}
         {plane.typeCode != null && (
-          <p className="mt-1.5">
+          <p className="mt-2.5">
             {isNew ? (
               <FlightData size="sm" className="text-[#C2462E]" text="NEW TYPE" />
             ) : (
@@ -292,6 +304,29 @@ export function TargetCard({ plane, queue, onPick, direction, onEngage, backToZo
 
       {c.game}
     </section>
+  );
+}
+
+/**
+ * The rarity as an ink stamp on the print's corner, as if the photo had been graded: a double border
+ * and the plane mark in the tier colour, the tier name in its darker ink.
+ */
+function RarityStamp({ tier }: { tier: RarityTier }) {
+  const ink = TIER_INK[tier];
+  return (
+    <div
+      data-stamp
+      className="pointer-events-none absolute bottom-3 left-3 -rotate-[7deg] border-2 bg-white/90 px-2.5 pb-1 pt-0.5 text-center"
+      style={{ borderColor: ink, color: ink, outline: `1px solid ${ink}`, outlineOffset: 2 }}
+    >
+      <span className="block font-mono text-[9px] uppercase leading-tight tracking-[0.08em]">Rarity</span>
+      <span className="flex items-center gap-1.5 font-mono text-base uppercase leading-tight tracking-[0.05em]">
+        <svg viewBox="0 0 24 24" className="size-3.5 shrink-0 rotate-45" style={{ fill: TIER_HEX[tier] }} aria-hidden>
+          <path d={PLANE_PATH} />
+        </svg>
+        {TIER_LABEL[tier]}
+      </span>
+    </div>
   );
 }
 

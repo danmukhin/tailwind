@@ -1,31 +1,66 @@
 import { useGSAP } from '@gsap/react';
 import gsap from 'gsap';
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router';
 import { usePilot } from '../lib/catches.ts';
 import { useReducedMotion } from '../lib/motion.ts';
-import { pilotId, usePilotName } from '../lib/pilot.ts';
-import { useProfile } from '../lib/profile.ts';
+import { usePilotName } from '../lib/pilot.ts';
 import { useZones } from '../lib/zones.ts';
-import { Avatar } from './Avatar.tsx';
+import { HereMark } from './HereMark.tsx';
 import { InviteDialog } from './InviteDialog.tsx';
 import { nextUnlock } from './LevelLadder.tsx';
 import { ShoulderBoard } from './ShoulderBoard.tsx';
 
 gsap.registerPlugin(useGSAP);
 
-const LINKS: { to: string; label: string }[] = [
-  { to: '/hangar', label: 'Hangar' },
-  { to: '/map?zones=1', label: 'Detection zones' },
-  { to: '/practice', label: 'Practice games' },
-  { to: '/settings', label: 'Settings' },
-];
+/** A labelled field on the pass, like PASSENGER or GATE on a boarding pass. */
+function Field({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="min-w-0">
+      <dt className="font-mono text-[10px] uppercase tracking-[0.06em] text-ink-faint">{label}</dt>
+      <dd className="tabular truncate font-mono text-sm uppercase text-ink">{children}</dd>
+    </div>
+  );
+}
 
-/** Header profile button (your shoulder board, rank and XP to the next one) and the menu it opens. */
+/** The pass's tear line: a dashed perforation with a notch bitten out of each edge. */
+function Perforation() {
+  return (
+    <div className="flex h-4 items-stretch" aria-hidden>
+      <svg viewBox="0 0 8 16" className="h-4 w-2 shrink-0">
+        <path d="M0 0H8V16H0A8 8 0 0 0 0 0Z" fill="#fff" />
+        <path d="M0 16A8 8 0 0 0 0 0" fill="none" stroke="#C7D1EC" strokeWidth="1" />
+      </svg>
+      <div className="flex flex-1 items-center bg-white px-1.5">
+        <div className="w-full border-t-[1.5px] border-dashed border-cloud-300" />
+      </div>
+      <svg viewBox="0 0 8 16" className="h-4 w-2 shrink-0">
+        <path d="M8 0H0V16H8A8 8 0 0 1 8 0Z" fill="#fff" />
+        <path d="M8 16A8 8 0 0 1 8 0" fill="none" stroke="#C7D1EC" strokeWidth="1" />
+      </svg>
+    </div>
+  );
+}
+
+/** A destination on the pass: the sign font, with the jade plane pointing at it on hover or focus. */
+const ITEM = 'group/item flex w-full items-center gap-2 px-4 py-3 text-left font-mono text-[13px] uppercase tracking-[0.05em] text-ink-muted transition-colors hover:text-ink focus-visible:text-ink focus-visible:outline-none';
+function ItemLabel({ children }: { children: ReactNode }) {
+  return (
+    <>
+      <HereMark on={false} className="group-hover/item:visible group-focus-visible/item:visible" />
+      {children}
+    </>
+  );
+}
+
+/**
+ * Header profile button (your shoulder board, rank and XP to the next one) and the menu it opens:
+ * a boarding pass with your details above the tear line and where you can go below it. Hangar and
+ * zones aren't on it: the top bar and the map already have them.
+ */
 export function ProfileMenu() {
   const pilot = usePilot();
   const name = usePilotName();
-  const avatar = useProfile().data?.avatar ?? null;
   const zones = useZones().data;
   const [open, setOpen] = useState(false);
   const [inviting, setInviting] = useState(false);
@@ -97,49 +132,44 @@ export function ProfileMenu() {
           role="menu"
           aria-label="Your profile"
           onKeyDown={onMenuKey}
-          className="absolute right-0 top-12 z-40 w-[min(92vw,320px)] rounded-card bg-white p-2 shadow-float"
+          className="absolute right-0 top-12 z-40 w-[min(92vw,320px)]"
         >
-          <div className="flex items-center gap-3 px-2 pb-3 pt-2">
-            <Avatar src={avatar} seed={pilotId()} size={44} />
-            <div className="min-w-0">
-              <p className="truncate font-display text-lg font-semibold leading-tight">{name}</p>
-              <p className="text-sm text-ink-muted">
-                Level {pilot.level}, {pilot.xp.toLocaleString()} XP
-              </p>
-            </div>
-          </div>
-          {next && (
-            <p className="mx-2 mb-2 text-sm text-ink-muted">
-              <span className="tabular font-medium text-ink">{next.xpNeeded.toLocaleString()} XP</span> to {next.moreZones ? `zone ${next.zones}` : `${next.reachKm} km reach`}
-            </p>
-          )}
-          <ul className="border-t border-cloud-200 pt-1">
-            {LINKS.map((l) => (
-              <li key={l.to}>
-                <Link
-                  to={l.to}
-                  role="menuitem"
-                  onClick={() => setOpen(false)}
-                  className="block rounded-md px-2 py-2 hover:bg-cloud-100 focus-visible:bg-cloud-100 focus-visible:outline-none"
-                >
-                  <span className="block font-medium">{l.label}</span>
+          {/* Above the tear line: the parts of you the bar doesn't show */}
+          <dl className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-t-[4px] border border-b-0 border-cloud-300 bg-white px-4 pb-4 pt-4">
+            <Field label="Pilot">{name}</Field>
+            <Field label="Level">{String(pilot.level).padStart(2, '0')}</Field>
+            <Field label="Total XP">{pilot.xp.toLocaleString()}</Field>
+            <Field label="Catches">{pilot.catches.length.toLocaleString()}</Field>
+          </dl>
+          <Perforation />
+          {/* Below it: where you can go, then the next unlock like the gate line */}
+          <div className="rounded-b-[4px] border border-t-0 border-cloud-300 bg-white">
+            <ul className="py-1">
+              <li>
+                <Link to="/settings" role="menuitem" onClick={() => setOpen(false)} className={ITEM}>
+                  <ItemLabel>Settings</ItemLabel>
                 </Link>
               </li>
-            ))}
-            <li>
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  setOpen(false);
-                  setInviting(true);
-                }}
-                className="block w-full rounded-md px-2 py-2 text-left font-medium hover:bg-cloud-100 focus-visible:bg-cloud-100 focus-visible:outline-none"
-              >
-                Invite friends
-              </button>
-            </li>
-          </ul>
+              <li className="border-t border-cloud-100">
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setOpen(false);
+                    setInviting(true);
+                  }}
+                  className={ITEM}
+                >
+                  <ItemLabel>Invite friends</ItemLabel>
+                </button>
+              </li>
+            </ul>
+            {next && (
+              <p className="tabular border-t border-cloud-200 px-4 py-3 font-mono text-[11px] uppercase tracking-[0.05em] text-ink-muted">
+                {next.moreZones ? `Zone ${next.zones}` : `${next.reachKm} km reach`} in <span className="text-jade">{next.xpNeeded.toLocaleString()} XP</span>
+              </p>
+            )}
+          </div>
         </div>
       )}
       {inviting && <InviteDialog onClose={() => setInviting(false)} />}

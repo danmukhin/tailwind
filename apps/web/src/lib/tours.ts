@@ -43,7 +43,7 @@ export const RADAR_TOUR: TourStep[] = [
   {
     target: 'header-profile',
     title: 'Your level',
-    body: 'Your rank, its shoulder board and the XP to the next one. Open it for your hangar, zones, practice games and settings.',
+    body: 'Your rank, its shoulder board and the XP to the next one. Open it for your pilot pass, settings and invites.',
   },
   {
     target: 'header-alerts',

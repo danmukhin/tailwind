@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router';
 import { AlertBell } from './components/AlertBell.tsx';
+import { HereMark } from './components/HereMark.tsx';
 import { ProfileMenu } from './components/ProfileMenu.tsx';
 import { useRareAlertToasts } from './lib/alerts.tsx';
 import { useMilestoneToasts } from './lib/milestones.tsx';
@@ -25,14 +26,6 @@ const NAV: { to: string; label: string; end?: boolean }[] = [
 /** Header text: the departure-board font, like a terminal sign. */
 const SIGN = 'font-mono text-[13px] uppercase tracking-[0.05em]';
 
-/** The small jade plane that points at the page you're on (hidden, but holding its space, elsewhere). */
-function HereMark({ on, up = false }: { on: boolean; up?: boolean }) {
-  return (
-    <svg viewBox="0 0 24 24" className={`size-3 shrink-0 fill-jade ${up ? '' : 'rotate-90'} ${on ? '' : 'invisible'}`} aria-hidden>
-      <path d={PLANE_PATH} />
-    </svg>
-  );
-}
 
 export function App() {
   const location = useLocation();
