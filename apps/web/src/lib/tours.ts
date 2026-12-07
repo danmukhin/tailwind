@@ -43,7 +43,7 @@ export const RADAR_TOUR: TourStep[] = [
   {
     target: 'header-profile',
     title: 'Your level',
-    body: 'The ring fills as you earn XP. Open it for your hangar: stats, badges, collection and settings.',
+    body: 'Your rank, its shoulder board and the XP to the next one. Open it for your hangar, zones, practice games and settings.',
   },
   {
     target: 'header-alerts',

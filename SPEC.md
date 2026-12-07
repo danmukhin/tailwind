@@ -65,7 +65,7 @@ the random id for real accounts.
 ahead (`predictApproach` in `packages/shared/src/geo.ts`, 15 s steps) and returns rare-enough
 planes whose closest approach is still ahead and inside the 15 km catch zone. The web app polls it
 every 10 s and shows a toast once per plane ("Show on map" deep-links to `/map?plane=hex`), the SOON
-rows with countdowns on the Radar page, the "Incoming" list in the bell, and a header bell with on/off + minimum
+rows with countdowns on the Radar page, the "Incoming" list under the header's Alerts, and the Alerts panel with on/off + minimum
 rarity (stored per browser). No web push, so nothing is sent to browser push services.
 The collector also drops business jets by operator and by type (`isBusinessJetType`).
 
@@ -217,8 +217,9 @@ Old anchors land on the matching section (`#badges` to Collection, `#stats`, `#r
 to Logbook). Settings (photo, name, home, rare-plane alerts, tutorials) are their own page,
 `/settings`; `/hangar#settings` redirects there.
 
-Header: your photo in the XP ring opens a menu (keyboard: arrows, Escape) with your level, XP to
-the next unlock, and links to the Hangar, the zones panel on the map, practice games and Settings.
+Header: your shoulder board, rank and XP to the next rank open a menu (keyboard: arrows, Escape)
+with your level, XP to the next unlock, and links to the Hangar, the zones panel on the map,
+practice games and Settings.
 
 ### States, help and feedback
 - One way to show whether something works (`StateTag`): Active, Pending, Inactive, Locked,
@@ -278,7 +279,7 @@ catchable now, next unlock, my location, layers), Profile, Progression, Settings
   Clicks outside the spotlight are blocked; a step can let clicks through (map Layers). Toasts wait
   while a tour runs.
 - Finishing or skipping is saved per page in this browser (`tailwind.tours.v1`), so a tour starts
-  by itself only on the first visit. The header's ? button replays the current page's tour;
+  by itself only on the first visit. The header's Help replays the current page's tour;
   Settings can show all of them again.
 
 ### Rarity
@@ -390,8 +391,10 @@ outline, the selected one filled ink. Icons only where
 they help (Catch, Ride along, mobile tabs). Actions use `Button` or `buttonClass` (links too); a raw
 `<button>` is only for compound rows (status items, list rows, ribbon chips, info tips). No underlined
 text as a button or link (decided 2026-12-02).
-Navigation: Radar, Map, Hangar, Leaderboard, as text tabs after the wordmark on desktop and as icon
-plus label in a bottom tab bar on mobile. Radar page:
+Navigation (decided 2026-12-07, "wayfinding sign"): Radar, Map, Hangar, Leaderboard set in Departure
+Mono caps like a terminal sign, after the wordmark on desktop and in a bottom tab bar on mobile. No
+icons, pills or underlines: a small jade plane points at the current page (over it on mobile), and
+Help and Alerts are words (Alerts shows its count in jade, or "off"). Radar page:
 radar with sweep + pulsing in-range planes beside the target (photo,
 Catch button), then "The sky around you" (decided 2026-12-02): one list in time order with the
 time down the left, no description line. SOON: planes forecast into your zones (any rarity), soonest

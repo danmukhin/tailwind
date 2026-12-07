@@ -1,6 +1,5 @@
 import { useGSAP } from '@gsap/react';
 import gsap from 'gsap';
-import { Bell, BellOff } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { markAlertsSeen, setAlertSettings, useAlertSettings, useIncoming, useSeenAlerts, type AlertSettings } from '../lib/alerts.tsx';
 import { useReducedMotion } from '../lib/motion.ts';
@@ -9,7 +8,7 @@ import { IncomingList } from './IncomingList.tsx';
 
 gsap.registerPlugin(useGSAP);
 
-/** Header bell: count of incoming rare planes, and a panel with alert settings. */
+/** Header "Alerts": count of incoming rare planes, and a panel with alert settings. */
 export function AlertBell() {
   const { enabled } = useAlertSettings();
   const incoming = useIncoming();
@@ -47,19 +46,17 @@ export function AlertBell() {
     { scope: rootRef, dependencies: [open] },
   );
 
-  // Wiggle the bell when the count goes up.
+  // Nudge the word when the count goes up.
   const prev = useRef(count);
   useGSAP(
     () => {
       if (count > prev.current && !reduce) {
-        gsap.fromTo('[data-bell]', { rotation: 0 }, { keyframes: { rotation: [-18, 14, -10, 6, 0] }, duration: 0.6, transformOrigin: '50% 10%' });
+        gsap.fromTo('[data-bell]', { x: 0 }, { keyframes: { x: [-3, 3, -2, 2, 0] }, duration: 0.5 });
       }
       prev.current = count;
     },
     { scope: rootRef, dependencies: [count] },
   );
-
-  const Icon = enabled ? Bell : BellOff;
 
   return (
     <div ref={rootRef} className="relative">
@@ -71,16 +68,12 @@ export function AlertBell() {
         }}
         aria-expanded={open}
         aria-label={enabled ? `Rare plane alerts, ${count} incoming` : 'Rare plane alerts, off'}
-        className="relative flex size-10 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-cloud-100 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
+        className={`flex h-10 items-center gap-1.5 rounded-[3px] px-1.5 font-mono text-[13px] uppercase tracking-[0.05em] transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink ${open ? 'text-ink' : 'text-ink-muted'}`}
       >
-        <span data-bell className="flex">
-          <Icon size={20} strokeWidth={2} aria-hidden />
+        <span data-bell className="inline-block">
+          Alerts
         </span>
-        {count > 0 && (
-          <span className="tabular absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-jade px-1 text-xs font-bold text-white ring-2 ring-white">
-            {count}
-          </span>
-        )}
+        {!enabled ? <span className="text-ink-faint">off</span> : count > 0 && <span className="tabular text-jade">{count}</span>}
       </button>
 
       {open && (

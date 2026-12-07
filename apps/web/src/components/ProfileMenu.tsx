@@ -10,6 +10,7 @@ import { useZones } from '../lib/zones.ts';
 import { Avatar } from './Avatar.tsx';
 import { InviteDialog } from './InviteDialog.tsx';
 import { nextUnlock } from './LevelLadder.tsx';
+import { ShoulderBoard } from './ShoulderBoard.tsx';
 
 gsap.registerPlugin(useGSAP);
 
@@ -20,7 +21,7 @@ const LINKS: { to: string; label: string }[] = [
   { to: '/settings', label: 'Settings' },
 ];
 
-/** Header profile button (your photo in the XP ring) and the menu it opens. */
+/** Header profile button (your shoulder board, rank and XP to the next one) and the menu it opens. */
 export function ProfileMenu() {
   const pilot = usePilot();
   const name = usePilotName();
@@ -79,15 +80,15 @@ export function ProfileMenu() {
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={`Your profile: ${pilot.rank.title}, ${pilot.xp.toLocaleString()} XP`}
-        className={`-mr-1 flex items-center gap-3 rounded-lg py-1 pl-2 pr-1 transition-colors hover:bg-cloud-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink ${open ? 'bg-cloud-100' : ''}`}
+        className="group -mr-1 flex items-center gap-2.5 rounded-[3px] py-1 pl-1.5 pr-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
       >
-        <span className="hidden text-right sm:block">
-          <span className="block font-display text-base font-semibold leading-tight">{pilot.rank.title}</span>
-          <span className="tabular block text-xs leading-tight text-ink-faint">
+        <ShoulderBoard level={pilot.level} width={18} />
+        <span className="hidden text-left font-mono uppercase tracking-[0.05em] sm:block">
+          <span className={`block text-[13px] leading-tight transition-colors ${open ? 'text-jade-dark' : 'text-ink group-hover:text-jade-dark'}`}>{pilot.rank.title}</span>
+          <span className="tabular block text-[11px] leading-tight text-ink-faint">
             {pilot.next ? `${pilot.xpToNext.toLocaleString()} XP to ${pilot.next.title}` : 'Top rank'}
           </span>
         </span>
-        <ProgressRing value={pilot.progress} avatar={avatar} />
       </button>
 
       {open && (
@@ -143,30 +144,5 @@ export function ProfileMenu() {
       )}
       {inviting && <InviteDialog onClose={() => setInviting(false)} />}
     </div>
-  );
-}
-
-/** Your avatar inside a ring showing XP progress to the next rank. */
-function ProgressRing({ value, avatar }: { value: number; avatar: string | null }) {
-  const r = 16.5;
-  const c = 2 * Math.PI * r;
-  return (
-    <span className="relative flex size-10 items-center justify-center" aria-hidden>
-      <svg viewBox="0 0 36 36" className="absolute inset-0 -rotate-90">
-        <circle cx="18" cy="18" r={r} fill="none" stroke="#DCE3F5" strokeWidth="3" />
-        <circle
-          cx="18"
-          cy="18"
-          r={r}
-          fill="none"
-          stroke="#0F7A68"
-          strokeWidth="3"
-          strokeLinecap="round"
-          strokeDasharray={`${c * value} ${c}`}
-          style={{ transition: 'stroke-dasharray 0.9s cubic-bezier(0.2, 0.8, 0.2, 1)' }}
-        />
-      </svg>
-      <Avatar src={avatar} seed={pilotId()} size={28} />
-    </span>
   );
 }

@@ -1,4 +1,3 @@
-import { CircleHelp, Map as MapIcon, Radar, Trophy, Warehouse, type LucideIcon } from 'lucide-react';
 import { useEffect } from 'react';
 import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router';
 import { AlertBell } from './components/AlertBell.tsx';
@@ -16,12 +15,24 @@ import { HangarPage } from './pages/HangarPage.tsx';
 import { SettingsPage } from './pages/SettingsPage.tsx';
 import { RidePage } from './ride/RidePage.tsx';
 
-const NAV: { to: string; label: string; icon: LucideIcon; end?: boolean }[] = [
-  { to: '/', label: 'Radar', icon: Radar, end: true },
-  { to: '/map', label: 'Map', icon: MapIcon },
-  { to: '/hangar', label: 'Hangar', icon: Warehouse },
-  { to: '/leaderboard', label: 'Leaderboard', icon: Trophy },
+const NAV: { to: string; label: string; end?: boolean }[] = [
+  { to: '/', label: 'Radar', end: true },
+  { to: '/map', label: 'Map' },
+  { to: '/hangar', label: 'Hangar' },
+  { to: '/leaderboard', label: 'Leaderboard' },
 ];
+
+/** Header text: the departure-board font, like a terminal sign. */
+const SIGN = 'font-mono text-[13px] uppercase tracking-[0.05em]';
+
+/** The small jade plane that points at the page you're on (hidden, but holding its space, elsewhere). */
+function HereMark({ on, up = false }: { on: boolean; up?: boolean }) {
+  return (
+    <svg viewBox="0 0 24 24" className={`size-3 shrink-0 fill-jade ${up ? '' : 'rotate-90'} ${on ? '' : 'invisible'}`} aria-hidden>
+      <path d={PLANE_PATH} />
+    </svg>
+  );
+}
 
 export function App() {
   const location = useLocation();
@@ -53,7 +64,7 @@ export function App() {
             Tailwind
           </NavLink>
 
-          {/* Desktop: tabs after the wordmark; the current page is underlined */}
+          {/* Desktop: tabs after the wordmark, set like a terminal sign; a jade plane points at the current page */}
           <nav aria-label="Main" className="hidden items-stretch gap-7 md:flex">
             {NAV.map(({ to, label, end }) => (
               <NavLink
@@ -61,12 +72,17 @@ export function App() {
                 to={to}
                 end={end}
                 className={({ isActive }) =>
-                  `-mb-px flex items-center border-b-2 text-base font-medium transition-colors duration-100 ${
-                    isActive ? 'border-ink text-ink' : 'border-transparent text-ink-muted hover:text-ink'
+                  `flex items-center gap-2 ${SIGN} transition-colors duration-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ink ${
+                    isActive ? 'text-ink' : 'text-ink-muted hover:text-ink'
                   }`
                 }
               >
-                {label}
+                {({ isActive }) => (
+                  <>
+                    <HereMark on={isActive} />
+                    {label}
+                  </>
+                )}
               </NavLink>
             ))}
           </nav>
@@ -96,21 +112,23 @@ export function App() {
         </Routes>
       </main>
 
-      {/* Mobile: bottom tab bar */}
+      {/* Mobile: bottom tab bar, the same words with the jade plane over the current one */}
       <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-cloud-200 bg-cloud pb-[env(safe-area-inset-bottom)] md:hidden">
-        {NAV.map(({ to, label, icon: Icon, end }) => (
+        {NAV.map(({ to, label, end }) => (
           <NavLink
             key={to}
             to={to}
             end={end}
             className={({ isActive }) =>
-              `-mt-px flex h-16 flex-col items-center justify-center gap-1 border-t-2 text-xs font-medium ${
-                isActive ? 'border-ink text-ink' : 'border-transparent text-ink-faint'
-              }`
+              `flex h-16 flex-col items-center justify-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.05em] ${isActive ? 'text-ink' : 'text-ink-faint'}`
             }
           >
-            <Icon size={20} strokeWidth={2} aria-hidden />
-            {label}
+            {({ isActive }) => (
+              <>
+                <HereMark on={isActive} up />
+                {label}
+              </>
+            )}
           </NavLink>
         ))}
       </nav>
@@ -127,11 +145,10 @@ function HelpButton() {
       data-tour="header-help"
       onClick={replay}
       disabled={!current}
-      aria-label="Show this page's tutorial"
       title="Show this page's tutorial"
-      className="flex size-10 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-cloud-100 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:opacity-40 disabled:hover:bg-transparent"
+      className={`flex h-10 items-center rounded-[3px] px-1.5 ${SIGN} text-ink-muted transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:opacity-40 disabled:hover:text-ink-muted`}
     >
-      <CircleHelp size={20} strokeWidth={2} aria-hidden />
+      Help
     </button>
   );
 }
