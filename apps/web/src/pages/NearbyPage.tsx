@@ -156,8 +156,8 @@ export function NearbyPage() {
           {/* The buttons stay while locating: the browser may wait on a prompt indefinitely. */}
           <div aria-live="polite">
             {status === 'locating'
-              ? slow && <p className="mt-4 border-l-2 border-cloud-300 pl-3">{WAITING_HINT}</p>
-              : locError && <p className="mt-4 border-l-2 border-tier-epic pl-3">{locError}</p>}
+              ? slow && <p className="mt-4 max-w-2xl">{WAITING_HINT}</p>
+              : locError && <p className="mt-4 max-w-2xl">{locError}</p>}
           </div>
           <div className="mt-6 flex flex-wrap gap-3">
             <Button onClick={() => void locate()} loading={status === 'locating'}>
@@ -332,7 +332,7 @@ function Count({ label, value }: { label: string; value: number }) {
 }
 
 function Notice({ live }: { live: ReturnType<typeof useLive> }) {
-  const line = 'mt-4 border-l-2 border-tier-epic pl-3 text-ink';
+  const line = 'mt-4 text-ink';
   if (live.isError) return <p className={line}>The Tailwind server isn't responding. Run <code>npm.cmd run dev</code>.</p>;
   if (live.data && !live.data.collectorOnline) {
     return <p className={line}>No live traffic. The collector isn't running; start it with <code>npm.cmd run dev</code>.</p>;

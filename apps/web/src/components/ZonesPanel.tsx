@@ -96,7 +96,7 @@ function ListView({ state, busy, error, layersOn, onLayers, onStart, onRemove }:
       </p>
 
       {!state.home && (
-        <div className="mt-4 border-l-2 border-tier-epic pl-3">
+        <div className="mt-4">
           <p>Set your home first: zones are placed around it.</p>
           <Button size="sm" variant="secondary" className="mt-2" onClick={() => onStart({ kind: 'home' })}>
             Pick home on the map

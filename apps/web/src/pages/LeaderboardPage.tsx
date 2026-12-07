@@ -135,11 +135,11 @@ function Podium({ entries, me, onInvite }: { entries: LeaderboardEntry[]; me: st
 function Standing({ data }: { data: LeaderboardResponse }) {
   const you = data.you;
   if (!you) {
-    return <p className="mt-6 border-l-2 border-jade pl-3">You're not on the board {data.period === 'week' ? 'this week' : 'yet'}. One catch puts you on it.</p>;
+    return <p className="mt-6">You're not on the board {data.period === 'week' ? 'this week' : 'yet'}. One catch puts you on it.</p>;
   }
   const second = data.entries[1];
   return (
-    <p className="mt-6 border-l-2 border-jade pl-3">
+    <p className="mt-6">
       You're <span className="font-semibold">{ordinal(you.rank)}</span>
       {data.above ? (
         <>
@@ -159,7 +159,6 @@ function Standing({ data }: { data: LeaderboardResponse }) {
 function Row({ entry, isYou, leaderXp }: { entry: LeaderboardEntry; isYou: boolean; leaderXp: number }) {
   return (
     <li className={`relative grid grid-cols-[2.5rem_auto_minmax(0,1fr)_auto] items-center gap-x-3 border-b border-cloud-200 py-3 pr-1 ${isYou ? 'bg-white/70' : ''}`}>
-      {isYou && <span className="absolute inset-y-0 left-0 w-[3px] bg-jade" aria-hidden />}
       <span className={`tabular text-right font-display text-2xl font-semibold leading-none ${entry.rank <= 3 ? 'text-ink' : 'text-ink-faint'}`}>{entry.rank}</span>
       <Avatar src={entry.avatar} seed={entry.pilotId} size={40} />
       <div className="min-w-0">

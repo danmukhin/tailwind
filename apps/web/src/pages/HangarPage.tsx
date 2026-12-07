@@ -291,7 +291,7 @@ function Readout({ label, value, unit }: { label: string; value: number; unit?: 
 
 function EmptyCollection() {
   return (
-    <div className="mt-5 border-l-2 border-jade pl-4">
+    <div className="mt-5">
       <p className="font-medium">No catches yet.</p>
       <p className="mt-1 max-w-lg text-ink-muted">Catch a plane flying inside one of your active zones and it starts your collection, your XP and your ribbons.</p>
       <Link to="/" className={buttonClass('primary', 'md', 'mt-3 inline-flex')}>

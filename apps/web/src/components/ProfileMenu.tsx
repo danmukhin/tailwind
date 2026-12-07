@@ -108,7 +108,7 @@ export function ProfileMenu() {
             </div>
           </div>
           {next && (
-            <p className="mx-2 mb-2 border-l-2 border-jade pl-2 text-sm text-ink-muted">
+            <p className="mx-2 mb-2 text-sm text-ink-muted">
               <span className="tabular font-medium text-ink">{next.xpNeeded.toLocaleString()} XP</span> to {next.moreZones ? `zone ${next.zones}` : `${next.reachKm} km reach`}
             </p>
           )}

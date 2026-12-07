@@ -96,7 +96,6 @@ function PlaneLine({ plane, isTarget, caught, onPick }: { plane: NearbyAircraft;
       aria-current={isTarget || undefined}
       className={`${ROW} ${isTarget ? 'bg-white' : ''}`}
     >
-      {isTarget && <span className="absolute inset-y-0 left-0 w-[3px] bg-ink" aria-hidden />}
       <Thumb photo={plane.photo?.url ?? null} tier={plane.tier} typeCode={plane.typeCode} faded={caught} />
       <Cell className="col-start-1 md:col-start-auto">
         <CallsignTag callsign={plane.callsign} tier={plane.tier} filled={isTarget} caught={caught} />
