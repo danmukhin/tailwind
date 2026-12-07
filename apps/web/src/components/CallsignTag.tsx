@@ -54,16 +54,17 @@ export function PlaneName({
   return (
     <span className="block min-w-0 font-semibold leading-snug">
       <span className="block truncate">{airline}</span>
-      <span className="block truncate text-ink-muted">
-        {type}
-        <span aria-hidden> · </span>
+      {/* When space runs out, the type name shortens; the rarity (or Caught) always stays whole. */}
+      <span className="flex min-w-0 items-center text-ink-muted">
+        <span className="truncate">{type}</span>
+        <span aria-hidden className="shrink-0 whitespace-pre"> · </span>
         {caught ? (
-          <span className="inline-flex items-center gap-1 whitespace-nowrap text-caught">
+          <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-caught">
             <Check size={15} strokeWidth={3} aria-hidden />
             Caught
           </span>
         ) : (
-          <RarityMark tier={tier} inherit className="whitespace-nowrap align-baseline" />
+          <RarityMark tier={tier} inherit className="shrink-0 whitespace-nowrap" />
         )}
       </span>
     </span>
