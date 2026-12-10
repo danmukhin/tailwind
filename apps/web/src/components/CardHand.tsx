@@ -1,8 +1,10 @@
-import { AIRCRAFT_TYPES, type NearbyAircraft } from '@tw/shared';
+import { AIRCRAFT_TYPES, splitModel, type NearbyAircraft } from '@tw/shared';
 import { Check } from 'lucide-react';
 import { useState } from 'react';
 import { NoPhoto } from './NoPhoto.tsx';
-import { FRAME } from './PlaneCard.tsx';
+import { bigSize } from './SmallCard.tsx';
+import { TIER_INK } from '../lib/format.ts';
+import { cockpitPosition, useNoseFix } from '../lib/noseSide.ts';
 
 export type HandCard = Pick<NearbyAircraft, 'hex' | 'callsign' | 'tier' | 'typeCode' | 'typeName' | 'photo'> & { caught?: boolean };
 
@@ -12,7 +14,8 @@ const PEEK = 22; // with a lot of planes, at least this much of each card still 
 
 /**
  * The planes in your zones as a fanned hand of small trading cards above the big one (decided
- * 2026-12-09), each in its rarity frame with its photo, callsign and model. The one you're looking
+ * 2026-12-09), each like the big card in miniature: solid rarity colour, the model's first number
+ * above the whole photo, the callsign and the rest of the model below it. The one you're looking
  * at is lifted and outlined; tap another to play it. Overlaps more as the hand grows. Pointing at a
  * card rings its plane on the radar, and pointing at a plane there lifts its card.
  */
@@ -60,17 +63,22 @@ export function CardHand({
             }}
           >
             <span
-              className={`block rounded-[7px] p-[3px] transition-transform duration-200 ${hovered === q.hex && !on ? '-translate-y-2' : ''} ${on ? 'ring-2 ring-ink ring-offset-2 ring-offset-cloud' : ''}`}
-              style={{ background: FRAME[q.tier] }}
+              className={`relative flex aspect-[5/7] flex-col overflow-hidden rounded-[7px] [container-type:inline-size] transition-transform duration-200 ${hovered === q.hex && !on ? '-translate-y-2' : ''} ${on ? 'ring-2 ring-ink ring-offset-2 ring-offset-cloud' : ''} ${q.caught && !on ? 'opacity-60' : ''}`}
+              style={{ background: TIER_INK[q.tier] }}
             >
-              <span className={`flex aspect-[5/7] flex-col overflow-hidden rounded-[4px] bg-[#131D38] ${q.caught && !on ? 'opacity-60' : ''}`}>
+              <span aria-hidden className="whitespace-nowrap px-1.5 pt-1.5 font-display font-bold leading-[0.8] tracking-[-0.02em] text-white" style={{ fontSize: bigSize(parts(q)[0], 86, 30) }}>
+                {parts(q)[0]}
+              </span>
+              <span className="relative mt-[4cqw] block aspect-[3/2] w-full shrink-0 overflow-hidden">
                 <Thumb card={q} />
-                <span className="flex flex-1 flex-col justify-end px-1.5 pb-1.5">
-                  <span className="flex items-center gap-0.5 font-mono text-[8px] uppercase leading-none tracking-wide text-white/60">
-                    {q.caught && <Check size={9} strokeWidth={3} aria-hidden />}
-                    {q.callsign}
-                  </span>
-                  <span className="mt-0.5 truncate font-display text-[13px] font-bold leading-tight text-white">{modelName(q)}</span>
+              </span>
+              <span className="mt-auto flex items-end justify-between gap-1 px-1.5 pb-1.5 text-white">
+                <span className="flex min-w-0 items-center gap-0.5 truncate font-mono text-[8px] uppercase leading-none tracking-wide">
+                  {q.caught && <Check size={9} strokeWidth={3} aria-hidden className="shrink-0" />}
+                  {q.callsign}
+                </span>
+                <span aria-hidden className="shrink-0 whitespace-nowrap font-display font-bold leading-[0.8]" style={{ fontSize: bigSize(parts(q)[1], 45, 17) }}>
+                  {parts(q)[1]}
                 </span>
               </span>
             </span>
@@ -85,15 +93,26 @@ function modelName(q: HandCard) {
   return q.typeCode ? (AIRCRAFT_TYPES[q.typeCode]?.name ?? q.typeName) : 'Unknown';
 }
 
+/** The model in two, for the card's big numbers ("737" / "800"). */
+function parts(q: HandCard): [string, string] {
+  return q.typeCode ? splitModel(modelName(q)) : ['?', ''];
+}
+
 function Thumb({ card }: { card: HandCard }) {
   const [failed, setFailed] = useState(false);
-  return (
-    <span className="relative block aspect-[3/2] w-full shrink-0 overflow-hidden">
-      {card.photo && !failed ? (
-        <img src={card.photo.url} alt="" draggable={false} className="size-full select-none object-cover" loading="lazy" onError={() => setFailed(true)} />
-      ) : (
-        <NoPhoto tier={card.tier} typeCode={card.typeCode} size="sm" />
-      )}
-    </span>
+  const url = card.photo && !failed ? card.photo.url : null;
+  const fix = useNoseFix(url);
+  return url ? (
+    <img
+      src={url}
+      alt=""
+      draggable={false}
+      loading="lazy"
+      className="absolute inset-0 size-full select-none object-cover"
+      style={{ objectPosition: cockpitPosition(fix) }}
+      onError={() => setFailed(true)}
+    />
+  ) : (
+    <NoPhoto tier={card.tier} typeCode={card.typeCode} size="sm" />
   );
 }

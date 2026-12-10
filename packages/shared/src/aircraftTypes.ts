@@ -104,6 +104,23 @@ export function aircraftTypeName(code: string | null | undefined): string {
 }
 
 /**
+ * A model split in two for the trading card's big numbers, one above the photo and one below:
+ * "737-800" → 737 / 800, "737 MAX 8" → 737 / MAX 8, "A321neo" → A321 / neo, "Dash 8-400" →
+ * Dash 8 / 400. A one-word model gets its maker underneath ("A380" → A380 / Airbus).
+ */
+export function splitModel(model: string): [string, string] {
+  const name = model.trim();
+  const dash = name.indexOf('-');
+  if (dash >= 2) return [name.slice(0, dash), name.slice(dash + 1)];
+  const space = name.indexOf(' ');
+  if (space > 0) return [name.slice(0, space), name.slice(space + 1)];
+  const suffix = /^([A-Z]*\d+)([a-z]+)$/.exec(name);
+  if (suffix?.[1] && suffix[2]) return [suffix[1], suffix[2]];
+  const maker = Object.values(AIRCRAFT_TYPES).find((t) => t.name === name)?.manufacturer;
+  return [name, maker ?? ''];
+}
+
+/**
  * The five plane silhouettes drawn on the radar, the map and cards, so a plane looks like what it
  * is: a 747 has four engines, a CRJ has its engines at the tail, an ATR has propellers.
  */

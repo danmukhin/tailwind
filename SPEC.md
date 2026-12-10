@@ -27,13 +27,13 @@ Difficulty by tier lives in `apps/web/src/lib/radarLock.ts`:
 
 | Tier | Locks needed | Sweep (s/rev) | Zone width | Zone drift |
 |---|---|---|---|---|
-| Common | 1 | 1.6 | 40° | none |
-| Uncommon | 2 | 1.35 | 32° | none |
-| Rare | 3 | 1.15 | 26° | ±12° |
-| Epic | 3 | 1.0 | 20° | ±28° |
-| Legendary | 4 | 0.85 | 16° | ±42° |
+| Common | 1 | 1.7 | 40° | none |
+| Uncommon | 2 | 1.55 | 36° | none |
+| Rare | 2 | 1.45 | 32° | ±6° |
+| Epic | 3 | 1.35 | 28° | ±10° |
+| Legendary | 3 | 1.25 | 26° | ±14° |
 
-After each lock the sweep reverses and gets 12% faster. 3 misses = "Lost contact": the plane
+After each lock the sweep reverses and gets 6% faster. 3 misses = "Lost contact": the plane
 flies off the scope and **escapes**. An escaped plane can't be tried again until it has left your
 15 km zone and come back (`apps/web/src/lib/escapes.ts`, per browser; cleared after 3 h). Zero
 misses = ×1.5 XP no-miss bonus.
@@ -111,31 +111,30 @@ Selecting a plane shows `GET /api/aircraft/:hex`: a ~30 min track (collector kee
   home are flagged `isRemote`.
 - Panning the map never changes home; "My location" brings the map back.
 
-### Catching: lock, then the catch roll
-- Each plane has one of three lock games, picked from its hex (`gameFor` in `apps/web/src/games/`),
-  so a plane always plays the same game; the target card names it. All end the same way: lock on
-  (then the catch roll) or three misses (it gets away). Rarer planes make each a little harder:
-  - Radar lock: tap when the sweep is in the green zone (below).
+### Catching: win the game, catch the plane
+- No dice roll (decided 2026-12-10, replacing the catch chance): winning the minigame is the catch,
+  and three misses and it gets away. To make up for it every game got harder, and the game is now
+  the whole rarity gate. (A first, harder pass was too hard; the numbers below are the eased ones.)
+- Each plane has one of three games, picked from its hex (`gameFor` in `apps/web/src/games/`), so a
+  plane always plays the same game; the line under Catch names it and how hard it is ("Radar lock ·
+  Two locks. The target sways."). Difficulty tables live in `games/index.ts` and `radarLock.ts`:
+  - Radar lock: tap when the sweep is in the green zone (table above). The hit window is about
+    190 ms on a common plane and 90 ms on a legendary one, shrinking after each lock.
   - Tune in: drag the needle (or hold ← →) into a drifting green band until the lock meter fills; the
     waveform clears as you get close. A miss: the meter drains to empty, or 12 s runs out. Band
-    17% of the dial (common) down to 10% (legendary); it drains faster than it fills.
-  - Waypoints: tap numbered points in order before the timer ends; they drift on epic+. A wrong tap
-    or running out of time is a miss (time-out deals a new set).
+    15% of the dial (common) down to 9.5% (legendary), drifting faster, held 2 s up to 2.8 s; it
+    drains faster than it fills.
+  - Waypoints: tap numbered points in order before the timer ends: 4 in 7 s (common) up to 7 in
+    8 s (legendary); they drift from rare up. A wrong tap or running out of time is a miss
+    (time-out deals a new set).
   `/practice` (from Help) plays all three at any rarity; nothing is saved.
-  (Squawk, a memory game, was tried and dropped.)
-- Radar lock difficulty is gentle and rises a little with rarity (common/uncommon 1 lock, rare and
-  epic 2, legendary 3; slightly narrower and drifting targets for epic+), see `radarLock.ts`.
-- After a lock the server rolls the catch (`catchChance` in shared): common 95%, uncommon 85%, rare
-  70%, epic 55%, legendary 45%, +15 points for a clean lock (cap 97%). One roll per plane:
-  if it fails, the plane breaks free and gets away (Redis `escaped:*`, 30 min), so it's off limits
-  until it leaves your zones and comes back. No second tries.
-- The roll is shown, not hidden: the plane is reeled in to the middle of the scope (a line pulls it,
-  it fights back harder the rarer it is), and a ring around it shows the real odds as a jade arc.
-  A marker spins until the server answers, then slows and stops inside the arc (caught: burst,
-  rising XP, "Caught!" stamp) or in the gap (the line snaps and it flies off the scope: "Got away"). The animation only
-  displays the server's result (`landingAngle` in `radarLock.ts`).
+  (Squawk, a memory game, was tried and dropped. More ideas were brainstormed 2026-12-10.)
+- When you win, the plane is reeled in to the middle of the scope (a line pulls it, it fights back
+  harder the rarer it is) and a jade capture ring draws around it while the server records the
+  catch, then it bursts with rising XP and a "Caught!" stamp. The server no longer rolls anything
+  (no `escaped:*` keys); escapes after three misses stay per browser (`lib/escapes.ts`).
 - While a catch is open, the Radar page pins that plane as the target so a rarer arrival can't
-  close the game mid-roll.
+  close the game mid-catch.
 
 ### Rare-plane alerts
 Forecast per zone with `etaIntoCircle`: the countdown is the time until the plane enters your zone
@@ -183,38 +182,37 @@ and reasons, each tagged with where it comes from:
   (`GET /api/fairness/zones`, `GET /api/fairness/density`).
 
 ### Hangar (`/hangar`)
-One page for you and your planes, no tabs (redesigned 2026-12-02; `/profile` redirects here). Few
-buttons (decided 2026-12-02): no jump row and no Settings button here (Settings is in the profile
-menu). Each section starts with a jade rule across the page, its name large and its numbers in mono
-on the right; the header sticks to the top while you're in that section. (Dark "flight strip"
-headers were tried and dropped: too dark for the theme.)
-- **Ranks as shoulder boards** (decided 2026-12-02): every level has a pilot's board, stripes up to
-  Captain (0, 1, 1, 1, 2, 2, 3, 4) then a star per level above (`insigniaFor` in shared
-  `progression.ts`, `ShoulderBoard` in web). Progress reads "272 XP to your fourth stripe" (or "first
-  star", or the next rank's name when the board doesn't change).
-- **You:** a pilot's licence as a paper ticket (white: photo, name, jade XP bar, "XP to your next
-  stripe" and "5,228 / 5,500 XP"; a jade stub with notches holding your shoulder board and your rank's
-  name in place of the level number; decided 2026-12-02), then five mono readouts: types (of 64), airlines, catches, sets done
-  (of 11) and streak. Beside them (under them on a phone), the rank climb (`#progression`): every
-  rank on a thin line with its board, jade up to you; ranks behind you small and quiet, yours large,
-  ranks ahead with what they unlock as tags ("ZONE 6", "410 KM") and the XP they start at, the next
-  one with the XP still to go. Always shown; no toggle. Tap a rank to open it in place (the ranks below
-  move down): its detection zones, zone reach, shoulder board, and whether you've reached it or how
-  much XP it still needs.
-- **Collection** (`lib/hangar.ts`): your five most-caught types as photo prints with one plane mark
-  per catch, then a two-column list that switches between your types (small print, type tag in its
-  rarity colour, name, its first ribbon, count), all 64 airliner types (the ones you don't have
-  outlined and faint) and the airlines you've caught (a photo, ICAO code, name, the types you caught
-  from it, count). Over your types, the ribbons they earned with how many of each; tap one to filter
-  the list. Hangar ribbons: BADGE (its catch earned a badge), SET (in a finished type set), RECORD (your rarest or oldest plane), FIRST,
-  VINTAGE, BRAND NEW. Badges have no grid of their own any more.
-- **Sets:** each set with its difficulty (four bars and a word), its members as plane marks (jade
-  when caught, outlined when not, label under each) and the XP it pays; unfinished first, easiest
-  first, finished ones last.
-- **Logbook:** total XP over 30 days and catches split by rarity, then the last five catches
-  (callsign tag, airline over type, +XP and date) with a link to show them all.
-Old anchors land on the matching section (`#badges` to Collection, `#stats`, `#records`, `#logbook`
-to Logbook). Settings (photo, name, home, rare-plane alerts, tutorials) are their own page,
+Redesigned 2026-12-09 around one thing: **your cards on a carousel** ("simple"). `/profile`
+redirects here. Top to bottom:
+- **Header:** "Hangar", then one mono line: "7 OF 64 TYPES · 8 CATCHES", and an order switch
+  (Most caught / Rarest / Newest / Card no.); changing it starts again at the first card.
+- **Carousel** (`components/CardCarousel.tsx`): one trading card per type you've caught, in a row
+  going into the page (2026-12-10, "more 3D, more spaced out"; a turning drum was tried first): the
+  card you're on stands flat and clear at the front; the others are angled 50° toward it and set
+  back behind it on either side, the first ones well clear of the front card and deep into the page,
+  the rest stacked closer behind them, each a little dimmer. The row centres what you can see, not
+  just the front card: on the first card the ones trailing to the right pull it all left, a lone card
+  sits in the middle, and it shifts smoothly as the row turns. (Kept light for smooth scrolling: the
+  trackpad listener is passive and moves the cards once a frame, the dimming is a navy layer's
+  opacity rather than a brightness filter, and cards are memoised.)
+  Drag or swipe to spin it (a flick keeps it going, it settles on a card), swipe sideways with two
+  fingers on a trackpad (or Shift + mouse wheel; it settles once you stop), use the strip under it
+  ("‹ PREV | 2 / 7 | NEXT ›", one joined key strip like the order switch) or ←/→. Click a side card to
+  bring it to the front; click the front card to turn it over to its blueprint. The card is the same
+  `PlaneCard` as on the Radar, with first caught, best XP and how many airlines instead of live
+  altitude/speed/age, the photo from your latest catch of it, and a "×N IN HANGAR" tab.
+- **About the front card:** just the full type name and one mono line, "CAUGHT 20× · SINCE NOV 11"
+  (simplified 2026-12-10: the card number, rarity and the tabs' meanings are on the card already).
+- **Your pilot card** (`components/PilotCard.tsx`, 2026-12-10; chosen from six progression ideas
+  and kept apart from the plane carousel): to the left of the cards on a computer, under them on a
+  phone, and in the middle of the page with the "No catches yet" note when you have no planes. In the
+  planes' big-numbers style on navy: "LV 5" on top, your shoulder board on a light band with a jade
+  bar and "460 XP TO FIRST OFFICER", your name and rank beside your XP, then zones, reach and the
+  next unlock. Click it to turn it over: every rank with its XP and zones, yours marked.
+Nothing else: **Sets** and **Logbook** were taken off the Hangar on 2026-12-10 (sets still pay their
+bonus XP when finished). Dropped earlier: the pilot's licence and the rank climb (rank and XP are in
+the profile menu), the five readouts, This week, and the collection/all-types/airlines lists.
+Old anchors (`#badges`, `#logbook`, …) just land on the cards. Settings (photo, name, home, rare-plane alerts, tutorials) are their own page,
 `/settings`; `/hangar#settings` redirects there.
 
 Header: your shoulder board, rank and XP to the next rank open a menu shaped like a boarding pass
@@ -255,13 +253,13 @@ Completing one pays bonus XP, once: saved in `pilot_awards`
 Marks that each say one thing about a plane, worked out from your catches and the plane's data; each
 has its own colour (picked 2026-12-02). On the plane card they're **bookmark tabs** hanging from the
 photo's top edge (decided 2026-12-09; the corner bands are gone), a big word or icon over a small
-label: NEW / TYPE, ✓ / CAUGHT, NEW / AIRLINE, a puzzle piece / FOR SET, and so on. Three tabs at most,
-counting the navy "×N IN HANGAR" tab. On a live plane, in order: CAUGHT, BADGE (catching it earns a badge you don't have; count-only
-badges don't count), NEW TYPE, NEW AIRLINE, FOR SET (adds a missing piece to an unfinished
-set), RECORD (rarer or older than anything you've caught), VINTAGE (30+ years), BRAND NEW (2 years or
-less). Once caught, only CAUGHT and the age ribbon stay. Hangar-only: SET and FIRST,
-plus a row counting each kind earned (tap to filter), which replaced the badge shelf (see Hangar). A
-"NEW" ribbon for recently added types was tried and dropped: new isn't something you earn.
+label: NEW / TYPE, ✓ / CAUGHT, NEW / AIRLINE, a trophy / RECORD, and so on. Three tabs at most,
+counting the navy "×N IN HANGAR" tab. On a live plane, in order: CAUGHT, NEW TYPE, NEW AIRLINE,
+RECORD (rarer or older than anything you've caught), VINTAGE (30+ years), BRAND NEW (2 years or
+less). Once caught, only CAUGHT and the age ribbon stay. Hangar-only: FIRST. BADGE, SET and FOR SET
+were removed 2026-12-10: sets and badges no longer show anywhere since the Hangar dropped its Sets
+and Logbook. A "NEW" ribbon for recently added types was tried and dropped: new isn't something you
+earn.
 - Type mastery was tried and dropped: too many overlapping ideas in the collection.
 
 ### Radar and target, linked
@@ -293,7 +291,7 @@ Leaderboard: three each.
   `components/menu.tsx`): mono fields above a perforated tear line, what you can do below it, a
   one-line footer. Profile: pilot, level, XP, catches / Settings, Invite friends / next unlock.
   Help: page, its tour / Tour this page, Practice catches, How rarity works (shown in place: each
-  tier's XP and clean-lock catch chance) / "N of 5 page tours seen". Alerts: on/off, minimum rarity,
+  tier's XP and the radar-lock locks it needs) / "N of 5 page tours seen". Alerts: on/off, minimum rarity,
   incoming, rarest / the rarity picker, the incoming list, Turn alerts on/off / "Shown while
   Tailwind is open".
 
@@ -363,32 +361,51 @@ Brand identity: **jade with the departure-board font** (decided 2026-12-02, afte
   LOCATE and LAYERS; the legend as one line along the bottom, hidden while a panel is open. The NEW ribbon and "NEW TYPE" are coral `#C2462E`, apart from jade CAUGHT.
 - **A hand of cards** (`components/CardHand.tsx`, decided 2026-12-09; replaced the callsign tags):
   with two or more planes in your zones, a fanned hand of small cards above the big one, rarest
-  first, each in its rarity frame with its photo, callsign and model. The one you're looking at is
+  first, each in "big numbers" like the big card: the model's first number on top, the whole photo, the callsign and the rest of the model below. The one you're looking at is
   lifted and outlined in ink; tap another to play it. Caught ones are faded with a check. The hand
   overlaps more as it grows and is never wider than the card.
 - **Plane card:** the plane as a **trading card** (no distance line above it; the radar shows where it is)
-  (`components/PlaneCard.tsx`, decided 2026-12-09, after Delta's pilot trading cards). Standing up,
-  5 by 7, in a rounded frame in the rarity colour. Front: the photo across the top, whole and level
-  (never cropped or turned), photographer credit small in its bottom-left, "Ride along in 3D" in its
-  bottom-right, nothing over its top-left; then a navy panel with this flight's altitude /
-  speed (mph) / age, the rarity ("✈ RARE", no maker), the model as big as the panel's width allows
-  (it grows to fit, so "A380" is bigger than "737 MAX 8"), and the airline. Nothing under the
-  airline. Bookmark tabs hang from the top-right, right to left: your Hangar count ("×3 IN
+  On wide screens the big card's middle is level with the radar's middle (`useCentreOn` in
+  `NearbyPage.tsx` measures both and shifts the column), so the hand of cards above it and Catch
+  below it never pull it off centre; the "Above you" heading sits above both columns and the range
+  readout sits right under the radar.
+  (`components/PlaneCard.tsx`, decided 2026-12-09, after pilot trading cards). Standing up, 5 by
+  7, no frame. Front (redesigned 2026-12-10, **"big numbers"**; the user tried and dropped a frame
+  with a text panel, a blurred photo behind, a holographic glass panel, the photo's sky stretched, a
+  "poster print" with the photo's edges drawn out as halftone streaks, and "clean", the photo zoomed
+  about 2× to fill the card with the words over it, which looked soft and cut the plane off): solid
+  rarity colour, and the model split in two as the artwork (`splitModel` in `@tw/shared`: "737" /
+  "800", "737" / "MAX 8", "A321" / "neo", a one-word model over its maker, "A380" / "Airbus"). The
+  first number sits at the top as big as the width allows (up to 37% of it, clear of the bookmark
+  tabs, smaller when a narrow card runs out of height); the photo runs edge to edge under it in its
+  own 3:2 shape, whole, with the photographer credit and "Ride along in 3D" on its bottom corners;
+  below it the rarity ("✈ RARE", Departure Mono) and airline on the left and the rest of the model
+  on the right (up to 17% of the width), then the card number ("004/73") and the three figures
+  (live: altitude / speed (mph) / age; Hangar: first caught / best / airlines). Odd-shaped photos
+  still slide toward the **cockpit**: `lib/noseSide.ts` reads the photo's pixels, finds the plane as
+  the biggest blob that differs from its row's background, finds its long axis, and calls the
+  slimmer end the nose; results are remembered in localStorage (`tailwind.nose.v2`). The browser
+  can't read Planespotters' pixels directly (no CORS), so the API passes thumbnails through at `GET
+  /api/photo?url=` (only `t.plnspttrs.net`, our User-Agent, a 300-photo memory cache, 400 KB cap).
+  The small cards (sky list, the hand) use the same big-number style.
+  Bookmark tabs hang from the top-right, right to left: your Hangar count ("×3 IN
   HANGAR", navy; left out for a new type), then the plane's ribbons as tabs in their colours (red
   NEW TYPE first when it's new), three tabs at most. Back: the type as a blueprint, top and side views
   with wingspan, length and height measured off, a front view, and a title block (type, engines,
   seats, range · cruise, card number "No. 013/73", one card per type in the types table's order).
   Specs come from `TYPE_SPECS` in `@tw/shared`, rounded manufacturer figures for all 73 types; the
-  side and front views are one simple drawing for every type for now. Click or tap the card to flip it
-  (the pointer cursor says it can be pressed; keyboard users get a "Turn over" button that only
-  appears when tabbed to); swiping still moves to the next plane, and every plane arrives face up.
-  Foil by rarity: commons plain, uncommons a faint shimmer on the frame, rares a foil frame, epics
-  foil all over with glints, legendaries the same in gold. With a mouse the card leans toward the
+  side and front views are one simple drawing for every type for now. Click, tap or swipe the card sideways
+  to flip it (2026-12-10: a finger, a mouse drag, or two fingers on a trackpad, once per swipe; the
+  hand of cards picks another plane); the pointer cursor says it can be pressed, keyboard users get
+  a "Turn over" button that only appears when tabbed to, and every plane arrives face up.
+  Foil all over the card as rainbow streaks (`.card-holo`), stronger the rarer it is (commons faint,
+  epics and legendaries full, legendaries in gold, epics and legendaries with glints). The back is
+  the blueprint edge to edge, no frame. With a mouse the card leans toward the
   pointer and the foil's light follows it; nothing moves on its own, and there's no tilt on touch or
   with reduced motion. Under the card, Catch, the same width as the card (as are the buttons that take its place). Catch is a ticket (`CatchTicket`, also the small
-  Catch in the traffic table and Hangar rows): "Catch" in jade, a stub in the plane's tier colour
-  with the plane mark and "+N XP"; under it only the catch chance ("85% CATCH CHANCE"). The full
-  flight details live in the Hangar rows, not on this card. States: new to your Hangar (a type you've
+  Catch in the traffic table): "Catch" in jade, a stub in the plane's tier colour
+  with the plane mark and "+N XP"; under it the plane's game and how hard it is ("RADAR LOCK · TWO LOCKS…"). The full
+  flight details live on the Map panel, not on this card. States: new to your Hangar (a type you've
   never caught) = the red "NEW TYPE" bookmark tab; caught = a jade "✓ CAUGHT" bookmark tab, a check on its card in the hand, and the greyed ticket "Caught today | ✓ +N XP"; with your
   zones empty, any plane you open has an outlined "Back to the countdown" button; outside your zones with planes in
   them = an outlined "Back to N planes in your zones" button plus one short reason; outside with
@@ -430,10 +447,11 @@ time down the left, no description line. SOON: planes forecast into your zones (
 first, with the countdown "1:37 TO ZONE 1". NEARBY: airborne planes within 60 km outside your zones,
 closest first, each plane listed once. Planes in your zones aren't repeated (they're the hand of
 cards). Every plane is a **small trading card** in a grid (`components/SmallCard.tsx`, decided
-2026-12-09; two across on phones, up to five on wide screens): the big card in miniature, its rarity
-frame, the photo (credited), a bookmark tab (navy "×3 HANGAR", red "NEW TYPE", or jade "✓ CAUGHT"),
-then on navy the countdown "1:37 TO ZONE 1" or "32 KM SW", the rarity with the callsign, the model
-without its maker, and the airline; no altitude. The current target is outlined in ink, like the
+2026-12-09; two across on phones, up to five on wide screens): the big card in miniature ("big
+numbers", 2026-12-10): solid rarity colour, the model's first number, the whole photo (credited),
+the rarity and airline beside the rest of the model, then the countdown "1:37 TO ZONE 1" or "32 KM
+SW" and the callsign; a bookmark tab (navy "×3 HANGAR", red "NEW TYPE", or jade "✓ CAUGHT"); no
+altitude. The current target is outlined in ink, like the
 lifted card in the hand. List-size tickets keep the card's proportions
 (fixed width, "Catch" wide, a narrow XP stub). The data freshness reads "Sky as of 3:08:08 PM" with a hairline that
 fills until the next 10 s update. Scrolling is smoothed with Lenis (wheel and trackpad; touch stays
@@ -458,7 +476,7 @@ plane to the new one and the selection pops in.
 | `/` Nearby | Home. Cards of catchable planes sorted by rarity, mini radar, Catch button |
 | `/map` | Live map (MapLibre), planes colored by rarity tier |
 | `/aircraft/:hex` | Photo, type, airline, rarity, local frequency, your catches |
-| `/hangar` | Pilot's licence and numbers, collection, sets, logbook on one page, each under a flight strip |
+| `/hangar` | Your cards on a carousel |
 | `/settings` | Photo, name, home, alerts, tutorials |
 | `/practice` | Play the catch minigames at any rarity, nothing saved |
 | `/leaderboard` | Weekly / all-time ranking, pilot name |

@@ -1,5 +1,5 @@
 import { haversineKm, RARITY_TIERS, ZONE_RADIUS_KM, type NearbyAircraft } from '@tw/shared';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { Link } from 'react-router';
 import { Button, buttonClass } from '../components/Button.tsx';
 import { PilotNameForm } from '../components/PilotNameForm.tsx';
@@ -55,6 +55,9 @@ export function NearbyPage() {
   // The plane the countdown is waiting for (nothing in your zones), marked on the radar.
   const [watch, setWatch] = useState<{ hex: string; arriveAt: number } | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const scopeRef = useRef<HTMLDivElement>(null);
+  const targetColRef = useRef<HTMLDivElement>(null);
+  useCentreOn(scopeRef, targetColRef);
   usePageTour('radar', RADAR_TOUR, spot != null);
 
   const planes = live.data?.aircraft ?? [];
@@ -177,37 +180,46 @@ export function NearbyPage() {
       <div id="scope-top" className="page">
         <Notice live={live} />
 
-        <div className="relative mt-8 grid grid-cols-[minmax(0,1fr)] gap-x-14 gap-y-12 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
-          {/* The scope */}
-          <section aria-label="Radar">
-            <h1 className="text-4xl leading-none lg:text-5xl">{spot.source === 'gps' ? 'Above you' : 'Above your home'}</h1>
-            <ZoneStatus active={zones.filter((z) => z.active).length} allowed={zoneState?.allowed ?? null} placed={zones.length} catchable={inRange.length} caught={zonePlanes.length - inRange.length} />
+        {/* The heading sits above both columns, so the card centres on the radar itself. */}
+        <div className="mt-8">
+          <h1 className="text-4xl leading-none lg:text-5xl">{spot.source === 'gps' ? 'Above you' : 'Above your home'}</h1>
+          <ZoneStatus active={zones.filter((z) => z.active).length} allowed={zoneState?.allowed ?? null} placed={zones.length} catchable={inRange.length} caught={zonePlanes.length - inRange.length} />
+        </div>
 
-            <div data-tour="scope" data-link-hover className="mt-6 aspect-square w-full max-w-[540px]">
+        {/* The second row is 1fr so the target column (which spans both rows) never stretches the
+            radar's row and pushes the range readout down. */}
+        <div className="relative mt-6 grid grid-cols-[minmax(0,1fr)] gap-x-14 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:grid-rows-[auto_1fr]">
+          {/* The scope */}
+          <section aria-label="Radar" className="lg:col-start-1 lg:row-start-1">
+            <div ref={scopeRef} data-tour="scope" data-link-hover className="aspect-square w-full max-w-[540px]">
               <Radar planes={planes} center={spot} radiusKm={scopeKm} selected={target?.hex ?? watch?.hex} onSelect={pick} hovered={hoverHex} onHover={setHoverHex} zones={zones} watch={target ? null : watch} />
             </div>
-            <RangeReadout steps={RANGE_STEPS} allKm={allKm} value={scopeKm} onChange={(km) => setRange(km === allKm ? 'all' : km)} />
-
           </section>
+          <div className="lg:col-start-1 lg:row-start-2">
+            <RangeReadout steps={RANGE_STEPS} allKm={allKm} value={scopeKm} onChange={(km) => setRange(km === allKm ? 'all' : km)} />
+          </div>
 
-          {/* Target */}
-          {target ? (
-            <TargetCard
-              key={target.hex}
-              plane={target}
-              queue={cycle.map((p) => ({ ...p, caught: caughtSet.has(p.hex) }))}
-              onPick={pickInQueue}
-              hovered={hoverHex}
-              onHover={setHoverHex}
-              direction={flipDir}
-              backToZones={backToZones}
-              // Pin it: a rarer plane flying in mid-catch mustn't swap the target and close the game.
-              onEngage={() => setTargetHex(target.hex)}
-              onShowCountdown={zonePlanes.length === 0 ? () => setTargetHex(null) : undefined}
-            />
-          ) : (
-            <NextPlaneBoard upcoming={upcoming} loading={live.isLoading} onNext={setWatch} />
-          )}
+          {/* Target: the big card's middle sits level with the radar's middle (useCentreOn), with
+              the hand of cards above it and the catch button below, free to run past the radar. */}
+          <div ref={targetColRef} className="relative mt-12 min-w-0 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:mt-0 lg:self-start">
+            {target ? (
+              <TargetCard
+                key={target.hex}
+                plane={target}
+                queue={cycle.map((p) => ({ ...p, caught: caughtSet.has(p.hex) }))}
+                onPick={pickInQueue}
+                hovered={hoverHex}
+                onHover={setHoverHex}
+                direction={flipDir}
+                backToZones={backToZones}
+                // Pin it: a rarer plane flying in mid-catch mustn't swap the target and close the game.
+                onEngage={() => setTargetHex(target.hex)}
+                onShowCountdown={zonePlanes.length === 0 ? () => setTargetHex(null) : undefined}
+              />
+            ) : (
+              <NextPlaneBoard upcoming={upcoming} loading={live.isLoading} onNext={setWatch} />
+            )}
+          </div>
         </div>
 
         {/* Everything around you as one list, in time order: now, soon, nearby */}
@@ -338,4 +350,48 @@ function Notice({ live }: { live: ReturnType<typeof useLive> }) {
     return <p className={line}>No live traffic. The collector isn't running; start it with <code>npm.cmd run dev</code>.</p>;
   }
   return null;
+}
+
+/**
+ * On wide screens, shift the target column so the big plane card (or, with no card, the whole
+ * column) is centred on the radar. Re-measures whenever either one changes size, so the hand of
+ * cards appearing above the card or the catch button below it never pulls it off centre.
+ */
+function useCentreOn(scopeRef: RefObject<HTMLDivElement | null>, colRef: RefObject<HTMLDivElement | null>) {
+  useEffect(() => {
+    const scope = scopeRef.current;
+    const col = colRef.current;
+    if (!scope || !col) return;
+    const wide = window.matchMedia('(min-width: 1024px)');
+    const place = () => {
+      if (!wide.matches) {
+        col.style.marginTop = '';
+        return;
+      }
+      const card = col.querySelector<HTMLElement>('[data-main-card]');
+      // Offsets, not bounding boxes, so the card's entrance and flip transforms don't count.
+      let mid = col.offsetHeight / 2;
+      if (card) {
+        let top = 0;
+        for (let el: HTMLElement | null = card; el && el !== col; el = el.offsetParent as HTMLElement | null) top += el.offsetTop;
+        mid = top + card.offsetHeight / 2;
+      }
+      const colTop = col.offsetTop - (parseFloat(col.style.marginTop) || 0);
+      col.style.marginTop = `${Math.round(scope.offsetTop + scope.offsetHeight / 2 - colTop - mid)}px`;
+    };
+    place();
+    const ro = new ResizeObserver(place);
+    ro.observe(scope);
+    ro.observe(col);
+    // The card can be swapped for another plane without the column changing size.
+    const mo = new MutationObserver(place);
+    mo.observe(col, { childList: true, subtree: true });
+    wide.addEventListener('change', place);
+    return () => {
+      ro.disconnect();
+      mo.disconnect();
+      wide.removeEventListener('change', place);
+      col.style.marginTop = '';
+    };
+  }, [scopeRef, colRef]);
 }

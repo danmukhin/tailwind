@@ -20,7 +20,7 @@ function layout(count: number): Pt[] {
 /**
  * Waypoints. Numbered points scattered on a chart; tap them in order before the clock runs out.
  * A wrong tap is a miss. Running out of time is a miss too, and brings a fresh set of points.
- * On epic and legendary planes the points drift a little.
+ * From rare up the points drift, further on rarer planes.
  */
 export function WaypointsGame({ tier, onMiss, onWin }: MiniGameProps) {
   const p = WAYPOINTS[tier];

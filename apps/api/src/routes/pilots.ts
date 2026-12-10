@@ -1,12 +1,10 @@
 import { airlines, catches, users, type Db } from '@tw/db';
 import {
   aircraftTypeName,
-  catchChance,
   catchXp,
   estimateTier,
   haversineKm,
   insideZone,
-  ESCAPE_LOCKOUT_MIN,
   MAX_LOCK_BONUS,
   planeZoneFactor,
   type FairnessReport,
@@ -108,18 +106,6 @@ export const pilotRoutes: FastifyPluginAsync<{ db: Db; redis: Redis }> = async (
     const maxXp = Math.round(catchXp({ ...plane, tier }, repeats?.n ?? 0, factorOf(zone)).xp * MAX_LOCK_BONUS);
     const xp = Math.min(c.xp, maxXp);
 
-    // The catch roll, done here so it can't be skipped: rarer planes break free more often.
-    // One roll per plane: if it breaks free, it's gone for you for a while.
-    const escapedKey = `escaped:${c.pilotId}:${c.hex}`;
-    if (await redis.exists(escapedKey)) {
-      return reply.code(409).send({ ok: false, fled: true, error: 'That plane already got away from you.' });
-    }
-    const chance = catchChance(tier, c.misses);
-    if (Math.random() >= chance) {
-      await redis.set(escapedKey, '1', 'EX', ESCAPE_LOCKOUT_MIN * 60);
-      return { ok: false, chance, fled: true, error: 'It broke free and got away.' };
-    }
-
     // Sets this catch completes pay their XP on top.
     const awards = await awardCatch(db, c.pilotId, plane);
     const total = xp + awards.reduce((s, a) => s + a.xp, 0);
@@ -138,7 +124,7 @@ export const pilotRoutes: FastifyPluginAsync<{ db: Db; redis: Redis }> = async (
       isRemote: c.isRemote,
     });
     await db.update(users).set({ xp: sql`${users.xp} + ${total}` }).where(eq(users.id, c.pilotId));
-    return { ok: true, xp: total, chance, awards };
+    return { ok: true, xp: total, awards };
   });
 
   /** Top pilots this week or all time, the requesting pilot's own row, and the period's records. */

@@ -1,4 +1,4 @@
-import { CATCH_CHANCE, REACH_BY_LEVEL_KM, TIER_XP, ZONE_RADIUS_KM, ZONE_SETTLE_MS, ZONES_BY_LEVEL } from '@tw/shared';
+import { REACH_BY_LEVEL_KM, TIER_XP, ZONE_RADIUS_KM, ZONE_SETTLE_MS, ZONES_BY_LEVEL } from '@tw/shared';
 
 /**
  * The walkthrough for each page: three steps at most (decided 2026-12-07), so it's a few pointers,
@@ -29,7 +29,6 @@ export interface TourStep {
   interactive?: boolean;
 }
 
-const pct = (v: number) => `${Math.round(v * 100)}%`;
 const maxZones = ZONES_BY_LEVEL[ZONES_BY_LEVEL.length - 1];
 const maxReach = REACH_BY_LEVEL_KM[REACH_BY_LEVEL_KM.length - 1];
 
@@ -42,7 +41,7 @@ export const RADAR_TOUR: TourStep[] = [
   {
     target: 'target',
     title: 'Catch it',
-    body: `When your pick is inside a zone, Catch shows up here. Lock on in the radar game and the catch is rolled: ${pct(CATCH_CHANCE.common)} for common down to ${pct(CATCH_CHANCE.legendary)} for legendary.`,
+    body: 'When your pick is inside a zone, Catch shows up here. Win the minigame and it’s yours. Rarer planes get harder games.',
   },
   {
     target: 'header-help',
@@ -72,19 +71,19 @@ export const MAP_TOUR: TourStep[] = [
 
 export const PROFILE_TOUR: TourStep[] = [
   {
-    target: 'profile-level',
-    title: 'Your rank',
-    body: `Every catch earns XP, ${TIER_XP.common} for common up to ${TIER_XP.legendary} for legendary. XP sets your rank and its shoulder board; open the ladder to see what each rank unlocks.`,
+    target: 'hangar-carousel',
+    title: 'Your cards',
+    body: 'Every type you’ve caught is a trading card. Drag or swipe with two fingers to spin through them, or use the arrows; tap the front card to turn it over.',
   },
   {
-    target: 'profile-figures',
-    title: 'Your numbers',
-    body: 'Types and airlines found, catches, finished sets and your daily streak. Catch something every day to keep the streak going.',
+    target: 'hangar-details',
+    title: 'About this card',
+    body: 'How often you’ve caught it, and since when. The tabs on the card mark what it earned.',
   },
   {
-    target: 'hangar-ribbons',
-    title: 'Ribbons',
-    body: 'What your catches earned: badges, finished sets, records and more. Tap one to see which types have it.',
+    target: 'hangar-pilot',
+    title: 'Your pilot card',
+    body: 'Your rank, your XP and what the next rank unlocks. Tap it to see every rank.',
   },
 ];
 

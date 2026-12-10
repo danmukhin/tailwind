@@ -1,4 +1,5 @@
-import { catchChance, ZONE_SETTLE_MS, type NearbyAircraft } from '@tw/shared';
+import { ZONE_SETTLE_MS, type NearbyAircraft } from '@tw/shared';
+import { GAME_INFO, gameFor, gameSummary } from '../games/index.ts';
 import { useGSAP } from '@gsap/react';
 import gsap from 'gsap';
 import { ArrowLeft, RotateCw } from 'lucide-react';
@@ -9,7 +10,7 @@ import { useCatches } from '../lib/catches.ts';
 import { useCatch } from '../lib/useCatch.tsx';
 import { Button } from './Button.tsx';
 import { CardHand, type HandCard } from './CardHand.tsx';
-import { PlaneCard } from './PlaneCard.tsx';
+import { liveMetrics, PlaneCard } from './PlaneCard.tsx';
 import { planeRibbons } from '../lib/ribbons.ts';
 
 interface TargetCardProps {
@@ -48,11 +49,34 @@ export function TargetCard({ plane, queue, hovered, onHover, onPick, direction, 
   const navigate = useNavigate();
   const rootRef = useRef<HTMLElement>(null);
   const swipe = useRef<number | null>(null);
-  const flip = (d: 1 | -1) => {
-    if (queue.length < 2) return;
-    const i = queue.findIndex((q) => q.hex === plane.hex);
-    onPick(queue[(i + d + queue.length) % queue.length]!.hex);
-  };
+  const cardRef = useRef<HTMLDivElement>(null);
+
+  // A two-finger sideways swipe on a trackpad turns the card over too: once per swipe (the swipe's
+  // own momentum keeps sending scroll events for a moment, so wait for a pause before the next).
+  useEffect(() => {
+    const el = cardRef.current;
+    if (!el) return;
+    let sum = 0;
+    let done = false;
+    let pause = 0;
+    const onWheel = (e: WheelEvent) => {
+      if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return; // up and down still scrolls the page
+      e.preventDefault();
+      window.clearTimeout(pause);
+      pause = window.setTimeout(() => ((sum = 0), (done = false)), 250);
+      if (done) return;
+      sum += e.deltaX;
+      if (Math.abs(sum) > 50) {
+        done = true;
+        setFlipped((f) => !f);
+      }
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => {
+      el.removeEventListener('wheel', onWheel);
+      window.clearTimeout(pause);
+    };
+  }, []);
 
   // Arriving: the photo wipes in from the side we flipped towards, the details slide after it.
   useGSAP(
@@ -64,7 +88,7 @@ export function TargetCard({ plane, queue, hovered, onHover, onPick, direction, 
           '[data-flip-photo]',
           { clipPath: direction > 0 ? 'inset(0% 0% 0% 100%)' : 'inset(0% 100% 0% 0%)' },
           { clipPath: 'inset(0% 0% 0% 0%)', duration: 0.55, ease: 'power3.inOut' },
-        ).from('[data-flip-photo] img', { scale: 1.12, xPercent: direction * 6, duration: 0.8 }, 0);
+        ).from('[data-flip-zoom]', { scale: 1.12, xPercent: direction * 6, duration: 0.8 }, 0);
       } else {
         tl.from('[data-flip-photo]', { opacity: 0, duration: 0.35 });
       }
@@ -74,7 +98,7 @@ export function TargetCard({ plane, queue, hovered, onHover, onPick, direction, 
   );
 
   return (
-    <section ref={rootRef} data-link-hover className="flex min-w-0 flex-col" aria-label="Selected plane">
+    <section ref={rootRef} data-link-hover className="flex min-w-0 flex-col lg:self-center" aria-label="Selected plane">
       {/* The other planes in your zones, as a hand of small cards to pick from */}
       {queue.length > 1 && (
         <div className="mb-4">
@@ -82,22 +106,24 @@ export function TargetCard({ plane, queue, hovered, onHover, onPick, direction, 
         </div>
       )}
 
-      {/* The plane as a trading card (components/PlaneCard.tsx). Swipe sideways for the next plane;
-          click or tap to turn it over (the pointer cursor says so). From the keyboard, a hidden
-          "Turn over" button appears when tabbed to. */}
+      {/* The plane as a trading card (components/PlaneCard.tsx). Swipe it sideways (a finger, a
+          mouse drag or two fingers on a trackpad), click or tap it to turn it over; the hand above
+          picks another plane. From the keyboard, a hidden "Turn over" button appears when tabbed to. */}
       <div
+        ref={cardRef}
+        data-main-card
         className="cursor-pointer touch-pan-y"
         onPointerDown={(e) => (swipe.current = e.clientX)}
         onPointerUp={(e) => {
           if (swipe.current == null) return;
           const dx = e.clientX - swipe.current;
           swipe.current = null;
-          if (Math.abs(dx) > 40) flip(dx < 0 ? 1 : -1);
-          else if (Math.abs(dx) < 8 && !(e.target as HTMLElement).closest('button')) setFlipped((f) => !f);
+          if (Math.abs(dx) > 40 || (Math.abs(dx) < 8 && !(e.target as HTMLElement).closest('button'))) setFlipped((f) => !f);
         }}
       >
         <PlaneCard
           plane={plane}
+          metrics={liveMetrics(plane)}
           flipped={flipped}
           inHangar={inHangar}
           ribbons={ribbons}
@@ -139,7 +165,7 @@ export function TargetCard({ plane, queue, hovered, onHover, onPick, direction, 
               }}
             />
             <p className="mt-2 text-center font-mono text-xs uppercase tracking-wide text-ink-muted">
-              {Math.round(catchChance(plane.tier, 0) * 100)}% catch chance
+              {GAME_INFO[gameFor(plane.hex)].name} · {gameSummary(gameFor(plane.hex), plane.tier)}
             </p>
           </>
         ) : backToZones ? (

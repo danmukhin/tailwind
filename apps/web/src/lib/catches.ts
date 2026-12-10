@@ -15,6 +15,8 @@ export interface LocalCatch {
   airlineName?: string | null;
   registration?: string | null;
   photoUrl?: string | null;
+  /** The photographer, for the credit Planespotters asks for (catches before 2026-12-09 lack it). */
+  photoCredit?: string | null;
   yearBuilt?: number | null;
   tier: RarityTier;
   xp: number;
@@ -108,6 +110,7 @@ export function catchPlane(plane: NearbyAircraft, isRemote: boolean, xp: number)
     airlineName: plane.airlineName,
     registration: plane.registration,
     photoUrl: plane.photo?.url ?? null,
+    photoCredit: plane.photo?.credit ?? null,
     yearBuilt: plane.yearBuilt,
     tier: plane.tier,
     xp,

@@ -1,4 +1,5 @@
-import { catchChance, CLEAN_LOCK_CHANCE_BONUS, RARITY_TIERS, TIER_XP } from '@tw/shared';
+import { RARITY_TIERS, TIER_XP } from '@tw/shared';
+import { LOCK_RULES } from '../lib/radarLock.ts';
 import { useLayoutEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { readStatus, useTour } from '../lib/tour.tsx';
@@ -12,7 +13,7 @@ const SIGN = 'font-mono text-[13px] uppercase tracking-[0.05em]';
 /**
  * Header Help, as a boarding pass like the profile menu: the page you're on and its tour above the
  * tear line; below it, the tour, practice catches and how rarity works (shown in place: each tier's
- * XP and catch chance); at the foot, how many page tours you've seen.
+ * XP and locks needed); at the foot, how many page tours you've seen.
  */
 export function HelpMenu() {
   const { current, replay } = useTour();
@@ -94,7 +95,7 @@ export function HelpMenu() {
                     <tr className="font-mono text-[10px] uppercase tracking-[0.06em] text-ink-faint">
                       <th className="py-1.5 text-left font-normal">Rarity</th>
                       <th className="py-1.5 text-right font-normal">XP</th>
-                      <th className="py-1.5 text-right font-normal">Catch</th>
+                      <th className="py-1.5 text-right font-normal">Locks</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -104,14 +105,13 @@ export function HelpMenu() {
                           <RarityMark tier={t} />
                         </td>
                         <td className="tabular py-1.5 text-right font-mono">{TIER_XP[t]}</td>
-                        <td className="tabular py-1.5 text-right font-mono">{Math.round(catchChance(t, 0) * 100)}%</td>
+                        <td className="tabular py-1.5 text-right font-mono">{LOCK_RULES[t].locks}</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
-                {/* The same chance the plane card shows: a lock with no misses. */}
                 <p className="px-4 pb-3 text-xs leading-snug text-ink-faint">
-                  Catch chance with a clean lock-on. A miss takes off {Math.round(CLEAN_LOCK_CHANCE_BONUS * 100)}%.
+                  Locks needed in the radar game. Win the game and the plane is yours; three misses and it gets away.
                 </p>
                 <div className="border-t border-cloud-100">
                   <button type="button" role="menuitem" onClick={() => setView('list')} className={MENU_ITEM}>

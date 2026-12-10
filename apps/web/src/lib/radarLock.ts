@@ -2,8 +2,11 @@ import type { RarityTier } from '@tw/shared';
 
 /**
  * Radar lock difficulty, by rarity. Tap while the sweep line is inside the lock zone.
- * Kept gentle: rarer planes ask a little more (one more lock, a slightly narrower or drifting
- * zone), while the real rarity gate is the catch chance rolled afterwards (CATCH_CHANCE).
+ * Winning is the catch (there's no dice roll afterwards), so the game itself is the rarity gate:
+ * rarer planes need more locks on a faster sweep, a narrower zone, and a zone that swings about.
+ * The window for a hit is zoneDeg / 360 × sweepSeconds: about 190 ms on a common plane and
+ * 90 ms on a legendary one, before the sweep speeds up after each lock. (A harder set, 2 to 4
+ * locks and 160 down to 70 ms, was tried 2026-12-10 and was too hard.)
  */
 export interface LockRules {
   /** Successful locks needed to catch. */
@@ -19,11 +22,11 @@ export interface LockRules {
 }
 
 export const LOCK_RULES: Record<RarityTier, LockRules> = {
-  common: { locks: 1, sweepSeconds: 1.8, zoneDeg: 46, driftDeg: 0, summary: 'One lock. Wide target.' },
-  uncommon: { locks: 1, sweepSeconds: 1.6, zoneDeg: 40, driftDeg: 0, summary: 'One lock.' },
-  rare: { locks: 2, sweepSeconds: 1.5, zoneDeg: 36, driftDeg: 0, summary: 'Two locks. The sweep reverses after the first.' },
-  epic: { locks: 2, sweepSeconds: 1.4, zoneDeg: 32, driftDeg: 10, summary: 'Two locks. The target drifts a little.' },
-  legendary: { locks: 3, sweepSeconds: 1.3, zoneDeg: 30, driftDeg: 16, summary: 'Three locks. The target drifts.' },
+  common: { locks: 1, sweepSeconds: 1.7, zoneDeg: 40, driftDeg: 0, summary: 'One lock.' },
+  uncommon: { locks: 2, sweepSeconds: 1.55, zoneDeg: 36, driftDeg: 0, summary: 'Two locks. The sweep reverses after the first.' },
+  rare: { locks: 2, sweepSeconds: 1.45, zoneDeg: 32, driftDeg: 6, summary: 'Two locks. The target sways.' },
+  epic: { locks: 3, sweepSeconds: 1.35, zoneDeg: 28, driftDeg: 10, summary: 'Three locks. The target drifts.' },
+  legendary: { locks: 3, sweepSeconds: 1.25, zoneDeg: 26, driftDeg: 14, summary: 'Three locks on a narrow, drifting target.' },
 };
 
 export const MAX_MISSES = 3;
@@ -70,15 +73,5 @@ export function arcPath(r: number, fromDeg: number, toDeg: number): string {
   return `M${a.x.toFixed(2)} ${a.y.toFixed(2)} A${r} ${r} 0 ${large} 1 ${b.x.toFixed(2)} ${b.y.toFixed(2)}`;
 }
 
-/**
- * Where the catch-roll marker comes to rest. The ring shows the real odds: the jade arc covers
- * `chance` of the circle from north, clockwise. A catch lands inside it, a breakout in the gap.
- * The server already decided the outcome; this only shows it.
- */
-export function landingAngle(chance: number, caught: boolean, rand: number) {
-  const span = Math.min(359, Math.max(1, chance * 360));
-  return caught ? span * (0.12 + 0.76 * rand) : span + (360 - span) * (0.2 + 0.6 * rand);
-}
-
-/** How hard a hooked plane fights the line while the roll runs, in SVG units. */
+/** How hard a hooked plane fights the line while it's reeled in, in SVG units. */
 export const STRUGGLE: Record<RarityTier, number> = { common: 0.5, uncommon: 0.8, rare: 1.1, epic: 1.5, legendary: 1.9 };

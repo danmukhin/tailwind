@@ -1,14 +1,14 @@
 import { useGSAP } from '@gsap/react';
 import { Button } from './Button.tsx';
 import { Crosshair, Trophy, X } from 'lucide-react';
-import { CATCH_RADIUS_KM, catchChance, type Award, type CatchXp, type NearbyAircraft } from '@tw/shared';
+import { CATCH_RADIUS_KM, type Award, type CatchXp, type NearbyAircraft } from '@tw/shared';
 import { useToast } from './Toaster.tsx';
 import gsap from 'gsap';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { catchPlane } from '../lib/catches.ts';
-import { JADE, JADE_DARK, INK, DANGER, INK_MUTED, planePath, SKY_200, TIER_HEX } from '../lib/format.ts';
+import { JADE, JADE_DARK, INK, DANGER, planePath, SKY_200, TIER_HEX } from '../lib/format.ts';
 import { submitCatch } from '../lib/pilot.ts';
 import { markEscaped } from '../lib/escapes.ts';
 import {
@@ -16,7 +16,6 @@ import {
   CLEAN_BONUS,
   DRIFT_SECONDS,
   judgeTap,
-  landingAngle,
   LOCK_RULES,
   MAX_MISSES,
   polar,
@@ -32,7 +31,7 @@ import { RarityMark } from './RarityMark.tsx';
 
 gsap.registerPlugin(useGSAP);
 
-type Phase = 'intro' | 'playing' | 'rolling' | 'won' | 'failed' | 'lost';
+type Phase = 'intro' | 'playing' | 'reeling' | 'won' | 'failed' | 'lost';
 
 interface RadarLockProps {
   plane: NearbyAircraft;
@@ -47,10 +46,10 @@ interface RadarLockProps {
 const R = 92; // radar radius in SVG units
 const TRAIL_DEG = 36;
 const SPARKS = 16;
-/** Radius of the catch-chance ring drawn around the reeled-in plane. */
+/** Radius of the capture ring drawn around the reeled-in plane. */
 const RING = 30;
-/** Least time the reel-in runs before the result shows, so the moment has some suspense. */
-const REEL_MS = 2200;
+/** Least time the reel-in runs before the catch lands, so the moment plays out. */
+const REEL_MS = 1500;
 const PROMPT = 'Tap when the sweep is inside the green zone.';
 
 /**
@@ -77,9 +76,6 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
   const { show: toast } = useToast();
   /** What the server added: sets this catch completed. */
   const [extras, setExtras] = useState<{ awards: Award[] }>({ awards: [] });
-  const [chance, setChance] = useState(catchChance(plane.tier, 0));
-  /** Why it got away: too many misses in the lock game, or the catch roll failed. */
-  const [lostTo, setLostTo] = useState<'misses' | 'roll'>('misses');
 
   const rootRef = useRef<HTMLDivElement>(null);
   const radarRef = useRef<SVGSVGElement>(null);
@@ -97,8 +93,6 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
   const tetherRef = useRef<SVGLineElement>(null);
   const ringRef = useRef<SVGGElement>(null);
   const arcRef = useRef<SVGPathElement>(null);
-  const gapRef = useRef<SVGPathElement>(null);
-  const markerRef = useRef<SVGGElement>(null);
   const shockRef = useRef<SVGCircleElement>(null);
   const caughtStampRef = useRef<SVGGElement>(null);
   const xpFloatRef = useRef<SVGTextElement>(null);
@@ -111,8 +105,6 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
     driftTween: null as gsap.core.Tween | null,
     /** Reel-in loops: pull ripples, the line, the plane fighting it and the bracket wobble. */
     reel: [] as gsap.core.Animation[],
-    /** The marker spinning while the server decides. */
-    spin: null as gsap.core.Tween | null,
     dir: 1 as 1 | -1,
     seconds: startSeconds,
     locks: 0,
@@ -227,9 +219,8 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
   });
 
   /**
-   * Locked on. Now the catch roll (on the server). While it decides, the plane is reeled in to the
-   * middle of the scope and a ring shows the real odds: a marker spins around it and comes to rest
-   * inside the jade arc (caught) or in the gap (it breaks free).
+   * Won the game: the plane is caught. While the server records it, the plane is reeled in to the
+   * middle of the scope and the capture ring closes around it.
    */
   const win = contextSafe(() => {
     const g = game.current;
@@ -238,21 +229,15 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
     g.busy = true;
     const misses = g.misses;
     const claim = Math.round(reward.xp * (misses === 0 ? CLEAN_BONUS : 1));
-    const odds = catchChance(plane.tier, misses);
-    setChance(odds);
-    setPhase('rolling');
+    setPhase('reeling');
     setMessage(`Locked on. Reeling it in${misses === 0 ? ', clean lock bonus included' : ''}…`);
 
     const minWait = new Promise((r) => setTimeout(r, reduceMotion ? 0 : REEL_MS));
     const request = submitCatch({ hex: plane.hex, lat: spot?.lat ?? plane.lat, lon: spot?.lon ?? plane.lon, isRemote: spot?.isRemote ?? false, xp: claim, misses });
     void Promise.all([request, minWait]).then(([r]) => {
-      // No server: roll the same odds here and keep the catch in this browser only.
-      if (r.unreachable) {
-        if (Math.random() < odds) return land(true, odds, () => caught(claim, r.error ?? 'Saved in this browser only.'));
-        return land(false, odds, () => lose('roll'));
-      }
-      if (r.ok) return land(true, odds, () => caught(r.xp ?? claim, 'counted', { awards: r.awards ?? [] }));
-      if (r.fled) return land(false, odds, () => lose('roll'));
+      // No server: keep the catch in this browser only.
+      if (r.unreachable) return land(() => caught(claim, r.error ?? 'Saved in this browser only.'));
+      if (r.ok) return land(() => caught(r.xp ?? claim, 'counted', { awards: r.awards ?? [] }));
       // Anything else (left your zone, already caught today): nothing was caught.
       stopReel();
       gsap.to(ringRef.current, { opacity: 0, duration: 0.2 });
@@ -261,10 +246,10 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
     });
   });
 
-  // The reel-in itself, once the rolling phase has rendered the ring for these odds.
+  // The reel-in itself.
   useGSAP(
     () => {
-      if (phase !== 'rolling') return;
+      if (phase !== 'reeling') return;
       const g = game.current;
       const t = (sec: number) => (reduceMotion ? 0.01 : sec);
       const tether = tetherRef.current!;
@@ -273,7 +258,6 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
         tether.setAttribute('y2', String(gsap.getProperty(targetRef.current, 'y')));
       };
       follow();
-      gsap.set(markerRef.current, { rotation: 0, svgOrigin: '0 0' });
 
       const tl = gsap.timeline({ defaults: { ease: 'power3.out' } });
       tl.to([sweepRef.current, zoneRef.current], { opacity: 0, duration: t(0.2) })
@@ -289,7 +273,7 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
           onUpdate: follow,
         })
         .to(tether, { opacity: 0, duration: t(0.15) })
-        // Up close: the plane grows, the brackets frame it and the odds ring draws around it.
+        // Up close: the plane grows, the brackets frame it and the capture ring draws around it.
         .to(planeRef.current, { scale: 1.7, transformOrigin: '50% 50%', duration: t(0.35), ease: 'back.out(2.2)' }, '<')
         .to(bracketsRef.current, { scale: 1.45, duration: t(0.35), ease: 'back.out(2.2)' }, '<')
         .to(ringRef.current, { opacity: 1, duration: t(0.2) }, '<')
@@ -302,10 +286,7 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
         gsap.to(tether, { strokeDashoffset: 14, duration: 0.3, ease: 'none', repeat: -1 }),
       );
       tl.call(() => {
-        if (game.current.spin === null && phaseRef.current === 'rolling') {
-          // The marker spins until the server answers.
-          g.spin = gsap.to(markerRef.current, { rotation: '+=360', svgOrigin: '0 0', duration: 0.6, ease: 'none', repeat: -1 });
-        }
+        if (phaseRef.current !== 'reeling') return;
         g.reel.push(
           // The plane fights the line; rarer planes fight harder.
           gsap.to(planeRef.current, {
@@ -328,31 +309,15 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
     const g = game.current;
     g.reel.forEach((x) => x.kill());
     g.reel = [];
-    g.spin?.kill();
-    g.spin = null;
     gsap.set(planeRef.current, { x: 0, y: 0 });
     gsap.set(bracketsRef.current, { rotation: 0 });
     gsap.set('[data-anim=pull]', { opacity: 0 });
   });
 
-  /** The answer is in: the marker slows down and comes to rest on the outcome, then it plays. */
-  const land = contextSafe((success: boolean, odds: number, then: () => void) => {
-    const g = game.current;
-    const marker = markerRef.current;
-    g.spin?.kill();
-    g.spin = gsap.to({}, {}); // a placeholder so a late reel-in callback doesn't start spinning again
-    const now = Number(gsap.getProperty(marker, 'rotation')) || 0;
-    const end = now - (((now % 360) + 360) % 360) + 720 + landingAngle(odds, success, Math.random());
-    gsap.to(marker, {
-      rotation: end,
-      svgOrigin: '0 0',
-      duration: reduceMotion ? 0.01 : 1.8,
-      ease: 'power4.out',
-      onComplete: () => {
-        stopReel();
-        then();
-      },
-    });
+  /** The server has it: stop the reel-in and play the catch. */
+  const land = contextSafe((then: () => void) => {
+    stopReel();
+    then();
   });
 
   const caught = contextSafe((xp: number, syncState: string, more?: { awards: Award[] }) => {
@@ -372,7 +337,7 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
     const d = reduceMotion ? 0.01 : 1;
     gsap
       .timeline({ defaults: { ease: 'power3.out' }, onComplete: () => setPhase('won') })
-      // The arc lights up where the marker stopped and the brackets snap shut on the plane…
+      // The ring flashes and the brackets snap shut on the plane…
       .to(arcRef.current, { attr: { 'stroke-width': 7 }, duration: 0.12 * d, yoyo: true, repeat: 1 })
       .to(bracketsRef.current, { scale: 1.05, duration: 0.18 * d, ease: 'back.in(3)' }, '<')
       .to(planeRef.current, { scale: 2, duration: 0.18 * d, ease: 'back.out(3)' }, '<0.1')
@@ -406,31 +371,20 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
       .fromTo(radarRef.current, { y: 0 }, { keyframes: { y: [3, -2, 1, 0] }, duration: 0.25 * d, ease: 'none' }, '<0.25');
   });
 
-  /**
-   * It gets away: three misses in the lock game, or the catch roll failed (then it jolts free of
-   * the line first). Either way it's off limits until it leaves your zone and comes back.
-   */
-  const lose = contextSafe((why: 'misses' | 'roll' = 'misses') => {
+  /** It gets away: three misses. It's off limits until it leaves your zone and comes back. */
+  const lose = contextSafe(() => {
     const g = game.current;
     g.sweepTween?.kill();
     g.driftTween?.kill();
     stopReel();
     g.busy = true;
     markEscaped(plane.hex);
-    setLostTo(why);
-    setMessage(why === 'roll' ? 'It broke free and got away.' : 'Lost contact.');
+    setMessage('Lost contact.');
     const away = polar(150, plane.trackDeg ?? plane.bearingDeg);
     const d = reduceMotion ? 0.01 : 1;
 
-    const tl = gsap.timeline({ defaults: { ease: 'power2.out' }, onComplete: () => setPhase('lost') });
-    if (why === 'roll') {
-      // The gap the marker stopped in flashes, the scope jolts, and the line snaps.
-      tl.fromTo(gapRef.current, { opacity: 0 }, { opacity: 1, duration: 0.1 * d, yoyo: true, repeat: 3 })
-        .fromTo(radarRef.current, { x: 0 }, { keyframes: { x: [-9, 8, -6, 4, -2, 0] }, duration: 0.35 * d, ease: 'none' }, '<')
-        .to(bracketsRef.current, { scale: 3, rotation: 25, duration: 0.35 * d, ease: 'power2.in' }, '-=0.1')
-        .to(planeRef.current, { scale: 1, duration: 0.3 * d }, '<');
-    }
-    tl
+    gsap
+      .timeline({ defaults: { ease: 'power2.out' }, onComplete: () => setPhase('lost') })
       .fromTo(flashRef.current, { opacity: 0 }, { opacity: 0.22, duration: 0.12, yoyo: true, repeat: 1 })
       .to([sweepRef.current, zoneRef.current], { opacity: 0.15, duration: 0.3 }, '<')
       .to([ringRef.current, bracketsRef.current], { opacity: 0, duration: 0.25 }, '<')
@@ -559,17 +513,10 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
             <circle ref={shockRef} r="12" fill="none" stroke={JADE} strokeWidth="2" opacity="0" />
           </g>
 
-          {/* The odds ring: the jade arc is your catch chance, the marker shows the roll */}
+          {/* The capture ring: draws itself around the plane as it's reeled in */}
           <g ref={ringRef} opacity="0" pointerEvents="none">
             <circle r={RING} fill="none" stroke={SKY_200} strokeWidth="3" />
-            <path ref={gapRef} d={arcPath(RING, chance * 360, 360)} fill="none" stroke={DANGER} strokeWidth="3.5" opacity="0" />
-            <path ref={arcRef} d={arcPath(RING, 0, chance * 360)} fill="none" stroke={JADE} strokeWidth="3.5" strokeLinecap="round" pathLength={1} strokeDasharray="1 1" strokeDashoffset="1" />
-            <g ref={markerRef}>
-              <path d={`M0 ${-RING + 5} L-3.6 ${-RING - 5} L3.6 ${-RING - 5} Z`} fill={INK} stroke="#FFFFFF" strokeWidth="1" strokeLinejoin="round" />
-            </g>
-            <text y={RING + 15} textAnchor="middle" fill={INK_MUTED} fontSize="9" fontWeight="600" fontFamily="Barlow Semi Condensed">
-              {Math.round(chance * 100)}% chance
-            </text>
+            <path ref={arcRef} d={arcPath(RING, 0, 360)} fill="none" stroke={JADE} strokeWidth="3.5" strokeLinecap="round" pathLength={1} strokeDasharray="1 1" strokeDashoffset="1" />
           </g>
 
           <g ref={targetRef} transform={`translate(${target.x.toFixed(2)} ${target.y.toFixed(2)})`}>
@@ -610,7 +557,7 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
           <g ref={stampRef} opacity="0" pointerEvents="none">
             <rect x="-46" y="-13" width="92" height="26" rx="5" fill="#FFFFFF" stroke={DANGER} strokeWidth="2" />
             <text y="5" textAnchor="middle" fill={DANGER} fontSize="13" fontWeight="700" fontFamily="Barlow Semi Condensed">
-              {lostTo === 'roll' ? 'Got away' : 'Lost contact'}
+              Lost contact
             </text>
           </g>
 
@@ -668,16 +615,16 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
               </Button>
             ) : (
               <>
-                {(kind === 'radar' || phase === 'rolling') && (
+                {(kind === 'radar' || phase === 'reeling') && (
                   <Button size="lg" icon={Crosshair} onClick={onTap} disabled={phase !== 'playing'} block className="mt-3">
-                    {phase === 'rolling' ? 'Reeling it in…' : 'Lock on'}
-                    {phase !== 'rolling' && <kbd className="ml-1 rounded-md bg-ink/10 px-1.5 py-0.5 font-sans text-xs font-medium">Space</kbd>}
+                    {phase === 'reeling' ? 'Reeling it in…' : 'Lock on'}
+                    {phase !== 'reeling' && <kbd className="ml-1 rounded-md bg-ink/10 px-1.5 py-0.5 font-sans text-xs font-medium">Space</kbd>}
                   </Button>
                 )}
                 <p className="mt-2 text-center text-xs text-ink-faint">
-                  {phase === 'rolling'
-                    ? `${Math.round(chance * 100)}% catch chance: the marker has to stop in the jade arc.`
-                    : `Catch chance ${Math.round(catchChance(plane.tier, 1) * 100)}%, or ${Math.round(catchChance(plane.tier, 0) * 100)}% with no misses. Worth ${reward.xp} XP, ${Math.round(reward.xp * CLEAN_BONUS)} with no misses.`}
+                  {phase === 'reeling'
+                    ? 'Almost yours…'
+                    : `Win it and it's yours. Worth ${reward.xp} XP, ${Math.round(reward.xp * CLEAN_BONUS)} with no misses.`}
                 </p>
               </>
             )}

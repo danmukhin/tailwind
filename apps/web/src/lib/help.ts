@@ -1,7 +1,5 @@
 import {
   AREA_RADIUS_KM,
-  CATCH_CHANCE,
-  CLEAN_LOCK_CHANCE_BONUS,
   LOW_ALTITUDE_FT,
   MAX_LOCK_BONUS,
   MAX_ZONE_OVERLAP,
@@ -34,7 +32,7 @@ export const HELP = {
   },
   catch: {
     title: 'Catching a plane',
-    text: `A plane can be caught when it's airborne and inside one of your active zones. Lock on in the radar game, then the catch is rolled: ${pct(CATCH_CHANCE.common)} for common up to ${pct(CATCH_CHANCE.legendary)} for legendary, plus ${Math.round(CLEAN_LOCK_CHANCE_BONUS * 100)} points with no misses. You get one roll: if it breaks free, it's gone until it leaves your zones and comes back.`,
+    text: `A plane can be caught when it's airborne and inside one of your active zones. Each plane has its own minigame (radar lock, tune in or waypoints); win it and the plane is caught. The rarer the plane, the harder the game. Three misses and it gets away until it leaves your zones and comes back.`,
   },
   xp: {
     title: 'XP and levels',

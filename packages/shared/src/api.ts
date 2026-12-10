@@ -129,7 +129,7 @@ export interface CatchRequest {
   lon: number;
   isRemote: boolean;
   xp: number;
-  /** Misses during the lock (0 = clean lock, which raises the catch chance). */
+  /** Misses during the minigame (0 = a clean catch, which earns the no-miss bonus). */
   misses: number;
 }
 
@@ -137,10 +137,6 @@ export interface CatchResponse {
   ok: boolean;
   xp?: number;
   error?: string;
-  /** The catch chance that was rolled. */
-  chance?: number;
-  /** The roll failed (or failed earlier): the plane got away. */
-  fled?: boolean;
   /** Sets completed with this catch. */
   awards?: Award[];
 }

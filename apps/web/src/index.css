@@ -157,6 +157,28 @@ body[data-touring] [data-toaster] {
   -webkit-mask-image: linear-gradient(125deg, transparent calc(var(--mx) - 42%), rgb(0 0 0 / 0.35) calc(var(--mx) - 22%), #000 var(--mx), rgb(0 0 0 / 0.35) calc(var(--mx) + 22%), transparent calc(var(--mx) + 42%));
   mask-image: linear-gradient(125deg, transparent calc(var(--mx) - 42%), rgb(0 0 0 / 0.35) calc(var(--mx) - 22%), #000 var(--mx), rgb(0 0 0 / 0.35) calc(var(--mx) + 22%), transparent calc(var(--mx) + 42%));
 }
+/* The card's foil: rainbow streaks over the whole card, sitting where the light is (--mx/--my,
+   which only move with the mouse), with fine diagonal grain. Opacity is set per rarity. */
+.card-holo {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  mix-blend-mode: color-dodge;
+  background-image:
+    repeating-linear-gradient(118deg, transparent 0%, rgb(255 94 126 / 0.55) 3%, rgb(255 207 92 / 0.55) 5%, rgb(124 240 176 / 0.55) 7%, rgb(86 200 245 / 0.55) 9%, rgb(180 140 255 / 0.55) 11%, transparent 14%, transparent 22%),
+    repeating-linear-gradient(45deg, rgb(255 255 255 / 0) 0 2px, rgb(255 255 255 / 0.05) 2px 3px);
+  background-size: 300% 300%, 100% 100%;
+  background-position: var(--mx) var(--my), 0 0;
+}
+.card-holo-gold {
+  background-image:
+    repeating-linear-gradient(118deg, transparent 0%, rgb(255 224 138 / 0.6) 4%, rgb(255 246 208 / 0.6) 7%, rgb(224 164 16 / 0.55) 10%, transparent 14%, transparent 22%),
+    repeating-linear-gradient(45deg, rgb(255 255 255 / 0) 0 2px, rgb(255 255 255 / 0.05) 2px 3px);
+}
+/* White words over a photo: a soft shadow so they hold on a pale sky. */
+.card-words {
+  text-shadow: 0 1px 2px rgb(10 18 40 / 0.55), 0 0 10px rgb(10 18 40 / 0.25);
+}
 /* Glints that only light up near the light. */
 .foil-sparkle {
   position: absolute;

@@ -1,5 +1,4 @@
-import { AIRCRAFT_TYPES, COLLECTION_SETS, setProgress, type RarityTier } from '@tw/shared';
-import { BADGES } from './badges.ts';
+import { AIRCRAFT_TYPES, type RarityTier } from '@tw/shared';
 import type { LocalCatch } from './catches.ts';
 import { ageTag, TIER_RANK } from './format.ts';
 import type { RibbonId } from './ribbons.ts';
@@ -17,11 +16,8 @@ export const AIRLINER_TYPES = AIRLINER_CODES.length;
 export const typeFullName = (code: string, fallback = code) =>
   AIRCRAFT_TYPES[code] ? `${AIRCRAFT_TYPES[code].manufacturer} ${AIRCRAFT_TYPES[code].name}` : fallback;
 
-/** Badges earned by catching enough planes, whichever they are: they don't single out a type. */
-const COUNT_BADGES = new Set(['first', 'log10']);
-
 /** The order ribbons show in the Hangar, most telling first. */
-export const HANGAR_RIBBONS: RibbonId[] = ['badge', 'set', 'record', 'first', 'vintage', 'brand-new'];
+export const HANGAR_RIBBONS: RibbonId[] = ['record', 'first', 'vintage', 'brand-new'];
 
 export interface TypeEntry {
   code: string;
@@ -34,9 +30,8 @@ export interface TypeEntry {
 }
 
 /**
- * Every type you've caught, most caught first, with the ribbons it has earned: BADGE (its catch
- * earned a badge), SET (part of a set you finished), RECORD (your rarest or
- * oldest plane), FIRST (your first catch), VINTAGE and BRAND NEW (by airframe age).
+ * Every type you've caught, most caught first, with the ribbons it has earned: RECORD (your
+ * rarest or oldest plane), FIRST (your first catch), VINTAGE and BRAND NEW (by airframe age).
  */
 export function hangarTypes(catches: LocalCatch[]): TypeEntry[] {
   const byType = new Map<string, LocalCatch[]>();
@@ -50,22 +45,6 @@ export function hangarTypes(catches: LocalCatch[]): TypeEntry[] {
 
   const oldestFirst = [...catches].sort((a, b) => a.caughtAt - b.caughtAt);
   give(oldestFirst[0]?.typeCode, 'first');
-
-  // BADGE: the catch that tipped each badge over (count-only badges don't belong to a type).
-  let left = BADGES.filter((b) => !COUNT_BADGES.has(b.id) && b.earned(catches));
-  for (let i = 0; i < oldestFirst.length && left.length; i++) {
-    const upTo = oldestFirst.slice(0, i + 1);
-    const won = left.filter((b) => b.earned(upTo));
-    if (won.length) give(oldestFirst[i]!.typeCode, 'badge');
-    left = left.filter((b) => !won.includes(b));
-  }
-
-  // SET: types in a type set you've finished.
-  const caught = { types: new Set(byType.keys()), airlines: new Set(catches.map((c) => c.airlineIcao)) };
-  for (const set of COLLECTION_SETS) {
-    if (set.by !== 'type' || !setProgress(set, caught).complete) continue;
-    for (const code of byType.keys()) if (set.members.some((m) => m.codes.includes(code))) give(code, 'set');
-  }
 
   // RECORD: your rarest catch (the first at the top tier) and your oldest airframe.
   if (catches.length) {

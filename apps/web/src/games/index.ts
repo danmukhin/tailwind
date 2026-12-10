@@ -3,8 +3,9 @@ import { LOCK_RULES } from '../lib/radarLock.ts';
 
 /**
  * The catch minigames. Each plane gets one (picked from its hex, so it's the same game every
- * time you see that plane). All of them end the same way: a lock (then the catch roll) or three
- * misses (it gets away). Rarer planes make each game a little harder, never punishing.
+ * time you see that plane). All of them end the same way: win and the plane is caught, or three
+ * misses and it gets away. There's no dice roll after the game, so the game is the whole
+ * challenge: commons are quick, and each tier up asks noticeably more.
  */
 export type GameKind = 'radar' | 'tune' | 'waypoints';
 export const GAME_KINDS: readonly GameKind[] = ['radar', 'tune', 'waypoints'] as const;
@@ -19,22 +20,22 @@ export interface MiniGameProps {
 
 /** Tune in: hold the needle inside a drifting band until the signal locks. */
 export const TUNE: Record<RarityTier, { band: number; speed: number; hold: number }> = {
-  common: { band: 0.17, speed: 0.8, hold: 1.8 },
-  uncommon: { band: 0.15, speed: 0.9, hold: 2 },
-  rare: { band: 0.13, speed: 1, hold: 2.2 },
-  epic: { band: 0.115, speed: 1.15, hold: 2.4 },
-  legendary: { band: 0.1, speed: 1.3, hold: 2.6 },
+  common: { band: 0.15, speed: 0.9, hold: 2 },
+  uncommon: { band: 0.135, speed: 1, hold: 2.2 },
+  rare: { band: 0.12, speed: 1.1, hold: 2.4 },
+  epic: { band: 0.105, speed: 1.25, hold: 2.6 },
+  legendary: { band: 0.095, speed: 1.4, hold: 2.8 },
 };
 /** Seconds to lock before it counts as a miss and starts over. */
 export const TUNE_LIMIT_S = 12;
 
 /** Waypoints: tap the numbered points in order before time runs out. */
 export const WAYPOINTS: Record<RarityTier, { count: number; seconds: number; drift: number }> = {
-  common: { count: 4, seconds: 8, drift: 0 },
-  uncommon: { count: 5, seconds: 8, drift: 0 },
-  rare: { count: 5, seconds: 7, drift: 0 },
-  epic: { count: 6, seconds: 8, drift: 0.025 },
-  legendary: { count: 7, seconds: 9, drift: 0.035 },
+  common: { count: 4, seconds: 7, drift: 0 },
+  uncommon: { count: 5, seconds: 7, drift: 0 },
+  rare: { count: 5, seconds: 6.5, drift: 0.015 },
+  epic: { count: 6, seconds: 7, drift: 0.025 },
+  legendary: { count: 7, seconds: 8, drift: 0.035 },
 };
 
 export const GAME_INFO: Record<GameKind, { name: string; how: string }> = {

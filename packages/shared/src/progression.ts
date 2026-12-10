@@ -53,21 +53,6 @@ export function catchXp(
   return { base, xp, modifiers };
 }
 
-// ─── Catch chance ───────────────────────────────────────────────────────────
-//
-// Like a Pokémon GO throw: locking on doesn't guarantee the catch. The server rolls the dice,
-// so it can't be skipped. Rarer planes break free more often; a clean lock (no misses) helps.
-
-/** Chance a locked-on plane is caught, by rarity. */
-export const CATCH_CHANCE: Record<RarityTier, number> = { common: 0.95, uncommon: 0.85, rare: 0.7, epic: 0.55, legendary: 0.45 };
-/** Added for a lock with no misses. */
-export const CLEAN_LOCK_CHANCE_BONUS = 0.15;
-/** Minutes a plane that broke free stays off limits to you (it has usually left your zone by then). */
-export const ESCAPE_LOCKOUT_MIN = 30;
-
-export const catchChance = (tier: RarityTier, misses: number) =>
-  Math.min(0.97, CATCH_CHANCE[tier] + (misses === 0 ? CLEAN_LOCK_CHANCE_BONUS : 0));
-
 /** Most the radar lock can multiply XP by (the no-miss bonus). The server caps claims at this. */
 export const MAX_LOCK_BONUS = 1.5;
 
