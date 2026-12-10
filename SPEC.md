@@ -127,8 +127,29 @@ Selecting a plane shows `GET /api/aircraft/:hex`: a ~30 min track (collector kee
   - Waypoints: tap numbered points in order before the timer ends: 4 in 7 s (common) up to 7 in
     8 s (legendary); they drift from rare up. A wrong tap or running out of time is a miss
     (time-out deals a new set).
-  `/practice` (from Help) plays all three at any rarity; nothing is saved.
-  (Squawk, a memory game, was tried and dropped. More ideas were brainstormed 2026-12-10.)
+  - Two more, added 2026-12-10: Glide slope (hold the diamond where the ILS needles cross) and
+    Crosswind landing (steer against gusts to touchdown). Long lens, Follow the leader, Storm gaps
+    and Approach lights were built with them and cut the same day at the user's request.
+  - Eight fun, one-finger games, added 2026-12-10 after the user liked Crosswind landing: Flare
+    (hold to raise the nose, touch down softly), Park it (hold to roll, coast to a stop on the line),
+    Taxi (steer the nose wheel along the yellow line to the hold-short bars; the view turns with the
+    plane so its nose always points up), Bird strike (tap the birds before they reach the engines),
+    De-ice (rub the frost off the wings), Bag drop (slide the cart to catch bags), Refuel (hold to
+    pump, stop in the green band), Jet bridge (two taps: stop the sliding cab level with the door,
+    then stop it rolling out inside the green box; short or bumping the plane is a miss).
+    Takeoff and Glider thermals were built too and cut the same day (the user: one too easy, the
+    other unclear); Jet bridge was reworked from a drag-and-coast game the user didn't like.
+  - Dodge, added 2026-12-10 at the user's request: top-down, your plane flies up the screen and
+    follows your finger (or ← →) left and right around hot-air balloons and, from uncommon, drones
+    that wander sideways. Survive the clock (10 s common to 14 s legendary); each hit is a miss and
+    the plane blinks, safe for 1.2 s. Obstacles often spawn in your path so you have to move; from
+    rare some come in pairs with room to fly between.
+  `gameFor` spreads planes over all 14; `games/all.ts` maps each to its component, so the catch
+  dialog and `/practice` (all 14 at any rarity; nothing is saved) render whichever it is.
+  The rule (the user, 2026-12-10): games you get at a glance, fun by feel, like Crosswind landing;
+  nothing that takes working out. Readback, Silhouette ID, Squawk knobs and Load & balance were built
+  and cut for that reason, as were puzzle ideas (Mastermind codes, logic grids, balance-scale
+  puzzles). Squawk as a memory game was dropped earlier.
 - When you win, the plane is reeled in to the middle of the scope (a line pulls it, it fights back
   harder the rarer it is) and a jade capture ring draws around it while the server records the
   catch, then it bursts with rising XP and a "Caught!" stamp. The server no longer rolls anything
@@ -564,6 +585,10 @@ airframe has its own photo, the API lends one of the same type (and airline when
 `similar`; the card says "Similar plane".
 
 ### External APIs
+The API and collector resolve hosts IPv4-first (`dns.setDefaultResultOrder('ipv4first')`, added
+2026-12-10): the Planespotters photo CDN lists an IPv6 address first, and on a network where IPv6
+doesn't route, Node's fetch hung 10 s on it and every photo failed.
+
 | Data | Source | Notes |
 |---|---|---|
 | Live positions | `https://opendata.adsb.fi/api/v2/lat/{lat}/lon/{lon}/dist/{nm}` (primary) | Free, no key, ~1 req/s. readsb JSON under `aircraft`: hex, callsign, reg (`r`), type (`t`) |

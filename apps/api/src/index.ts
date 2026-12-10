@@ -1,3 +1,4 @@
+import dns from 'node:dns';
 import cors from '@fastify/cors';
 import { createDb } from '@tw/db';
 import Fastify from 'fastify';
@@ -12,6 +13,10 @@ import { photoRoutes } from './routes/photos.ts';
 import { pilotRoutes } from './routes/pilots.ts';
 import { statsRoutes } from './routes/stats.ts';
 import { zoneRoutes } from './routes/zones.ts';
+
+// Some image and data hosts publish an IPv6 address first; on networks where IPv6 doesn't route,
+// Node's fetch waits 10 s on it and fails. Try IPv4 first.
+dns.setDefaultResultOrder('ipv4first');
 
 const app = Fastify({ logger: { level: 'info' } });
 const { db, close } = createDb(config.DATABASE_URL);

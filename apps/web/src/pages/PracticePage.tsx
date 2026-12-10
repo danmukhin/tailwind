@@ -2,14 +2,10 @@ import { RARITY_TIERS, type RarityTier } from '@tw/shared';
 import { RotateCcw } from 'lucide-react';
 import { useState } from 'react';
 import { Button, Segmented } from '../components/Button.tsx';
-import { GAME_INFO, gameSummary, type GameKind } from '../games/index.ts';
-import { RadarGame } from '../games/RadarGame.tsx';
-import { TuneGame } from '../games/TuneGame.tsx';
-import { WaypointsGame } from '../games/WaypointsGame.tsx';
+import { GAME_COMPONENTS } from '../games/all.ts';
+import { GAME_INFO, GAME_KINDS, gameSummary, type GameKind } from '../games/index.ts';
 import { TIER_LABEL } from '../lib/format.ts';
 import { MAX_MISSES } from '../lib/radarLock.ts';
-
-const PRACTICE: GameKind[] = ['radar', 'tune', 'waypoints'];
 
 /**
  * Try the catch games without catching anything: pick a game and a rarity and play. Same rules as
@@ -23,6 +19,7 @@ export function PracticePage() {
   const [result, setResult] = useState<'won' | 'lost' | null>(null);
   const [startedAt, setStartedAt] = useState(() => Date.now());
   const [took, setTook] = useState(0);
+  const Game = GAME_COMPONENTS[kind];
 
   const restart = () => {
     setRun((r) => r + 1);
@@ -44,54 +41,71 @@ export function PracticePage() {
           plane. Three misses and it gets away. Nothing here is saved.
         </p>
 
-        <div className="mt-8 grid gap-4">
-          <Segmented label="Game" value={kind} onChange={choose(setKind)} options={PRACTICE.map((k) => ({ value: k, label: GAME_INFO[k].name }))} />
-          <Segmented label="Rarity" size="sm" value={tier} onChange={choose(setTier)} options={RARITY_TIERS.map((t) => ({ value: t, label: TIER_LABEL[t] }))} />
-        </div>
+        <div className="mt-10 grid gap-10 lg:grid-cols-[230px_minmax(0,1fr)] lg:gap-14">
+          {/* The games as a numbered list down the side; on a phone it sits under the game. */}
+          <nav aria-label="Games" className="order-last lg:order-none">
+            <p className="font-mono text-[11px] uppercase tracking-[0.07em] text-ink-muted">{GAME_KINDS.length} games</p>
+            <div role="radiogroup" aria-label="Game" className="mt-2 border-t border-ink">
+              {GAME_KINDS.map((k, i) => (
+                <button
+                  key={k}
+                  type="button"
+                  role="radio"
+                  aria-checked={k === kind}
+                  onClick={() => choose(setKind)(k)}
+                  className={`flex h-10 w-full select-none items-center gap-3 border-b border-cloud-200 px-3 text-left transition-colors duration-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-jade ${
+                    k === kind ? 'bg-ink text-white' : 'text-ink hover:bg-white'
+                  }`}
+                >
+                  <span className={`tabular w-5 font-mono text-[11px] ${k === kind ? 'text-white/60' : 'text-ink-faint'}`}>{String(i + 1).padStart(2, '0')}</span>
+                  <span className="truncate font-medium">{GAME_INFO[k].name}</span>
+                </button>
+              ))}
+            </div>
+          </nav>
 
-        <div className="mt-6 grid gap-8 md:grid-cols-[minmax(0,360px)_minmax(0,1fr)]">
-          <div className="relative aspect-square w-full overflow-hidden rounded-xl bg-white">
-            {result ? (
-              <div className="flex size-full flex-col items-center justify-center gap-2 p-6 text-center">
-                <p className="font-display text-4xl font-semibold">{result === 'won' ? 'Locked on' : 'It got away'}</p>
-                <p className="text-ink-muted">
-                  {result === 'won'
-                    ? `${misses === 0 ? 'Clean, no misses' : `${misses} ${misses === 1 ? 'miss' : 'misses'}`}, ${(took / 1000).toFixed(1)} s.`
-                    : `${MAX_MISSES} misses.`}
-                </p>
-                <Button icon={RotateCcw} onClick={restart} className="mt-3">
-                  Play again
+          <section aria-label={GAME_INFO[kind].name} className="min-w-0">
+            <h2 className="text-4xl leading-none">{GAME_INFO[kind].name}</h2>
+            <p className="mt-2 max-w-lg">{GAME_INFO[kind].how}</p>
+
+            <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-3">
+              <Segmented label="Rarity" size="sm" value={tier} onChange={choose(setTier)} options={RARITY_TIERS.map((t) => ({ value: t, label: TIER_LABEL[t] }))} />
+              <span className="flex items-center gap-2 text-sm text-ink-muted">
+                Misses
+                <span className="flex gap-1">
+                  {Array.from({ length: MAX_MISSES }, (_, i) => (
+                    <span key={i} className={`size-3 rounded-sm border border-[#E5484D] ${i < misses ? 'bg-[#E5484D]' : ''}`} />
+                  ))}
+                </span>
+              </span>
+              {!result && (
+                <Button variant="ghost" size="sm" icon={RotateCcw} onClick={restart} className="-ml-2">
+                  Start over
                 </Button>
-              </div>
-            ) : (
-              <>
-                {kind === 'radar' && <RadarGame key={run} tier={tier} onMiss={miss} onWin={won} />}
-                {kind === 'tune' && <TuneGame key={run} tier={tier} onMiss={miss} onWin={won} />}
-                {kind === 'waypoints' && <WaypointsGame key={run} tier={tier} onMiss={miss} onWin={won} />}
-              </>
-            )}
-          </div>
-
-          <div>
-            <h2 className="text-2xl">{GAME_INFO[kind].name}</h2>
-            <p className="mt-1">{GAME_INFO[kind].how}</p>
-            <p className="mt-2 text-ink-muted">
+              )}
+            </div>
+            <p className="mt-2 text-sm text-ink-muted">
               {TIER_LABEL[tier]}: {gameSummary(kind, tier)}
             </p>
-            <p className="mt-4 flex items-center gap-2 text-sm text-ink-muted">
-              Misses
-              <span className="flex gap-1">
-                {Array.from({ length: MAX_MISSES }, (_, i) => (
-                  <span key={i} className={`size-3 rounded-sm border border-[#E5484D] ${i < misses ? 'bg-[#E5484D]' : ''}`} />
-                ))}
-              </span>
-            </p>
-            {!result && (
-              <Button variant="ghost" size="sm" icon={RotateCcw} onClick={restart} className="-ml-2 mt-3">
-                Start over
-              </Button>
-            )}
-          </div>
+
+            <div className="relative mt-5 aspect-square w-full max-w-[440px] overflow-hidden rounded-xl bg-white">
+              {result ? (
+                <div className="flex size-full flex-col items-center justify-center gap-2 p-6 text-center">
+                  <p className="font-display text-4xl font-semibold">{result === 'won' ? 'Locked on' : 'It got away'}</p>
+                  <p className="text-ink-muted">
+                    {result === 'won'
+                      ? `${misses === 0 ? 'Clean, no misses' : `${misses} ${misses === 1 ? 'miss' : 'misses'}`}, ${(took / 1000).toFixed(1)} s.`
+                      : `${MAX_MISSES} misses.`}
+                  </p>
+                  <Button icon={RotateCcw} onClick={restart} className="mt-3">
+                    Play again
+                  </Button>
+                </div>
+              ) : (
+                <Game key={run} tier={tier} onMiss={miss} onWin={won} />
+              )}
+            </div>
+          </section>
         </div>
       </div>
     </div>

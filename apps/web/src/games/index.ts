@@ -1,5 +1,16 @@
 import type { RarityTier } from '@tw/shared';
 import { LOCK_RULES } from '../lib/radarLock.ts';
+import { crosswindSummary } from './CrosswindGame.tsx';
+import { glideSummary } from './GlideGame.tsx';
+import { flareSummary } from './FlareGame.tsx';
+import { parkSummary } from './ParkGame.tsx';
+import { taxiSummary } from './TaxiGame.tsx';
+import { birdsSummary } from './BirdsGame.tsx';
+import { deiceSummary } from './DeiceGame.tsx';
+import { bagsSummary } from './BagsGame.tsx';
+import { refuelSummary } from './RefuelGame.tsx';
+import { bridgeSummary } from './BridgeGame.tsx';
+import { dodgeSummary } from './DodgeGame.tsx';
 
 /**
  * The catch minigames. Each plane gets one (picked from its hex, so it's the same game every
@@ -7,11 +18,48 @@ import { LOCK_RULES } from '../lib/radarLock.ts';
  * misses and it gets away. There's no dice roll after the game, so the game is the whole
  * challenge: commons are quick, and each tier up asks noticeably more.
  */
-export type GameKind = 'radar' | 'tune' | 'waypoints';
-export const GAME_KINDS: readonly GameKind[] = ['radar', 'tune', 'waypoints'] as const;
+export type GameKind =
+  | 'radar'
+  | 'tune'
+  | 'waypoints'
+  | 'glide'
+  | 'crosswind'
+  | 'flare'
+  | 'park'
+  | 'taxi'
+  | 'birds'
+  | 'deice'
+  | 'bags'
+  | 'refuel'
+  | 'bridge'
+  | 'dodge';
+export const GAME_KINDS: readonly GameKind[] = [
+  'radar',
+  'tune',
+  'waypoints',
+  'glide',
+  'crosswind',
+  'flare',
+  'park',
+  'taxi',
+  'birds',
+  'deice',
+  'bags',
+  'refuel',
+  'bridge',
+  'dodge',
+] as const;
+
+/** The plane being caught, for games that use it (Practice makes one up). */
+export interface GamePlane {
+  callsign: string;
+  typeCode: string | null;
+}
 
 export interface MiniGameProps {
   tier: RarityTier;
+  /** The plane being caught. Optional: a game must work without it. */
+  plane?: GamePlane;
   /** A mistake. The host counts them; three and the plane gets away. */
   onMiss: () => void;
   /** Locked on. */
@@ -42,6 +90,17 @@ export const GAME_INFO: Record<GameKind, { name: string; how: string }> = {
   radar: { name: 'Radar lock', how: 'Tap when the sweep is inside the green zone.' },
   tune: { name: 'Tune in', how: 'Drag the needle (or hold ← →) into the green band and keep it there until the signal locks.' },
   waypoints: { name: 'Waypoints', how: 'Tap the waypoints in order, starting at 1, before the time runs out.' },
+  glide: { name: 'Glide slope', how: 'Drag the diamond (or use the arrow keys) to keep it where the two needles cross until the lock fills.' },
+  crosswind: { name: 'Crosswind landing', how: 'Steer left and right (drag, arrow keys or tap the sides) to stay on the centre line until touchdown.' },
+  flare: { name: 'Flare', how: 'Hold to raise the nose and touch down softly on the markers.' },
+  park: { name: 'Park it', how: 'Hold to roll toward the gate, let go to brake, and stop on the line.' },
+  taxi: { name: 'Taxi', how: 'Steer along the yellow line to the runway and stay off the grass.' },
+  birds: { name: 'Bird strike', how: 'Tap the birds before they reach the engines.' },
+  deice: { name: 'De-ice', how: 'Rub the ice off the wings before the clock runs out.' },
+  bags: { name: 'Bag drop', how: 'Slide the cart (drag or ← →) to catch the falling bags.' },
+  refuel: { name: 'Refuel', how: 'Hold to pump fuel and let go inside the green band.' },
+  bridge: { name: 'Jet bridge', how: 'Tap when the bridge lines up with the door, then tap again to stop it in the green.' },
+  dodge: { name: 'Dodge', how: 'Drag left and right (or hold ← →) to fly around the balloons and drones until you’re through.' },
 };
 
 /** One line on how hard this game is for this rarity. */
@@ -53,10 +112,32 @@ export function gameSummary(kind: GameKind, tier: RarityTier): string {
       return `Hold the signal for ${TUNE[tier].hold} s.`;
     case 'waypoints':
       return `${WAYPOINTS[tier].count} waypoints in ${WAYPOINTS[tier].seconds} s${WAYPOINTS[tier].drift ? ', and they drift' : ''}.`;
+    case 'glide':
+      return glideSummary(tier);
+    case 'crosswind':
+      return crosswindSummary(tier);
+    case 'flare':
+      return flareSummary(tier);
+    case 'park':
+      return parkSummary(tier);
+    case 'taxi':
+      return taxiSummary(tier);
+    case 'birds':
+      return birdsSummary(tier);
+    case 'deice':
+      return deiceSummary(tier);
+    case 'bags':
+      return bagsSummary(tier);
+    case 'refuel':
+      return refuelSummary(tier);
+    case 'bridge':
+      return bridgeSummary(tier);
+    case 'dodge':
+      return dodgeSummary(tier);
   }
 }
 
-/** The game a plane gets: fixed per airframe, spread evenly over all three. */
+/** The game a plane gets: fixed per airframe, spread evenly over all of them. */
 export function gameFor(hex: string): GameKind {
   let h = 0;
   for (const ch of hex) h = (h * 31 + ch.charCodeAt(0)) >>> 0;

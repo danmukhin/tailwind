@@ -1,3 +1,4 @@
+import dns from 'node:dns';
 import { coverageAreas, createDb, type Db } from '@tw/db';
 import { AREA_IDLE_MS, haversineKm, type Coverage, type LiveAircraft } from '@tw/shared';
 import { and, eq, gt } from 'drizzle-orm';
@@ -6,6 +7,10 @@ import { fetchAirliners } from './adsb.ts';
 import { config } from './config.ts';
 import { Enricher } from './enrich.ts';
 import { backfillTraffic, publishSnapshot, pushTrails, recordTraffic, saveSightings } from './store.ts';
+
+// Some image and data hosts publish an IPv6 address first; on networks where IPv6 doesn't route,
+// Node's fetch waits 10 s on it and fails. Try IPv4 first.
+dns.setDefaultResultOrder('ipv4first');
 
 const isDryRun = process.argv.includes('--dry-run');
 

@@ -25,8 +25,7 @@ import {
 } from '../lib/radarLock.ts';
 import { useSpot } from '../lib/spot.tsx';
 import { GAME_INFO, gameFor, gameSummary, type GameKind } from '../games/index.ts';
-import { TuneGame } from '../games/TuneGame.tsx';
-import { WaypointsGame } from '../games/WaypointsGame.tsx';
+import { GAME_COMPONENTS } from '../games/all.ts';
 import { RarityMark } from './RarityMark.tsx';
 
 gsap.registerPlugin(useGSAP);
@@ -58,6 +57,7 @@ const PROMPT = 'Tap when the sweep is inside the green zone.';
  */
 export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: RadarLockProps) {
   const kind = kindProp ?? gameFor(plane.hex);
+  const Game = GAME_COMPONENTS[kind];
   const { spot } = useSpot();
   const queryClient = useQueryClient();
   const rules = LOCK_RULES[plane.tier];
@@ -472,8 +472,7 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
         {/* Non-radar games play here, over the scope; the scope shows again for the reel-in */}
         {kind !== 'radar' && !gameOver && (phase === 'intro' || phase === 'playing') && (
           <div className="absolute inset-0 z-10 mx-5 bg-white">
-            {kind === 'tune' && <TuneGame tier={plane.tier} onMiss={gameMiss} onWin={win} />}
-            {kind === 'waypoints' && <WaypointsGame tier={plane.tier} onMiss={gameMiss} onWin={win} />}
+            <Game tier={plane.tier} plane={{ callsign: plane.callsign, typeCode: plane.typeCode }} onMiss={gameMiss} onWin={win} />
           </div>
         )}
         <svg

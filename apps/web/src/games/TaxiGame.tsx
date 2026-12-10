@@ -1,0 +1,279 @@
+import type { RarityTier } from '@tw/shared';
+import gsap from 'gsap';
+import { useEffect, useMemo, useRef } from 'react';
+import { DANGER, INK, planePath } from '../lib/format.ts';
+import type { MiniGameProps } from './index.ts';
+
+const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+const RAD = Math.PI / 180;
+
+/**
+ * Taxi, by rarity. speed: rolling speed (units a second); half: half the taxiway's width;
+ * turns: corners on the way to the runway; leg: length of each straight; turn: how sharp the
+ * corners are, degrees (from, to).
+ */
+export const TAXI: Record<RarityTier, { speed: number; half: number; turns: number; leg: number; turn: [number, number] }> = {
+  common: { speed: 12, half: 6.5, turns: 2, leg: 34, turn: [70, 90] },
+  uncommon: { speed: 13, half: 6, turns: 3, leg: 32, turn: [70, 90] },
+  rare: { speed: 14, half: 5.5, turns: 3, leg: 32, turn: [60, 105] },
+  epic: { speed: 15, half: 5, turns: 4, leg: 30, turn: [60, 110] },
+  legendary: { speed: 16, half: 4.5, turns: 4, leg: 30, turn: [60, 120] },
+};
+
+export function taxiSummary(tier: RarityTier): string {
+  const p = TAXI[tier];
+  const width = p.half >= 6 ? 'a wide taxiway' : p.half >= 5 ? 'a narrower taxiway' : 'a narrow taxiway';
+  return `${p.turns} corners on ${width}.`;
+}
+
+/** Fastest the nose wheel turns the plane, degrees a second, and how quickly it answers. */
+const TURN_RATE = 130;
+const TURN_LAG = 0.12;
+/** Where the plane sits on screen (the view turns with it, so its nose always points up). */
+const PX = 50;
+const PY = 70;
+
+const GRASS = '#DDE8D6';
+const TAXIWAY = '#C9CED9';
+const EDGE = '#9AA3B5';
+const LINE_YELLOW = '#E3B505';
+const RUNWAY = '#B3BAC8';
+
+interface Pt {
+  x: number;
+  y: number;
+}
+
+/** A route of straights and corners, heading generally "up" (north), so it never crosses itself. */
+function makeRoute(turns: number, leg: number, [lo, hi]: [number, number]): Pt[] {
+  const pts: Pt[] = [{ x: 0, y: 0 }];
+  let heading = 0;
+  let side = Math.random() < 0.5 ? -1 : 1;
+  for (let i = 0; i <= turns; i++) {
+    const len = leg * (0.85 + Math.random() * 0.3);
+    const last = pts[pts.length - 1]!;
+    pts.push({ x: last.x + Math.sin(heading * RAD) * len, y: last.y - Math.cos(heading * RAD) * len });
+    if (i === turns) break;
+    // Turn the other way from last time where possible, keeping the route pointing roughly up.
+    const amount = lo + Math.random() * (hi - lo);
+    let next = heading + side * amount;
+    if (Math.abs(next) > 100) next = heading - side * amount;
+    heading = clamp(next, -100, 100);
+    side = -side;
+  }
+  return pts;
+}
+
+/** Closest point on the route: how far off it the plane is, how far along, and on which straight. */
+function locate(route: Pt[], x: number, y: number) {
+  let best = { off: Infinity, along: 0, seg: 0 };
+  let run = 0;
+  for (let i = 0; i < route.length - 1; i++) {
+    const a = route[i]!;
+    const b = route[i + 1]!;
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const len = Math.hypot(dx, dy);
+    const t = clamp(((x - a.x) * dx + (y - a.y) * dy) / (len * len), 0, 1);
+    const off = Math.hypot(a.x + dx * t - x, a.y + dy * t - y);
+    if (off < best.off) best = { off, along: run + t * len, seg: i };
+    run += len;
+  }
+  return { ...best, total: run };
+}
+
+const headingOf = (a: Pt, b: Pt) => Math.atan2(b.x - a.x, -(b.y - a.y)) / RAD;
+
+/**
+ * Taxi. Seen from just above and behind the plane: the view turns with it, so its nose always
+ * points up, and the taxiway comes toward you. The plane rolls on its own; hold left or right (the
+ * arrow keys, or press that side of the panel) to turn the nose wheel, and follow the yellow line
+ * round the corners to the runway's hold-short bars. Leaving the taxiway is a miss and it starts
+ * again from the last straight.
+ */
+export function TaxiGame({ tier, plane, onMiss, onWin }: MiniGameProps) {
+  const p = TAXI[tier];
+  const route = useMemo(() => makeRoute(p.turns, p.leg, p.turn), [p]);
+  const geo = useMemo(() => {
+    // Drawn from a little behind the start, so the plane begins on the taxiway, not at its end.
+    const d = 'M0 40' + route.map((q) => `L${q.x.toFixed(2)} ${q.y.toFixed(2)}`).join('');
+    const end = route[route.length - 1]!;
+    const h = headingOf(route[route.length - 2]!, end);
+    return { d, end, h };
+  }, [route]);
+  const path = planePath(plane?.typeCode);
+
+  const rootRef = useRef<HTMLDivElement>(null);
+  const worldRef = useRef<SVGGElement>(null);
+  const planeFillRef = useRef<SVGPathElement>(null);
+  const meterRef = useRef<HTMLDivElement>(null);
+  const statusRef = useRef<HTMLParagraphElement>(null);
+  const stateRef = useRef({
+    x: 0,
+    y: 0,
+    heading: 0,
+    turn: 0,
+    keys: { left: false, right: false },
+    ptr: 0,
+    pause: 0,
+    done: false,
+  });
+  const cb = useRef({ onMiss, onWin });
+  cb.current = { onMiss, onWin };
+
+  useEffect(() => {
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const speed = p.speed * (reduce ? 0.85 : 1);
+    const say = (text: string, color = INK) => {
+      if (!statusRef.current) return;
+      statusRef.current.textContent = text;
+      statusRef.current.style.color = color;
+    };
+    /** Line up at the start of straight `seg`, pointing along it. */
+    const placeAt = (seg: number) => {
+      const g = stateRef.current;
+      const a = route[seg]!;
+      const b = route[seg + 1]!;
+      g.x = a.x;
+      g.y = a.y;
+      g.heading = headingOf(a, b);
+      g.turn = 0;
+    };
+    placeAt(0);
+    say('Follow the line');
+
+    const tick = (_time: number, deltaMs: number) => {
+      const g = stateRef.current;
+      if (g.done) return;
+      const dt = Math.min(0.05, deltaMs / 1000);
+
+      if (g.pause > 0) {
+        g.pause -= dt;
+        if (g.pause <= 0) {
+          planeFillRef.current?.setAttribute('fill', INK);
+          say('Follow the line');
+        }
+      } else {
+        const steer = clamp((g.keys.right ? 1 : 0) - (g.keys.left ? 1 : 0) + g.ptr, -1, 1);
+        g.turn += (steer * TURN_RATE - g.turn) * Math.min(1, dt / TURN_LAG);
+        g.heading += g.turn * dt;
+        g.x += Math.sin(g.heading * RAD) * speed * dt;
+        g.y -= Math.cos(g.heading * RAD) * speed * dt;
+
+        const at = locate(route, g.x, g.y);
+        if (at.along >= at.total - 0.5 && at.off <= p.half) {
+          g.done = true;
+          say('Holding short', '#0C6354');
+          gsap.fromTo(meterRef.current, { opacity: 0.4 }, { opacity: 1, duration: 0.12, yoyo: true, repeat: 3 });
+          cb.current.onWin();
+        } else if (at.off > p.half) {
+          if (!reduce) gsap.fromTo(rootRef.current, { x: 0 }, { keyframes: { x: [-7, 6, -4, 2, 0] }, duration: 0.3, ease: 'none' });
+          planeFillRef.current?.setAttribute('fill', DANGER);
+          say('On the grass', DANGER);
+          cb.current.onMiss();
+          placeAt(at.seg);
+          g.pause = 0.6;
+        }
+        if (meterRef.current) meterRef.current.style.transform = `scaleX(${clamp(at.along / at.total, 0, 1)})`;
+      }
+
+      // The view: the plane stays put, nose up; the airfield moves and turns around it.
+      worldRef.current?.setAttribute('transform', `translate(${PX} ${PY}) rotate(${(-g.heading).toFixed(2)}) translate(${(-g.x).toFixed(2)} ${(-g.y).toFixed(2)})`);
+    };
+    gsap.ticker.add(tick);
+    return () => gsap.ticker.remove(tick);
+  }, [p, route]);
+
+  // Keyboard: hold ← → to turn.
+  useEffect(() => {
+    const set = (e: KeyboardEvent, on: boolean) => {
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      if (on) e.preventDefault();
+      stateRef.current.keys[e.key === 'ArrowLeft' ? 'left' : 'right'] = on;
+    };
+    const down = (e: KeyboardEvent) => set(e, true);
+    const up = (e: KeyboardEvent) => set(e, false);
+    const blur = () => {
+      stateRef.current.keys.left = false;
+      stateRef.current.keys.right = false;
+      stateRef.current.ptr = 0;
+    };
+    window.addEventListener('keydown', down);
+    window.addEventListener('keyup', up);
+    window.addEventListener('blur', blur);
+    return () => {
+      window.removeEventListener('keydown', down);
+      window.removeEventListener('keyup', up);
+      window.removeEventListener('blur', blur);
+    };
+  }, []);
+
+  /** Held pointer: left or right of the middle turns that way, harder the further out. */
+  const steerFrom = (el: HTMLElement, clientX: number) => {
+    const r = el.getBoundingClientRect();
+    const off = (clientX - r.left) / r.width - 0.5;
+    stateRef.current.ptr = Math.abs(off) < 0.04 ? 0 : clamp(off / 0.3, -1, 1);
+  };
+
+  const { end, h } = geo;
+  const across = (k: number) => ({ x: Math.cos(h * RAD) * k, y: Math.sin(h * RAD) * k });
+  const ahead = (k: number) => ({ x: Math.sin(h * RAD) * k, y: -Math.cos(h * RAD) * k });
+  /** A line across the taxiway, `k` units past the end of the route. */
+  const bar = (k: number) => {
+    const c = { x: end.x + ahead(k).x, y: end.y + ahead(k).y };
+    const a = across(p.half);
+    return { x1: c.x - a.x, y1: c.y - a.y, x2: c.x + a.x, y2: c.y + a.y };
+  };
+  const rw = { x: end.x + ahead(18).x, y: end.y + ahead(18).y };
+
+  return (
+    <div ref={rootRef} className="flex size-full flex-col p-4">
+      <div
+        role="group"
+        tabIndex={0}
+        aria-label="Taxiway. Hold the left or right arrow key, or press the left or right side, to turn."
+        className="relative min-h-0 flex-1 cursor-pointer touch-none select-none overflow-hidden rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
+        style={{ background: GRASS }}
+        onPointerDown={(e) => {
+          e.currentTarget.setPointerCapture(e.pointerId);
+          steerFrom(e.currentTarget, e.clientX);
+        }}
+        onPointerMove={(e) => e.currentTarget.hasPointerCapture(e.pointerId) && steerFrom(e.currentTarget, e.clientX)}
+        onPointerUp={() => (stateRef.current.ptr = 0)}
+        onPointerCancel={() => (stateRef.current.ptr = 0)}
+      >
+        <svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice" className="absolute inset-0 size-full" aria-hidden>
+          <g ref={worldRef}>
+            {/* The runway across the end of the route */}
+            <g transform={`translate(${rw.x.toFixed(2)} ${rw.y.toFixed(2)}) rotate(${h.toFixed(2)})`}>
+              <rect x="-300" y="-12" width="600" height="24" fill={RUNWAY} />
+              <line x1="-300" y1="0" x2="300" y2="0" stroke="#FFFFFF" strokeWidth="0.8" strokeDasharray="6 5" />
+            </g>
+            {/* The taxiway: an edge, the surface, then the yellow centre line */}
+            <path d={geo.d} fill="none" stroke={EDGE} strokeWidth={p.half * 2 + 1.2} strokeLinejoin="round" strokeLinecap="round" />
+            <path d={geo.d} fill="none" stroke={TAXIWAY} strokeWidth={p.half * 2} strokeLinejoin="round" strokeLinecap="round" />
+            <path d={geo.d} fill="none" stroke={LINE_YELLOW} strokeWidth="0.8" strokeLinejoin="round" />
+            {/* Hold-short bars: two solid, two dashed, before the runway */}
+            {[0.5, 1.6].map((k) => (
+              <line key={k} {...bar(k)} stroke={LINE_YELLOW} strokeWidth="0.6" />
+            ))}
+            {[2.7, 3.8].map((k) => (
+              <line key={k} {...bar(k)} stroke={LINE_YELLOW} strokeWidth="0.6" strokeDasharray="1.4 1" />
+            ))}
+          </g>
+          <g transform={`translate(${PX} ${PY}) scale(0.55) translate(-12 -12)`}>
+            <path ref={planeFillRef} d={path} fill={INK} fillRule="nonzero" />
+          </g>
+        </svg>
+        <p ref={statusRef} className="pointer-events-none absolute left-2 top-1.5 font-mono text-xs uppercase tracking-wide" aria-live="polite" />
+      </div>
+
+      <div className="mt-3">
+        <p className="text-xs font-medium text-ink-muted">To the runway</p>
+        <div className="mt-1 h-2.5 overflow-hidden rounded-sm bg-cloud-200">
+          <div ref={meterRef} className="h-full origin-left bg-jade-dark" style={{ transform: 'scaleX(0)' }} />
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,420 @@
+import { planeShapeFor, type PlaneShape, type RarityTier } from '@tw/shared';
+import gsap from 'gsap';
+import { useEffect, useRef } from 'react';
+import { DANGER, INK, JADE, PLANE_PATHS, SKY_100 } from '../lib/format.ts';
+import { useReducedMotion } from '../lib/motion.ts';
+import type { MiniGameProps } from './index.ts';
+
+/**
+ * Bird strike, by rarity. count: birds to scatter, speed: how fast they fly in (units per second;
+ * the panel is 100), together: most birds in the air at once, gap: seconds between new birds,
+ * geese: chance a bird is a goose (bigger, slower, needs two taps).
+ */
+export const BIRDS: Record<RarityTier, { count: number; speed: number; together: number; gap: number; geese: number }> = {
+  common: { count: 5, speed: 14, together: 2, gap: 1.2, geese: 0 },
+  uncommon: { count: 6, speed: 15, together: 2, gap: 1.1, geese: 0 },
+  rare: { count: 7, speed: 16.5, together: 3, gap: 1, geese: 0 },
+  epic: { count: 8, speed: 18, together: 3, gap: 1, geese: 0.2 },
+  legendary: { count: 9, speed: 19.5, together: 3, gap: 0.95, geese: 0.3 },
+};
+
+export function birdsSummary(tier: RarityTier): string {
+  const p = BIRDS[tier];
+  return `Scatter ${p.count} birds${p.together > 2 ? `, up to ${p.together} at once` : ''}.${p.geese ? ' Geese take two taps.' : ''}`;
+}
+
+/** The plane is drawn this many times its 24-unit box, centred in the panel. */
+const S = 3;
+const at = (v: number) => 50 + (v - 12) * S;
+/** Engine centres for each silhouette, in the plane's 24x24 box. */
+const ENGINES: Record<PlaneShape, readonly (readonly [number, number])[]> = {
+  narrowbody: [
+    [7.65, 10.8],
+    [16.35, 10.8],
+  ],
+  widebody: [
+    [7.3, 10.35],
+    [16.7, 10.35],
+  ],
+  jumbo: [
+    [4.7, 11.75],
+    [8.1, 9.75],
+    [15.9, 9.75],
+    [19.3, 11.75],
+  ],
+  rearEngine: [
+    [9.75, 16.3],
+    [14.25, 16.3],
+  ],
+  turboprop: [
+    [7.95, 9.55],
+    [16.05, 9.55],
+  ],
+};
+
+/** A doodled bird, wings up and wings down; flapping swaps between them. */
+const WING_UP = 'M-4.5 0.8Q-2.4 -2.6 0 0.4Q2.4 -2.6 4.5 0.8';
+const WING_DOWN = 'M-4.5 -0.8Q-2.4 1.9 0 0.4Q2.4 1.9 4.5 -0.8';
+const TICK = 'M-2 0L-0.6 1.4L2.2 -1.4';
+/** Tap radius around a bird (about 46 px across on a 320 px panel). */
+const HIT_R = 9;
+/** A bird this close to an engine centre has hit it. */
+const STRIKE_R = 2.5;
+/** Birds start at least this far from the engine they're heading for. */
+const MIN_RUN = 44;
+const BIRD_SCALE = 1.15;
+const GOOSE_SCALE = 1.7;
+const FLEE_SPEED = 80;
+/** Seconds a scatter, a tick or a puff stays on screen. */
+const FX_S = 0.55;
+/** Bird slots: enough for the most in the air plus a few still flying off. */
+const SLOTS = 8;
+
+interface Bird {
+  state: 'off' | 'fly' | 'flee' | 'struck';
+  /** Position along the flight line, and where it's drawn (with a little wobble). */
+  x: number;
+  y: number;
+  dx: number;
+  dy: number;
+  /** The engine it's heading for. */
+  tx: number;
+  ty: number;
+  vx: number;
+  vy: number;
+  speed: number;
+  t: number;
+  phase: number;
+  goose: boolean;
+  hp: number;
+  tickT: number;
+  tickX: number;
+  tickY: number;
+}
+const freshBird = (): Bird => ({ state: 'off', x: 0, y: 0, dx: 0, dy: 0, tx: 0, ty: 0, vx: 0, vy: 0, speed: 0, t: 0, phase: 0, goose: false, hp: 1, tickT: 99, tickX: 0, tickY: 0 });
+
+const circle = (cx: number, cy: number, r: number) =>
+  `M${(cx - r).toFixed(2)} ${cy.toFixed(2)}a${r.toFixed(2)} ${r.toFixed(2)} 0 1 0 ${(2 * r).toFixed(2)} 0a${r.toFixed(2)} ${r.toFixed(2)} 0 1 0 ${(-2 * r).toFixed(2)} 0Z`;
+
+/**
+ * Bird strike. Your plane sits in the middle; birds fly in from the edges towards its engines.
+ * Tap or click a bird to scatter it. A bird that reaches an engine is a miss (a red puff), and
+ * another bird takes its place, so the count only goes down when you scatter one. Scatter the
+ * whole flock to win. Rarer planes bring more birds, faster, more at once, and (from epic)
+ * geese that need two taps.
+ */
+export function BirdsGame({ tier, plane, onMiss, onWin }: MiniGameProps) {
+  const p = BIRDS[tier];
+  const shape = planeShapeFor(plane?.typeCode);
+  const reduced = useReducedMotion();
+  const reducedRef = useRef(reduced);
+  reducedRef.current = reduced;
+
+  const rootRef = useRef<HTMLDivElement>(null);
+  const statusRef = useRef<HTMLParagraphElement>(null);
+  const meterRef = useRef<HTMLDivElement>(null);
+  const birdRefs = useRef<(SVGGElement | null)[]>([]);
+  const wingRefs = useRef<(SVGPathElement | null)[]>([]);
+  const tickRefs = useRef<(SVGPathElement | null)[]>([]);
+  const puffRefs = useRef<(SVGPathElement | null)[]>([]);
+  const stateRef = useRef({
+    birds: Array.from({ length: SLOTS }, freshBird),
+    scattered: 0,
+    spawnIn: 0.6,
+    /** Seconds since the last strike (for the status line). */
+    missT: 99,
+    done: false,
+  });
+  const cb = useRef({ onMiss, onWin });
+  cb.current = { onMiss, onWin };
+
+  const showStatus = () => {
+    const g = stateRef.current;
+    const el = statusRef.current;
+    if (!el) return;
+    const missed = !g.done && g.missT < 1.2;
+    const text = g.done ? 'Flock clear' : missed ? 'Missed one' : `${p.count - g.scattered} left`;
+    if (el.textContent !== text) el.textContent = text;
+    el.style.color = missed ? DANGER : '';
+  };
+
+  /** A tap on bird slot i: scatter it (or knock a goose back). */
+  const hit = (i: number) => {
+    const g = stateRef.current;
+    const b = g.birds[i];
+    if (g.done || !b || b.state !== 'fly') return;
+    b.tickT = 0;
+    b.tickX = b.dx;
+    b.tickY = b.dy - (b.goose ? 6 : 4.5);
+    if (b.hp > 1) {
+      // A goose shrugs off the first tap: knocked back, a little slower.
+      b.hp -= 1;
+      const d = Math.hypot(b.x - b.tx, b.y - b.ty) || 1;
+      b.x += ((b.x - b.tx) / d) * 10;
+      b.y += ((b.y - b.ty) / d) * 10;
+      b.speed *= 0.8;
+      return;
+    }
+    b.state = 'flee';
+    b.t = 0;
+    const ax = b.x - 50;
+    const ay = b.y - 50;
+    const l = Math.hypot(ax, ay) || 1;
+    b.vx = (ax / l) * FLEE_SPEED;
+    b.vy = (ay / l) * FLEE_SPEED;
+    g.scattered += 1;
+    if (meterRef.current) meterRef.current.style.transform = `scaleX(${g.scattered / p.count})`;
+    if (g.scattered >= p.count) {
+      g.done = true;
+      gsap.fromTo(meterRef.current, { opacity: 0.4 }, { opacity: 1, duration: 0.12, yoyo: true, repeat: 3 });
+      cb.current.onWin();
+    }
+    showStatus();
+  };
+
+  useEffect(() => {
+    const g = stateRef.current;
+    const engines = ENGINES[shape].map(([ex, ey]) => ({ x: at(ex), y: at(ey) }));
+    const shake = () => {
+      if (!reducedRef.current) gsap.fromTo(rootRef.current, { x: 0 }, { keyframes: { x: [-7, 6, -4, 2, 0] }, duration: 0.3, ease: 'none' });
+    };
+
+    const nearest = (x: number, y: number) => {
+      let best = engines[0] ?? { x: 50, y: 50 };
+      for (const e of engines) if (Math.hypot(e.x - x, e.y - y) < Math.hypot(best.x - x, best.y - y)) best = e;
+      return best;
+    };
+    /**
+     * A new bird at the edge of the panel, heading for the nearest engine: far enough out to give
+     * you time, and away from the other birds.
+     */
+    const spawn = (b: Bird) => {
+      let x = 50;
+      let y = -4;
+      for (let k = 0; k < 16; k++) {
+        const side = Math.floor(Math.random() * 4);
+        const along = 8 + Math.random() * 84;
+        const cx = side === 0 || side === 2 ? along : side === 1 ? 104 : -4;
+        const cy = side === 1 || side === 3 ? along : side === 2 ? 104 : -4;
+        const e = nearest(cx, cy);
+        if (Math.hypot(e.x - cx, e.y - cy) < MIN_RUN) continue;
+        x = cx;
+        y = cy;
+        if (g.birds.every((o) => o.state !== 'fly' || Math.hypot(o.x - x, o.y - y) > 28)) break;
+      }
+      const target = nearest(x, y);
+      const goose = Math.random() < p.geese;
+      Object.assign(b, freshBird(), {
+        state: 'fly',
+        x,
+        y,
+        dx: x,
+        dy: y,
+        tx: target.x,
+        ty: target.y,
+        speed: p.speed * (goose ? 0.85 : 1) * (0.9 + Math.random() * 0.2),
+        phase: Math.random() * 6,
+        goose,
+        hp: goose ? 2 : 1,
+      });
+    };
+
+    const tick = (_time: number, deltaMs: number) => {
+      const dt = Math.min(0.05, deltaMs / 1000);
+      const reduce = reducedRef.current;
+      const slow = reduce ? 0.85 : 1;
+      g.missT += dt;
+
+      if (!g.done) {
+        let flying = 0;
+        for (const b of g.birds) if (b.state === 'fly') flying++;
+        g.spawnIn -= dt;
+        // An empty sky doesn't stay empty for long.
+        if (flying === 0) g.spawnIn = Math.min(g.spawnIn, 0.35);
+        if (g.spawnIn <= 0 && flying < p.together && g.scattered + flying < p.count) {
+          const free = g.birds.find((b) => b.state === 'off');
+          if (free) {
+            spawn(free);
+            g.spawnIn = p.gap * (0.85 + Math.random() * 0.3);
+          }
+        }
+      }
+
+      g.birds.forEach((b, i) => {
+        b.t += dt;
+        b.tickT += dt;
+        if (b.state === 'fly') {
+          const ddx = b.tx - b.x;
+          const ddy = b.ty - b.y;
+          const d = Math.hypot(ddx, ddy);
+          if (d < STRIKE_R) {
+            b.state = 'struck';
+            b.t = 0;
+            g.missT = 0;
+            shake();
+            cb.current.onMiss();
+          } else {
+            const step = Math.min(d, b.speed * slow * dt);
+            b.x += (ddx / d) * step;
+            b.y += (ddy / d) * step;
+            // A gentle side-to-side wobble that settles as it closes in.
+            const w = Math.sin(b.t * 2.4 + b.phase) * 1.4 * Math.min(1, d / 12);
+            b.dx = b.x - (ddy / d) * w;
+            b.dy = b.y + (ddx / d) * w;
+          }
+        } else if (b.state === 'flee') {
+          b.x += b.vx * dt;
+          b.y += b.vy * dt;
+          b.dx = b.x;
+          b.dy = b.y;
+          if (b.t > FX_S) b.state = 'off';
+        } else if (b.state === 'struck' && b.t > FX_S) {
+          b.state = 'off';
+        }
+
+        // Draw this slot: the bird, its tick, its puff.
+        const el = birdRefs.current[i];
+        if (el) {
+          const shown = b.state === 'fly' || b.state === 'flee';
+          el.style.display = shown ? '' : 'none';
+          if (shown) {
+            el.setAttribute('transform', `translate(${b.dx.toFixed(2)} ${b.dy.toFixed(2)}) scale(${b.goose ? GOOSE_SCALE : BIRD_SCALE})`);
+            el.style.opacity = b.state === 'flee' ? String(Math.max(0, 1 - b.t / FX_S)) : '1';
+            el.style.pointerEvents = b.state === 'fly' ? '' : 'none';
+          }
+        }
+        const flaps = b.state === 'flee' ? 14 : reduce ? 3 : 6.5;
+        wingRefs.current[i]?.setAttribute('d', Math.floor(b.t * flaps + b.phase) % 2 ? WING_DOWN : WING_UP);
+        const tk = tickRefs.current[i];
+        if (tk) {
+          const on = b.tickT < FX_S;
+          tk.style.display = on ? '' : 'none';
+          if (on) {
+            tk.setAttribute('transform', `translate(${b.tickX.toFixed(2)} ${(b.tickY - (reduce ? 0 : b.tickT * 6)).toFixed(2)})`);
+            tk.style.opacity = String(1 - b.tickT / FX_S);
+          }
+        }
+        const puff = puffRefs.current[i];
+        if (puff) {
+          if (b.state === 'struck') {
+            const u = b.t / FX_S;
+            let d = '';
+            for (let k = 0; k < 6; k++) {
+              const a = (k / 6) * Math.PI * 2 + b.phase;
+              const r = reduce ? 4 : 1.5 + u * 7;
+              d += circle(b.tx + Math.cos(a) * r, b.ty + Math.sin(a) * r, 1.7 * (1 - u) + 0.4);
+            }
+            puff.setAttribute('d', d);
+            puff.style.opacity = String(Math.max(0, 1 - u));
+          } else if (puff.getAttribute('d')) {
+            puff.setAttribute('d', '');
+          }
+        }
+      });
+      showStatus();
+    };
+    gsap.ticker.add(tick);
+    const root = rootRef.current;
+    const meter = meterRef.current;
+    return () => {
+      gsap.ticker.remove(tick);
+      gsap.killTweensOf([root, meter]);
+    };
+    // showStatus only reads refs and p.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [p, shape]);
+
+  const engines = ENGINES[shape];
+  return (
+    <div ref={rootRef} className="flex size-full flex-col p-4">
+      <div role="group" aria-label="Birds flying at the plane. Tap each bird to scatter it." className="relative min-h-0 flex-1 touch-none select-none">
+        <svg viewBox="0 0 100 100" className="absolute inset-0 size-full">
+          <rect x="0" y="0" width="100" height="100" rx="3" fill={SKY_100} aria-hidden />
+          {/* A nested svg keeps birds that are arriving or leaving inside the square. */}
+          <svg x="0" y="0" width="100" height="100">
+            <g transform={`translate(${at(0)} ${at(0)}) scale(${S})`} aria-hidden>
+              <path d={PLANE_PATHS[shape]} fill="#FFFFFF" stroke={INK} strokeWidth={0.22} strokeLinejoin="round" />
+            </g>
+            {engines.map(([ex, ey]) => (
+              <circle key={`${ex},${ey}`} cx={at(ex)} cy={at(ey)} r="4.5" fill="none" stroke={INK} strokeOpacity="0.35" strokeWidth="0.5" strokeDasharray="1.2 1.2" aria-hidden />
+            ))}
+            {Array.from({ length: SLOTS }, (_, i) => (
+              <path
+                key={`puff${i}`}
+                ref={(el) => {
+                  puffRefs.current[i] = el;
+                }}
+                fill={DANGER}
+                aria-hidden
+              />
+            ))}
+            {Array.from({ length: SLOTS }, (_, i) => (
+              <g
+                key={`bird${i}`}
+                ref={(el) => {
+                  birdRefs.current[i] = el;
+                }}
+                role="button"
+                tabIndex={0}
+                aria-label="Bird"
+                className="cursor-pointer outline-none [&:focus-visible>circle]:stroke-ink"
+                style={{ display: 'none' }}
+                onPointerDown={(e) => {
+                  e.preventDefault();
+                  hit(i);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    hit(i);
+                  }
+                }}
+              >
+                <circle r={HIT_R} fill="transparent" strokeWidth="0.5" />
+                <path
+                  ref={(el) => {
+                    wingRefs.current[i] = el;
+                  }}
+                  d={WING_UP}
+                  fill="none"
+                  stroke={INK}
+                  strokeWidth="1.3"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </g>
+            ))}
+            {Array.from({ length: SLOTS }, (_, i) => (
+              <path
+                key={`tick${i}`}
+                ref={(el) => {
+                  tickRefs.current[i] = el;
+                }}
+                d={TICK}
+                fill="none"
+                stroke={JADE}
+                strokeWidth="1.1"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                style={{ display: 'none' }}
+                pointerEvents="none"
+                aria-hidden
+              />
+            ))}
+          </svg>
+        </svg>
+      </div>
+
+      <div className="mt-3">
+        <div className="flex items-baseline justify-between">
+          <p className="text-xs font-medium text-ink-muted">Flock</p>
+          {/* Written by the game loop. */}
+          <p ref={statusRef} className="tabular font-mono text-xs text-ink-muted" aria-live="polite" />
+        </div>
+        <div className="mt-1 h-2.5 overflow-hidden rounded-sm bg-cloud-200">
+          <div ref={meterRef} className="h-full origin-left bg-jade-dark" style={{ transform: 'scaleX(0)' }} />
+        </div>
+      </div>
+    </div>
+  );
+}
