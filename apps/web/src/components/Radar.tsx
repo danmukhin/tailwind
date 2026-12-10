@@ -5,6 +5,7 @@ import { JADE, INK, planePath, SCOPE_BG, SCOPE_LINE, SCOPE_TEXT, TIER_HEX, TIER_
 import { useCaughtToday } from '../lib/catches.ts';
 import { useGlide } from '../lib/glide.ts';
 import { CAUGHT } from './CaughtMark.tsx';
+import { FRAME } from './PlaneCard.tsx';
 import { useReducedMotion } from '../lib/motion.ts';
 
 interface RadarProps {
@@ -15,12 +16,15 @@ interface RadarProps {
   onSelect?: (hex: string) => void;
   /** The plane the countdown is waiting for: its path into your zone is drawn, dashed. */
   watch?: { hex: string; arriveAt: number } | null;
+  /** A plane being pointed at here or in the hand of cards: it gets a ring in its card's colour. */
+  hovered?: string | null;
+  onHover?: (hex: string | null) => void;
   /** Your detection zones; settling ones are dashed. */
   zones?: { id: number; lat: number; lon: number; radiusKm: number; active: boolean; label?: string }[];
 }
 
 /** Top-down scope around you. North is up; jade circles are your detection zones. */
-export function Radar({ planes: live, center, radiusKm, selected, onSelect, zones = [], watch }: RadarProps) {
+export function Radar({ planes: live, center, radiusKm, selected, onSelect, hovered, onHover, zones = [], watch }: RadarProps) {
   const reduceMotion = useReducedMotion();
   // Planes glide between updates; only the scope re-renders each second, not the whole page.
   const planes = useGlide(live);
@@ -152,7 +156,14 @@ export function Radar({ planes: live, center, radiusKm, selected, onSelect, zone
         const y = -scale(km) * Math.cos(a);
         const size = p.tier === 'common' ? 7.5 : 9.5;
         return (
-          <g key={p.hex} transform={`translate(${x.toFixed(2)} ${y.toFixed(2)})`} className="cursor-pointer" onClick={() => onSelect?.(p.hex)}>
+          <g
+            key={p.hex}
+            transform={`translate(${x.toFixed(2)} ${y.toFixed(2)})`}
+            className="cursor-pointer"
+            onClick={() => onSelect?.(p.hex)}
+            onPointerEnter={(e) => e.pointerType === 'mouse' && onHover?.(p.hex)}
+            onPointerLeave={(e) => e.pointerType === 'mouse' && onHover?.(null)}
+          >
             <title>{`${p.callsign}, ${p.airlineName ?? p.airlineIcao} ${p.typeName}`}</title>
             {/* A tap target that doesn't shrink with the planes */}
             <circle r="6" fill="transparent" />
@@ -163,17 +174,19 @@ export function Radar({ planes: live, center, radiusKm, selected, onSelect, zone
                 <animate attributeName="opacity" values="0.8;0" dur="1.8s" repeatCount="indefinite" />
               </circle>
             )}
-            {p.hex === selected && (
-              <circle
-                key={selected}
-                data-radar-selected
-                r="8.5"
-                fill="#FFFFFF"
-                stroke={INK}
-                strokeWidth="1.2"
-                className="motion-safe:animate-lockpop"
+            {/* Selected: a white disc ringed in its card's frame colour (so the plane and its card
+                match at a glance), with a thin ink ring outside so light frames still show.
+                Pointed at, here or in the hand: the same ring without the disc. */}
+            {(p.hex === selected || p.hex === hovered) && (
+              <g
+                key={p.hex === selected ? `sel-${selected}` : 'hover'}
+                data-radar-selected={p.hex === selected ? '' : undefined}
+                className={p.hex === selected ? 'motion-safe:animate-lockpop' : undefined}
                 style={{ transformBox: 'fill-box', transformOrigin: 'center' }}
-              />
+              >
+                <circle r="8.5" fill={p.hex === selected ? '#FFFFFF' : 'none'} stroke={FRAME[p.tier]} strokeWidth="2.4" />
+                <circle r="10.2" fill="none" stroke={INK} strokeWidth="0.6" />
+              </g>
             )}
             <path
               d={planePath(p.typeCode)}

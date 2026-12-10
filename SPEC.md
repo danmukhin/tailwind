@@ -251,10 +251,12 @@ Completing one pays bonus XP, once: saved in `pilot_awards`
   with the fair-catch rules (low altitude, repeats, zone fairness) and the no-miss lock bonus.
   `npm run db:push` will offer to drop the old `pilot_boosts` table.
 
-### Ribbons (`apps/web/src/lib/ribbons.ts`, `components/Ribbons.tsx`)
-Corner bands on a plane's photo, each saying one thing, worked out from your catches and the plane's
-data; each has its own colour (picked 2026-12-02). Up to two show, the second tucked behind the first.
-On a live plane, in order: CAUGHT, BADGE (catching it earns a badge you don't have; count-only
+### Ribbons (`apps/web/src/lib/ribbons.ts`)
+Marks that each say one thing about a plane, worked out from your catches and the plane's data; each
+has its own colour (picked 2026-12-02). On the plane card they're **bookmark tabs** hanging from the
+photo's top edge (decided 2026-12-09; the corner bands are gone), a big word or icon over a small
+label: NEW / TYPE, ✓ / CAUGHT, NEW / AIRLINE, a puzzle piece / FOR SET, and so on. Three tabs at most,
+counting the navy "×N IN HANGAR" tab. On a live plane, in order: CAUGHT, BADGE (catching it earns a badge you don't have; count-only
 badges don't count), NEW TYPE, NEW AIRLINE, FOR SET (adds a missing piece to an unfinished
 set), RECORD (rarer or older than anything you've caught), VINTAGE (30+ years), BRAND NEW (2 years or
 less). Once caught, only CAUGHT and the age ribbon stay. Hangar-only: SET and FIRST,
@@ -263,9 +265,12 @@ plus a row counting each kind earned (tap to filter), which replaced the badge s
 - Type mastery was tried and dropped: too many overlapping ideas in the collection.
 
 ### Radar and target, linked
-The selected plane gets its callsign tag on the scope; the target card opens with the same tag,
-a bearing arrow and "N km NW of you". On desktop a dashed leader line joins the two tags and follows
-the plane (`TargetLink`).
+Same colour, both ways (decided 2026-12-09, replacing the dashed leader line `TargetLink`): the
+selected plane on the scope sits in a white disc ringed in its card's frame colour, with a thin ink
+ring outside so light frames still show, so the plane and its card (the lifted one in the hand, or
+the big card when there's no hand) match at a glance. Pointing at a plane on the scope lifts its
+small card in the hand, and pointing at a small card rings its plane on the scope (mouse only). Drawing zone planes as tiny cards on
+the scope was tried the same day and dropped: they don't hold up when the scope is zoomed out.
 
 ### Page tours (first-visit onboarding)
 No permanent instruction blocks: each page explains itself once, with a walkthrough over the real
@@ -356,33 +361,44 @@ Brand identity: **jade with the departure-board font** (decided 2026-12-02, afte
   zone"; the count opens the catchable list, "your 1 zone" opens the zones panel) over a readout
   ("ZONE 2 IN 100 XP · 326 AIRLINERS LIVE"); bottom right, one column of +, −, N (when rotated),
   LOCATE and LAYERS; the legend as one line along the bottom, hidden while a panel is open. The NEW ribbon and "NEW TYPE" are coral `#C2462E`, apart from jade CAUGHT.
-- **Callsign tags** (above the card, one per catchable plane, rarest first) carry rarity: the
-  selected tag is filled in its tier's dark shade with white text (passes on all five), the others
-  are outlined in their tier colour. The radar's label for the selected plane uses the same fill, and
-  a dashed leader line always joins the two while both are on screen.
-- **Plane card:** where it is ("8.5 KM NW OF YOU"), the photo as a spotter's print (white border,
-  airline and tail number written across the bottom with the photo credit small under them, a
-  "Ride along in 3D" text button in its corner, and the rarity as an ink stamp on the photo's
-  bottom-left corner: double border in the tier's ink, plane mark, "RARITY / COMMON"; it lands with
-  a small thump when the card arrives). Under the print, centred, the model as the headline ("737-800",
-  big) with its maker small in mono above it ("BOEING"); decided 2026-12-07, because the type and its
-  rarity are what you collect. Under that the Hangar count as a mono readout
-  ("×3 IN HANGAR", or "NEW TYPE" in jade), altitude / speed / age with units, then Catch. Catch is a ticket (`CatchTicket`, also the small
+- **A hand of cards** (`components/CardHand.tsx`, decided 2026-12-09; replaced the callsign tags):
+  with two or more planes in your zones, a fanned hand of small cards above the big one, rarest
+  first, each in its rarity frame with its photo, callsign and model. The one you're looking at is
+  lifted and outlined in ink; tap another to play it. Caught ones are faded with a check. The hand
+  overlaps more as it grows and is never wider than the card.
+- **Plane card:** the plane as a **trading card** (no distance line above it; the radar shows where it is)
+  (`components/PlaneCard.tsx`, decided 2026-12-09, after Delta's pilot trading cards). Standing up,
+  5 by 7, in a rounded frame in the rarity colour. Front: the photo across the top, whole and level
+  (never cropped or turned), photographer credit small in its bottom-left, "Ride along in 3D" in its
+  bottom-right, nothing over its top-left; then a navy panel with this flight's altitude /
+  speed (mph) / age, the rarity ("✈ RARE", no maker), the model as big as the panel's width allows
+  (it grows to fit, so "A380" is bigger than "737 MAX 8"), and the airline. Nothing under the
+  airline. Bookmark tabs hang from the top-right, right to left: your Hangar count ("×3 IN
+  HANGAR", navy; left out for a new type), then the plane's ribbons as tabs in their colours (red
+  NEW TYPE first when it's new), three tabs at most. Back: the type as a blueprint, top and side views
+  with wingspan, length and height measured off, a front view, and a title block (type, engines,
+  seats, range · cruise, card number "No. 013/73", one card per type in the types table's order).
+  Specs come from `TYPE_SPECS` in `@tw/shared`, rounded manufacturer figures for all 73 types; the
+  side and front views are one simple drawing for every type for now. Click or tap the card to flip it
+  (the pointer cursor says it can be pressed; keyboard users get a "Turn over" button that only
+  appears when tabbed to); swiping still moves to the next plane, and every plane arrives face up.
+  Foil by rarity: commons plain, uncommons a faint shimmer on the frame, rares a foil frame, epics
+  foil all over with glints, legendaries the same in gold. With a mouse the card leans toward the
+  pointer and the foil's light follows it; nothing moves on its own, and there's no tilt on touch or
+  with reduced motion. Under the card, Catch, the same width as the card (as are the buttons that take its place). Catch is a ticket (`CatchTicket`, also the small
   Catch in the traffic table and Hangar rows): "Catch" in jade, a stub in the plane's tier colour
   with the plane mark and "+N XP"; under it only the catch chance ("85% CATCH CHANCE"). The full
   flight details live in the Hangar rows, not on this card. States: new to your Hangar (a type you've
-  never caught) = an ink "NEW" ribbon across the photo's top corner; caught = a jade "CAUGHT" ribbon
-  there, a check in the callsign tag, and the greyed ticket "Caught today | ✓ +N XP"; with your
+  never caught) = the red "NEW TYPE" bookmark tab; caught = a jade "✓ CAUGHT" bookmark tab, a check on its card in the hand, and the greyed ticket "Caught today | ✓ +N XP"; with your
   zones empty, any plane you open has an outlined "Back to the countdown" button; outside your zones with planes in
   them = an outlined "Back to N planes in your zones" button plus one short reason; outside with
   your zones empty = the greyed, striped ticket whose stub is a jade "Move zone →" link to the map.
 - **Your zones' list:** every plane in your zones, the ones you can catch first and caught ones after
-  (checked and faded tags). When a plane you were looking at flies out, the card moves to the next.
+  (checked and faded cards in the hand). When a plane you were looking at flies out, the card moves to the next.
 - **Nothing in your zones:** instead of a plane, a flip-clock countdown (`FlipClock`) to the next
   plane forecast to fly in (`/api/alerts/incoming?minTier=common`): "Next into your zones", the
   clock, then that plane's callsign tag and name. The radar marks that plane with a ring (no
-  callsign label on the radar: the card or board shows it), with a dashed line to where it enters your zone, and the leader line
-  joins the two tags. At 00:00 the clock holds up to 30 s ("Entering your zones now") for the live
+  callsign label on the radar: the card or board shows it), with a dashed line to where it enters your zone. At 00:00 the clock holds up to 30 s ("Entering your zones now") for the live
   positions to catch up, then drops a forecast that didn't arrive. The clock stays on one plane
   until it arrives or stops being forecast (or another is forecast 2+ min sooner); each 10 s
   re-forecast eases 30% of a small ETA change in, and changes over 3 min apply at once.
@@ -412,10 +428,13 @@ radar with sweep + pulsing in-range planes beside the target (photo,
 Catch button), then "The sky around you" (decided 2026-12-02): one list in time order with the
 time down the left, no description line. SOON: planes forecast into your zones (any rarity), soonest
 first, with the countdown "1:37 TO ZONE 1". NEARBY: airborne planes within 60 km outside your zones,
-closest first, each plane listed once. Planes in your zones aren't repeated (they're the card's
-tags). Every row: a small print, the callsign tag, airline over type with the rarity, the Hangar
-count for the type ("×3 IN HANGAR" / coral "NEW TYPE"), then the countdown or "32 KM SW"; no
-altitude. The current target is highlighted. List-size tickets keep the card's proportions
+closest first, each plane listed once. Planes in your zones aren't repeated (they're the hand of
+cards). Every plane is a **small trading card** in a grid (`components/SmallCard.tsx`, decided
+2026-12-09; two across on phones, up to five on wide screens): the big card in miniature, its rarity
+frame, the photo (credited), a bookmark tab (navy "×3 HANGAR", red "NEW TYPE", or jade "✓ CAUGHT"),
+then on navy the countdown "1:37 TO ZONE 1" or "32 KM SW", the rarity with the callsign, the model
+without its maker, and the airline; no altitude. The current target is outlined in ink, like the
+lifted card in the hand. List-size tickets keep the card's proportions
 (fixed width, "Catch" wide, a narrow XP stub). The data freshness reads "Sky as of 3:08:08 PM" with a hairline that
 fills until the next 10 s update. Scrolling is smoothed with Lenis (wheel and trackpad; touch stays
 native) and sections and rows fade up as they come into view; both are off under reduced motion.
@@ -424,8 +443,6 @@ Planes you caught today are marked the same way everywhere: faded with a green t
 and the map (and listed in the map legend), a green "Caught today" tag in the traffic list, map
 panel and incoming list, and a badge on the card photo. They don't count as catchable, so they
 leave the "catchable" counts, the flip queue and the map's rings.
-The leader line from the scope to the card shows for a moment after you pick a plane, and while
-you hover the scope or the card; otherwise it's hidden so it doesn't cross the scope.
 The scope opens on every zone you've placed; under it a flight-data readout, "RANGE 25 · 60 · 120 ·
 ALL", picks the radius (ALL only when your zones reach past 120 km; the one showing is ink with
 "KM"). Zones are numbered. The live fetch always reaches your farthest zone, so zooming in never

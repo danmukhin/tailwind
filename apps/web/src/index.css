@@ -88,3 +88,96 @@ h3 {
 body[data-touring] [data-toaster] {
   visibility: hidden;
 }
+
+/*
+ * Plane cards (components/PlaneCard.tsx). The card tilts toward the pointer and its foil catches the
+ * light at --mx/--my. Nothing moves on its own: the light rests at one spot until the pointer moves.
+ */
+@property --mx {
+  syntax: '<percentage>';
+  inherits: true;
+  initial-value: 28%;
+}
+@property --my {
+  syntax: '<percentage>';
+  inherits: true;
+  initial-value: 18%;
+}
+.card-tilt {
+  transform-style: preserve-3d;
+  transition:
+    transform 0.5s cubic-bezier(0.2, 0.8, 0.3, 1),
+    --mx 0.6s ease,
+    --my 0.6s ease;
+}
+.card-tilt.is-live {
+  transition:
+    transform 0.08s linear,
+    --mx 0.08s linear,
+    --my 0.08s linear;
+}
+.card-flip {
+  transform-style: preserve-3d;
+  transition: transform 0.8s cubic-bezier(0.3, 1.2, 0.5, 1);
+}
+.card-flip.is-flipped {
+  transform: rotateY(180deg);
+}
+.card-face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  isolation: isolate;
+}
+.card-back {
+  transform: rotateY(180deg);
+}
+/* Rainbow foil: a band of colour that sits where the light hits, over fine diagonal grain. */
+.foil {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  background-size: 320% 320%, 100% 100%;
+  background-position: var(--mx) var(--my), 0 0;
+  mix-blend-mode: color-dodge;
+}
+.foil-rainbow {
+  background-image:
+    repeating-linear-gradient(115deg, hsl(0 100% 72%) 0%, hsl(45 100% 66%) 4.5%, hsl(100 90% 64%) 9%, hsl(175 100% 62%) 13.5%, hsl(220 100% 70%) 18%, hsl(285 100% 72%) 22.5%, hsl(0 100% 72%) 27%),
+    repeating-linear-gradient(25deg, rgb(255 255 255 / 0) 0 3px, rgb(255 255 255 / 0.16) 3px 4px);
+}
+.foil-gold {
+  background-image:
+    repeating-linear-gradient(115deg, #7a5a10 0%, #ffe08a 5%, #fff6d0 8%, #e0a410 12%, #8a6414 17%, #ffd25e 22%, #7a5a10 27%),
+    repeating-linear-gradient(25deg, rgb(255 255 255 / 0) 0 3px, rgb(255 255 255 / 0.18) 3px 4px);
+}
+.foil-band {
+  -webkit-mask-image: linear-gradient(125deg, transparent calc(var(--mx) - 42%), rgb(0 0 0 / 0.35) calc(var(--mx) - 22%), #000 var(--mx), rgb(0 0 0 / 0.35) calc(var(--mx) + 22%), transparent calc(var(--mx) + 42%));
+  mask-image: linear-gradient(125deg, transparent calc(var(--mx) - 42%), rgb(0 0 0 / 0.35) calc(var(--mx) - 22%), #000 var(--mx), rgb(0 0 0 / 0.35) calc(var(--mx) + 22%), transparent calc(var(--mx) + 42%));
+}
+/* Glints that only light up near the light. */
+.foil-sparkle {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    radial-gradient(circle, #fff 0 0.9px, transparent 1.4px),
+    radial-gradient(circle, #fff 0 0.7px, transparent 1.2px),
+    radial-gradient(circle, #fff 0 1.2px, transparent 1.8px);
+  background-size: 19px 23px, 27px 17px, 41px 37px;
+  background-position: 3px 5px, 11px 2px, 7px 13px;
+  mix-blend-mode: color-dodge;
+  -webkit-mask-image: radial-gradient(circle at var(--mx) var(--my), #000 0%, rgb(0 0 0 / 0.5) 25%, transparent 55%);
+  mask-image: radial-gradient(circle at var(--mx) var(--my), #000 0%, rgb(0 0 0 / 0.5) 25%, transparent 55%);
+}
+/* Blueprint paper for the card's back. */
+.blueprint {
+  background-color: #173f6b;
+  background-image:
+    linear-gradient(rgb(255 255 255 / 0.07) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(255 255 255 / 0.07) 1px, transparent 1px);
+  background-size: 14px 14px;
+  background-position: -1px -1px;
+}

@@ -9,7 +9,6 @@ import { StateTag } from '../components/StateTag.tsx';
 import { NextPlaneBoard } from '../components/NextPlaneBoard.tsx';
 import { Radar } from '../components/Radar.tsx';
 import { TargetCard } from '../components/TargetCard.tsx';
-import { TargetLink } from '../components/TargetLink.tsx';
 import { SkyList } from '../components/SkyList.tsx';
 import { useLive, useStats } from '../lib/api.ts';
 import { fmtKm, TIER_HEX, TIER_LABEL, TIER_RANK } from '../lib/format.ts';
@@ -50,10 +49,11 @@ export function NearbyPage() {
   const live = useLive(spot?.lat ?? 0, spot?.lon ?? 0, Math.max(zonesRange, RADIUS_KM, scopeKm), spot != null);
   const stats = useStats();
   const [targetHex, setTargetHex] = useState<string | null>(null);
+  // The plane pointed at, on the radar or in the hand of cards: both show it.
+  const [hoverHex, setHoverHex] = useState<string | null>(null);
   const [flipDir, setFlipDir] = useState<1 | -1 | 0>(0);
   // The plane the countdown is waiting for (nothing in your zones), marked on the radar.
   const [watch, setWatch] = useState<{ hex: string; arriveAt: number } | null>(null);
-  const pairRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   usePageTour('radar', RADAR_TOUR, spot != null);
 
@@ -177,14 +177,14 @@ export function NearbyPage() {
       <div id="scope-top" className="page">
         <Notice live={live} />
 
-        <div ref={pairRef} className="relative mt-8 grid grid-cols-[minmax(0,1fr)] gap-x-14 gap-y-12 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+        <div className="relative mt-8 grid grid-cols-[minmax(0,1fr)] gap-x-14 gap-y-12 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
           {/* The scope */}
           <section aria-label="Radar">
             <h1 className="text-4xl leading-none lg:text-5xl">{spot.source === 'gps' ? 'Above you' : 'Above your home'}</h1>
             <ZoneStatus active={zones.filter((z) => z.active).length} allowed={zoneState?.allowed ?? null} placed={zones.length} catchable={inRange.length} caught={zonePlanes.length - inRange.length} />
 
             <div data-tour="scope" data-link-hover className="mt-6 aspect-square w-full max-w-[540px]">
-              <Radar planes={planes} center={spot} radiusKm={scopeKm} selected={target?.hex ?? watch?.hex} onSelect={pick} zones={zones} watch={target ? null : watch} />
+              <Radar planes={planes} center={spot} radiusKm={scopeKm} selected={target?.hex ?? watch?.hex} onSelect={pick} hovered={hoverHex} onHover={setHoverHex} zones={zones} watch={target ? null : watch} />
             </div>
             <RangeReadout steps={RANGE_STEPS} allKm={allKm} value={scopeKm} onChange={(km) => setRange(km === allKm ? 'all' : km)} />
 
@@ -195,8 +195,10 @@ export function NearbyPage() {
             <TargetCard
               key={target.hex}
               plane={target}
-              queue={cycle.map((p) => ({ hex: p.hex, callsign: p.callsign, tier: p.tier, caught: caughtSet.has(p.hex) }))}
+              queue={cycle.map((p) => ({ ...p, caught: caughtSet.has(p.hex) }))}
               onPick={pickInQueue}
+              hovered={hoverHex}
+              onHover={setHoverHex}
               direction={flipDir}
               backToZones={backToZones}
               // Pin it: a rarer plane flying in mid-catch mustn't swap the target and close the game.
@@ -206,8 +208,6 @@ export function NearbyPage() {
           ) : (
             <NextPlaneBoard upcoming={upcoming} loading={live.isLoading} onNext={setWatch} />
           )}
-          {/* On top of both, so the line reaches the tags */}
-          <TargetLink container={pairRef} targetKey={target?.hex ?? watch?.hex ?? null} />
         </div>
 
         {/* Everything around you as one list, in time order: now, soon, nearby */}

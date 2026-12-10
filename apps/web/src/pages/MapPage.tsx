@@ -697,14 +697,17 @@ export function MapPage() {
               <CatchableList planes={catchable} onSelect={(hex) => setSelectedHex(hex)} onClose={() => setCatchOpen(false)} />
             ) : (
               selected && (
-                <div className="relative">
-                  <Button
-                    variant="ghost"
-                    icon={X}
-                    onClick={() => setSelectedHex(null)}
-                    aria-label={catchOpen ? 'Back to the catchable list' : 'Close plane details'}
-                    className="!absolute -right-1.5 -top-1.5 z-10 !px-2.5"
-                  />
+                <div>
+                  {/* Its own row above the card, so it never covers the card's bookmark tabs */}
+                  <div className="-mr-1.5 -mt-1.5 mb-1 flex justify-end">
+                    <Button
+                      variant="ghost"
+                      icon={X}
+                      onClick={() => setSelectedHex(null)}
+                      aria-label={catchOpen ? 'Back to the catchable list' : 'Close plane details'}
+                      className="!px-2.5"
+                    />
+                  </div>
                   <TargetCard key={selected.hex} plane={selected} queue={[]} onPick={setSelectedHex} direction={0} />
                 </div>
               )
