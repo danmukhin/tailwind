@@ -334,9 +334,12 @@ fields, a perforated tear line, then Settings and Invite friends, and the next u
 ### States, help and feedback
 - One way to show whether something works (`StateTag`): Active, Pending, Inactive, Locked,
   Available, always an icon plus words, never color alone. Locked things always say what unlocks
-  them ("Unlocks at level 3 (Private Pilot): earn 297 more XP").
-- Zones panel lists every slot: your zones (active / pending with countdown / inactive outside
-  coverage), empty slots you can place, and locked slots with their level and XP.
+  them ("Level 3, 297 XP to go").
+- Zones panel (simplified 2026-12-11, "too much going on"): each zone is one line: name, a short
+  state ("Catching" / "Starts in N min" / "Out of coverage"), its XP multiplier coloured by rating,
+  Move, and a chevron that opens the rating, its reasons and Remove. Then empty slots ("Not
+  placed", Place it) and only the next locked slot ("Level 2, 53 XP to go"). The white panel
+  scrolls inside itself, so its thin scrollbar sits within the panel, not out over the map.
 - Info tips (`InfoTip`, text in `lib/help.ts`, numbers read from the shared constants) explain zones,
   settling, overlap, fairness, catching, XP and levels, coverage and alerts where they come up.
 - Feedback: toasts for zone placed/moved (active or pending), a zone turning active, home set, and

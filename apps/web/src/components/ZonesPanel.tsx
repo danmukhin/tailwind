@@ -10,7 +10,7 @@ import {
   type Zone,
   type ZonesResponse,
 } from '@tw/shared';
-import { Move, X } from 'lucide-react';
+import { ChevronDown, Move, X } from 'lucide-react';
 import { useState } from 'react';
 import { DANGER } from '../lib/format.ts';
 import { isActive, useZoneStatus } from '../lib/zones.ts';
@@ -92,7 +92,7 @@ function ListView({ state, busy, error, layersOn, onLayers, onStart, onRemove }:
         <span className="tabular font-semibold text-ink">
           {active} of {state.allowed}
         </span>{' '}
-        {state.allowed === 1 ? 'zone' : 'zones'} active. Planes inside an active zone can be caught.
+        {state.allowed === 1 ? 'zone' : 'zones'} catching
       </p>
 
       {!state.home && (
@@ -110,10 +110,10 @@ function ListView({ state, busy, error, layersOn, onLayers, onStart, onRemove }:
           <ZoneRow key={z.id} zone={z} n={i + 1} busy={busy} onMove={() => onStart({ kind: 'move', zoneId: z.id })} onRemove={() => onRemove(z.id)} />
         ))}
         {Array.from({ length: Math.max(0, state.allowed - used) }, (_, k) => (
-          <li key={`free-${k}`} className="flex flex-wrap items-center justify-between gap-2 border-b border-cloud-200 py-3">
-            <div>
+          <li key={`free-${k}`} className="flex items-center justify-between gap-3 border-b border-cloud-200 py-3">
+            <div className="flex items-baseline gap-3">
               <p className="font-display text-lg font-semibold">Zone {used + k + 1}</p>
-              <StateTag state="available">Available: not placed yet</StateTag>
+              <StateTag state="available">Not placed</StateTag>
             </div>
             {k === 0 && (
               <Button size="sm" onClick={() => onStart({ kind: 'add' })} disabled={!state.home || busy}>
@@ -122,19 +122,21 @@ function ListView({ state, busy, error, layersOn, onLayers, onStart, onRemove }:
             )}
           </li>
         ))}
-        {Array.from({ length: Math.max(0, maxSlots - state.allowed) }, (_, k) => {
-          const n = state.allowed + k + 1;
-          const lvl = ZONES_BY_LEVEL.findIndex((z) => z >= n) + 1;
-          const need = RANKS[lvl - 1]!.minXp - state.verifiedXp;
-          return (
-            <li key={`locked-${n}`} className="border-b border-cloud-200 py-3 text-ink-faint">
-              <p className="font-display text-lg font-semibold">Zone {n}</p>
-              <StateTag state="locked">
-                Unlocks at level {lvl} ({RANKS[lvl - 1]!.title}): earn {need.toLocaleString()} more XP
-              </StateTag>
-            </li>
-          );
-        })}
+        {/* Only the next locked slot, in one line; the rest is the level ladder's job */}
+        {state.allowed < maxSlots &&
+          (() => {
+            const n = state.allowed + 1;
+            const lvl = ZONES_BY_LEVEL.findIndex((z) => z >= n) + 1;
+            const need = RANKS[lvl - 1]!.minXp - state.verifiedXp;
+            return (
+              <li className="flex items-baseline justify-between gap-3 border-b border-cloud-200 py-3 text-ink-faint">
+                <p className="font-display text-lg font-semibold">Zone {n}</p>
+                <StateTag state="locked">
+                  Level {lvl}, {need.toLocaleString()} XP to go
+                </StateTag>
+              </li>
+            );
+          })()}
       </ol>
 
       {error && <p className="mt-3 text-sm" style={{ color: DANGER }}>{error}</p>}
@@ -166,56 +168,82 @@ function NextReach({ xp }: { xp: number }) {
 
 function ZoneRow({ zone, n, busy, onMove, onRemove }: { zone: Zone; n: number; busy: boolean; onMove: () => void; onRemove: () => void }) {
   const status = useZoneStatus(zone);
-  const [why, setWhy] = useState(false);
+  const [open, setOpen] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const pending = status !== 'Active';
+  const f = zone.fairness;
   return (
     <li className="border-b border-cloud-200 py-3">
-      <div className="flex items-start justify-between gap-3">
-        <div>
+      {/* One line: name and state, what it pays, Move. Details holds the rest. */}
+      <div className="flex items-center gap-3">
+        <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3">
           <p className="font-display text-lg font-semibold">Zone {n}</p>
           {!zone.inCoverage ? (
-            <StateTag state="inactive">Inactive: outside your coverage. Move it to use it again.</StateTag>
+            <StateTag state="inactive">Out of coverage</StateTag>
           ) : pending ? (
-            <span className="inline-flex items-center gap-1">
-              <StateTag state="pending">Pending: {status.toLowerCase()}</StateTag>
-              <InfoTip topic="settle" />
-            </span>
+            <StateTag state="pending">{status}</StateTag>
           ) : (
-            <StateTag state="active">Active: catching now</StateTag>
+            <StateTag state="active">Catching</StateTag>
           )}
         </div>
-        <div className="text-right">
-          <Rating f={zone.fairness} />
-          <Multipliers f={zone.fairness} />
+        <span className="tabular shrink-0 font-display font-semibold" style={{ color: RATING[f.rating].color }} title={RATING[f.rating].label}>
+          {fmtMultiplier(f.multiplier)}
+        </span>
+        <Button size="sm" variant="secondary" icon={Move} onClick={onMove} disabled={busy}>
+          Move
+        </Button>
+        <Button
+          size="sm"
+          variant="ghost"
+          icon={ChevronDown}
+          onClick={() => {
+            setOpen((v) => !v);
+            setConfirming(false);
+          }}
+          aria-expanded={open}
+          aria-label={`${open ? 'Hide' : 'Show'} zone ${n} details`}
+          className={`!px-2 [&_svg]:transition-transform ${open ? '[&_svg]:rotate-180' : ''}`}
+        />
+      </div>
+
+      {open && (
+        <div className="mt-2">
+          <p className="text-sm">
+            <span className="font-medium" style={{ color: RATING[f.rating].color }}>
+              {RATING[f.rating].label}
+            </span>
+            <span className="text-ink-muted">
+              {f.lowMultiplier !== f.multiplier
+                ? `: ${fmtMultiplier(f.multiplier)}, ${fmtMultiplier(f.lowMultiplier)} below 10,000 ft`
+                : `: ${fmtMultiplier(f.multiplier)} on every catch`}
+            </span>
+          </p>
+          {pending && zone.inCoverage && (
+            <p className="mt-1 inline-flex items-center gap-1 text-sm text-ink-muted">
+              New and moved zones wait a few minutes before catching. <InfoTip topic="settle" />
+            </p>
+          )}
+          {!zone.inCoverage && <p className="mt-1 text-sm text-ink-muted">It's outside live coverage. Move it to use it again.</p>}
+          <Reasons reasons={f.reasons} />
+          <div className="mt-2 flex flex-wrap items-center gap-1">
+            {confirming ? (
+              <>
+                <span className="mr-2 text-sm">Remove zone {n}? It stops catching right away.</span>
+                <Button size="sm" variant="dark" onClick={onRemove} disabled={busy}>
+                  Remove
+                </Button>
+                <Button size="sm" variant="ghost" onClick={() => setConfirming(false)}>
+                  Keep
+                </Button>
+              </>
+            ) : (
+              <Button size="sm" variant="ghost" onClick={() => setConfirming(true)} disabled={busy} className="!px-0">
+                Remove zone
+              </Button>
+            )}
+          </div>
         </div>
-      </div>
-      {why && <Reasons reasons={zone.fairness.reasons} />}
-      <div className="mt-2 flex flex-wrap items-center gap-1">
-        {confirming ? (
-          <>
-            <span className="mr-2 text-sm">Remove zone {n}? It stops catching right away.</span>
-            <Button size="sm" variant="dark" onClick={onRemove} disabled={busy}>
-              Remove
-            </Button>
-            <Button size="sm" variant="ghost" onClick={() => setConfirming(false)}>
-              Keep
-            </Button>
-          </>
-        ) : (
-          <>
-            <Button size="sm" variant="secondary" icon={Move} onClick={onMove} disabled={busy}>
-              Move
-            </Button>
-            <Button size="sm" variant="ghost" onClick={() => setWhy((v) => !v)} aria-expanded={why}>
-              {why ? 'Hide why' : 'Why this rating'}
-            </Button>
-            <Button size="sm" variant="ghost" onClick={() => setConfirming(true)} disabled={busy}>
-              Remove
-            </Button>
-          </>
-        )}
-      </div>
+      )}
     </li>
   );
 }
