@@ -473,7 +473,7 @@ export function MapPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, zonesKey]);
   /** Fit every zone you have on screen (or go home if you haven't placed one). */
-  const backToZones = (panelOpen?: boolean) => {
+  const backToZones = (panelOpen?: boolean, instant?: boolean) => {
     const map = mapRef.current;
     if (!map) return;
     userMoved.current = true;
@@ -485,9 +485,19 @@ export function MapPage() {
     const panel = panelOpen ?? (showZones || selected != null || catchOpen);
     map.fitBounds(
       bb,
-      { padding: { top: 110, bottom: 90, left: panel && window.innerWidth >= 640 ? 480 : 60, right: 100 }, maxZoom: 11, duration: 900 },
+      { padding: { top: 110, bottom: 90, left: panel && window.innerWidth >= 640 ? 480 : 60, right: 100 }, maxZoom: 11, duration: instant ? 0 : 900 },
     );
   };
+  // Every visit to the map (including clicking Map while already on it) opens framed on your
+  // zones, unless a link asked for a specific plane or you're placing a zone.
+  const framedVisit = useRef<string | null>(null);
+  useEffect(() => {
+    if (!ready || !zones.length || framedVisit.current === navKey) return;
+    framedVisit.current = navKey;
+    if (params.get('plane') || placingRef.current) return;
+    backToZones(undefined, true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, zonesKey, navKey]);
 
   // Placement visuals: reach ring, proposal circle, fairness layers, crosshair cursor.
   const showLayers = layersOn || (placing != null && placing.kind !== 'home');

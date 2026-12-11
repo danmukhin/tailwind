@@ -265,6 +265,8 @@ this on every catch (`POST /api/catches`), so a client can't fake a location.
   them), and "Back to my zone(s)" in jade whenever the map isn't framed on them: one is off
   screen, or you've zoomed out more than 0.7 of a level past the zoom that fits them all. It
   fits them all in view. Above the legend, "Place zone N" shows while you have a free zone.
+  Every visit to the map (clicking Map, even while already on it) opens framed on your zones,
+  unless a link opened it on a specific plane or you're placing a zone.
   In the panel Move is the first, outlined button on each zone. Placing shows one short panel: tap
   inside the dashed circle, see the rating and XP factor, then "Place/Move zone here".
 
