@@ -93,6 +93,27 @@ export interface BodyOpts {
   titleX?: number;
   /** Longest a title may be, fraction of length (default 0.44). */
   titleMax?: number;
+  /** Fuselage axis height and radius every `step` meters from the nose (how the texture wraps). */
+  profile?: Profile;
+  /** Title height, degrees from the crown (default: the livery's). */
+  titleDeg?: number;
+  /**
+   * The model's own sculpted windscreen: texture-space triangles (u, v × 3 each) and the frames
+   * between panes (u, v × 2 each). When given it is painted instead of our drawn cockpit panes.
+   */
+  glass?: { tris: number[]; frames: number[] };
+  /** Cockpit windows per side, windscreen included (default 3; the 787 has 2). */
+  cockpitPanes?: number;
+  /** Moves the cockpit back from where the nose template puts it, in fuselage radii (long noses). */
+  cockpitShift?: number;
+  /** Lower the cockpit windows by this many cabin radii (the A380's sit between the decks). */
+  cockpitDrop?: number;
+}
+
+export interface Profile {
+  step: number;
+  axis: number[];
+  rad: number[];
 }
 
 export function paintLivery(livery: Livery, brand: string, L: number, r: number, opts: BodyOpts = {}) {
@@ -107,6 +128,12 @@ export function paintLivery(livery: Livery, brand: string, L: number, r: number,
   wc.width = W / 2;
   wc.height = H / 2;
   const wctx = wc.getContext('2d')!;
+  // Third canvas, half resolution: where the glass is (transparent) vs paint (opaque white). Used as
+  // the clear-coat and specular map, so windows don't mirror the sky.
+  const gc = document.createElement('canvas');
+  gc.width = W / 2;
+  gc.height = H / 2;
+  const gctx = gc.getContext('2d')!;
   const circ = 2 * Math.PI * r;
   const X = (x: number) => x * W;
   const Y = (deg: number) => (deg / 360) * H;
@@ -167,6 +194,100 @@ export function paintLivery(livery: Livery, brand: string, L: number, r: number,
       livery.art?.(s);
     }
 
+    // Cockpit windows, placed by real height on the nose (see `cockpit`).
+    gctx.setTransform(1, 0, 0, 1, 0, 0);
+    gctx.globalCompositeOperation = 'source-over';
+    gctx.fillStyle = '#FFFFFF';
+    gctx.fillRect(0, 0, gc.width, gc.height);
+    gctx.scale(0.5, 0.5);
+    gctx.globalCompositeOperation = 'destination-out';
+    const pit = cockpit(L, r, opts.profile, opts.cockpitDrop, opts.cockpitPanes, opts.cockpitShift);
+    if (livery.cockpitMask) {
+      // A mask is the window shapes grown by a hand's width, so the panes sit in one dark band.
+      ctx.fillStyle = ctx.strokeStyle = livery.cockpitMask;
+      ctx.lineWidth = mx(0.5);
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      if (opts.glass) {
+        const t = opts.glass.tris;
+        for (const shift of [-H, 0, H]) {
+          for (let i = 0; i < t.length; i += 6) {
+            for (let j = 0; j < 3; j++) {
+              const x = t[i + 2 * j]! * W, y = (1 - t[i + 2 * j + 1]!) * H + shift;
+              if (j) ctx.lineTo(x, y);
+              else ctx.moveTo(x, y);
+            }
+            ctx.closePath();
+          }
+        }
+      } else {
+        for (const s of sides) {
+          for (const pane of pit.panes) {
+            pane.forEach(([x, d], i) => (i ? ctx.lineTo(...s.p(x, d)) : ctx.moveTo(...s.p(x, d))));
+            ctx.closePath();
+          }
+        }
+      }
+      ctx.fill();
+      ctx.stroke();
+    }
+    if (opts.glass) {
+      // Texture v runs bottom-up (flipY) and may wrap past the seam, so draw each triangle at ±H too.
+      const t = opts.glass.tris;
+      const fr = opts.glass.frames;
+      const at = (u: number, v: number, shift: number): [number, number] => [u * W, (((1 - v) * H + shift) % H + H) % H];
+      // Frames are painted in whatever the body is there, so read those colours before the glass goes on.
+      const frameColor: string[] = [];
+      for (let i = 0; i < fr.length; i += 4) {
+        const [x, y] = at((fr[i]! + fr[i + 2]!) / 2, (fr[i + 1]! + fr[i + 3]!) / 2, 0);
+        const d = ctx.getImageData(Math.floor(x), Math.floor(y), 1, 1).data;
+        frameColor.push(`rgb(${d[0]},${d[1]},${d[2]})`);
+      }
+      for (const shift of [-H, 0, H]) {
+        for (const [g, k] of [[ctx, 1], [gctx, 2]] as const) {
+          g.beginPath();
+          for (let i = 0; i < t.length; i += 6) {
+            for (let j = 0; j < 3; j++) {
+              const x = t[i + 2 * j]! * W;
+              const y = (1 - t[i + 2 * j + 1]!) * H + shift;
+              if (j) g.lineTo(x, y);
+              else g.moveTo(x, y);
+            }
+            g.closePath();
+          }
+          g.fillStyle = '#10151E';
+          g.strokeStyle = '#10151E';
+          g.lineWidth = 2 * k; // close the hairline gaps between triangles
+          g.lineJoin = 'round';
+          g.fill();
+          g.stroke();
+        }
+        for (let i = 0; i < fr.length; i += 4) {
+          for (const [g, k] of [[ctx, 1], [gctx, 2]] as const) {
+            g.globalCompositeOperation = 'source-over';
+            g.strokeStyle = k === 1 ? frameColor[i / 4]! : '#FFFFFF';
+            g.lineWidth = mx(0.09); // gctx is already scaled to half size
+            g.lineCap = 'round';
+            g.beginPath();
+            g.moveTo(fr[i]! * W, (1 - fr[i + 1]!) * H + shift);
+            g.lineTo(fr[i + 2]! * W, (1 - fr[i + 3]!) * H + shift);
+            g.stroke();
+            if (k === 2) g.globalCompositeOperation = 'destination-out';
+          }
+        }
+      }
+    } else {
+      for (const s of sides) {
+        for (const pane of pit.panes) {
+          s.poly('#10151E', pane);
+          gctx.beginPath();
+          pane.forEach(([x, d], i) => (i ? gctx.lineTo(...s.p(x, d)) : gctx.moveTo(...s.p(x, d))));
+          gctx.closePath();
+          gctx.fill();
+        }
+      }
+    }
+
     // Cabin windows and doors.
     wctx.setTransform(1, 0, 0, 1, 0, 0);
     wctx.fillStyle = '#000';
@@ -185,12 +306,13 @@ export function paintLivery(livery: Livery, brand: string, L: number, r: number,
           if (doors.some((d) => Math.abs(d - x) < mx(0.8))) continue;
           roundRect(ctx, x - winW / 2, cy - winH / 2, winW, winH, winW * 0.45, winColor);
           roundRect(wctx, x - winW / 2, cy - winH / 2, winW, winH, winW * 0.45, '#FFFFFF');
+          roundRect(gctx, x - winW / 2, cy - winH / 2, winW, winH, winW * 0.45, '#000000');
         }
       }
     };
     if (!livery.cargo) {
       row(74, w0, w1);
-      if (opts.upperDeck) row(40, ...opts.upperDeck);
+      if (opts.upperDeck) row(40, Math.max(opts.upperDeck[0], pit.end / L + 0.015), opts.upperDeck[1]);
     }
     ctx.lineWidth = 3;
     for (const s of sides) {
@@ -200,27 +322,6 @@ export function paintLivery(livery: Livery, brand: string, L: number, r: number,
         ctx.beginPath();
         ctx.roundRect(d - mx(0.43), cy - my(0.95), mx(0.86), my(1.9), mx(0.12));
         ctx.stroke();
-      }
-    }
-
-    // Cockpit: windscreen and side windows, sloping with the nose.
-    const n0 = (r * 1.0) / L;
-    const pw = (r * 0.34) / L;
-    const panes: [number, number, number, number][] = [
-      // x start, x end, top deg, bottom deg
-      [n0, n0 + pw, 8, 52],
-      [n0 + pw * 1.08, n0 + pw * 2.0, 24, 58],
-      [n0 + pw * 2.08, n0 + pw * 2.8, 34, 58],
-    ];
-    for (const s of sides) {
-      for (const [a, b, top, bot] of panes) {
-        const k = (b - a) * 0.25;
-        s.poly('#11161F', [
-          [a + k, top],
-          [b, top + 2],
-          [b, bot],
-          [a, bot - 3],
-        ]);
       }
     }
 
@@ -238,10 +339,10 @@ export function paintLivery(livery: Livery, brand: string, L: number, r: number,
     const fit = Math.min(1, mx(L * (opts.titleMax ?? 0.44)) / kx / total);
     // Keep clear of the cockpit: a long title on a short body moves back instead.
     const halfW = (total * fit * kx) / 2;
-    const tx = Math.max(X(opts.titleX ?? title.x ?? 0.3), mx(r * 2.7) + halfW);
+    const tx = Math.max(X(opts.titleX ?? title.x ?? 0.3), mx(pit.end + r * 0.6) + halfW);
     for (const [dir, deg] of [
-      [1, title.deg ?? 47],
-      [-1, 360 - (title.deg ?? 47)],
+      [1, opts.titleDeg ?? title.deg ?? 47],
+      [-1, 360 - (opts.titleDeg ?? title.deg ?? 47)],
     ] as const) {
       ctx.save();
       ctx.translate(tx, Y(deg));
@@ -272,7 +373,47 @@ export function paintLivery(livery: Livery, brand: string, L: number, r: number,
       tex.needsUpdate = true;
     });
   }
-  return { tex, windows };
+  const glass = new THREE.CanvasTexture(gc);
+  glass.colorSpace = THREE.NoColorSpace;
+  return { tex, windows, glass };
+}
+
+/**
+ * Cockpit window panes as livery polygons (fraction along, degrees from the crown): a windscreen
+ * whose front edge leans back and whose top wraps toward the center post, two side windows, and a
+ * small rear one with a sloping top, with thin frames between them. Placed in meters on the
+ * actual nose: the band starts where the nose has risen to half the cabin height, its top follows
+ * the crown, and its bottom runs level just above the cabin windows.
+ */
+function cockpit(L: number, r: number, prof: Profile | undefined, drop = 0, count = 3, shift = 0): { panes: [number, number][][]; end: number } {
+  // Template measured from the 737 model's sculpted windscreen, in (meters / radius behind where the
+  // nose reaches half the body radius, degrees around from the crown). The two windscreens meet at a
+  // centre post on top of the nose; the side windows run down to about 66°.
+  let x0 = 0.82 * r;
+  if (prof?.rad.length) {
+    const i = prof.rad.findIndex((v) => v >= 0.53 * r);
+    if (i > 0) {
+      const a = prof.rad[i - 1]!, b = prof.rad[i]!;
+      x0 = (i - 1 + (0.53 * r - a) / (b - a || 1)) * prof.step;
+    }
+  }
+  const dz = drop * 100; // a lower cockpit (A380, between the decks)
+  const T = (k: number, deg: number): [number, number] => [x0 + (k - 0.82 + shift) * r, Math.max(2, deg + dz * (deg / 66))];
+  const windscreen = [T(0.82, 3), T(1.02, 3), T(1.22, 35), T(1.06, 45)];
+  const panes: [number, number][][] =
+    count === 2
+      ? [windscreen, [T(1.1, 46), T(1.26, 36), T(1.62, 41), T(1.76, 56), T(1.66, 64), T(1.38, 66)]]
+      : [windscreen, [T(1.1, 46), T(1.26, 36), T(1.47, 43), T(1.34, 65)], [T(1.38, 65), T(1.51, 44), T(1.74, 48), T(1.74, 63)]];
+  // Edges are subdivided so they curve with the skin.
+  const out = panes.map((pane) => {
+    const pts: [number, number][] = [];
+    pane.forEach(([xa, da], i) => {
+      const [xb, db] = pane[(i + 1) % pane.length]!;
+      for (let k = 0; k < 6; k++) pts.push([(xa + ((xb - xa) * k) / 6) / L, da + ((db - da) * k) / 6]);
+    });
+    return pts;
+  });
+  return { panes: out, end: T(1.76, 0)[0] };
 }
 
 /** The belly's top edge (degrees from the crown) along the body, including any sweep up to the tail. */

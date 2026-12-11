@@ -27,6 +27,8 @@ export interface Livery {
   fin?: (f: Fin) => void;
   /** Extra body artwork (one side; drawn on both). */
   art?: (s: Side) => void;
+  /** Paint around the cockpit windows (Air Canada's black mask). */
+  cockpitMask?: string;
 }
 
 const WHITE = '#F4F5F7';
@@ -115,7 +117,7 @@ const united = (text: string): Livery => ({
   sweep: { from: 0.8, to: 20 },
   stripes: [{ color: '#6CACE4', deg: 0, width: 0.1, follow: true, offset: -2.5, from: 0.08 }],
   engines: UNITED_BLUE,
-  title: { text, color: UNITED_BLUE, font: SANS, weight: 600, spacing: 0.1, size: 0.72 },
+  title: { text, color: UNITED_BLUE, font: SANS, weight: 700, spacing: 0.1, size: 0.72 },
   tailColor: UNITED_BLUE,
   fin: (f) => globe(f, 0.55, 0.52, 0.27, '#FFFFFF'),
 });
@@ -208,6 +210,7 @@ const airCanada = (text: string): Livery => ({
   bellyFrom: 110,
   sweep: { from: 0.86, to: 60 },
   engines: AC_BLACK,
+  cockpitMask: AC_BLACK,
   title: { text, color: AC_BLACK, font: SANS, weight: 700, spacing: 0.12, size: 0.62 },
   tailColor: AC_BLACK,
   fin: (f) => {
@@ -267,15 +270,20 @@ const LIVERIES: Record<string, Livery> = {
     },
   },
 
+  // UPS since 2003: white, with the brown tail sweeping down over the rear fuselage on a gold edge.
   UPS: {
     cargo: true,
     body: WHITE,
-    belly: '#351C15',
-    bellyFrom: 100,
-    sweep: { from: 0.78, to: 5 },
-    engines: '#351C15',
-    title: { text: 'Worldwide Services', color: '#351C15', font: SANS, weight: 600, size: 0.42, x: 0.28 },
+    belly: WHITE,
+    bellyFrom: 180,
+    engines: '#D5D8DC',
+    title: { text: '', color: '#351C15', font: SANS },
     tailColor: '#351C15',
+    art: (s) => {
+      const edge = (x: number) => Math.min(185, 185 * Math.pow(Math.max(0, x - 0.7) / 0.27, 1.25));
+      s.band('#FFB500', () => -5, (x) => Math.min(185, edge(x) + 8), 0.68, 1);
+      s.band('#351C15', () => -5, edge, 0.7, 1);
+    },
     fin: (f) => {
       // Gold shield with "ups".
       f.draw(0.55, 0.5, (g) => {
@@ -525,27 +533,22 @@ const LIVERIES: Record<string, Livery> = {
     bellyFrom: 100,
     stripes: [{ color: '#1D4F91', deg: 97, width: 0.08 }],
     engines: '#D6DADF',
-    title: { text: 'KOREAN AIR', color: '#1D3B6E', font: SANS, weight: 700, spacing: 0.08, size: 0.6 },
+    // The 2025 identity: the "KOREAN" wordmark and the Taegeuk drawn as a dark-blue outline.
+    title: { text: 'KOREAN', color: '#0B1F4B', font: SANS, weight: 700, spacing: 0.1, size: 0.66 },
     tailColor: '#FFFFFF',
     fin: (f) => {
-      // Taeguk: red over blue with an S-curve.
       f.draw(0.55, 0.52, (g) => {
-        const R = 0.2;
-        g.fillStyle = '#0047A0';
+        const R = 0.21;
+        g.strokeStyle = '#0B1F4B';
+        g.lineWidth = 0.035;
         g.beginPath();
         g.arc(0, 0, R, 0, Math.PI * 2);
-        g.fill();
-        g.fillStyle = '#CD2E3A';
+        g.stroke();
+        // The S-curve through the middle.
         g.beginPath();
-        g.arc(0, 0, R, 0, Math.PI);
-        g.fill();
-        g.beginPath();
-        g.arc(-R / 2, 0, R / 2, 0, Math.PI * 2);
-        g.fill();
-        g.fillStyle = '#0047A0';
-        g.beginPath();
-        g.arc(R / 2, 0, R / 2, 0, Math.PI * 2);
-        g.fill();
+        g.arc(-R / 2, 0, R / 2, Math.PI, 0, true);
+        g.arc(R / 2, 0, R / 2, Math.PI, 0, false);
+        g.stroke();
       });
     },
   },
@@ -619,6 +622,8 @@ const LIVERIES: Record<string, Livery> = {
     engines: '#D9DDE3',
     title: { text: 'QATAR AIRWAYS', color: '#5C0632', font: SANS, weight: 700, spacing: 0.08, size: 0.56 },
     tailColor: '#5C0632',
+    // The burgundy runs off the fin and down over the top of the rear fuselage.
+    art: (s) => s.band('#5C0632', () => -5, (x) => Math.min(85, 85 * Math.pow(Math.max(0, x - 0.72) / 0.13, 0.9)), 0.72, 1),
     fin: (f) => {
       // The oryx, reduced to its sweeping horns and head.
       f.draw(0.55, 0.45, (g) => {

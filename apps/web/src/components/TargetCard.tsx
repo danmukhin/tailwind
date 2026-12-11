@@ -32,10 +32,13 @@ interface TargetCardProps {
   onEngage?: () => void;
   /** Nothing in your zones: go back to the countdown to the next plane. */
   onShowCountdown?: () => void;
+  /** Shown straight on the map: short notes get a white backing so they read over the streets. */
+  onMap?: boolean;
 }
 
 /** The featured plane: the hand of planes in your zones, the plane as a trading card, and Catch. */
-export function TargetCard({ plane, queue, hovered, onHover, onPick, direction, onEngage, backToZones, onShowCountdown }: TargetCardProps) {
+export function TargetCard({ plane, queue, hovered, onHover, onPick, direction, onEngage, backToZones, onShowCountdown, onMap }: TargetCardProps) {
+  const note = onMap ? 'mx-auto w-fit max-w-full rounded-[3px] bg-white px-2.5 py-1 ' : '';
   const c = useCatch(plane);
   const caught = c.status === 'caught' || c.status === 'just-caught';
   // How many of this type are in your Hangar (the Hangar collects aircraft types).
@@ -164,7 +167,7 @@ export function TargetCard({ plane, queue, hovered, onHover, onPick, direction, 
                 c.start();
               }}
             />
-            <p className="mt-2 text-center font-mono text-xs uppercase tracking-wide text-ink-muted">
+            <p className={`${note}mt-2 text-center font-mono text-xs uppercase tracking-wide text-ink-muted`}>
               {GAME_INFO[gameFor(plane.hex)].name} · {gameSummary(gameFor(plane.hex), plane.tier)}
             </p>
           </>
@@ -187,7 +190,7 @@ export function TargetCard({ plane, queue, hovered, onHover, onPick, direction, 
             {c.status !== 'just-caught' && <p className="mt-2 text-center text-sm text-ink-muted">{shortStatus(c.status, c.startsIn, c.label)}</p>}
           </>
         ) : c.status === 'just-caught' ? (
-          <p className="animate-rise font-display text-2xl font-semibold">Caught, +{c.justCaught} XP</p>
+          <p className={`${note}animate-rise font-display text-2xl font-semibold`}>Caught, +{c.justCaught} XP</p>
         ) : c.status === 'caught' ? (
           <CaughtTicket xp={catches.find((x) => x.hex === plane.hex && new Date(x.caughtAt).toDateString() === new Date().toDateString())?.xp ?? null} />
         ) : c.status === 'out-of-range' ? (
@@ -196,7 +199,7 @@ export function TargetCard({ plane, queue, hovered, onHover, onPick, direction, 
             <OutOfRangeTicket />
           </>
         ) : (
-          <p className="text-center text-sm text-ink-muted">
+          <p className={`${note}text-center text-sm text-ink-muted`}>
             {c.status === 'settling'
                 ? `It's in one of your zones, but that zone was just placed or moved. It starts catching in ${c.startsIn} min (zones settle for ${ZONE_SETTLE_MS / 60_000} minutes so they can't chase planes).`
                 : c.status === 'escaped'

@@ -669,7 +669,7 @@ export function MapPage() {
         </p>
       )}
 
-      {!spot && !showZones && (
+      {!spot && !showZones && !selected && !catchOpen && (
         <div className="pointer-events-auto absolute bottom-4 left-4 right-4 max-w-md rounded-lg bg-white p-4 ring-1 ring-cloud-200 sm:right-auto">
           <HomeStatus />
         </div>
@@ -677,7 +677,9 @@ export function MapPage() {
 
       {(showZones || selected || catchOpen) && (
         <div className="absolute inset-x-0 bottom-0 max-h-[70%] overflow-y-auto p-4 sm:inset-x-auto sm:bottom-auto sm:left-4 sm:top-[5.5rem] sm:max-h-[calc(100%-7rem)] sm:w-[440px]">
-          <div className="rounded-lg bg-white p-4 ring-1 ring-cloud-200">
+          {/* Zones and the list sit on a white panel; a picked plane's card sits straight on the map
+              (the card is already a card: no card inside a card). */}
+          <div className={showZones || !selected ? 'rounded-lg bg-white p-4 ring-1 ring-cloud-200' : ''}>
             {showZones ? (
               <ZonesPanel
                 state={zoneState}
@@ -699,16 +701,17 @@ export function MapPage() {
               selected && (
                 <div>
                   {/* Its own row above the card, so it never covers the card's bookmark tabs */}
-                  <div className="-mr-1.5 -mt-1.5 mb-1 flex justify-end">
+                  <div className="mb-2 flex justify-end">
                     <Button
-                      variant="ghost"
+                      variant="secondary"
+                      size="sm"
                       icon={X}
                       onClick={() => setSelectedHex(null)}
                       aria-label={catchOpen ? 'Back to the catchable list' : 'Close plane details'}
                       className="!px-2.5"
                     />
                   </div>
-                  <TargetCard key={selected.hex} plane={selected} queue={[]} onPick={setSelectedHex} direction={0} />
+                  <TargetCard key={selected.hex} plane={selected} queue={[]} onPick={setSelectedHex} direction={0} onMap />
                 </div>
               )
             )}

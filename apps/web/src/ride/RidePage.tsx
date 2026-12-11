@@ -153,7 +153,7 @@ export function RidePage() {
       map.addLayer(layer);
       layerRef.current = layer;
       setReady(true);
-      loadPlane(modelKey, sizeRef.current, livery, brand)
+      loadPlane(modelKey, sizeRef.current, livery, brand, live.typeCode)
         .then((model) => (layerRef.current === layer ? layer.swapModel(model) : model.dispose()))
         .catch((err: unknown) => console.warn('Ride Along: keeping the built-in plane', err));
     });

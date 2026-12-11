@@ -340,6 +340,13 @@ async function processModel(key: string, spec: ModelSpec, dir: string, io: NodeI
     beaconTop: r2([0, axisAt(-L * 0.04) + radAt(-L * 0.04) + 0.15, -L * 0.04]),
     beaconBottom: r2([0, axisAt(L * 0.08) - radAt(L * 0.08) - 0.15, L * 0.08]),
     exhausts: exhausts.map(r2),
+    // Fuselage cross-sections every 0.5 m from the nose: the UV axis height and radius there
+    // (lets the painter place things by real height, like the cockpit windows on the nose).
+    profile: {
+      step: 0.5,
+      axis: Array.from({ length: Math.ceil(bodyLen / 0.5) + 1 }, (_, i) => Math.round(axisAt(zLo + i * 0.5) * 100) / 100),
+      rad: Array.from({ length: Math.ceil(bodyLen / 0.5) + 1 }, (_, i) => Math.round(radAt(zLo + i * 0.5) * 100) / 100),
+    },
   };
   scene.setExtras(meta);
   fs.mkdirSync(OUT, { recursive: true });

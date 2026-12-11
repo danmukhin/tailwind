@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { Livery } from './liveries.ts';
-import { paintLivery, paintTail, prepareFin, type BodyOpts, type FinShape } from './paint.ts';
+import { paintLivery, paintTail, prepareFin, type BodyOpts, type FinShape, type Profile } from './paint.ts';
 import { addLights, type PlaneModel, type PlaneSize } from './planeModel.ts';
 
 /**
@@ -54,19 +54,20 @@ interface Meta {
   beaconTop: number[];
   beaconBottom: number[];
   exhausts: number[][];
+  profile?: Profile;
 }
 
 const loader = new GLTFLoader();
-const files = new Map<ModelKey, Promise<{ scene: THREE.Group; meta: Meta; fin: FinShape | undefined }>>();
+const files = new Map<ModelKey, Promise<{ scene: THREE.Group; meta: Meta; fin: FinShape | undefined; glass: Glass | undefined }>>();
 
 /** Window rows per model (fractions of body length). */
 const BODY: Partial<Record<ModelKey, BodyOpts>> = {
-  a380: { upperDeck: [0.13, 0.8], windows: [0.12, 0.8] },
-  b748: { upperDeck: [0.1, 0.27], windows: [0.12, 0.8] },
+  a380: { upperDeck: [0.1, 0.8], windows: [0.14, 0.8], cockpitDrop: 0.12, titleDeg: 22, titleX: 0.36 },
+  b748: { upperDeck: [0.1, 0.27], windows: [0.12, 0.8], titleX: 0.47, cockpitShift: 0.45, cockpitDrop: 0.08 },
   b789: { windows: [0.13, 0.8] },
   a320: { windows: [0.15, 0.78] },
   b738: { windows: [0.15, 0.78] },
-  e135: { windows: [0.15, 0.68] },
+  e135: { windows: [0.15, 0.68], cockpitShift: 0.55, cockpitDrop: -0.08 },
   at76: { windows: [0.2, 0.7], titleX: 0.63, titleMax: 0.22 },
 };
 
@@ -76,12 +77,32 @@ function loadFile(key: ModelKey) {
     p = loader.loadAsync(`/models/${key}.glb`).then((g) => {
       // Once per file: measure the fin and give each side its own half of the tail texture.
       let fin: FinShape | undefined;
+      let glass: Glass | undefined;
       g.scene.traverse((o) => {
         if (o instanceof THREE.Mesh && !fin && partOf(o) === 'fin') {
           fin = prepareFin(o.geometry);
         }
+        if (o instanceof THREE.Mesh && partOf(o) === 'fuselage') {
+          if (SCULPTED_GLASS.has(key)) glass = sculptedGlass(o.geometry, g.scene.userData as Meta);
+          smoothNose(o.geometry);
+        }
       });
-      return { scene: g.scene, meta: g.scene.userData as Meta, fin };
+      // The wings and other parts keep the model's texture, minus the original airline's colors.
+      const done = new Map<THREE.Texture, THREE.Texture>();
+      g.scene.traverse((o) => {
+        if (!(o instanceof THREE.Mesh) || partOf(o) !== 'rest') return;
+        for (const m of [o.material].flat() as THREE.MeshStandardMaterial[]) {
+          if (m.map) {
+            if (!done.has(m.map)) done.set(m.map, neutralTexture(m.map));
+            m.map = done.get(m.map)!;
+          } else {
+            const hsl = { h: 0, s: 0, l: 0 };
+            m.color.getHSL(hsl);
+            if (hsl.s > 0.3 && hsl.l > 0.08) m.color.set(AIRFRAME);
+          }
+        }
+      });
+      return { scene: g.scene, meta: g.scene.userData as Meta, fin, glass };
     });
     p.catch(() => files.delete(key)); // let a later ride try again
     files.set(key, p);
@@ -90,8 +111,8 @@ function loadFile(key: ModelKey) {
 }
 
 /** Loads the model and paints it in the airline's livery, at the size Ride Along expects. */
-export async function loadPlane(key: ModelKey, size: PlaneSize, livery: Livery, brand: string): Promise<PlaneModel> {
-  const { scene, meta, fin } = await loadFile(key);
+export async function loadPlane(key: ModelKey, size: PlaneSize, livery: Livery, brand: string, typeCode?: string | null): Promise<PlaneModel> {
+  const { scene, meta, fin, glass: sculpted } = await loadFile(key);
   if (!meta?.length) throw new Error(`model ${key} has no metadata`);
   const k = size.length / meta.length;
   const group = new THREE.Group();
@@ -108,13 +129,20 @@ export async function loadPlane(key: ModelKey, size: PlaneSize, livery: Livery, 
     return m;
   };
 
-  const { tex: bodyTex, windows } = paintLivery(livery, brand, meta.bodyLength, meta.radius, BODY[key]);
+  const { tex: bodyTex, windows, glass } = paintLivery(livery, brand, meta.bodyLength, meta.radius, {
+    ...BODY[key],
+    profile: meta.profile,
+    glass: sculpted,
+    // The 787 has two big cockpit windows a side; the 777s, A330s and A350s this model stands in for have three.
+    cockpitPanes: key === 'b789' && (typeCode == null || typeCode.startsWith('B78')) ? 2 : 3,
+  });
   track(bodyTex);
   track(windows);
-  const fuselageMat = pbr({ map: bodyTex, emissiveMap: windows, emissive: new THREE.Color('#FFC77A'), emissiveIntensity: 0, roughness: 0.48, metalness: 0, clearcoat: 0.25, clearcoatRoughness: 0.35 });
+  track(glass);
+  const fuselageMat = pbr({ map: bodyTex, clearcoatMap: glass, specularIntensityMap: glass, emissiveMap: windows, emissive: new THREE.Color('#FFC77A'), emissiveIntensity: 0, roughness: 0.48, metalness: 0, specularIntensity: 0.3, clearcoat: 0.1, clearcoatRoughness: 0.35 });
   const finTex = track(paintTail(livery, fin));
-  const finMat = pbr({ map: finTex, emissiveMap: finTex, emissive: new THREE.Color('#FFFFFF'), emissiveIntensity: 0, roughness: 0.48, metalness: 0, clearcoat: 0.25, clearcoatRoughness: 0.35, side: THREE.DoubleSide });
-  const engineMat = pbr({ color: livery.engines, roughness: 0.45, metalness: 0.05, clearcoat: 0.25, clearcoatRoughness: 0.35, side: THREE.DoubleSide });
+  const finMat = pbr({ map: finTex, emissiveMap: finTex, emissive: new THREE.Color('#FFFFFF'), emissiveIntensity: 0, roughness: 0.48, metalness: 0, specularIntensity: 0.3, clearcoat: 0.1, clearcoatRoughness: 0.35, side: THREE.DoubleSide });
+  const engineMat = pbr({ color: livery.engines, roughness: 0.45, metalness: 0.05, specularIntensity: 0.3, clearcoat: 0.1, clearcoatRoughness: 0.35, side: THREE.DoubleSide });
   const restMats = new Map<THREE.Material, THREE.MeshStandardMaterial>();
 
   inner.traverse((o) => {
@@ -161,6 +189,150 @@ export async function loadPlane(key: ModelKey, size: PlaneSize, livery: Livery, 
       disposables.forEach((d) => d.dispose());
     },
   };
+}
+
+/** Unpainted airframe gray (wings, stabilizers, fairings). */
+/** Models whose nose has the windscreen sculpted as flat glass facets (the rest are smooth). */
+const SCULPTED_GLASS = new Set<ModelKey>(['b738', 'at76']);
+
+type Glass = NonNullable<BodyOpts['glass']>;
+
+/**
+ * Finds the sculpted windscreen: flat-shaded faces on the upper nose that face up or out. Returns
+ * their texture coordinates, so the painter can make exactly those faces glass.
+ */
+function sculptedGlass(geo: THREE.BufferGeometry, meta: Meta): Glass | undefined {
+  const pos = geo.getAttribute('position');
+  const nrm = geo.getAttribute('normal');
+  const uv = geo.getAttribute('uv');
+  const prof = meta.profile;
+  if (!pos || !nrm || !uv || !prof || geo.index) return undefined;
+  geo.computeBoundingBox();
+  const z0 = geo.boundingBox!.min.z;
+  const L = geo.boundingBox!.max.z - z0;
+  const out: number[] = [];
+  const frames: number[] = [];
+  const edges = new Map<string, { n: THREE.Vector3 }>();
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+  const na = new THREE.Vector3(), nb = new THREE.Vector3(), nc = new THREE.Vector3();
+  for (let f = 0; f < pos.count / 3; f++) {
+    a.fromBufferAttribute(pos, 3 * f);
+    b.fromBufferAttribute(pos, 3 * f + 1);
+    c.fromBufferAttribute(pos, 3 * f + 2);
+    const z = (a.z + b.z + c.z) / 3 - z0;
+    if (z > 0.15 * L) continue;
+    na.fromBufferAttribute(nrm, 3 * f);
+    nb.fromBufferAttribute(nrm, 3 * f + 1);
+    nc.fromBufferAttribute(nrm, 3 * f + 2);
+    if (na.dot(nb) < 0.9999 || na.dot(nc) < 0.9999) continue; // smooth skin, not a facet
+    const n = b.clone().sub(a).cross(c.clone().sub(a)).normalize();
+    if (n.y < 0.1 || n.y > 0.97) continue;
+    const i = Math.min(prof.axis.length - 1, Math.round(z / prof.step));
+    const y = (a.y + b.y + c.y) / 3;
+    if (y < prof.axis[i]! + 0.15 * prof.rad[i]!) continue; // the upper nose only
+    for (let k = 0; k < 3; k++) out.push(uv.getX(3 * f + k), uv.getY(3 * f + k));
+    for (let k = 0; k < 3; k++) {
+      const p = [a, b, c][k]!, q = [a, b, c][(k + 1) % 3]!;
+      const id = [p, q].map((v) => `${Math.round(v.x * 1e3)},${Math.round(v.y * 1e3)},${Math.round(v.z * 1e3)}`).sort().join('|');
+      const uvs = [uv.getX(3 * f + k), uv.getY(3 * f + k), uv.getX(3 * f + ((k + 1) % 3)), uv.getY(3 * f + ((k + 1) % 3))];
+      const seen = edges.get(id);
+      // An edge between two panes that face different ways is a window frame.
+      if (seen && seen.n.dot(n) < 0.995) frames.push(...uvs);
+      else if (!seen) edges.set(id, { n: n.clone() });
+    }
+  }
+  return out.length >= 36 ? { tris: out, frames } : undefined;
+}
+
+/**
+ * The source models sculpt the windscreen as flat facets on the nose. With our own painted cockpit
+ * those facets just catch the sky as pale panels, so we smooth the nose's shading (keeping real
+ * creases sharper than 40°) and let the paint say where the glass is.
+ */
+function smoothNose(geo: THREE.BufferGeometry, frac = 0.18) {
+  const pos = geo.getAttribute('position');
+  const nrm = geo.getAttribute('normal');
+  if (!pos || !nrm || geo.index) return;
+  geo.computeBoundingBox();
+  const bb = geo.boundingBox!;
+  const zMax = bb.min.z + (bb.max.z - bb.min.z) * frac;
+  const n = pos.count / 3;
+  const face: THREE.Vector3[] = [];
+  const at = new Map<string, number[]>();
+  const key = (i: number) => `${Math.round(pos.getX(i) * 1e3)},${Math.round(pos.getY(i) * 1e3)},${Math.round(pos.getZ(i) * 1e3)}`;
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+  for (let f = 0; f < n; f++) {
+    a.fromBufferAttribute(pos, 3 * f);
+    b.fromBufferAttribute(pos, 3 * f + 1);
+    c.fromBufferAttribute(pos, 3 * f + 2);
+    face.push(b.clone().sub(a).cross(c.clone().sub(a))); // length = 2 × area, so bigger faces count more
+    if (Math.min(a.z, b.z, c.z) > zMax + 1) continue;
+    for (let k = 0; k < 3; k++) {
+      const id = key(3 * f + k);
+      const list = at.get(id);
+      if (list) list.push(f);
+      else at.set(id, [f]);
+    }
+  }
+  const cos = Math.cos((40 * Math.PI) / 180);
+  const own = new THREE.Vector3(), sum = new THREE.Vector3(), u = new THREE.Vector3();
+  for (let f = 0; f < n; f++) {
+    const z = (pos.getZ(3 * f) + pos.getZ(3 * f + 1) + pos.getZ(3 * f + 2)) / 3;
+    if (z > zMax) continue;
+    own.copy(face[f]!).normalize();
+    for (let k = 0; k < 3; k++) {
+      sum.set(0, 0, 0);
+      for (const g of at.get(key(3 * f + k)) ?? []) {
+        u.copy(face[g]!).normalize();
+        if (u.dot(own) >= cos) sum.add(face[g]!);
+      }
+      if (sum.lengthSq() > 0) sum.normalize();
+      else sum.copy(own);
+      nrm.setXYZ(3 * f + k, sum.x, sum.y, sum.z);
+    }
+  }
+  nrm.needsUpdate = true;
+}
+
+const AIRFRAME = '#CDD2D9';
+
+/**
+ * Copy of a texture with its strongly colored pixels (the source model's livery) blended to
+ * airframe gray; neutral pixels (white, gray, black: panel lines, metal, engine fans) stay.
+ */
+function neutralTexture(src: THREE.Texture) {
+  const img = src.image as CanvasImageSource & { width: number; height: number };
+  if (!img?.width) return src;
+  const c = document.createElement('canvas');
+  c.width = img.width;
+  c.height = img.height;
+  const ctx = c.getContext('2d', { willReadFrequently: true })!;
+  ctx.drawImage(img, 0, 0);
+  const data = ctx.getImageData(0, 0, c.width, c.height);
+  const d = data.data;
+  const [gr, gg, gb] = [0xcd, 0xd2, 0xd9];
+  for (let i = 0; i < d.length; i += 4) {
+    const r = d[i]!;
+    const g = d[i + 1]!;
+    const b = d[i + 2]!;
+    const max = Math.max(r, g, b);
+    const sat = max < 20 ? 0 : (max - Math.min(r, g, b)) / max;
+    const f = Math.min(1, Math.max(0, (sat - 0.22) / 0.2));
+    if (f === 0) continue;
+    // Keep the pixel's relative shading so seams and panel lines survive.
+    const shade = Math.min(1, 0.78 + (0.299 * r + 0.587 * g + 0.114 * b) / 1100);
+    d[i] = r + (gr * shade - r) * f;
+    d[i + 1] = g + (gg * shade - g) * f;
+    d[i + 2] = b + (gb * shade - b) * f;
+  }
+  ctx.putImageData(data, 0, 0);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = src.colorSpace;
+  t.flipY = src.flipY;
+  t.wrapS = src.wrapS;
+  t.wrapT = src.wrapT;
+  t.anisotropy = 8;
+  return t;
 }
 
 /** Which of the four parts a mesh belongs to (GLTFLoader may nest or rename meshes under their node). */

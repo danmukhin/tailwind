@@ -113,7 +113,25 @@ American flag stripes, BA Union Flag, Air Canada maple leaf, …). Tail text rea
 both sides because each side of the fin has its own half of the texture. Freighters have no
 cabin windows. Unknown airlines stay white with the tail in the rarity colour. Frontier's
 animal tails are photos, so it gets a sky-and-forest backdrop instead.
-The rest of the model (wings etc.) keeps its own texture.
+The rest of the model (wings etc.) keeps its own texture, with the source model's livery colours
+faded to airframe grey on load (saturated pixels only, so panel lines and metal stay). Cockpit
+windows on smooth noses follow a template measured from the 737 model's sculpted windscreen: the
+two windscreens meet at a centre post on top of the nose and reach about 40° down each side, then
+side windows run down to about 66°, all placed from where the nose reaches half the body radius
+(the build exports the fuselage profile every 0.5 m). Three windows a side, two on the 787 (by
+the real type code, so 777s/A350s on the same model get three). The ERJ and 747 shift theirs back
+(the ERJ to match its model's frame lines, the 747 to the front of the hump); the A380's sits
+lower, between the decks. Titles start behind the cockpit. On the 747 titles go behind the hump.
+Paint is satin (specular 0.3, clear coat 0.1): a stronger sheen washed dark colours like United's
+navy to grey in low sun.
+The 737 and ATR models sculpt their windscreen as flat facets: those faces are found on load and
+painted as the glass (with body-coloured frames between panes) instead of drawn panes. Every nose
+gets smoothed shading so leftover facets don't flash as pale panels, and a glass mask turns off
+clear coat and shine on all windows so they stay dark head-on. Air Canada's black cockpit mask
+grows around whichever windows the model has. Liveries corrected from research: UPS (white with
+the brown tail sweeping down the rear fuselage on a gold edge, no fuselage title) and Korean Air
+(2025 "KOREAN" wordmark, outlined Taegeuk), Qatar (burgundy runs off the fin over the rear
+fuselage).
 `npm run models` (`scripts/models.ts`, uses `@gltf-transform/core`, which is pure JS) reads the
 raw downloads from `data/models-raw/` (gitignored). It turns each model nose to -z and scales
 it to real length in metres. It drops lights, gear and props. It finds the fuselage tube by

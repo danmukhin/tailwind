@@ -54,17 +54,29 @@ export function buildPlane(size: PlaneSize, livery: Livery, brand: string): Plan
   };
 
   // ── Fuselage with painted livery ──
-  const { tex: liveryTex, windows: windowTex } = paintLivery(livery, brand, L, r);
+  const { tex: liveryTex, windows: windowTex, glass } = paintLivery(livery, brand, L, r, {
+    windows: [0.17, 0.71],
+    // How the lofted fuselage wraps the texture (see `section`), for the cockpit windows.
+    profile: (() => {
+      const n = Math.ceil(L / 0.5) + 1;
+      const at = (i: number) => section(Math.min(1, (i * 0.5) / L), r);
+      return { step: 0.5, axis: Array.from({ length: n }, (_, i) => at(i).cy), rad: Array.from({ length: n }, (_, i) => at(i).rad * 1.04) };
+    })(),
+  });
   track(liveryTex);
   track(windowTex);
+  track(glass);
   // Cabin windows glow warm at night (emissive map = the windows only).
   const fuselageMat = pbr({
     map: liveryTex,
     // Satin airline paint: a soft sheen, not a mirror (a strong clearcoat hid the livery).
     roughness: 0.48,
     metalness: 0,
-    clearcoat: 0.25,
+    specularIntensity: 0.3, clearcoat: 0.1,
     clearcoatRoughness: 0.35,
+    // Glass mask: windows and windscreen get no clear coat or specular, so they read as dark glass.
+    clearcoatMap: glass,
+    specularIntensityMap: glass,
     emissiveMap: windowTex,
     emissive: new THREE.Color('#FFC77A'),
     emissiveIntensity: 0,
@@ -137,7 +149,7 @@ export function buildPlane(size: PlaneSize, livery: Livery, brand: string): Plan
   finGeo.rotateZ(Math.PI / 2); // span along +y
   const finTex = track(paintTail(livery, prepareFin(finGeo)));
   // Tail logo lights: the fin glows softly with its own colors at night.
-  const finMat = pbr({ map: finTex, emissiveMap: finTex, emissive: new THREE.Color('#FFFFFF'), emissiveIntensity: 0, roughness: 0.48, metalness: 0, clearcoat: 0.25, clearcoatRoughness: 0.35, side: THREE.DoubleSide });
+  const finMat = pbr({ map: finTex, emissiveMap: finTex, emissive: new THREE.Color('#FFFFFF'), emissiveIntensity: 0, roughness: 0.48, metalness: 0, specularIntensity: 0.3, clearcoat: 0.1, clearcoatRoughness: 0.35, side: THREE.DoubleSide });
   const fin = new THREE.Mesh(finGeo, finMat);
   fin.position.set(0, r * 0.55, L * 0.24);
   group.add(fin);
@@ -146,7 +158,7 @@ export function buildPlane(size: PlaneSize, livery: Livery, brand: string): Plan
   const engR = r * (L > 55 ? 0.62 : 0.52);
   const engLen = L * (L > 55 ? 0.13 : 0.12);
   const nacelleGeo = track(nacelleGeometry(engR, engLen));
-  const nacelleMat = pbr({ color: livery.engines, roughness: 0.45, metalness: 0.05, clearcoat: 0.25, clearcoatRoughness: 0.35, side: THREE.DoubleSide });
+  const nacelleMat = pbr({ color: livery.engines, roughness: 0.45, metalness: 0.05, specularIntensity: 0.3, clearcoat: 0.1, clearcoatRoughness: 0.35, side: THREE.DoubleSide });
   const lipMat = pbr({ color: '#D3D7DD', roughness: 0.2, metalness: 0.9 });
   const fanMat = pbr({ color: '#14171D', roughness: 0.5, metalness: 0.6 });
   const metalMat = pbr({ color: '#5A5F68', roughness: 0.35, metalness: 0.85 });
