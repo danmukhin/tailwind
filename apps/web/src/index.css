@@ -76,6 +76,16 @@ h3 {
   }
 }
 
+/* Scrollbars: a thin, rounded ink line on a clear track, a little darker on hover, instead of
+   the browser's grey bar. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(30 42 74 / 0.22) transparent;
+}
+*:hover {
+  scrollbar-color: rgb(30 42 74 / 0.4) transparent;
+}
+
 /* Sideways-scrolling tab rows: still scrollable, without a scrollbar under the labels. */
 .no-scrollbar {
   scrollbar-width: none;
