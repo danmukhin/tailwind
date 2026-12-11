@@ -260,8 +260,8 @@ this on every catch (`POST /api/catches`), so a client can't fake a location.
   several zones counts once, at the best zone's factor.
 - Edit on the map (Zones panel): place, move, remove; settling zones are dashed, overlaps stack
   darker, and a proposed placement is drawn in its fairness color with the reach ring.
-- Easier to find (the user, 2026-12-11): a ZONES key in the map's corner column opens the panel,
-  and clicking a zone on the map does too; opening the panel also flies the map to your zones.
+- Easier to find (the user, 2026-12-11): clicking a zone on the map opens the panel (the corner
+  column's ZONES key was removed the same day: the "My zones" key does that job); opening the panel also flies the map to your zones.
   Right under the map's headline sits a dark "My zones · N" key (opens the panel and flies to
   them), and "Back to my zone(s)" in jade whenever the map isn't framed on them: one is off
   screen, or you've zoomed out more than 0.7 of a level past the zoom that fits them all. It

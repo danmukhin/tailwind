@@ -729,9 +729,6 @@ export function MapPage() {
         <button type="button" data-tour="map-location" onClick={() => void goHome()} disabled={locating} className={CORNER_BTN}>
           {locating ? '…' : 'LOCATE'}
         </button>
-        <button type="button" onClick={toggleZones} aria-pressed={showZones} title="Place, move or remove your zones" className={`${CORNER_BTN} ${showZones ? '!bg-ink text-white' : ''}`}>
-          ZONES
-        </button>
         <button
           type="button"
           data-tour="map-layers"
