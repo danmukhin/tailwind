@@ -261,9 +261,10 @@ this on every catch (`POST /api/catches`), so a client can't fake a location.
   darker, and a proposed placement is drawn in its fairness color with the reach ring.
 - Easier to find (the user, 2026-12-11): a ZONES key in the map's corner column opens the panel,
   and clicking a zone on the map does too; opening the panel also flies the map to your zones.
-  Right under the map's headline sits "Show my zone(s)", which turns into a filled "Go to my
-  zone(s)" when none is on screen (it fits them all in view). Above the legend, "Place zone N"
-  shows while you have a free zone.
+  Right under the map's headline sits a dark "My zones · N" key (opens the panel and flies to
+  them), and "Back to my zone(s)" in jade whenever the map isn't framed on them: one is off
+  screen, or you've zoomed out more than 0.7 of a level past the zoom that fits them all. It
+  fits them all in view. Above the legend, "Place zone N" shows while you have a free zone.
   In the panel Move is the first, outlined button on each zone. Placing shows one short panel: tap
   inside the dashed circle, see the rating and XP factor, then "Place/Move zone here".
 

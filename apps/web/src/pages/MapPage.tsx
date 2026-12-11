@@ -424,14 +424,46 @@ export function MapPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, zonesKey, placing, proposal != null]);
 
-  // Whether any of your zones is on screen; when none is, a button flies you back to them.
-  const [zonesInView, setZonesInView] = useState(true);
+  /** The box around all your zone circles, or null with none placed. */
+  const zonesBounds = (): [[number, number], [number, number]] | null => {
+    if (!zones.length) return null;
+    let [w, s2, e, n] = [180, 90, -180, -90];
+    for (const z of zones) {
+      const dLat = z.radiusKm / 110.574;
+      const dLon = z.radiusKm / (111.32 * Math.cos((z.lat * Math.PI) / 180));
+      w = Math.min(w, z.lon - dLon);
+      e = Math.max(e, z.lon + dLon);
+      s2 = Math.min(s2, z.lat - dLat);
+      n = Math.max(n, z.lat + dLat);
+    }
+    return [
+      [w, s2],
+      [e, n],
+    ];
+  };
+
+  // Whether the map is framed on your zones: all of them on screen and not zoomed far out. When
+  // it isn't (you panned away or zoomed out), "Back to my zones" shows under the headline.
+  const [zonesFramed, setZonesFramed] = useState(true);
   useEffect(() => {
     const map = mapRef.current;
     if (!ready || !map) return;
     const check = () => {
+      const bb = zonesBounds();
+      if (!bb) {
+        setZonesFramed(true);
+        return;
+      }
       const b = map.getBounds();
-      setZonesInView(zones.length === 0 || zones.some((z) => b.contains([z.lon, z.lat])));
+      const allIn = zones.every((z) => b.contains([z.lon, z.lat]));
+      let fitZoom: number | undefined;
+      try {
+        fitZoom = map.cameraForBounds(bb, { padding: { top: 110, bottom: 90, left: 60, right: 100 }, maxZoom: 11 })?.zoom;
+      } catch {
+        fitZoom = undefined;
+      }
+      const zoomedOut = fitZoom != null && map.getZoom() < fitZoom - 0.7;
+      setZonesFramed(allIn && !zoomedOut);
     };
     check();
     map.on('moveend', check);
@@ -449,21 +481,10 @@ export function MapPage() {
       if (spot) map.easeTo({ center: [spot.lon, spot.lat], zoom: HOME_ZOOM, duration: 800 });
       return;
     }
-    let [w, s2, e, n] = [180, 90, -180, -90];
-    for (const z of zones) {
-      const dLat = z.radiusKm / 110.574;
-      const dLon = z.radiusKm / (111.32 * Math.cos((z.lat * Math.PI) / 180));
-      w = Math.min(w, z.lon - dLon);
-      e = Math.max(e, z.lon + dLon);
-      s2 = Math.min(s2, z.lat - dLat);
-      n = Math.max(n, z.lat + dLat);
-    }
+    const bb = zonesBounds()!;
     const panel = panelOpen ?? (showZones || selected != null || catchOpen);
     map.fitBounds(
-      [
-        [w, s2],
-        [e, n],
-      ],
+      bb,
       { padding: { top: 110, bottom: 90, left: panel && window.innerWidth >= 640 ? 480 : 60, right: 100 }, maxZoom: 11, duration: 900 },
     );
   };
@@ -666,16 +687,19 @@ export function MapPage() {
             <span className="text-ink">{planes.length.toLocaleString()}</span> AIRLINERS LIVE
           </span>
         </p>
-        {/* Always one tap from your zones: filled when they're off screen */}
-        {zones.length > 0 && !placing && (
-          <Button
-            size="sm"
-            variant={zonesInView ? 'secondary' : 'primary'}
-            onClick={() => backToZones()}
-            className="pointer-events-auto mt-2.5"
-          >
-            {zonesInView ? `Show my ${zones.length === 1 ? 'zone' : 'zones'}` : `Go to my ${zones.length === 1 ? 'zone' : 'zones'}`}
-          </Button>
+        {/* Your zones, one tap away: a dark key that opens the zones panel (and flies to them), and
+            "Back to my zones" whenever the map isn't framed on them (panned away or zoomed out). */}
+        {spot && !placing && (
+          <div className="pointer-events-auto mt-2.5 flex flex-wrap gap-2">
+            <Button size="sm" variant="dark" onClick={toggleZones} aria-pressed={showZones}>
+              {zones.length ? `My zones · ${zones.length}` : 'Zones'}
+            </Button>
+            {!zonesFramed && zones.length > 0 && (
+              <Button size="sm" onClick={() => backToZones()}>
+                Back to my {zones.length === 1 ? 'zone' : 'zones'}
+              </Button>
+            )}
+          </div>
         )}
       </div>
 
