@@ -8,7 +8,6 @@ import Fastify from 'fastify';
 import { Redis } from 'ioredis';
 import { config } from './config.ts';
 import { aircraftRoutes } from './routes/aircraft.ts';
-import { goalRoutes } from './routes/goals.ts';
 import { alertRoutes } from './routes/alerts.ts';
 import { landmarkRoutes } from './routes/landmarks.ts';
 import { liveRoutes } from './routes/live.ts';
@@ -37,7 +36,6 @@ await app.register(pilotRoutes, { prefix: '/api', db, redis });
 await app.register(alertRoutes, { prefix: '/api', db, redis });
 await app.register(landmarkRoutes, { prefix: '/api', redis });
 await app.register(zoneRoutes, { prefix: '/api', db, redis });
-await app.register(goalRoutes, { prefix: '/api', db });
 await app.register(photoRoutes, { prefix: '/api' });
 
 // In production the API also serves the built website (apps/web/dist, from `npm run build -w

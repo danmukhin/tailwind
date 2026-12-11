@@ -68,7 +68,7 @@ export interface MiniGameProps {
 
 /** Tune in: hold the needle inside a drifting band until the signal locks. */
 export const TUNE: Record<RarityTier, { band: number; speed: number; hold: number }> = {
-  common: { band: 0.14, speed: 1, hold: 2 },
+  common: { band: 0.133, speed: 1.05, hold: 2.1 },
   uncommon: { band: 0.125, speed: 1.1, hold: 2.2 },
   rare: { band: 0.11, speed: 1.2, hold: 2.4 },
   epic: { band: 0.097, speed: 1.35, hold: 2.6 },
@@ -79,7 +79,7 @@ export const TUNE_LIMIT_S = 12;
 
 /** Waypoints: tap the numbered points in order before time runs out. */
 export const WAYPOINTS: Record<RarityTier, { count: number; seconds: number; drift: number }> = {
-  common: { count: 4, seconds: 6.5, drift: 0 },
+  common: { count: 4, seconds: 6, drift: 0 },
   uncommon: { count: 5, seconds: 6.5, drift: 0 },
   rare: { count: 5, seconds: 6, drift: 0.015 },
   epic: { count: 6, seconds: 6.5, drift: 0.025 },

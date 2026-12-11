@@ -27,7 +27,7 @@ Difficulty by tier lives in `apps/web/src/lib/radarLock.ts`:
 
 | Tier | Locks needed | Sweep (s/rev) | Zone width | Zone drift |
 |---|---|---|---|---|
-| Common | 1 | 1.6 | 37° | none |
+| Common | 1 | 1.52 | 35° | none |
 | Uncommon | 2 | 1.45 | 33° | none |
 | Rare | 2 | 1.35 | 29° | ±6° |
 | Epic | 3 | 1.25 | 25° | ±10° |
@@ -49,6 +49,12 @@ Living next to an airport would mean endless easy catches, so (`packages/shared/
 Instrument Rated 700, Commercial Pilot 1,400, First Officer 2,300, Senior First Officer 3,600,
 Captain 5,500, Senior Captain 8,000, Chief Pilot 11,500, Sky Ace 16,000, Tailwind Legend 22,000.
 (A 25-level ladder was tried and felt like too many.) Levels unlock zones and reach, nothing else.
+Reaching a level opens the level-up screen (`components/LevelUpScreen.tsx`, 2026-12-11, the user:
+"more exciting, like a minigame screen"; it replaced a toast): it waits until any catch screen has
+closed, then shows your old shoulder board; you tap "Pin it on" and the new one punches in with a
+burst and a shake, the level number rolls over, and the rank and what it unlocked drop in, with
+"Place a zone" when a zone was unlocked. The last level seen stays in `tailwind.lastLevel.v1`, so
+nobody gets a stale one after a deploy. In dev, `?levelup=1-2` shows it.
 Badges in
 `apps/web/src/lib/badges.ts`. The Profile page (`/profile`) shows level, XP, every level's
 unlocks, badges, the aircraft type collection, stats and the logbook.
@@ -170,9 +176,9 @@ Selecting a plane shows `GET /api/aircraft/:hex`: a ~30 min track (collector kee
     165 ms on a common plane and 75 ms on a legendary one, shrinking after each lock.
   - Tune in: drag the needle (or hold ← →) into a drifting green band until the lock meter fills; the
     waveform clears as you get close. A miss: the meter drains to empty, or 12 s runs out. Band
-    14% of the dial (common) down to 8.8% (legendary), drifting faster, held 2 s up to 2.8 s; it
+    13.3% of the dial (common) down to 8.8% (legendary), drifting faster, held 2.1 s up to 2.8 s; it
     drains faster than it fills.
-  - Waypoints: tap numbered points in order before the timer ends: 4 in 6.5 s (common) up to 7 in
+  - Waypoints: tap numbered points in order before the timer ends: 4 in 6 s (common) up to 7 in
     7.5 s (legendary); they drift from rare up. A wrong tap or running out of time is a miss
     (time-out deals a new set).
   - Two more, added 2026-12-10: Glide slope (hold the diamond where the ILS needles cross) and
@@ -195,6 +201,9 @@ Selecting a plane shows `GET /api/aircraft/:hex`: a ~30 min track (collector kee
   - Tuning (the user, 2026-12-10): every game was made a notch harder than the first eased
     version: things move about 8–10% faster, targets and safe zones are about 8–10% smaller, and
     timers are a little shorter. The numbers live in each game's own table.
+  - Commons a bit harder (the user, 2026-12-11: "harder for the common but not too difficult"):
+    every game's common row moved about halfway towards uncommon (a little faster, a little
+    smaller, a little less time); uncommon and up are unchanged, and counts didn't change.
   `gameFor` spreads planes over all 14; `games/all.ts` maps each to its component, so the catch
   dialog and `/practice` (all 14 at any rarity; nothing is saved) render whichever it is.
   The rule (the user, 2026-12-10): games you get at a glance, fun by feel, like Crosswind landing;
@@ -234,6 +243,11 @@ this on every catch (`POST /api/catches`), so a client can't fake a location.
   several zones counts once, at the best zone's factor.
 - Edit on the map (Zones panel): place, move, remove; settling zones are dashed, overlaps stack
   darker, and a proposed placement is drawn in its fairness color with the reach ring.
+- Easier to find (the user, 2026-12-11): a ZONES key in the map's corner column opens the panel,
+  and clicking a zone on the map does too. Above the legend, "Place zone N" shows while you have a
+  free zone, and "Back to your zone(s)" shows when none is on screen (it fits them all in view).
+  In the panel Move is the first, outlined button on each zone. Placing shows one short panel: tap
+  inside the dashed circle, see the rating and XP factor, then "Place/Move zone here".
 
 ### Geographic fairness (`apps/api/src/fairness/`)
 Every placement gets a rating (low / moderate / high penalty, or not allowed), an XP multiplier
@@ -281,8 +295,8 @@ redirects here. Top to bottom:
   planes' big-numbers style on navy: "LV 5" on top, your shoulder board on a light band with a jade
   bar and "460 XP TO FIRST OFFICER", your name and rank beside your XP, then zones, reach and the
   next unlock. Click it to turn it over: every rank with its XP and zones, yours marked.
-Nothing else: **Sets** and **Logbook** were taken off the Hangar on 2026-12-10 (sets still pay their
-bonus XP when finished). Dropped earlier: the pilot's licence and the rank climb (rank and XP are in
+Nothing else: **Sets** and **Logbook** were taken off the Hangar on 2026-12-10, and sets were removed
+entirely on 2026-12-11. Dropped earlier: the pilot's licence and the rank climb (rank and XP are in
 the profile menu), the five readouts, This week, and the collection/all-types/airlines lists.
 Old anchors (`#badges`, `#logbook`, …) just land on the cards. Settings (photo, name, home, rare-plane alerts, tutorials) are their own page,
 `/settings`; `/hangar#settings` redirects there.
@@ -305,17 +319,10 @@ fields, a perforated tear line, then Settings and Invite friends, and the next u
 - Map status strip: zones active, catchable now (opens the list; catchable planes get a ring
   on the map) and the next unlock. Radar page: the same zone status line.
 
-### Collection sets (`packages/shared/src/goals.ts`, `apps/api/src/routes/goals.ts`)
-Longer goals on top of catching. 11 sets of types or airlines, and every plane in a set is needed
-(no "any three of these"; decided 2026-12-02). Each has a difficulty: easy (the big four, regional
-jets, 100 XP), medium (737 generations, A320 family, northern neighbours, low-cost carriers, Boeing
-twin-aisles, 200 to 250 XP), hard (cargo haulers, across the Atlantic, Airbus twin-aisles, 350 to
-450 XP) and very hard (queens of the sky: A380, 747-8, 747-400, 800 XP). Sets whose rules changed got
-new ids, so they pay once under the new rules; XP already earned from old versions stays.
-Completing one pays bonus XP, once: saved in `pilot_awards`
-(`set:<id>`) and added to that catch's `xp_earned`, so levels and the leaderboard agree.
-- API: `GET /pilots/:id/progress` (set progress); `POST /catches` returns the sets it completed as
-  `awards`, shown in the catch result and as toasts.
+### Collection sets: removed 2026-12-11
+Sets (11 groups of types or airlines that paid bonus XP once complete) are gone: no rules, no
+`/pilots/:id/progress`, and catches no longer return `awards`. XP pilots already earned from sets
+stays in their totals. The `pilot_awards` table is kept, unused, so a deploy never drops data.
 - Removed 2026-12-02 as too much: boosts (Lure, Tailwind, Quick settle), events (rush hour, set of
   the week, legendary bounties) and every XP multiplier they added. A catch's XP is its rarity XP
   with the fair-catch rules (low altitude, repeats, zone fairness) and the no-miss lock bonus.
@@ -637,7 +644,8 @@ project's GitHub repo (`PLANESPOTTERS_USER_AGENT`), so a fresh clone gets photos
 API pushes unchecked hexes onto Redis `photo:priority` (once per 10 min each). No photo under the
 transponder code: try the registration. "No photo" results are rechecked after 14 days. Until an
 airframe has its own photo, the API lends one of the same type (and airline when possible), marked
-`similar`; the card says "Similar plane".
+`similar`; the card says "Similar plane". A photo that fails to load is retried once after 3 s,
+and a failed one never sticks to a card that is later shown a different photo (2026-12-11).
 
 ### External APIs
 The API and collector resolve hosts IPv4-first (`dns.setDefaultResultOrder('ipv4first')`, added

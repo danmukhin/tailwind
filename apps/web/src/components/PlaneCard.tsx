@@ -1,6 +1,6 @@
 import { AIRCRAFT_TYPES, CARD_SET_SIZE, cardNumber, splitModel, TYPE_SPECS, type NearbyAircraft, type RarityTier } from '@tw/shared';
 import { Check, Flag, Hourglass, Sparkles, Trophy, type LucideIcon } from 'lucide-react';
-import { memo, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { memo, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { ageYears, planePath, TIER_HEX, TIER_INK } from '../lib/format.ts';
 import { cockpitPosition, useNoseFix } from '../lib/noseSide.ts';
 import { RIBBONS, type RibbonId } from '../lib/ribbons.ts';
@@ -120,7 +120,25 @@ function CardFront({ plane, metrics, inHangar, ribbons, photoAction, hidden }: O
   const [photoFailed, setPhotoFailed] = useState(false);
   // Planespotters' image server can be slow: show the silhouette until the photo has arrived.
   const [photoLoaded, setPhotoLoaded] = useState(false);
-  const photo = !photoFailed ? plane.photo : null;
+  // A photo that fails gets one more try a few seconds later (the image server sometimes drops a
+  // request when a page asks for many at once).
+  const [attempt, setAttempt] = useState(0);
+  // The same card shows plane after plane (flipping through the hand): start each one fresh, so one
+  // broken photo doesn't hide the next plane's.
+  const url = plane.photo?.url;
+  const [shownUrl, setShownUrl] = useState(url);
+  if (url !== shownUrl) {
+    setShownUrl(url);
+    setPhotoFailed(false);
+    setPhotoLoaded(false);
+    setAttempt(0);
+  }
+  useEffect(() => {
+    if (attempt !== 1) return;
+    const t = setTimeout(() => setAttempt(2), 3000);
+    return () => clearTimeout(t);
+  }, [attempt]);
+  const photo = !photoFailed && attempt !== 1 ? plane.photo : null;
   const fix = useNoseFix(photo?.url);
   // The model without its maker ("737 MAX 8"): the rarity line above it says enough.
   const typeName = plane.typeCode ? (AIRCRAFT_TYPES[plane.typeCode]?.name ?? plane.typeName) : 'Model not broadcast';
@@ -147,20 +165,20 @@ function CardFront({ plane, metrics, inHangar, ribbons, photoAction, hidden }: O
         {(!photo || !photoLoaded) && <NoPhoto tier={plane.tier} typeCode={plane.typeCode} />}
         {photo && (
           <img
-            key={plane.hex}
+            key={`${plane.hex}-${attempt}`}
             data-flip-zoom
             // A cached photo can finish before React listens for "load", so check on mount too.
             ref={(el) => {
               if (el?.complete && el.naturalWidth > 0 && !photoLoaded) setPhotoLoaded(true);
             }}
-            src={photo.url}
+            src={attempt ? `${photo.url}${photo.url.includes('?') ? '&' : '?'}retry=1` : photo.url}
             alt={`${plane.airlineName ?? plane.airlineIcao} ${plane.typeName}`}
             draggable={false}
             className={`relative size-full select-none object-cover transition-opacity duration-300 ${photoLoaded ? 'opacity-100' : 'opacity-0'}`}
             // Nearly every photo is already 3:2; an odd-shaped one is slid to keep the cockpit.
             style={{ objectPosition: cockpitPosition(fix) }}
             onLoad={() => setPhotoLoaded(true)}
-            onError={() => setPhotoFailed(true)}
+            onError={() => (attempt === 0 ? setAttempt(1) : setPhotoFailed(true))}
           />
         )}
         <div className="absolute inset-x-2.5 bottom-2 flex items-end justify-between gap-2">

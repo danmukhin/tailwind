@@ -75,12 +75,13 @@ export function PlaneRow({ plane, selected = false, onSelect }: PlaneRowProps) {
 
 /** A small spotter's print: the photo in a white border. */
 function Thumb({ plane, caught }: { plane: NearbyAircraft; caught: boolean }) {
-  const [failed, setFailed] = useState(false);
-  const photo = !failed ? plane.photo : null;
+  // Remembers which photo failed, so a newer photo for the same plane still gets its chance.
+  const [failed, setFailed] = useState<string | null>(null);
+  const photo = plane.photo && failed !== plane.photo.url ? plane.photo : null;
   return (
     <div className="relative hidden h-14 w-20 shrink-0 overflow-hidden border-[3px] border-white bg-cloud-100 ring-1 ring-cloud-200 sm:block">
       {photo ? (
-        <img src={photo.url} alt="" className={`size-full object-cover ${caught ? 'opacity-60' : ''}`} loading="lazy" onError={() => setFailed(true)} />
+        <img src={photo.url} alt="" className={`size-full object-cover ${caught ? 'opacity-60' : ''}`} loading="lazy" onError={() => setFailed(photo.url)} />
       ) : (
         <NoPhoto tier={plane.tier} typeCode={plane.typeCode} size="sm" />
       )}

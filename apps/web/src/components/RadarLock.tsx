@@ -1,7 +1,7 @@
 import { useGSAP } from '@gsap/react';
 import { Button } from './Button.tsx';
-import { Crosshair, Trophy, X } from 'lucide-react';
-import { CATCH_RADIUS_KM, type Award, type CatchXp, type NearbyAircraft } from '@tw/shared';
+import { Crosshair, X } from 'lucide-react';
+import { CATCH_RADIUS_KM, type CatchXp, type NearbyAircraft } from '@tw/shared';
 import { useToast } from './Toaster.tsx';
 import gsap from 'gsap';
 import { useEffect, useRef, useState } from 'react';
@@ -74,8 +74,6 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
   const [earnedXp, setEarnedXp] = useState(0);
   const [sync, setSync] = useState<'pending' | 'counted' | string>('pending');
   const { show: toast } = useToast();
-  /** What the server added: sets this catch completed. */
-  const [extras, setExtras] = useState<{ awards: Award[] }>({ awards: [] });
 
   const rootRef = useRef<HTMLDivElement>(null);
   const radarRef = useRef<SVGSVGElement>(null);
@@ -237,7 +235,7 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
     void Promise.all([request, minWait]).then(([r]) => {
       // No server: keep the catch in this browser only.
       if (r.unreachable) return land(() => caught(claim, r.error ?? 'Saved in this browser only.'));
-      if (r.ok) return land(() => caught(r.xp ?? claim, 'counted', { awards: r.awards ?? [] }));
+      if (r.ok) return land(() => caught(r.xp ?? claim, 'counted'));
       // Anything else (left your zone, already caught today): nothing was caught.
       stopReel();
       gsap.to(ringRef.current, { opacity: 0, duration: 0.2 });
@@ -320,12 +318,8 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
     then();
   });
 
-  const caught = contextSafe((xp: number, syncState: string, more?: { awards: Award[] }) => {
+  const caught = contextSafe((xp: number, syncState: string) => {
     catchPlane(plane, spot?.isRemote ?? false, xp);
-    if (more) setExtras(more);
-    void queryClient.invalidateQueries({ queryKey: ['progress'] });
-    // Rewards also go to toasts, so they're still there after the game closes.
-    for (const a of more?.awards ?? []) toast({ id: `award-${a.id}`, icon: Trophy, title: a.title, body: a.detail, durationMs: 12_000 });
     // New verified XP: refresh level, zones and the leaderboard straight away.
     void queryClient.invalidateQueries({ queryKey: ['profile'] });
     void queryClient.invalidateQueries({ queryKey: ['zones'] });
@@ -572,19 +566,6 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
               </span>
               {misses === 0 && <span>, with the no-miss bonus</span>}
             </p>
-            {extras.awards.length > 0 && (
-              <ul className="mt-3 border-t border-cloud-200">
-                {extras.awards.map((a) => (
-                  <li key={a.id} className="flex items-start gap-2 border-b border-cloud-200 py-2">
-                    <Trophy size={18} strokeWidth={2} className="mt-0.5 shrink-0 text-ink" aria-hidden />
-                    <span>
-                      <span className="block font-medium">{a.title}</span>
-                      <span className="block text-sm text-ink-muted">{a.detail}</span>
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
             <p className="mt-1 text-sm text-ink-muted">
               {sync === 'pending' ? 'Sending to the leaderboard…' : sync === 'counted' ? 'Counted on the leaderboard.' : sync}
             </p>

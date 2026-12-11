@@ -12,7 +12,7 @@ const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v
  * gust: how far a gust shoves the diamond (0 = calm air), limit: seconds before the try runs out.
  */
 export const GLIDE: Record<RarityTier, { tol: number; speed: number; hold: number; gust: number; limit: number }> = {
-  common: { tol: 0.11, speed: 0.55, hold: 2.2, gust: 0, limit: 14 },
+  common: { tol: 0.105, speed: 0.6, hold: 2.35, gust: 0, limit: 14 },
   uncommon: { tol: 0.1, speed: 0.65, hold: 2.5, gust: 0, limit: 14 },
   rare: { tol: 0.092, speed: 0.75, hold: 2.8, gust: 0.1, limit: 15 },
   epic: { tol: 0.087, speed: 0.85, hold: 3.1, gust: 0.13, limit: 15 },

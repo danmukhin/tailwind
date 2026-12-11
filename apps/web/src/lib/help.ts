@@ -46,10 +46,6 @@ export const HELP = {
     title: 'Rare plane alerts',
     text: 'When a plane at or above the rarity you pick is about to fly into one of your zones, you get a notice here with a countdown. Alerts only appear while Tailwind is open.',
   },
-  sets: {
-    title: 'Collection sets',
-    text: `Catch the planes in a set to complete it, for bonus XP.`,
-  },
 } as const;
 
 export type HelpTopic = keyof typeof HELP;

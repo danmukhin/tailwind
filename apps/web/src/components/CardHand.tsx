@@ -99,8 +99,9 @@ function parts(q: HandCard): [string, string] {
 }
 
 function Thumb({ card }: { card: HandCard }) {
-  const [failed, setFailed] = useState(false);
-  const url = card.photo && !failed ? card.photo.url : null;
+  // Remembers which photo failed, so a newer photo for the same plane still gets its chance.
+  const [failed, setFailed] = useState<string | null>(null);
+  const url = card.photo && failed !== card.photo.url ? card.photo.url : null;
   const fix = useNoseFix(url);
   return url ? (
     <img
@@ -110,7 +111,7 @@ function Thumb({ card }: { card: HandCard }) {
       loading="lazy"
       className="absolute inset-0 size-full select-none object-cover"
       style={{ objectPosition: cockpitPosition(fix) }}
-      onError={() => setFailed(true)}
+      onError={() => setFailed(url)}
     />
   ) : (
     <NoPhoto tier={card.tier} typeCode={card.typeCode} size="sm" />

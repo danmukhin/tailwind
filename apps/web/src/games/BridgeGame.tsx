@@ -12,7 +12,7 @@ import type { MiniGameProps } from './index.ts';
  * green stopping box in front of the door is.
  */
 export const BRIDGE: Record<RarityTier, { sweep: number; door: number; roll: number; zone: number }> = {
-  common: { sweep: 22, door: 9.25, roll: 16.5, zone: 4.6 },
+  common: { sweep: 23.5, door: 9, roll: 17.5, zone: 4.4 },
   uncommon: { sweep: 25, door: 8.75, roll: 18.5, zone: 4.2 },
   rare: { sweep: 28.5, door: 8.25, roll: 21, zone: 3.7 },
   epic: { sweep: 32, door: 7.75, roll: 23, zone: 3.3 },

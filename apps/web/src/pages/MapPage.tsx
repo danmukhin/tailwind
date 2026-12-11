@@ -1,10 +1,10 @@
 import { DEFAULT_COVERAGE, planeShapeFor, RARITY_TIERS, type Coverage, type NearbyAircraft, type PlaneShape, type RarityTier } from '@tw/shared';
 import type { Feature, FeatureCollection, Polygon } from 'geojson';
-import { ChevronRight, Crosshair, LocateFixed, X } from 'lucide-react';
+import { ArrowLeft, ChevronRight, Crosshair, LocateFixed, Plus, X } from 'lucide-react';
 import maplibregl, { type GeoJSONSource, type Map as MlMap } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router';
+import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { Button } from '../components/Button.tsx';
 import { HomeStatus } from '../components/HomeStatus.tsx';
 import { nextUnlock } from '../components/LevelLadder.tsx';
@@ -57,6 +57,12 @@ export function MapPage() {
 
   // Zones panel and placement mode.
   const [zonesOpen, setZonesOpen] = useState(() => params.get('zones') === '1' || params.get('home') === 'pick');
+  // Also when a link (like the level-up screen's "Place a zone") asks for it while the map is open.
+  const zonesParam = params.get('zones');
+  const navKey = useLocation().key;
+  useEffect(() => {
+    if (zonesParam === '1') setZonesOpen(true);
+  }, [zonesParam, navKey]);
   /** The "catchable now" list panel. */
   const [catchOpen, setCatchOpen] = useState(() => params.get('catch') === '1');
   // The map's rotation, so the corner column can offer "N" to point north again.
@@ -307,6 +313,13 @@ export function MapPage() {
           setCatchOpen(false);
         }
       });
+      // Clicking one of your zones (not a plane in it) opens the zones panel, where it can be moved.
+      map.on('click', 'zones-fill', (e) => {
+        if (placingRef.current || map.queryRenderedFeatures(e.point, { layers: ['planes'] }).length) return;
+        setSelectedHex(null);
+        setCatchOpen(false);
+        setZonesOpen(true);
+      });
       map.on('mouseenter', 'planes', () => !placingRef.current && (map.getCanvas().style.cursor = 'pointer'));
       map.on('mouseleave', 'planes', () => !placingRef.current && (map.getCanvas().style.cursor = ''));
       setReady(true);
@@ -386,7 +399,7 @@ export function MapPage() {
     const now = Date.now();
     const shown = zones.filter((z) => !(placing?.kind === 'move' && placing.zoneId === z.id && proposal));
     (map.getSource('zones') as GeoJSONSource).setData(
-      collection(shown.map((z) => ({ ...circle(z.lon, z.lat, z.radiusKm), properties: { active: isActive(z, now), out: !z.inCoverage } }))),
+      collection(shown.map((z) => ({ ...circle(z.lon, z.lat, z.radiusKm), properties: { id: z.id, active: isActive(z, now), out: !z.inCoverage } }))),
     );
     // Labels say when a settling zone starts, or that a zone is outside your coverage.
     const labelFor = (z: (typeof zones)[number]) => {
@@ -403,13 +416,57 @@ export function MapPage() {
     // Re-check every minute so settling zones count down and turn solid when they activate.
     const id = setInterval(() => {
       (map.getSource('zones') as GeoJSONSource | undefined)?.setData(
-        collection(shown.map((z) => ({ ...circle(z.lon, z.lat, z.radiusKm), properties: { active: isActive(z), out: !z.inCoverage } }))),
+        collection(shown.map((z) => ({ ...circle(z.lon, z.lat, z.radiusKm), properties: { id: z.id, active: isActive(z), out: !z.inCoverage } }))),
       );
       drawLabels();
     }, 30_000);
     return () => clearInterval(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, zonesKey, placing, proposal != null]);
+
+  // Whether any of your zones is on screen; when none is, a button flies you back to them.
+  const [zonesInView, setZonesInView] = useState(true);
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!ready || !map) return;
+    const check = () => {
+      const b = map.getBounds();
+      setZonesInView(zones.length === 0 || zones.some((z) => b.contains([z.lon, z.lat])));
+    };
+    check();
+    map.on('moveend', check);
+    return () => {
+      map.off('moveend', check);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, zonesKey]);
+  /** Fit every zone you have on screen (or go home if you haven't placed one). */
+  const backToZones = () => {
+    const map = mapRef.current;
+    if (!map) return;
+    userMoved.current = true;
+    if (!zones.length) {
+      if (spot) map.easeTo({ center: [spot.lon, spot.lat], zoom: HOME_ZOOM, duration: 800 });
+      return;
+    }
+    let [w, s2, e, n] = [180, 90, -180, -90];
+    for (const z of zones) {
+      const dLat = z.radiusKm / 110.574;
+      const dLon = z.radiusKm / (111.32 * Math.cos((z.lat * Math.PI) / 180));
+      w = Math.min(w, z.lon - dLon);
+      e = Math.max(e, z.lon + dLon);
+      s2 = Math.min(s2, z.lat - dLat);
+      n = Math.max(n, z.lat + dLat);
+    }
+    const panel = showZones || selected != null || catchOpen;
+    map.fitBounds(
+      [
+        [w, s2],
+        [e, n],
+      ],
+      { padding: { top: 110, bottom: 90, left: panel && window.innerWidth >= 640 ? 480 : 60, right: 100 }, maxZoom: 11, duration: 900 },
+    );
+  };
 
   // Placement visuals: reach ring, proposal circle, fairness layers, crosshair cursor.
   const showLayers = layersOn || (placing != null && placing.kind !== 'home');
@@ -545,6 +602,7 @@ export function MapPage() {
   const showZones = zonesOpen || placing != null;
   const activeZones = zoneState ? zoneState.zones.filter((z) => z.inCoverage && isActive(z)).length : 0;
   const unlock = zoneState ? nextUnlock(zoneState.verifiedXp) : null;
+  const freeSlot = zoneState ? zoneState.zones.length < zoneState.allowed : false;
   const toggleZones = () => {
     if (showZones) {
       stopPlacing();
@@ -624,6 +682,9 @@ export function MapPage() {
         <button type="button" data-tour="map-location" onClick={() => void goHome()} disabled={locating} className={CORNER_BTN}>
           {locating ? '…' : 'LOCATE'}
         </button>
+        <button type="button" onClick={toggleZones} aria-pressed={showZones} title="Place, move or remove your zones" className={`${CORNER_BTN} ${showZones ? '!bg-ink text-white' : ''}`}>
+          ZONES
+        </button>
         <button
           type="button"
           data-tour="map-layers"
@@ -635,6 +696,22 @@ export function MapPage() {
           LAYERS
         </button>
       </div>
+
+      {/* Above the legend: place your next zone, and get back to your zones after exploring */}
+      {spot && !showZones && !selected && !catchOpen && zoneState && (freeSlot || !zonesInView) && (
+        <div className="absolute bottom-20 left-4 right-24 flex flex-wrap gap-2">
+          {freeSlot && zoneState.home && (
+            <Button icon={Plus} onClick={() => startPlacing({ kind: 'add' })}>
+              Place zone {zones.length + 1}
+            </Button>
+          )}
+          {!zonesInView && (
+            <Button variant="secondary" icon={ArrowLeft} onClick={backToZones}>
+              Back to your {zones.length === 1 ? 'zone' : 'zones'}
+            </Button>
+          )}
+        </div>
+      )}
 
       {/* Bottom: the legend as one line on a white fade; out of the way while a panel is open */}
       {spot && !showZones && !selected && !catchOpen && (

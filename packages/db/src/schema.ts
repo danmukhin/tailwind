@@ -268,8 +268,8 @@ export const coverageAreas = pgTable('coverage_areas', {
 });
 
 /**
- * One-time rewards a pilot has earned (ids from packages/shared/src/goals.ts):
- * `set:<id>`, `streak:<date>`, `welcome`. Keeps each reward from repeating.
+ * One-time rewards pilots earned while collection sets existed (removed 2026-12-11). Nothing writes
+ * here any more; the table stays so a deploy never has to drop it (and its rows) on a live server.
  */
 export const pilotAwards = pgTable(
   'pilot_awards',

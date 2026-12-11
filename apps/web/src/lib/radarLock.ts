@@ -22,7 +22,7 @@ export interface LockRules {
 }
 
 export const LOCK_RULES: Record<RarityTier, LockRules> = {
-  common: { locks: 1, sweepSeconds: 1.6, zoneDeg: 37, driftDeg: 0, summary: 'One lock.' },
+  common: { locks: 1, sweepSeconds: 1.52, zoneDeg: 35, driftDeg: 0, summary: 'One lock.' },
   uncommon: { locks: 2, sweepSeconds: 1.45, zoneDeg: 33, driftDeg: 0, summary: 'Two locks. The sweep reverses after the first.' },
   rare: { locks: 2, sweepSeconds: 1.35, zoneDeg: 29, driftDeg: 6, summary: 'Two locks. The target sways.' },
   epic: { locks: 3, sweepSeconds: 1.25, zoneDeg: 25, driftDeg: 10, summary: 'Three locks. The target drifts.' },

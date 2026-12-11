@@ -12,7 +12,7 @@ import type { MiniGameProps } from './index.ts';
  * the little lift and sink bumps near the ground, speed: approach speed (units per second).
  */
 export const FLARE: Record<RarityTier, { slope: number; zone: number; hard: number; gust: number; speed: number }> = {
-  common: { slope: 0.6, zone: 29, hard: 6.25, gust: 0, speed: 12 },
+  common: { slope: 0.62, zone: 27, hard: 6, gust: 0, speed: 12.25 },
   uncommon: { slope: 0.65, zone: 25, hard: 5.75, gust: 0, speed: 12.5 },
   rare: { slope: 0.7, zone: 21.5, hard: 5.25, gust: 1.5, speed: 13 },
   epic: { slope: 0.75, zone: 19, hard: 5, gust: 2, speed: 13.5 },

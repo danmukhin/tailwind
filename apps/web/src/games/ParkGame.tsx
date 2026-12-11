@@ -12,7 +12,7 @@ import type { MiniGameProps } from './index.ts';
  * up, how fast it wanders off the lead-in line at full speed (units/s; you steer at STEER).
  */
 export const PARK: Record<RarityTier, { band: number; brake: number; drift: number }> = {
-  common: { band: 5.4, brake: 15, drift: 0 },
+  common: { band: 5.05, brake: 13.75, drift: 0 },
   uncommon: { band: 4.7, brake: 12.5, drift: 0 },
   rare: { band: 4.1, brake: 10.5, drift: 0 },
   epic: { band: 3.5, brake: 9.2, drift: 2.8 },

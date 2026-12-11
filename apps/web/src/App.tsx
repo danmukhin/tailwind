@@ -5,7 +5,8 @@ import { HelpMenu } from './components/HelpMenu.tsx';
 import { HereMark } from './components/HereMark.tsx';
 import { ProfileMenu } from './components/ProfileMenu.tsx';
 import { useRareAlertToasts } from './lib/alerts.tsx';
-import { useMilestoneToasts } from './lib/milestones.tsx';
+import { useMilestones } from './lib/milestones.tsx';
+import { LevelUpScreen } from './components/LevelUpScreen.tsx';
 import { PLANE_PATH } from './lib/format.ts';
 import { ensureRegistered } from './lib/pilot.ts';
 import { LeaderboardPage } from './pages/LeaderboardPage.tsx';
@@ -30,7 +31,7 @@ const SIGN = 'font-mono text-[13px] uppercase tracking-[0.05em]';
 export function App() {
   const location = useLocation();
   useRareAlertToasts();
-  useMilestoneToasts();
+  const { levelUp, dismissLevelUp, placeZone } = useMilestones();
   useEffect(() => {
     void ensureRegistered();
   }, []);
@@ -125,6 +126,8 @@ export function App() {
           </NavLink>
         ))}
       </nav>
+
+      {levelUp && <LevelUpScreen key={levelUp.to} from={levelUp.from} to={levelUp.to} onClose={dismissLevelUp} onPlaceZone={placeZone} />}
     </div>
   );
 }

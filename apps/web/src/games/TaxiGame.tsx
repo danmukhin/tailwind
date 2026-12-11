@@ -13,7 +13,7 @@ const RAD = Math.PI / 180;
  * corners are, degrees (from, to).
  */
 export const TAXI: Record<RarityTier, { speed: number; half: number; turns: number; leg: number; turn: [number, number] }> = {
-  common: { speed: 13, half: 6.1, turns: 2, leg: 34, turn: [70, 90] },
+  common: { speed: 13.5, half: 5.85, turns: 2, leg: 33, turn: [70, 90] },
   uncommon: { speed: 14, half: 5.6, turns: 3, leg: 32, turn: [70, 95] },
   rare: { speed: 15, half: 5.1, turns: 3, leg: 32, turn: [60, 105] },
   epic: { speed: 16, half: 4.7, turns: 4, leg: 30, turn: [60, 110] },

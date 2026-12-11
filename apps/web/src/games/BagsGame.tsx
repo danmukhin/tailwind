@@ -13,7 +13,7 @@ const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v
  * is fragile (let it fall; catching it is a miss), cart: cart width (units; the panel is 100).
  */
 export const BAGS: Record<RarityTier, { need: number; fall: number; gap: number; pair: number; fragile: number; cart: number }> = {
-  common: { need: 5, fall: 1.95, gap: 0.95, pair: 0, fragile: 0, cart: 23 },
+  common: { need: 5, fall: 1.88, gap: 0.95, pair: 0, fragile: 0, cart: 22.5 },
   uncommon: { need: 6, fall: 1.8, gap: 0.95, pair: 0, fragile: 0, cart: 22 },
   rare: { need: 7, fall: 1.7, gap: 1, pair: 0.3, fragile: 0, cart: 21 },
   epic: { need: 8, fall: 1.55, gap: 0.95, pair: 0.35, fragile: 0.15, cart: 20 },

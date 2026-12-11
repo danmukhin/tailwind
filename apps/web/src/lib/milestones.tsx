@@ -1,6 +1,6 @@
-import { REACH_BY_LEVEL_KM, RANKS, ZONE_SETTLE_MS, ZONES_BY_LEVEL } from '@tw/shared';
-import { Crosshair, Trophy } from 'lucide-react';
-import { useEffect, useRef } from 'react';
+import { REACH_BY_LEVEL_KM, ZONE_SETTLE_MS, ZONES_BY_LEVEL } from '@tw/shared';
+import { Crosshair } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useToast } from '../components/Toaster.tsx';
 import { usePilot } from './catches.ts';
@@ -22,15 +22,22 @@ export function unlocksAt(level: number): string[] {
   return out;
 }
 
+export interface LevelUp {
+  from: number;
+  to: number;
+}
+
 /**
- * Mount once (in App). Announces level-ups with what they unlocked, and tells you when a zone
- * you placed or moved has finished settling and starts catching.
+ * Mount once (in App). Catches level-ups (shown by App as the level-up screen, once any catch
+ * screen has closed), and tells you when a zone you placed or moved has finished settling.
  */
-export function useMilestoneToasts() {
+export function useMilestones(): { levelUp: LevelUp | null; dismissLevelUp: () => void; placeZone: () => void } {
   const { level, verified } = usePilot();
   const zones = useZones().data?.zones;
   const { show } = useToast();
   const navigate = useNavigate();
+  const [pending, setPending] = useState<LevelUp | null>(null);
+  const [levelUp, setLevelUp] = useState<LevelUp | null>(null);
 
   // Level up (only once the server's XP is known, so the first load doesn't count as one).
   useEffect(() => {
@@ -43,17 +50,32 @@ export function useMilestoneToasts() {
       return;
     }
     if (!last || level <= last) return;
-    const unlocked = Array.from({ length: level - last }, (_, k) => unlocksAt(last + k + 1)).flat();
-    show({
-      id: `level-${level}`,
-      icon: Trophy,
-      accent: '#E0A410',
-      title: `Level ${level}: ${RANKS[level - 1]!.title}`,
-      body: unlocked.length ? `Unlocked: ${listText(unlocked)}.` : 'Keep catching to unlock more zones.',
-      action: unlocked.some((u) => u.includes('zone')) ? { label: 'Place a zone', onClick: () => navigate('/map?zones=1') } : undefined,
-      durationMs: 15_000,
-    });
-  }, [level, verified, show, navigate]);
+    setPending((p) => ({ from: p?.from ?? last, to: level }));
+  }, [level, verified]);
+
+  // Dev only: /?levelup=2-3 shows the level-up screen from level 2 to 3, to try it out.
+  useEffect(() => {
+    if (!import.meta.env.DEV) return;
+    const m = /^(\d+)-(\d+)$/.exec(new URLSearchParams(window.location.search).get('levelup') ?? '');
+    if (m) setPending({ from: Number(m[1]), to: Number(m[2]) });
+  }, []);
+
+  // Wait until no other screen (like the catch you just made) is open, then show it.
+  useEffect(() => {
+    if (!pending) return;
+    const t = window.setInterval(() => {
+      if (document.querySelector('[aria-modal]')) return;
+      setLevelUp(pending);
+      setPending(null);
+    }, 400);
+    return () => clearInterval(t);
+  }, [pending]);
+
+  const dismissLevelUp = () => setLevelUp(null);
+  const placeZone = () => {
+    setLevelUp(null);
+    navigate('/map?zones=1');
+  };
 
   // A settling zone becomes active.
   const timers = useRef(new Map<string, number>());
@@ -88,4 +110,6 @@ export function useMilestoneToasts() {
       }
     }
   }, [zones, show, navigate]);
+
+  return { levelUp, dismissLevelUp, placeZone };
 }

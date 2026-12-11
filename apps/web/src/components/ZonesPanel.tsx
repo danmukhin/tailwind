@@ -10,7 +10,7 @@ import {
   type Zone,
   type ZonesResponse,
 } from '@tw/shared';
-import { X } from 'lucide-react';
+import { Move, X } from 'lucide-react';
 import { useState } from 'react';
 import { DANGER } from '../lib/format.ts';
 import { isActive, useZoneStatus } from '../lib/zones.ts';
@@ -204,11 +204,11 @@ function ZoneRow({ zone, n, busy, onMove, onRemove }: { zone: Zone; n: number; b
           </>
         ) : (
           <>
+            <Button size="sm" variant="secondary" icon={Move} onClick={onMove} disabled={busy}>
+              Move
+            </Button>
             <Button size="sm" variant="ghost" onClick={() => setWhy((v) => !v)} aria-expanded={why}>
               {why ? 'Hide why' : 'Why this rating'}
-            </Button>
-            <Button size="sm" variant="ghost" onClick={onMove} disabled={busy}>
-              Move
             </Button>
             <Button size="sm" variant="ghost" onClick={() => setConfirming(true)} disabled={busy}>
               Remove
@@ -274,46 +274,54 @@ function PlacingView({ state, placing, proposal, busy, error, onConfirm, onCance
     );
   }
 
+  return <ZonePlacing state={state} placing={placing} proposal={proposal} busy={busy} error={error} onConfirm={onConfirm} onCancel={onCancel} />;
+}
+
+/** Placing or moving a zone: tap the map, see if the spot is allowed, then confirm. */
+function ZonePlacing({ state, placing, proposal, busy, error, onConfirm, onCancel }: Pick<ZonesPanelProps, 'state' | 'proposal' | 'busy' | 'error' | 'onConfirm' | 'onCancel'> & { placing: Placing }) {
+  const [why, setWhy] = useState(false);
+  const report = proposal?.report;
+  const problems = report ? report.problems.filter((p) => !report.reasons.some((r) => r.text === p)) : [];
   return (
     <>
-      <p className="text-ink-muted">
-        Tap anywhere inside the dashed ring ({state?.reachKm ?? 0} km from home). Shaded areas around airports are off limits; corridors and busy
-        areas pay less.
+      <p className="text-lg">{proposal ? 'Tap somewhere else to try another spot.' : 'Tap the map inside the dashed circle.'}</p>
+      <p className="mt-1 text-sm text-ink-muted">
+        It has to be within {state?.reachKm ?? 0} km of home and outside the red airport areas. Busy spots pay a bit less XP.
       </p>
-      {!proposal && <Legend />}
       {proposal?.loading && <p className="mt-4 text-ink-muted">Checking that spot…</p>}
       {proposal?.error && <p className="mt-4 text-sm" style={{ color: DANGER }}>{proposal.error}</p>}
-      {proposal?.report && (
+      {report && (
         <div className="mt-4 border-t border-cloud-200 pt-3">
           <div className="flex items-baseline justify-between gap-3">
-            <p className="font-display text-lg font-semibold">Fairness</p>
-            <Rating f={proposal.report} />
+            <Rating f={report} />
+            {report.rating !== 'blocked' && <Multipliers f={report} />}
           </div>
-          {proposal.report.rating !== 'blocked' && <Multipliers f={proposal.report} />}
-          <Reasons reasons={proposal.report.reasons} />
-          {proposal.report.problems.filter((p) => !proposal.report!.reasons.some((r) => r.text === p)).length > 0 && (
+          {problems.length > 0 && (
             <ul className="mt-2 flex flex-col gap-1 text-sm" style={{ color: DANGER }}>
-              {proposal.report.problems
-                .filter((p) => !proposal.report!.reasons.some((r) => r.text === p))
-                .map((p) => (
-                  <li key={p}>{p}</li>
-                ))}
+              {problems.map((p) => (
+                <li key={p}>{p}</li>
+              ))}
             </ul>
           )}
           <div className="mt-4 flex flex-wrap items-center gap-2">
-            <Button onClick={onConfirm} disabled={!proposal.report.allowed} loading={busy}>
+            <Button onClick={onConfirm} disabled={!report.allowed} loading={busy}>
               {placing.kind === 'move' ? 'Move zone here' : 'Place zone here'}
             </Button>
-            <Button variant="ghost" onClick={onCancel}>
-              Cancel
+            <Button variant="ghost" onClick={() => setWhy((v) => !v)} aria-expanded={why}>
+              {why ? 'Hide why' : 'Why this rating'}
             </Button>
           </div>
-          {proposal.report.allowed && (state?.zones.length ?? 0) > 0 && (
+          {why && <Reasons reasons={report.reasons} />}
+          {report.allowed && (state?.zones.length ?? 0) > 0 && (
             <p className="mt-2 text-sm text-ink-faint">It starts catching {ZONE_SETTLE_MS / 60_000} minutes after you place it.</p>
           )}
         </div>
       )}
+      {!proposal && <Legend />}
       {error && <p className="mt-3 text-sm" style={{ color: DANGER }}>{error}</p>}
+      <Button variant="ghost" size="sm" className="mt-4" onClick={onCancel}>
+        Cancel
+      </Button>
     </>
   );
 }

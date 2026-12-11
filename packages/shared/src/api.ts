@@ -1,5 +1,4 @@
 import type { Coverage, LiveAircraft, RarityTier } from './types.ts';
-import type { SetProgress } from './goals.ts';
 import type { FairnessReport } from './zones.ts';
 
 /** Response types shared by apps/api and apps/web. */
@@ -137,21 +136,6 @@ export interface CatchResponse {
   ok: boolean;
   xp?: number;
   error?: string;
-  /** Sets completed with this catch. */
-  awards?: Award[];
-}
-
-/** Something a catch earned on top of its XP. */
-export interface Award {
-  id: string;
-  title: string;
-  detail: string;
-  xp: number;
-}
-
-/** Your collection sets (GET /pilots/:id/progress). */
-export interface ProgressResponse {
-  sets: SetProgress[];
 }
 
 export interface IncomingAlert {

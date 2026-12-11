@@ -22,7 +22,6 @@ import type { Redis } from 'ioredis';
 import { z } from 'zod';
 import { config } from '../config.ts';
 import { findLive } from '../snapshot.ts';
-import { awardCatch } from './goals.ts';
 import { catchingZonesOf } from './zones.ts';
 
 /**
@@ -106,9 +105,7 @@ export const pilotRoutes: FastifyPluginAsync<{ db: Db; redis: Redis }> = async (
     const maxXp = Math.round(catchXp({ ...plane, tier }, repeats?.n ?? 0, factorOf(zone)).xp * MAX_LOCK_BONUS);
     const xp = Math.min(c.xp, maxXp);
 
-    // Sets this catch completes pay their XP on top.
-    const awards = await awardCatch(db, c.pilotId, plane);
-    const total = xp + awards.reduce((s, a) => s + a.xp, 0);
+    const total = xp;
 
     await db.insert(catches).values({
       userId: c.pilotId,
@@ -124,7 +121,7 @@ export const pilotRoutes: FastifyPluginAsync<{ db: Db; redis: Redis }> = async (
       isRemote: c.isRemote,
     });
     await db.update(users).set({ xp: sql`${users.xp} + ${total}` }).where(eq(users.id, c.pilotId));
-    return { ok: true, xp: total, awards };
+    return { ok: true, xp: total };
   });
 
   /** Top pilots this week or all time, the requesting pilot's own row, and the period's records. */

@@ -13,7 +13,7 @@ const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v
  * back (units per second; 0 = it doesn't).
  */
 export const DEICE: Record<RarityTier, { patches: number; size: number; seconds: number; regrow: number }> = {
-  common: { patches: 5, size: 4.5, seconds: 13, regrow: 0 },
+  common: { patches: 5, size: 4.5, seconds: 12.5, regrow: 0 },
   uncommon: { patches: 6, size: 5, seconds: 12, regrow: 0 },
   rare: { patches: 7, size: 5.5, seconds: 11, regrow: 1 },
   epic: { patches: 8, size: 6, seconds: 10.5, regrow: 1.6 },
