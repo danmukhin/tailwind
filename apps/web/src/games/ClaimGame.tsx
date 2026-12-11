@@ -12,11 +12,11 @@ import type { MiniGameProps } from './index.ts';
  * ribbon.
  */
 export const CLAIM: Record<RarityTier, { need: number; bags: number; speed: number; seconds: number; lookalikes: number }> = {
-  common: { need: 2, bags: 7, speed: 24, seconds: 20, lookalikes: 0 },
-  uncommon: { need: 2, bags: 8, speed: 26, seconds: 20, lookalikes: 1 },
-  rare: { need: 3, bags: 8, speed: 28, seconds: 22, lookalikes: 1 },
-  epic: { need: 3, bags: 9, speed: 31, seconds: 22, lookalikes: 2 },
-  legendary: { need: 4, bags: 10, speed: 34, seconds: 24, lookalikes: 2 },
+  common: { need: 3, bags: 9, speed: 31, seconds: 17, lookalikes: 1 },
+  uncommon: { need: 3, bags: 10, speed: 34, seconds: 17, lookalikes: 2 },
+  rare: { need: 4, bags: 11, speed: 37, seconds: 19, lookalikes: 2 },
+  epic: { need: 4, bags: 12, speed: 40, seconds: 19, lookalikes: 3 },
+  legendary: { need: 5, bags: 12, speed: 43, seconds: 21, lookalikes: 3 },
 };
 
 export function claimSummary(tier: RarityTier): string {
@@ -35,7 +35,7 @@ const STRAIGHT = R - L;
 const ARC = Math.PI * RAD;
 const LOOP = 2 * STRAIGHT + 2 * ARC;
 /** Where you stand: the middle of the bottom straight, this wide. */
-const ZONE_W = 22;
+const ZONE_W = 19;
 const ZONE_L = 50 - ZONE_W / 2;
 
 /** A point on the loop at distance s (clockwise from the bottom-left corner, heading right). */

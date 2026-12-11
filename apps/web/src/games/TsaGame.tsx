@@ -11,16 +11,16 @@ import type { MiniGameProps } from './index.ts';
  * X-ray window is (you only see inside a bag while it's in there).
  */
 export const TSA: Record<RarityTier, { need: number; speed: number; gap: number; window: number }> = {
-  common: { need: 3, speed: 15, gap: 1.6, window: 46 },
-  uncommon: { need: 4, speed: 17, gap: 1.5, window: 44 },
-  rare: { need: 4, speed: 19, gap: 1.35, window: 40 },
-  epic: { need: 5, speed: 21, gap: 1.25, window: 38 },
-  legendary: { need: 5, speed: 23, gap: 1.15, window: 34 },
+  common: { need: 4, speed: 21, gap: 1.2, window: 36 },
+  uncommon: { need: 5, speed: 23, gap: 1.12, window: 33 },
+  rare: { need: 5, speed: 26, gap: 1.05, window: 30 },
+  epic: { need: 6, speed: 28, gap: 1, window: 28 },
+  legendary: { need: 7, speed: 31, gap: 0.95, window: 26 },
 };
 
 export function tsaSummary(tier: RarityTier): string {
   const p = TSA[tier];
-  return `Stop ${p.need} bags with something banned.${p.speed >= 19 ? ' Faster belt.' : ''}`;
+  return `Stop ${p.need} bags with something banned.${p.speed >= 26 ? ' Faster belt.' : ''}`;
 }
 
 /** The belt: bags ride along y = BELT_Y. */

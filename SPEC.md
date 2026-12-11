@@ -213,7 +213,9 @@ Selecting a plane shows `GET /api/aircraft/:hex`: a ~30 min track (collector kee
     is a miss) and Baggage claim (bags ride round a carousel; tap yours, the gold ribbon, while
     it's in front of you; someone else's is a miss, the clock running out is a miss; rarer
     planes add lookalikes in your colour without the ribbon). Adding them re-spreads `gameFor`,
-    so some planes now get a different game.
+    so some planes now get a different game. Both made harder the same day (the user: "not hard
+    enough"): TSA commons stop 4 bags on a faster belt with a 36-unit window (legendary 7, 26);
+    Baggage claim commons grab 3 bags, faster, with a lookalike, 17 s, and a narrower spot.
   - Crosswind landing harder at every rarity (the user, 2026-12-11: "too easy"): gusts up to
     20 kt on commons (was 14) and 30 kt on legendaries, changing every 1.6 s down to 1 s, building
     faster, and switching sides from common up. The strongest gust stays under full steering, so
@@ -258,8 +260,10 @@ this on every catch (`POST /api/catches`), so a client can't fake a location.
 - Edit on the map (Zones panel): place, move, remove; settling zones are dashed, overlaps stack
   darker, and a proposed placement is drawn in its fairness color with the reach ring.
 - Easier to find (the user, 2026-12-11): a ZONES key in the map's corner column opens the panel,
-  and clicking a zone on the map does too. Above the legend, "Place zone N" shows while you have a
-  free zone, and "Back to your zone(s)" shows when none is on screen (it fits them all in view).
+  and clicking a zone on the map does too; opening the panel also flies the map to your zones.
+  Right under the map's headline sits "Show my zone(s)", which turns into a filled "Go to my
+  zone(s)" when none is on screen (it fits them all in view). Above the legend, "Place zone N"
+  shows while you have a free zone.
   In the panel Move is the first, outlined button on each zone. Placing shows one short panel: tap
   inside the dashed circle, see the rating and XP factor, then "Place/Move zone here".
 
@@ -644,8 +648,9 @@ page, 2026-12-11, because the old page "looked very AI": generic icons, a podium
   rarest catch (with its tier tag), MAX biggest single catch, CNT most catches, TYP most types.
   Then "Flying as" your name, with Change name or photo. Buttons here have no icons.
 - The top three stand on a podium above the board (the user, 2026-12-11): photo, name, level,
-  status, and a dark step (1st tallest, in the middle) with the place in a split-flap cell and
-  their XP. An empty place is a dashed step that invites a friend. The board lists 4th down.
+  status, and a dark step (1st tallest, in the middle) with the place in a big split-flap cell
+  and their XP, on a floor line, at most 600 px wide so the steps don't look squashed. An empty
+  place is a dashed step that invites a friend. The board lists 4th down.
 - Tap any pilot (podium or row) to peek at their hangar (the user, 2026-12-11): a dialog with
   their XP, catches and types, and their six best airframes (rarest, then newest) with photo,
   rarity, airline and type. Read-only; `GET /api/pilots/:id/hangar`.

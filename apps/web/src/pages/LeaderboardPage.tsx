@@ -114,7 +114,7 @@ export function LeaderboardPage() {
 }
 
 /** Step heights for 2nd, 1st and 3rd (1st in the middle, tallest). */
-const STEP = ['h-20', 'h-28', 'h-14'];
+const STEP = ['h-28', 'h-36', 'h-24'];
 
 /**
  * The top three on a podium above the board: photo, name, level, and a dark step with their
@@ -135,7 +135,7 @@ function Podium({
   onInvite: () => void;
 }) {
   return (
-    <div className="mt-8 grid grid-cols-3 items-end gap-2 sm:gap-4">
+    <div className="mt-8 grid max-w-[600px] grid-cols-3 items-end gap-2 border-b-2 border-ink sm:gap-3">
       {[1, 0, 2].map((idx, col) => {
         const e = entries[idx];
         if (!e) {
@@ -143,8 +143,8 @@ function Podium({
             <button key={`open-${idx}`} type="button" onClick={onInvite} className="group flex flex-col items-center text-center outline-none focus-visible:ring-2 focus-visible:ring-ink">
               <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-ink-faint group-hover:text-ink">Open</span>
               <span className="mt-1 text-sm text-ink-muted group-hover:text-ink">Invite a friend</span>
-              <span className={`mt-2 flex w-full items-start justify-center rounded-t-[3px] border-2 border-b-0 border-dashed border-cloud-300 pt-2.5 ${STEP[col]}`}>
-                <Flap text={String(idx + 1)} dim label={`${ordinal(idx + 1)} place, open`} />
+              <span className={`mt-2 flex w-full items-start justify-center rounded-t-[3px] border-2 border-b-0 border-dashed border-cloud-300 pt-3 ${STEP[col]}`}>
+                <Flap text={String(idx + 1)} dim large label={`${ordinal(idx + 1)} place, open`} />
               </span>
             </button>
           );
@@ -168,8 +168,8 @@ function Podium({
               Lvl {e.level} {title(e.level)}
             </p>
             {st.text && <p className={`mt-0.5 w-full truncate font-mono text-[11px] uppercase tracking-[0.05em] ${STATUS_TONE[st.tone]}`}>{st.text}</p>}
-            <span className={`mt-2 flex w-full flex-col items-center gap-1.5 rounded-t-[3px] bg-ink pt-2.5 transition-colors group-hover:bg-ink-hover ${STEP[col]}`}>
-              <Flap text={String(idx + 1)} dim label={`${ordinal(idx + 1)} place`} />
+            <span className={`mt-2 flex w-full flex-col items-center gap-2 rounded-t-[3px] bg-ink pt-3 transition-colors group-hover:bg-ink-hover ${STEP[col]}`}>
+              <Flap text={String(idx + 1)} dim large label={`${ordinal(idx + 1)} place`} />
               <span className="tabular font-mono text-xs text-white/80">{e.xp.toLocaleString()} XP</span>
             </span>
           </button>
@@ -369,7 +369,7 @@ const DIGITS = '0123456789';
  * line across it. When the text changes the cells flick through a few characters and settle left
  * to right. Commas sit between cells.
  */
-function Flap({ text, small = false, dim = false, label, className = '' }: { text: string; small?: boolean; dim?: boolean; label: string; className?: string }) {
+function Flap({ text, small = false, large = false, dim = false, label, className = '' }: { text: string; small?: boolean; large?: boolean; dim?: boolean; label: string; className?: string }) {
   const reduced = useReducedMotion();
   const [shown, setShown] = useState(text);
   useEffect(() => {
@@ -395,7 +395,7 @@ function Flap({ text, small = false, dim = false, label, className = '' }: { tex
     return () => clearInterval(t);
   }, [text, reduced]);
 
-  const cell = small ? 'h-[21px] w-[14px] text-[13px]' : 'h-7 w-[19px] text-[17px]';
+  const cell = large ? 'h-11 w-8 text-[28px]' : small ? 'h-[21px] w-[14px] text-[13px]' : 'h-7 w-[19px] text-[17px]';
   return (
     <span role="img" aria-label={label} className={`inline-flex items-center gap-[2px] font-mono ${className}`}>
       {[...shown].map((ch, i) =>

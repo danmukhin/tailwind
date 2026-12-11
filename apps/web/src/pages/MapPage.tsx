@@ -1,6 +1,6 @@
 import { DEFAULT_COVERAGE, planeShapeFor, RARITY_TIERS, type Coverage, type NearbyAircraft, type PlaneShape, type RarityTier } from '@tw/shared';
 import type { Feature, FeatureCollection, Polygon } from 'geojson';
-import { ArrowLeft, ChevronRight, Crosshair, LocateFixed, Plus, X } from 'lucide-react';
+import { ChevronRight, Crosshair, LocateFixed, Plus, X } from 'lucide-react';
 import maplibregl, { type GeoJSONSource, type Map as MlMap } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -441,7 +441,7 @@ export function MapPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, zonesKey]);
   /** Fit every zone you have on screen (or go home if you haven't placed one). */
-  const backToZones = () => {
+  const backToZones = (panelOpen?: boolean) => {
     const map = mapRef.current;
     if (!map) return;
     userMoved.current = true;
@@ -458,7 +458,7 @@ export function MapPage() {
       s2 = Math.min(s2, z.lat - dLat);
       n = Math.max(n, z.lat + dLat);
     }
-    const panel = showZones || selected != null || catchOpen;
+    const panel = panelOpen ?? (showZones || selected != null || catchOpen);
     map.fitBounds(
       [
         [w, s2],
@@ -611,6 +611,8 @@ export function MapPage() {
       setSelectedHex(null);
       setCatchOpen(false);
       setZonesOpen(true);
+      // Opening the panel also brings your zones into view beside it.
+      if (zones.length) backToZones(true);
     }
   };
   const toggleCatch = () => {
@@ -664,6 +666,17 @@ export function MapPage() {
             <span className="text-ink">{planes.length.toLocaleString()}</span> AIRLINERS LIVE
           </span>
         </p>
+        {/* Always one tap from your zones: filled when they're off screen */}
+        {zones.length > 0 && !placing && (
+          <Button
+            size="sm"
+            variant={zonesInView ? 'secondary' : 'primary'}
+            onClick={() => backToZones()}
+            className="pointer-events-auto mt-2.5"
+          >
+            {zonesInView ? `Show my ${zones.length === 1 ? 'zone' : 'zones'}` : `Go to my ${zones.length === 1 ? 'zone' : 'zones'}`}
+          </Button>
+        )}
       </div>
 
       {/* Bottom right: zoom, back to you, and layers, as one column */}
@@ -697,19 +710,12 @@ export function MapPage() {
         </button>
       </div>
 
-      {/* Above the legend: place your next zone, and get back to your zones after exploring */}
-      {spot && !showZones && !selected && !catchOpen && zoneState && (freeSlot || !zonesInView) && (
+      {/* Above the legend: place your next zone when you have one free */}
+      {spot && !showZones && !selected && !catchOpen && zoneState?.home && freeSlot && (
         <div className="absolute bottom-20 left-4 right-24 flex flex-wrap gap-2">
-          {freeSlot && zoneState.home && (
-            <Button icon={Plus} onClick={() => startPlacing({ kind: 'add' })}>
-              Place zone {zones.length + 1}
-            </Button>
-          )}
-          {!zonesInView && (
-            <Button variant="secondary" icon={ArrowLeft} onClick={backToZones}>
-              Back to your {zones.length === 1 ? 'zone' : 'zones'}
-            </Button>
-          )}
+          <Button icon={Plus} onClick={() => startPlacing({ kind: 'add' })}>
+            Place zone {zones.length + 1}
+          </Button>
         </div>
       )}
 
