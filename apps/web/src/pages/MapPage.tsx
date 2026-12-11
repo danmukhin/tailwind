@@ -666,7 +666,7 @@ export function MapPage() {
             data-tour="map-zones"
             onClick={toggleZones}
             aria-pressed={showZones}
-            className="pointer-events-auto rounded-sm text-ink hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-jade-dark"
+            className="pointer-events-auto rounded-sm text-ink hover:text-jade-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-jade-dark"
           >
             your {activeZones} {activeZones === 1 ? 'zone' : 'zones'}
           </button>
@@ -783,7 +783,12 @@ export function MapPage() {
       )}
 
       {(showZones || selected || catchOpen) && (
-        <div className="absolute inset-x-0 bottom-0 max-h-[70%] overflow-y-auto p-4 sm:inset-x-auto sm:bottom-auto sm:left-4 sm:top-[5.5rem] sm:max-h-[calc(100%-7rem)] sm:w-[440px]">
+        <div
+          className={`absolute inset-x-0 bottom-0 max-h-[70%] overflow-y-auto p-4 sm:inset-x-auto sm:bottom-auto sm:left-4 sm:w-[440px] ${
+            // Below the header's "My zones" row when it shows, so the two never overlap.
+            spot && !placing ? 'sm:top-[7.5rem] sm:max-h-[calc(100%-9rem)]' : 'sm:top-[5.5rem] sm:max-h-[calc(100%-7rem)]'
+          }`}
+        >
           {/* Zones and the list sit on a white panel; a picked plane's card sits straight on the map
               (the card is already a card: no card inside a card). */}
           <div className={showZones || !selected ? 'rounded-lg bg-white p-4 ring-1 ring-cloud-200' : ''}>

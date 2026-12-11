@@ -254,7 +254,7 @@ function ZoneStatus({ active, allowed, placed, catchable, caught }: { active: nu
   if (allowed == null) return null;
   const settling = placed - active;
   const zonesLink = (
-    <Link to="/map?zones=1" className="text-ink hover:underline hover:underline-offset-4">
+    <Link to="/map?zones=1" className="text-ink hover:text-jade-dark">
       {active > 0 ? `your ${active} ${active === 1 ? 'zone' : 'zones'}` : 'your zones'}
     </Link>
   );
