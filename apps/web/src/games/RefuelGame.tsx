@@ -12,11 +12,11 @@ import type { MiniGameProps } from './index.ts';
  * lag). surge: from epic up, how much the pump speed wobbles (0.3 = ±30%). seconds: time to fill.
  */
 export const REFUEL: Record<RarityTier, { band: number; pump: number; lag: number; surge: number; seconds: number }> = {
-  common: { band: 0.065, pump: 0.2, lag: 0.18, surge: 0, seconds: 16 },
-  uncommon: { band: 0.058, pump: 0.22, lag: 0.24, surge: 0, seconds: 16 },
-  rare: { band: 0.05, pump: 0.25, lag: 0.3, surge: 0, seconds: 15 },
-  epic: { band: 0.044, pump: 0.27, lag: 0.35, surge: 0.25, seconds: 15 },
-  legendary: { band: 0.038, pump: 0.3, lag: 0.4, surge: 0.35, seconds: 15 },
+  common: { band: 0.058, pump: 0.2, lag: 0.21, surge: 0, seconds: 16 },
+  uncommon: { band: 0.052, pump: 0.22, lag: 0.27, surge: 0, seconds: 16 },
+  rare: { band: 0.045, pump: 0.25, lag: 0.33, surge: 0, seconds: 15 },
+  epic: { band: 0.04, pump: 0.27, lag: 0.38, surge: 0.25, seconds: 15 },
+  legendary: { band: 0.034, pump: 0.3, lag: 0.43, surge: 0.35, seconds: 15 },
 };
 
 const SUMMARY: Record<RarityTier, string> = {

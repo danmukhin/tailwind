@@ -11,11 +11,11 @@ import type { MiniGameProps } from './index.ts';
  * geese: chance a bird is a goose (bigger, slower, needs two taps).
  */
 export const BIRDS: Record<RarityTier, { count: number; speed: number; together: number; gap: number; geese: number }> = {
-  common: { count: 5, speed: 14, together: 2, gap: 1.2, geese: 0 },
-  uncommon: { count: 6, speed: 15, together: 2, gap: 1.1, geese: 0 },
-  rare: { count: 7, speed: 16.5, together: 3, gap: 1, geese: 0 },
-  epic: { count: 8, speed: 18, together: 3, gap: 1, geese: 0.2 },
-  legendary: { count: 9, speed: 19.5, together: 3, gap: 0.95, geese: 0.3 },
+  common: { count: 5, speed: 15, together: 2, gap: 1.15, geese: 0 },
+  uncommon: { count: 6, speed: 16.5, together: 2, gap: 1.05, geese: 0 },
+  rare: { count: 7, speed: 18, together: 3, gap: 0.95, geese: 0 },
+  epic: { count: 8, speed: 19.5, together: 3, gap: 0.95, geese: 0.2 },
+  legendary: { count: 9, speed: 21, together: 3, gap: 0.9, geese: 0.3 },
 };
 
 export function birdsSummary(tier: RarityTier): string {

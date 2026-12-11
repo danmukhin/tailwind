@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { Livery } from './liveries.ts';
+import { paintLivery, paintTail, prepareFin } from './paint.ts';
 
 /**
  * A procedural airliner (no model files to license), built in meters with:
@@ -134,7 +135,7 @@ export function buildPlane(size: PlaneSize, livery: Livery, brand: string): Plan
   const finSpec = { rootX: 0, semi: L * 0.165, rootChord: L * 0.17, tipChord: L * 0.065, sweepDeg: 38, dihedralDeg: 0, thickRoot: 0.11, thickTip: 0.09 };
   const finGeo = track(liftingSurface(finSpec, true));
   finGeo.rotateZ(Math.PI / 2); // span along +y
-  const finTex = track(paintTail(livery));
+  const finTex = track(paintTail(livery, prepareFin(finGeo)));
   // Tail logo lights: the fin glows softly with its own colors at night.
   const finMat = pbr({ map: finTex, emissiveMap: finTex, emissive: new THREE.Color('#FFFFFF'), emissiveIntensity: 0, roughness: 0.48, metalness: 0, clearcoat: 0.25, clearcoatRoughness: 0.35, side: THREE.DoubleSide });
   const fin = new THREE.Mesh(finGeo, finMat);
@@ -183,7 +184,54 @@ export function buildPlane(size: PlaneSize, livery: Livery, brand: string): Plan
     }
   }
 
-  // ── Lights: nav (red left, green right), white strobes, red beacon — small points with a soft glow ──
+  const tipPos = (side: number) => {
+    const t = surfacePoint(wing, 1);
+    return new THREE.Vector3(side * (t.x + 0.3), wingY + t.y + 0.2, wingLE + t.z + wing.tipChord * 0.15);
+  };
+  const lights = addLights(group, track, {
+    tipLeft: tipPos(-1),
+    tipRight: tipPos(1),
+    strobeBack: wing.tipChord * 0.6,
+    tail: new THREE.Vector3(0, r * 0.62 * 0.9, L * 0.5),
+    beaconTop: new THREE.Vector3(0, r * 1.05, -L * 0.04),
+    beaconBottom: new THREE.Vector3(0, -r * 1.12, L * 0.08),
+  });
+
+  return {
+    group,
+    exhausts,
+    update(t, dark) {
+      fuselageMat.emissiveIntensity = dark ? 1.6 : 0;
+      finMat.emissiveIntensity = dark ? 0.32 : 0;
+      lights(t, dark);
+    },
+    setReflections(k) {
+      // Sky reflections stay subtle so the livery colors read true.
+      for (const m of reflective) m.envMapIntensity = k * 0.45;
+    },
+    dispose() {
+      group.removeFromParent();
+      disposables.forEach((d) => d.dispose());
+    },
+  };
+}
+
+/** Where a plane's lights go, in model space (meters, nose -z). */
+export interface LightSpots {
+  tipLeft: THREE.Vector3;
+  tipRight: THREE.Vector3;
+  /** How far behind each wingtip light its strobe sits. */
+  strobeBack: number;
+  tail: THREE.Vector3;
+  beaconTop: THREE.Vector3;
+  beaconBottom: THREE.Vector3;
+}
+
+/**
+ * Nav (red left, green right), white strobes and red beacons: small points with a soft glow.
+ * Returns the per-frame update (strobes double-flash, beacons blink; brighter after dark).
+ */
+export function addLights(group: THREE.Group, track: <T extends { dispose(): void }>(x: T) => T, at: LightSpots) {
   const glowTex = track(makeGlowTexture());
   const bulbGeo = track(new THREE.SphereGeometry(0.16, 10, 8));
   const lights: { sprite: THREE.Sprite; kind: 'nav' | 'strobe' | 'beacon' }[] = [];
@@ -196,43 +244,23 @@ export function buildPlane(size: PlaneSize, livery: Livery, brand: string): Plan
     sprite.position.copy(pos);
     group.add(bulb, sprite);
     lights.push({ sprite, kind });
-    return bulb;
   };
-  const tipPos = (side: number) => {
-    const t = surfacePoint(wing, 1);
-    return new THREE.Vector3(side * (t.x + 0.3), wingY + t.y + 0.2, wingLE + t.z + wing.tipChord * 0.15);
-  };
-  light('#FF2A2A', tipPos(-1), 'nav');
-  light('#2BFF6E', tipPos(1), 'nav');
-  for (const side of [-1, 1]) light('#FFFFFF', tipPos(side).add(new THREE.Vector3(0, 0, wing.tipChord * 0.6)), 'strobe');
-  light('#FFFFFF', new THREE.Vector3(0, r * 0.62 * 0.9, L * 0.5), 'strobe');
-  light('#FF1E1E', new THREE.Vector3(0, r * 1.05, -L * 0.04), 'beacon');
-  light('#FF1E1E', new THREE.Vector3(0, -r * 1.12, L * 0.08), 'beacon');
-
-  return {
-    group,
-    exhausts,
-    update(t, dark) {
-      fuselageMat.emissiveIntensity = dark ? 1.6 : 0;
-      finMat.emissiveIntensity = dark ? 0.32 : 0;
-      const ph = t % 1.2;
-      const strobeOn = ph < 0.05 || (ph > 0.13 && ph < 0.18); // double flash
-      const beaconOn = t % 1 < 0.14;
-      for (const l of lights) {
-        const base = l.kind === 'nav' ? (dark ? 3.2 : 1.1) : l.kind === 'strobe' ? (dark ? 6 : 3) : dark ? 3 : 1.3;
-        const on = l.kind === 'nav' || (l.kind === 'strobe' ? strobeOn : beaconOn);
-        l.sprite.visible = on;
-        l.sprite.scale.setScalar(base);
-      }
-    },
-    setReflections(k) {
-      // Sky reflections stay subtle so the livery colors read true.
-      for (const m of reflective) m.envMapIntensity = k * 0.45;
-    },
-    dispose() {
-      group.removeFromParent();
-      disposables.forEach((d) => d.dispose());
-    },
+  light('#FF2A2A', at.tipLeft, 'nav');
+  light('#2BFF6E', at.tipRight, 'nav');
+  for (const tip of [at.tipLeft, at.tipRight]) light('#FFFFFF', tip.clone().add(new THREE.Vector3(0, 0, at.strobeBack)), 'strobe');
+  light('#FFFFFF', at.tail, 'strobe');
+  light('#FF1E1E', at.beaconTop, 'beacon');
+  light('#FF1E1E', at.beaconBottom, 'beacon');
+  return (t: number, dark: boolean) => {
+    const ph = t % 1.2;
+    const strobeOn = ph < 0.05 || (ph > 0.13 && ph < 0.18); // double flash
+    const beaconOn = t % 1 < 0.14;
+    for (const l of lights) {
+      const base = l.kind === 'nav' ? (dark ? 3.2 : 1.1) : l.kind === 'strobe' ? (dark ? 6 : 3) : dark ? 3 : 1.3;
+      const on = l.kind === 'nav' || (l.kind === 'strobe' ? strobeOn : beaconOn);
+      l.sprite.visible = on;
+      l.sprite.scale.setScalar(base);
+    }
   };
 }
 
@@ -395,124 +423,6 @@ function nacelleGeometry(R: number, len: number) {
 // ─── Livery painting ─────────────────────────────────────────────────────────
 
 /**
- * Paint the fuselage texture. Canvas x = along the fuselage (nose left, tail right);
- * canvas y = around it (top edge = crown, H/4 = right side, H/2 = belly, 3H/4 = left side).
- * Text on the right side is mirrored horizontally and on the left side flipped vertically,
- * so it reads correctly from both sides.
- */
-function paintLivery(livery: Livery, brand: string, L: number, r: number) {
-  const W = 4096;
-  const H = 1024;
-  const c = document.createElement('canvas');
-  c.width = W;
-  c.height = H;
-  const ctx = c.getContext('2d')!;
-  // Second canvas, half resolution: just the cabin windows (white on black) for the night glow.
-  const wc = document.createElement('canvas');
-  wc.width = W / 2;
-  wc.height = H / 2;
-  const wctx = wc.getContext('2d')!;
-  wctx.fillStyle = '#000';
-  wctx.fillRect(0, 0, wc.width, wc.height);
-  wctx.scale(0.5, 0.5);
-  const circumference = 2 * Math.PI * r;
-  const mx = (m: number) => (m / L) * W; // meters along → px
-  const my = (m: number) => (m / circumference) * H; // meters around → px
-  const yAt = (deg: number) => (deg / 360) * H; // angle from crown → px
-
-  const draw = () => {
-    ctx.fillStyle = livery.body;
-    ctx.fillRect(0, 0, W, H);
-
-    // Belly (≈ 112°–248° from the crown).
-    ctx.fillStyle = livery.belly;
-    ctx.fillRect(0, yAt(112), W, yAt(248) - yAt(112));
-
-    // Cheatline along both sides.
-    ctx.fillStyle = livery.accent;
-    for (const deg of [104, 256]) ctx.fillRect(mx(L * 0.1), yAt(deg) - my(0.09), W, my(0.18));
-
-    // Cabin windows and doors.
-    const win = '#1B2130';
-    const winW = mx(0.26);
-    const winH = my(0.36);
-    const pitch = mx(0.53);
-    const doors = [L * 0.145, L * 0.42, L * 0.735].map(mx);
-    for (const deg of [74, 286]) {
-      const cy = yAt(deg);
-      for (let x = mx(L * 0.17); x < mx(L * 0.71); x += pitch) {
-        if (doors.some((d) => Math.abs(d - x) < mx(0.75))) continue;
-        roundRect(ctx, x - winW / 2, cy - winH / 2, winW, winH, winW * 0.45, win);
-        roundRect(wctx, x - winW / 2, cy - winH / 2, winW, winH, winW * 0.45, '#FFFFFF');
-      }
-      // Door outlines.
-      ctx.strokeStyle = shade(livery.body, -40);
-      ctx.lineWidth = 3;
-      for (const d of [doors[0]!, doors[2]!]) ctx.strokeRect(d - mx(0.43), cy - my(1.0), mx(0.86), my(1.9));
-    }
-
-    // Cockpit windows: three panes per side, plus the windshield across the crown.
-    ctx.fillStyle = '#121722';
-    for (const side of [1, -1]) {
-      for (let i = 0; i < 3; i++) {
-        const x0 = mx(L * (0.062 + i * 0.012));
-        const top = side === 1 ? yAt(38 + i * 2) : yAt(322 - i * 2);
-        const bot = side === 1 ? yAt(66) : yAt(294);
-        ctx.beginPath();
-        ctx.moveTo(x0, top);
-        ctx.lineTo(x0 + mx(L * 0.011), top);
-        ctx.lineTo(x0 + mx(L * 0.011), bot);
-        ctx.lineTo(x0 - mx(L * 0.004), bot);
-        ctx.closePath();
-        ctx.fill();
-      }
-    }
-    ctx.fillRect(mx(L * 0.058), 0, mx(L * 0.018), yAt(30));
-    ctx.fillRect(mx(L * 0.058), yAt(330), mx(L * 0.018), H - yAt(330));
-
-    // Airline name, large, above the windows on both sides.
-    const textColor = luminance(livery.body) < 0.45 ? '#FFFFFF' : livery.tail;
-    const fontPx = my(1.7);
-    ctx.font = `700 ${fontPx}px "Barlow Semi Condensed", "Arial Black", Arial, sans-serif`;
-    ctx.fillStyle = textColor;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    const tx = mx(L * 0.37);
-    // Canvas x has more px per meter than canvas y; stretch x so letters keep their shape.
-    const kx = W / L / (H / circumference);
-    const maxW = mx(L * 0.42) / kx;
-    // Right side: mirror horizontally.
-    ctx.save();
-    ctx.translate(tx, yAt(44));
-    ctx.scale(-kx, 1);
-    ctx.fillText(brand, 0, 0, maxW);
-    ctx.restore();
-    // Left side: flip vertically.
-    ctx.save();
-    ctx.translate(tx, yAt(316));
-    ctx.scale(kx, -1);
-    ctx.fillText(brand, 0, 0, maxW);
-    ctx.restore();
-  };
-
-  draw();
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 8;
-  const windows = new THREE.CanvasTexture(wc);
-  windows.colorSpace = THREE.SRGBColorSpace;
-  // Repaint once the brand font has loaded, if it wasn't ready yet.
-  if (document.fonts && !document.fonts.check('700 40px "Barlow Semi Condensed"')) {
-    void document.fonts.load('700 40px "Barlow Semi Condensed"').then(() => {
-      draw();
-      tex.needsUpdate = true;
-    });
-  }
-  return { tex, windows };
-}
-
-/** Tail fin texture: tail color with an accent band and ring (symmetric, so it reads on both sides). */
-/**
  * Wing skin (u = chord fraction, v = span from root): leading-edge slats, panel seams, the flap and
  * aileron hinge line with segment cuts, and the black walkway outline near the root.
  */
@@ -569,32 +479,6 @@ function paintWing() {
   return tex;
 }
 
-function paintTail(livery: Livery) {
-  const c = document.createElement('canvas');
-  c.width = c.height = 512;
-  const ctx = c.getContext('2d')!;
-  ctx.fillStyle = livery.tail;
-  ctx.fillRect(0, 0, 512, 512);
-  // u = chordwise (LE left → TE right), v = height (texture flipY: canvas top = tip).
-  ctx.fillStyle = livery.accent;
-  ctx.beginPath();
-  ctx.moveTo(0, 470);
-  ctx.lineTo(512, 300);
-  ctx.lineTo(512, 360);
-  ctx.lineTo(0, 512);
-  ctx.closePath();
-  ctx.fill();
-  ctx.strokeStyle = livery.accent;
-  ctx.lineWidth = 26;
-  ctx.beginPath();
-  ctx.arc(330, 190, 70, 0, Math.PI * 2);
-  ctx.stroke();
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 8;
-  return tex;
-}
-
 function makeGlowTexture() {
   const c = document.createElement('canvas');
   c.width = c.height = 64;
@@ -611,20 +495,5 @@ function makeGlowTexture() {
   return tex;
 }
 
-function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, rad: number, fill: string) {
-  ctx.fillStyle = fill;
-  ctx.beginPath();
-  ctx.roundRect(x, y, w, h, rad);
-  ctx.fill();
-}
 
-function luminance(hex: string) {
-  const n = parseInt(hex.slice(1), 16);
-  return (0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255;
-}
 
-function shade(hex: string, amt: number) {
-  const n = parseInt(hex.slice(1), 16);
-  const ch = (s: number) => Math.max(0, Math.min(255, ((n >> s) & 255) + amt));
-  return `#${((ch(16) << 16) | (ch(8) << 8) | ch(0)).toString(16).padStart(6, '0')}`;
-}

@@ -18,9 +18,11 @@
     "db:push": "npm run push -w @tw/db",
     "db:studio": "npm run studio -w @tw/db",
     "typecheck": "npm run typecheck --workspaces --if-present && tsc -p scripts",
-    "registry:import": "npm run registry -w @tw/collector"
+    "registry:import": "npm run registry -w @tw/collector",
+    "models": "tsx scripts/models.ts"
   },
   "devDependencies": {
+    "@gltf-transform/core": "^4.5.1",
     "@types/node": "^22.15.0",
     "concurrently": "^9.1.2",
     "tsx": "^4.19.4",

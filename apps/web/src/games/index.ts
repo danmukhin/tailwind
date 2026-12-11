@@ -68,22 +68,22 @@ export interface MiniGameProps {
 
 /** Tune in: hold the needle inside a drifting band until the signal locks. */
 export const TUNE: Record<RarityTier, { band: number; speed: number; hold: number }> = {
-  common: { band: 0.15, speed: 0.9, hold: 2 },
-  uncommon: { band: 0.135, speed: 1, hold: 2.2 },
-  rare: { band: 0.12, speed: 1.1, hold: 2.4 },
-  epic: { band: 0.105, speed: 1.25, hold: 2.6 },
-  legendary: { band: 0.095, speed: 1.4, hold: 2.8 },
+  common: { band: 0.14, speed: 1, hold: 2 },
+  uncommon: { band: 0.125, speed: 1.1, hold: 2.2 },
+  rare: { band: 0.11, speed: 1.2, hold: 2.4 },
+  epic: { band: 0.097, speed: 1.35, hold: 2.6 },
+  legendary: { band: 0.088, speed: 1.5, hold: 2.8 },
 };
 /** Seconds to lock before it counts as a miss and starts over. */
 export const TUNE_LIMIT_S = 12;
 
 /** Waypoints: tap the numbered points in order before time runs out. */
 export const WAYPOINTS: Record<RarityTier, { count: number; seconds: number; drift: number }> = {
-  common: { count: 4, seconds: 7, drift: 0 },
-  uncommon: { count: 5, seconds: 7, drift: 0 },
-  rare: { count: 5, seconds: 6.5, drift: 0.015 },
-  epic: { count: 6, seconds: 7, drift: 0.025 },
-  legendary: { count: 7, seconds: 8, drift: 0.035 },
+  common: { count: 4, seconds: 6.5, drift: 0 },
+  uncommon: { count: 5, seconds: 6.5, drift: 0 },
+  rare: { count: 5, seconds: 6, drift: 0.015 },
+  epic: { count: 6, seconds: 6.5, drift: 0.025 },
+  legendary: { count: 7, seconds: 7.5, drift: 0.035 },
 };
 
 export const GAME_INFO: Record<GameKind, { name: string; how: string }> = {

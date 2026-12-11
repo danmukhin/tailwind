@@ -12,16 +12,16 @@ import type { MiniGameProps } from './index.ts';
  * green stopping box in front of the door is.
  */
 export const BRIDGE: Record<RarityTier, { sweep: number; door: number; roll: number; zone: number }> = {
-  common: { sweep: 20, door: 9.5, roll: 15, zone: 5 },
-  uncommon: { sweep: 23, door: 9, roll: 17, zone: 4.5 },
-  rare: { sweep: 26, door: 8.5, roll: 19, zone: 4 },
-  epic: { sweep: 29, door: 8, roll: 21, zone: 3.6 },
-  legendary: { sweep: 32, door: 7.5, roll: 23, zone: 3.2 },
+  common: { sweep: 22, door: 9.25, roll: 16.5, zone: 4.6 },
+  uncommon: { sweep: 25, door: 8.75, roll: 18.5, zone: 4.2 },
+  rare: { sweep: 28.5, door: 8.25, roll: 21, zone: 3.7 },
+  epic: { sweep: 32, door: 7.75, roll: 23, zone: 3.3 },
+  legendary: { sweep: 35, door: 7.25, roll: 25, zone: 3 },
 };
 
 export function bridgeSummary(tier: RarityTier): string {
   const b = BRIDGE[tier];
-  const pace = b.sweep <= 21 ? 'A slow bridge' : b.sweep <= 27 ? 'A quicker bridge' : 'A fast bridge';
+  const pace = b.sweep <= 23 ? 'A slow bridge' : b.sweep <= 30 ? 'A quicker bridge' : 'A fast bridge';
   const box = b.zone >= 4.5 ? 'a big stopping box' : b.zone >= 3.8 ? 'a smaller stopping box' : 'a small stopping box';
   return `${pace} and ${box}.`;
 }

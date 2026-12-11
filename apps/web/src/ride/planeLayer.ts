@@ -42,6 +42,7 @@ export class PlaneLayer implements CustomLayerInterface {
   private haze = new Haze();
   private hazeScene = new THREE.Scene();
   private dark = false;
+  private lastLight: Lighting | null = null;
   private lastSample = 0;
   private envColors: { sky: string; horizon: string; ground: string } | null = null;
   private envTarget: THREE.WebGLRenderTarget | null = null;
@@ -68,6 +69,22 @@ export class PlaneLayer implements CustomLayerInterface {
     this.renderer.toneMappingExposure = 1.05;
   }
 
+  /** Swap in another model (the real 3D one once it loads); contrails restart if the engine count changes. */
+  swapModel(next: PlaneModel) {
+    this.model.dispose();
+    this.model = next;
+    this.scene.add(next.group);
+    if (this.trails.length !== next.exhausts.length) {
+      for (const t of this.trails) {
+        this.scene.remove(t.mesh);
+        t.dispose();
+      }
+      this.trails = next.exhausts.map(() => new Contrail());
+      for (const t of this.trails) this.scene.add(t.mesh);
+    }
+    if (this.lastLight) this.setLighting(this.lastLight);
+  }
+
   onRemove() {
     this.model.dispose();
     for (const t of this.trails) t.dispose();
@@ -78,6 +95,7 @@ export class PlaneLayer implements CustomLayerInterface {
   }
 
   setLighting(light: Lighting) {
+    this.lastLight = light;
     const e = Math.max(light.sunElevation, -4) * DEG;
     const b = light.sunBearing * DEG;
     // Local frame: x east, y up, z south.

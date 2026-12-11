@@ -16,6 +16,7 @@ import { EngineAudio } from './engineAudio.ts';
 import { FlightTracker, type FlightPose } from './flight.ts';
 import { AltitudeTape, glass, HeadingRibbon, SpeedTape } from './Hud.tsx';
 import { brandFor, liveryFor } from './liveries.ts';
+import { loadPlane, MODEL_CREDITS, modelKeyFor } from './glbPlane.ts';
 import { PlaneLayer } from './planeLayer.ts';
 import { sizeForType, type PlaneSize } from './planeModel.ts';
 import { daylightAt, lightingAt, RIDE_STYLE, type Lighting } from './scene.ts';
@@ -111,6 +112,9 @@ export function RidePage() {
   useEffect(() => {
     if (!d?.live || mapRef.current || !mapEl.current) return;
     const live = d.live;
+    const widebody = Boolean(live.typeCode && AIRCRAFT_TYPES[live.typeCode]?.widebody);
+    const modelKey = modelKeyFor(live.typeCode, widebody);
+    const credit = MODEL_CREDITS[modelKey];
     const map = new maplibregl.Map({
       container: mapEl.current,
       style: RIDE_STYLE,
@@ -125,7 +129,10 @@ export function RidePage() {
       fadeDuration: 0,
       // A tilted 3D view touches many tiles out to the horizon; a small cache thrashes.
       maxTileCacheSize: 1200,
-      attributionControl: { compact: true },
+      attributionControl: {
+        compact: true,
+        customAttribution: `<a href="${credit.url}" target="_blank" rel="noopener">${credit.title}</a> model by ${credit.author} (${credit.license})`,
+      },
       canvasContextAttributes: { antialias: true },
     });
     mapRef.current = map;
@@ -137,13 +144,18 @@ export function RidePage() {
       const l = lightFor(live.lat, live.lon);
       applyLighting(map, l);
       setLight(l);
-      const widebody = Boolean(live.typeCode && AIRCRAFT_TYPES[live.typeCode]?.widebody);
       sizeRef.current = sizeForType(live.typeCode, widebody);
-      const layer = new PlaneLayer(sizeRef.current, liveryFor(d.airlineIcao, live.tier), brandFor(d.airlineName, live.callsign));
+      const livery = liveryFor(d.airlineIcao, live.tier);
+      const brand = brandFor(d.airlineName, live.callsign);
+      // The built-in plane flies right away; the real model takes its place once it has loaded.
+      const layer = new PlaneLayer(sizeRef.current, livery, brand);
       layer.setLighting(l);
       map.addLayer(layer);
       layerRef.current = layer;
       setReady(true);
+      loadPlane(modelKey, sizeRef.current, livery, brand)
+        .then((model) => (layerRef.current === layer ? layer.swapModel(model) : model.dispose()))
+        .catch((err: unknown) => console.warn('Ride Along: keeping the built-in plane', err));
     });
 
     return () => {

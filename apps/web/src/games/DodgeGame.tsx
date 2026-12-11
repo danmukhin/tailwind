@@ -13,11 +13,11 @@ const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v
  * comes with a second one beside it (always with room to fly between).
  */
 export const DODGE: Record<RarityTier, { speed: number; every: number; seconds: number; drones: number; pairs: number }> = {
-  common: { speed: 34, every: 0.95, seconds: 10, drones: 0, pairs: 0 },
-  uncommon: { speed: 38, every: 0.85, seconds: 11, drones: 0.2, pairs: 0 },
-  rare: { speed: 42, every: 0.78, seconds: 12, drones: 0.3, pairs: 0.2 },
-  epic: { speed: 46, every: 0.7, seconds: 13, drones: 0.4, pairs: 0.3 },
-  legendary: { speed: 50, every: 0.64, seconds: 14, drones: 0.5, pairs: 0.35 },
+  common: { speed: 37, every: 0.9, seconds: 10, drones: 0, pairs: 0 },
+  uncommon: { speed: 41, every: 0.8, seconds: 11, drones: 0.25, pairs: 0 },
+  rare: { speed: 45, every: 0.73, seconds: 12, drones: 0.35, pairs: 0.25 },
+  epic: { speed: 49, every: 0.66, seconds: 13, drones: 0.45, pairs: 0.3 },
+  legendary: { speed: 53, every: 0.6, seconds: 14, drones: 0.5, pairs: 0.4 },
 };
 
 export function dodgeSummary(tier: RarityTier): string {

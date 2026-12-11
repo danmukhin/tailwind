@@ -27,11 +27,11 @@ Difficulty by tier lives in `apps/web/src/lib/radarLock.ts`:
 
 | Tier | Locks needed | Sweep (s/rev) | Zone width | Zone drift |
 |---|---|---|---|---|
-| Common | 1 | 1.7 | 40° | none |
-| Uncommon | 2 | 1.55 | 36° | none |
-| Rare | 2 | 1.45 | 32° | ±6° |
-| Epic | 3 | 1.35 | 28° | ±10° |
-| Legendary | 3 | 1.25 | 26° | ±14° |
+| Common | 1 | 1.6 | 37° | none |
+| Uncommon | 2 | 1.45 | 33° | none |
+| Rare | 2 | 1.35 | 29° | ±6° |
+| Epic | 3 | 1.25 | 25° | ±10° |
+| Legendary | 3 | 1.17 | 23° | ±14° |
 
 After each lock the sweep reverses and gets 6% faster. 3 misses = "Lost contact": the plane
 flies off the scope and **escapes**. An escaped plane can't be tried again until it has left your
@@ -97,6 +97,36 @@ Wikipedia landmark narration via `GET /api/landmarks` (cached per ~2 km cell for
 ranked by article length), and a synthesized Web Audio engine. Boarding-card intro with a
 GSAP camera swoop; camera cuts dip to black. Render loop is rAF only and pauses when hidden.
 
+**Real 3D models (2026-12-11).** The procedural plane flies first; the closest real model then
+swaps in (`glbPlane.ts`, `PlaneLayer.swapModel`), and the procedural one stays as the fallback
+if loading fails. Seven models from Sketchfab, by type family (`modelKeyFor`): A320 (default),
+737-800 (B73x/B3xM/B75x), 787-9 (other widebodies), 747-8i (B74x/A34x), A380, ERJ-135
+(regional jets and rear-engine), ATR 72-600 (turboprops). The closest model is picked by
+layout first (double deck, four engines, props, tail engines, twin aisle), then size.
+**Liveries (2026-12-11, the user: "not actual liveries")** are hand-drawn after each airline's
+real scheme (`liveries.ts` data, `paint.ts` painters), about 35 airlines plus express brands.
+American Eagle, Delta Connection, United Express, Horizon and Jazz fly in their mainline
+colours with their own titles. Each scheme sets the body/belly split and how the belly sweeps up
+to the tail, cheatlines, the title (text, colour, typeface, size), the engine colour, body art
+(e.g. Southwest's heart), and the tail art drawn as simple shapes (United globe, Delta widget,
+American flag stripes, BA Union Flag, Air Canada maple leaf, …). Tail text reads correctly on
+both sides because each side of the fin has its own half of the texture. Freighters have no
+cabin windows. Unknown airlines stay white with the tail in the rarity colour. Frontier's
+animal tails are photos, so it gets a sky-and-forest backdrop instead.
+The rest of the model (wings etc.) keeps its own texture.
+`npm run models` (`scripts/models.ts`, uses `@gltf-transform/core`, which is pure JS) reads the
+raw downloads from `data/models-raw/` (gitignored). It turns each model nose to -z and scales
+it to real length in metres. It drops lights, gear and props. It finds the fuselage tube by
+plane cross-sections and gives it cylindrical UVs, splits the model into
+fuselage/fin/engines/rest, and saves wingtip, beacon and exhaust positions in the scene extras.
+The output goes to `apps/web/public/models/*.glb` (0.8–2.5 MB each). Credits show in the map's
+attribution line on Ride Along:
+
+| Model | Author | Licence | Source |
+|---|---|---|---|
+| Airbus A320, Boeing 737-800, Boeing 787-9, Boeing 747-8i, Airbus A380-800, Embraer ERJ-135 | OUTPISTON | CC BY-NC-SA 4.0 (credit, non-commercial, share-alike) | sketchfab.com/outpiston |
+| ATR 72-600 | Sofyan Kurniawan | CC BY 4.0 | sketchfab.com/sofyankurniawan |
+
 ### Plane details
 Selecting a plane shows `GET /api/aircraft/:hex`: a ~30 min track (collector keeps
 `trail:{hex}` lists in Redis), an altitude chart, and sighting history from `sightings`.
@@ -119,13 +149,13 @@ Selecting a plane shows `GET /api/aircraft/:hex`: a ~30 min track (collector kee
   plane always plays the same game; the line under Catch names it and how hard it is ("Radar lock ·
   Two locks. The target sways."). Difficulty tables live in `games/index.ts` and `radarLock.ts`:
   - Radar lock: tap when the sweep is in the green zone (table above). The hit window is about
-    190 ms on a common plane and 90 ms on a legendary one, shrinking after each lock.
+    165 ms on a common plane and 75 ms on a legendary one, shrinking after each lock.
   - Tune in: drag the needle (or hold ← →) into a drifting green band until the lock meter fills; the
     waveform clears as you get close. A miss: the meter drains to empty, or 12 s runs out. Band
-    15% of the dial (common) down to 9.5% (legendary), drifting faster, held 2 s up to 2.8 s; it
+    14% of the dial (common) down to 8.8% (legendary), drifting faster, held 2 s up to 2.8 s; it
     drains faster than it fills.
-  - Waypoints: tap numbered points in order before the timer ends: 4 in 7 s (common) up to 7 in
-    8 s (legendary); they drift from rare up. A wrong tap or running out of time is a miss
+  - Waypoints: tap numbered points in order before the timer ends: 4 in 6.5 s (common) up to 7 in
+    7.5 s (legendary); they drift from rare up. A wrong tap or running out of time is a miss
     (time-out deals a new set).
   - Two more, added 2026-12-10: Glide slope (hold the diamond where the ILS needles cross) and
     Crosswind landing (steer against gusts to touchdown). Long lens, Follow the leader, Storm gaps
@@ -144,6 +174,9 @@ Selecting a plane shows `GET /api/aircraft/:hex`: a ~30 min track (collector kee
     that wander sideways. Survive the clock (10 s common to 14 s legendary); each hit is a miss and
     the plane blinks, safe for 1.2 s. Obstacles often spawn in your path so you have to move; from
     rare some come in pairs with room to fly between.
+  - Tuning (the user, 2026-12-10): every game was made a notch harder than the first eased
+    version: things move about 8–10% faster, targets and safe zones are about 8–10% smaller, and
+    timers are a little shorter. The numbers live in each game's own table.
   `gameFor` spreads planes over all 14; `games/all.ts` maps each to its component, so the catch
   dialog and `/practice` (all 14 at any rarity; nothing is saved) render whichever it is.
   The rule (the user, 2026-12-10): games you get at a glance, fun by feel, like Crosswind landing;

@@ -12,11 +12,11 @@ import type { MiniGameProps } from './index.ts';
  * the little lift and sink bumps near the ground, speed: approach speed (units per second).
  */
 export const FLARE: Record<RarityTier, { slope: number; zone: number; hard: number; gust: number; speed: number }> = {
-  common: { slope: 0.6, zone: 32, hard: 6.5, gust: 0, speed: 12 },
-  uncommon: { slope: 0.65, zone: 28, hard: 6, gust: 0, speed: 12.5 },
-  rare: { slope: 0.7, zone: 24, hard: 5.5, gust: 1.5, speed: 13 },
-  epic: { slope: 0.75, zone: 21, hard: 5.25, gust: 2, speed: 13.5 },
-  legendary: { slope: 0.8, zone: 18, hard: 5, gust: 2.5, speed: 14 },
+  common: { slope: 0.6, zone: 29, hard: 6.25, gust: 0, speed: 12 },
+  uncommon: { slope: 0.65, zone: 25, hard: 5.75, gust: 0, speed: 12.5 },
+  rare: { slope: 0.7, zone: 21.5, hard: 5.25, gust: 1.5, speed: 13 },
+  epic: { slope: 0.75, zone: 19, hard: 5, gust: 2, speed: 13.5 },
+  legendary: { slope: 0.8, zone: 16, hard: 4.75, gust: 2.5, speed: 14 },
 };
 
 /** Feet per minute shown per unit of sink (display only). */
