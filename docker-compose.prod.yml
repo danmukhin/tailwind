@@ -1,0 +1,64 @@
+# Production setup, for Coolify (Docker Compose build pack). Local development still uses
+# docker-compose.yml + `npm run dev`; this file isn't involved in that.
+#
+# In Coolify: add a domain to the `app` service on port 3001 (e.g. https://tailwind.example.com:3001).
+# SERVICE_PASSWORD_POSTGRES is filled in by Coolify with a generated password, kept across deploys.
+services:
+  app:
+    build: .
+    # Creates/updates the tables, then serves the API and the website on port 3001.
+    command: sh -c "npm run db:push; exec ./node_modules/.bin/tsx apps/api/src/index.ts"
+    environment:
+      DATABASE_URL: postgres://tailwind:${SERVICE_PASSWORD_POSTGRES}@postgres:5432/tailwind
+      REDIS_URL: redis://redis:6379
+      REGION_TZ: ${REGION_TZ:-America/Chicago}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3001/api/health').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+  # Polls adsb.lol for live planes. Run exactly one, to stay polite to the free API.
+  collector:
+    build: .
+    command: sh -c "exec ./node_modules/.bin/tsx apps/collector/src/index.ts"
+    environment:
+      DATABASE_URL: postgres://tailwind:${SERVICE_PASSWORD_POSTGRES}@postgres:5432/tailwind
+      REDIS_URL: redis://redis:6379
+      REGION_LAT: ${REGION_LAT:-38.7487}
+      REGION_LON: ${REGION_LON:--90.37}
+      REGION_RADIUS_NM: ${REGION_RADIUS_NM:-250}
+      REGION_TZ: ${REGION_TZ:-America/Chicago}
+      POLL_INTERVAL_MS: ${POLL_INTERVAL_MS:-10000}
+    depends_on:
+      # Wait until the app has created the tables.
+      app:
+        condition: service_healthy
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: tailwind
+      POSTGRES_PASSWORD: ${SERVICE_PASSWORD_POSTGRES}
+      POSTGRES_DB: tailwind
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tailwind"]
+      interval: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    volumes:
+      - redisdata:/data
+
+volumes:
+  pgdata:
+  redisdata:

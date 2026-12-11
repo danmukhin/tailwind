@@ -600,7 +600,11 @@ scripts/
   in `packages/shared/src/geo.ts` instead.
 - **Auth:** Clerk
 - **Local dev:** Docker Compose (Postgres + Redis)
-- **Deploy:** Railway (api, collector, Postgres, Redis) + Vercel (web)
+- **Deploy:** Coolify (decided 2026-12-11, replacing the Railway + Vercel plan): `Dockerfile` +
+  `docker-compose.prod.yml` with `app` (Fastify on 3001, also serving the built web app from
+  `apps/web/dist` with an index.html fallback for app routes), `collector`, Postgres and Redis.
+  The app runs `drizzle-kit push` on start. The state before this lives on the
+  `backup/before-coolify` branch.
 
 ### Leaderboard
 Last 7 days or all time. A podium for the top three (photos, first in the middle with a crown;

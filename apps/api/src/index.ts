@@ -1,4 +1,7 @@
 import dns from 'node:dns';
+import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import fastifyStatic from '@fastify/static';
 import cors from '@fastify/cors';
 import { createDb } from '@tw/db';
 import Fastify from 'fastify';
@@ -36,6 +39,26 @@ await app.register(landmarkRoutes, { prefix: '/api', redis });
 await app.register(zoneRoutes, { prefix: '/api', db, redis });
 await app.register(goalRoutes, { prefix: '/api', db });
 await app.register(photoRoutes, { prefix: '/api' });
+
+// In production the API also serves the built website (apps/web/dist, from `npm run build -w
+// @tw/web`), so the browser talks to one origin just like the dev proxy. In dev there's no build,
+// and Vite serves the site as before.
+const WEB_DIST = fileURLToPath(new URL('../../web/dist/', import.meta.url));
+if (existsSync(`${WEB_DIST}index.html`)) {
+  await app.register(fastifyStatic, {
+    root: WEB_DIST,
+    wildcard: false,
+    // Vite names built files by content hash, so they never change; the page itself always reloads.
+    setHeaders: (res, path) => {
+      res.setHeader('Cache-Control', path.includes('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache');
+    },
+  });
+  // Pages like /map or /ride/abc123 are routes inside the app: send the page and let React pick.
+  app.setNotFoundHandler((req, reply) => {
+    if (req.method === 'GET' && !req.url.startsWith('/api')) return reply.header('Cache-Control', 'no-cache').sendFile('index.html');
+    return reply.code(404).send({ error: 'Not found' });
+  });
+}
 
 app.addHook('onClose', async () => {
   redis.disconnect();

@@ -86,6 +86,31 @@ Each browser gets its own pilot automatically (name it in Hangar, Settings), and
 the leaderboard. Friends who live far away get their own live coverage area, which adds polling
 of the free flight-data API; a handful of friends is fine.
 
+## Deploy (Coolify)
+
+The repo has a production setup that runs on any server with Docker, set up for
+[Coolify](https://coolify.io). It doesn't change local development: `npm run dev` works as before.
+
+- `Dockerfile`: one image that installs everything, builds the website, and runs TypeScript with tsx.
+- `docker-compose.prod.yml`: `app` (API on port 3001, which also serves the built website),
+  `collector`, Postgres and Redis.
+
+1. In Coolify: **New Resource**, then your GitHub repo. Pick the **Docker Compose** build pack and set the
+   compose file to `/docker-compose.prod.yml`.
+2. Under **Domains**, give the `app` service a domain with port 3001, e.g.
+   `https://tailwind.example.com:3001` (people still visit it on the normal https port).
+3. Environment variables: Coolify generates `SERVICE_PASSWORD_POSTGRES` for the database. The
+   region (`REGION_LAT`, `REGION_LON`, `REGION_RADIUS_NM`, `REGION_TZ`) defaults to St. Louis.
+4. **Deploy.** The app creates the database tables when it starts; the collector starts once
+   the app is healthy. Its logs should show planes within a minute.
+5. Optional, for aircraft ages: the FAA registry isn't in git (`data/` is ignored). Copy
+   `data/faa/extracted/` to the server and run `npm run registry:import` in the collector container.
+
+Catches live in each visitor's browser, so the deployed site starts fresh for everyone; your local
+progress stays on your computer. To try the production build locally:
+`docker compose -p tailwind-prodtest -f docker-compose.prod.yml up --build` (give it a
+`SERVICE_PASSWORD_POSTGRES` and a port mapping first).
+
 ## Data sources
 Live positions: [adsb.fi](https://adsb.fi) open data, with [adsb.lol](https://adsb.lol) (ODbL) as
 fallback · Routes: [adsbdb](https://www.adsbdb.com) · Photos: [Planespotters.net](https://www.planespotters.net)

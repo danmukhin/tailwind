@@ -1,0 +1,14 @@
+# Keep the image small and free of secrets: no local installs, builds, downloads or .env.
+**/node_modules
+**/dist
+.env
+.env.*
+!.env.example
+data
+.git
+raw
+wiki
+docs
+*.log
+.DS_Store
+.claude
