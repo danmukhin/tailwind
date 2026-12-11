@@ -36,8 +36,8 @@ export function TuneGame({ tier, onMiss, onWin }: MiniGameProps) {
       const center = clamp(0.5 + 0.3 * Math.sin(g.t * p.speed + g.phase) + 0.1 * Math.sin(g.t * p.speed * 2.3 + 1), p.band / 2, 1 - p.band / 2);
       const dist = Math.abs(g.needle - center);
       const inBand = dist <= p.band / 2;
-      // Drifting out drains the meter faster than holding fills it.
-      g.meter = clamp(g.meter + (inBand ? dt / p.hold : -dt / (p.hold * 0.75)), 0, 1);
+      // Drifting out drains the meter a little slower than holding fills it (eased 2026-12-11).
+      g.meter = clamp(g.meter + (inBand ? dt / p.hold : -dt / (p.hold * 1.25)), 0, 1);
       if (g.meter >= 0.3) g.armed = true;
       if (g.armed && g.meter === 0) {
         g.armed = false;

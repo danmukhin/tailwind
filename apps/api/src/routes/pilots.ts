@@ -1,4 +1,4 @@
-import { airlines, catches, users, type Db } from '@tw/db';
+import { aircraft, airlines, catches, users, type Db } from '@tw/db';
 import {
   aircraftTypeName,
   catchXp,
@@ -12,6 +12,7 @@ import {
   type CatchResponse,
   type LeaderboardEntry,
   type LeaderboardResponse,
+  type PilotHangarResponse,
   type RarityTier,
   RARITY_TIERS,
   rankFor,
@@ -125,6 +126,55 @@ export const pilotRoutes: FastifyPluginAsync<{ db: Db; redis: Redis }> = async (
   });
 
   /** Top pilots this week or all time, the requesting pilot's own row, and the period's records. */
+  /** A peek into a pilot's hangar (opened from the leaderboard): totals and their best six planes. */
+  app.get<{ Params: { id: string } }>('/pilots/:id/hangar', async (req, reply): Promise<PilotHangarResponse | void> => {
+    const id = z.string().uuid().safeParse(req.params.id);
+    if (!id.success) return reply.code(400).send({ error: 'Invalid pilot id' });
+    const [u] = await db.select({ displayName: users.displayName, avatar: users.avatar, xp: users.xp }).from(users).where(eq(users.id, id.data));
+    if (!u) return reply.code(404).send({ error: 'Unknown pilot' });
+    const [totals, rows] = await Promise.all([
+      db.select({ n: count(catches.id), types: countDistinct(catches.typeCode) }).from(catches).where(eq(catches.userId, id.data)),
+      db
+        .select({
+          hex: catches.hex,
+          callsign: catches.callsign,
+          typeCode: catches.typeCode,
+          airlineIcao: catches.airlineIcao,
+          tier: catches.tier,
+          caughtAt: catches.caughtAt,
+          photoUrl: aircraft.photoUrl,
+          photoCredit: aircraft.photoCredit,
+        })
+        .from(catches)
+        .leftJoin(aircraft, eq(aircraft.hex, catches.hex))
+        .where(eq(catches.userId, id.data))
+        .orderBy(desc(catches.tier), desc(catches.caughtAt))
+        .limit(60),
+    ]);
+    // One card per airframe.
+    const seen = new Set<string>();
+    const best = rows.filter((r) => (seen.has(r.hex) ? false : (seen.add(r.hex), true))).slice(0, 6);
+    const codes = [...new Set(best.map((r) => r.airlineIcao))];
+    const names = codes.length ? await db.select({ icao: airlines.icao, name: airlines.name }).from(airlines).where(inArray(airlines.icao, codes)) : [];
+    return {
+      displayName: u.displayName ?? 'Unnamed pilot',
+      avatar: u.avatar,
+      level: rankFor(u.xp).level,
+      xp: u.xp,
+      catches: totals[0]?.n ?? 0,
+      types: totals[0]?.types ?? 0,
+      planes: best.map((r) => ({
+        hex: r.hex,
+        callsign: r.callsign,
+        typeName: aircraftTypeName(r.typeCode),
+        airlineName: names.find((n) => n.icao === r.airlineIcao)?.name ?? null,
+        tier: r.tier as RarityTier,
+        caughtAt: r.caughtAt.toISOString(),
+        photo: r.photoUrl ? { url: r.photoUrl, credit: r.photoCredit } : null,
+      })),
+    };
+  });
+
   app.get<{ Querystring: { period?: string; pilotId?: string } }>(
     '/leaderboard',
     async (req): Promise<LeaderboardResponse> => {

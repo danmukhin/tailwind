@@ -111,6 +111,26 @@ export interface LeaderboardRecord {
   detail: string;
 }
 
+/** A look into another pilot's hangar from the leaderboard: who they are and their best planes. */
+export interface PilotHangarResponse {
+  displayName: string;
+  avatar: string | null;
+  level: number;
+  xp: number;
+  catches: number;
+  types: number;
+  /** Their best airframes (rarest first, then newest), up to six. */
+  planes: {
+    hex: string;
+    callsign: string;
+    typeName: string;
+    airlineName: string | null;
+    tier: RarityTier;
+    caughtAt: string;
+    photo: { url: string; credit: string | null } | null;
+  }[];
+}
+
 export interface LeaderboardResponse {
   period: 'week' | 'all';
   entries: LeaderboardEntry[];

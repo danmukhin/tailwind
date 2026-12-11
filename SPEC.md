@@ -204,6 +204,16 @@ Selecting a plane shows `GET /api/aircraft/:hex`: a ~30 min track (collector kee
   - Commons a bit harder (the user, 2026-12-11: "harder for the common but not too difficult"):
     every game's common row moved about halfway towards uncommon (a little faster, a little
     smaller, a little less time); uncommon and up are unchanged, and counts didn't change.
+  - Tune in eased at every rarity (the user, 2026-12-11: "too hard"): a wider band (17% of the
+    dial on commons down to 11%), slower drift, a shorter hold, and the meter drains slower than
+    it fills.
+  - Two more, added 2026-12-11 at the user's request (16 in all): TSA screening (bags ride a belt
+    through an X-ray window, where you can see inside them; tap each bag with something red, a
+    big bottle, scissors or a knife, before it leaves; letting one through or pulling a clean bag
+    is a miss) and Baggage claim (bags ride round a carousel; tap yours, the gold ribbon, while
+    it's in front of you; someone else's is a miss, the clock running out is a miss; rarer
+    planes add lookalikes in your colour without the ribbon). Adding them re-spreads `gameFor`,
+    so some planes now get a different game.
   - Crosswind landing harder at every rarity (the user, 2026-12-11: "too easy"): gusts up to
     20 kt on commons (was 14) and 30 kt on legendaries, changing every 1.6 s down to 1 s, building
     faster, and switching sides from common up. The strongest gust stays under full steering, so
@@ -633,6 +643,12 @@ page, 2026-12-11, because the old page "looked very AI": generic icons, a podium
 - Beside it, the period's records as "Notices" with three-letter codes instead of icons: RAR
   rarest catch (with its tier tag), MAX biggest single catch, CNT most catches, TYP most types.
   Then "Flying as" your name, with Change name or photo. Buttons here have no icons.
+- The top three stand on a podium above the board (the user, 2026-12-11): photo, name, level,
+  status, and a dark step (1st tallest, in the middle) with the place in a split-flap cell and
+  their XP. An empty place is a dashed step that invites a friend. The board lists 4th down.
+- Tap any pilot (podium or row) to peek at their hangar (the user, 2026-12-11): a dialog with
+  their XP, catches and types, and their six best airframes (rarest, then newest) with photo,
+  rarity, airline and type. Read-only; `GET /api/pilots/:id/hangar`.
 `GET /leaderboard` returns all of this (`above`, `records`).
 
 ### Location

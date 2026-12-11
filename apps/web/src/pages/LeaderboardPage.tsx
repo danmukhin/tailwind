@@ -1,10 +1,12 @@
 import { RANKS, RARITY_TIERS, type LeaderboardEntry, type LeaderboardResponse, type RarityTier } from '@tw/shared';
+import { X } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Link } from 'react-router';
 import { Avatar } from '../components/Avatar.tsx';
 import { Button, buttonClass, Segmented } from '../components/Button.tsx';
 import { InviteDialog } from '../components/InviteDialog.tsx';
-import { useLeaderboard } from '../lib/api.ts';
+import { useLeaderboard, usePilotHangar } from '../lib/api.ts';
 import { TIER_HEX, TIER_INK, TIER_LABEL } from '../lib/format.ts';
 import { useReducedMotion } from '../lib/motion.ts';
 import { pilotId, usePilotName } from '../lib/pilot.ts';
@@ -22,12 +24,16 @@ const title = (level: number) => RANKS[level - 1]?.title ?? '';
 export function LeaderboardPage() {
   const [period, setPeriod] = useState<'week' | 'all'>('week');
   const [inviting, setInviting] = useState(false);
+  /** The pilot whose hangar is being peeked at. */
+  const [peek, setPeek] = useState<string | null>(null);
   const me = pilotId();
   const board = useLeaderboard(period, me);
   const data = board.data;
   const entries = data?.entries ?? [];
   const you = data?.you ?? null;
   const youInTop = entries.some((e) => e.pilotId === me);
+  const statusAt = (e: LeaderboardEntry, i: number) => statusFor(e, entries[i - 1], e.pilotId === me ? data!.above : null);
+  const rest = entries.slice(3);
   usePageTour('leaderboard', LEADERBOARD_TOUR, data != null);
 
   return (
@@ -67,8 +73,10 @@ export function LeaderboardPage() {
           {entries.length > 0 && (
             <>
               <Standing data={data!} />
+              <Podium entries={entries.slice(0, 3)} me={me} statusAt={statusAt} onOpen={setPeek} onInvite={() => setInviting(true)} />
 
-              <div data-tour="board-list" className="mt-6">
+              <div data-tour="board-list" className="mt-8">
+                {(rest.length > 0 || (you && !youInTop)) && (
                 <div className={`${COLS} border-b border-ink pb-2 font-mono text-[10px] uppercase tracking-[0.08em] text-ink-muted`} aria-hidden>
                   <span>Pos</span>
                   <span>Pilot</span>
@@ -76,16 +84,17 @@ export function LeaderboardPage() {
                   <span className="text-right">XP</span>
                   <span className="hidden sm:block">Status</span>
                 </div>
+                )}
                 <ol>
-                  {entries.map((e, i) => (
-                    <Row key={e.pilotId} entry={e} isYou={e.pilotId === me} status={statusFor(e, entries[i - 1], e.pilotId === me ? data!.above : null)} />
+                  {rest.map((e, k) => (
+                    <Row key={e.pilotId} entry={e} isYou={e.pilotId === me} status={statusAt(e, k + 3)} onOpen={setPeek} />
                   ))}
                   {you && !youInTop && (
                     <>
                       <li className="border-b border-cloud-200 py-2 pl-3 font-mono text-ink-faint" aria-hidden>
                         …
                       </li>
-                      <Row entry={you} isYou status={statusFor(you, undefined, data!.above)} />
+                      <Row entry={you} isYou status={statusFor(you, undefined, data!.above)} onOpen={setPeek} />
                     </>
                   )}
                 </ol>
@@ -99,7 +108,166 @@ export function LeaderboardPage() {
           <YouAre />
         </aside>
       </div>
+      {peek && <PilotPeek pilotId={peek} isYou={peek === me} onClose={() => setPeek(null)} />}
     </div>
+  );
+}
+
+/** Step heights for 2nd, 1st and 3rd (1st in the middle, tallest). */
+const STEP = ['h-20', 'h-28', 'h-14'];
+
+/**
+ * The top three on a podium above the board: photo, name, level, and a dark step with their
+ * place in split-flap cells and their XP. Tap one to peek at their hangar. An empty place
+ * invites a friend.
+ */
+function Podium({
+  entries,
+  me,
+  statusAt,
+  onOpen,
+  onInvite,
+}: {
+  entries: LeaderboardEntry[];
+  me: string;
+  statusAt: (e: LeaderboardEntry, i: number) => Status;
+  onOpen: (id: string) => void;
+  onInvite: () => void;
+}) {
+  return (
+    <div className="mt-8 grid grid-cols-3 items-end gap-2 sm:gap-4">
+      {[1, 0, 2].map((idx, col) => {
+        const e = entries[idx];
+        if (!e) {
+          return (
+            <button key={`open-${idx}`} type="button" onClick={onInvite} className="group flex flex-col items-center text-center outline-none focus-visible:ring-2 focus-visible:ring-ink">
+              <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-ink-faint group-hover:text-ink">Open</span>
+              <span className="mt-1 text-sm text-ink-muted group-hover:text-ink">Invite a friend</span>
+              <span className={`mt-2 flex w-full items-start justify-center rounded-t-[3px] border-2 border-b-0 border-dashed border-cloud-300 pt-2.5 ${STEP[col]}`}>
+                <Flap text={String(idx + 1)} dim label={`${ordinal(idx + 1)} place, open`} />
+              </span>
+            </button>
+          );
+        }
+        const st = statusAt(e, idx);
+        const isYou = e.pilotId === me;
+        return (
+          <button
+            key={e.pilotId}
+            type="button"
+            onClick={() => onOpen(e.pilotId)}
+            aria-label={`${ordinal(idx + 1)}: ${e.displayName}, ${e.xp.toLocaleString()} XP. See their hangar.`}
+            className="group flex min-w-0 flex-col items-center text-center outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-cloud"
+          >
+            <Avatar src={e.avatar} seed={e.pilotId} size={idx === 0 ? 64 : 52} />
+            <p className="mt-2 w-full truncate font-display text-lg font-semibold leading-tight">
+              {e.displayName}
+              {isYou && <span className="font-sans text-base font-normal text-ink-muted"> (you)</span>}
+            </p>
+            <p className="w-full truncate text-sm text-ink-muted">
+              Lvl {e.level} {title(e.level)}
+            </p>
+            {st.text && <p className={`mt-0.5 w-full truncate font-mono text-[11px] uppercase tracking-[0.05em] ${STATUS_TONE[st.tone]}`}>{st.text}</p>}
+            <span className={`mt-2 flex w-full flex-col items-center gap-1.5 rounded-t-[3px] bg-ink pt-2.5 transition-colors group-hover:bg-ink-hover ${STEP[col]}`}>
+              <Flap text={String(idx + 1)} dim label={`${ordinal(idx + 1)} place`} />
+              <span className="tabular font-mono text-xs text-white/80">{e.xp.toLocaleString()} XP</span>
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** A photo in the hangar peek; a plain panel if it's missing or fails. */
+function PeekPhoto({ url, alt }: { url: string | null; alt: string }) {
+  const [failed, setFailed] = useState<string | null>(null);
+  return (
+    <div className="aspect-[4/3] overflow-hidden rounded-[3px] bg-cloud-100">
+      {url && failed !== url && <img src={url} alt={alt} loading="lazy" className="size-full object-cover" onError={() => setFailed(url)} />}
+    </div>
+  );
+}
+
+/**
+ * Peek into a pilot's hangar from the leaderboard: who they are, their totals, and their six
+ * best planes (rarest first). Read-only.
+ */
+function PilotPeek({ pilotId: id, isYou, onClose }: { pilotId: string; isYou: boolean; onClose: () => void }) {
+  const q = usePilotHangar(id);
+  const d = q.data;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
+  return createPortal(
+    <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4" role="dialog" aria-modal aria-label={d ? `${d.displayName}'s hangar` : 'Pilot hangar'}>
+      <div className="absolute inset-0 bg-ink/30" onClick={onClose} />
+      <div className="relative max-h-[88vh] w-full max-w-[560px] overflow-y-auto rounded-t-xl bg-white px-5 pb-6 pt-5 sm:rounded-xl">
+        <div className="flex items-start justify-between gap-4">
+          <div className="flex min-w-0 items-center gap-3">
+            <Avatar src={d?.avatar} seed={id} size={48} />
+            <div className="min-w-0">
+              <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-ink-muted">{isYou ? 'Your hangar' : 'Hangar'}</p>
+              <h2 className="truncate font-display text-2xl font-semibold leading-tight">{d?.displayName ?? '…'}</h2>
+              {d && (
+                <p className="text-sm text-ink-muted">
+                  Lvl {d.level} {title(d.level)}
+                </p>
+              )}
+            </div>
+          </div>
+          <Button variant="ghost" size="sm" icon={X} onClick={onClose} aria-label="Close" className="!px-2" />
+        </div>
+
+        {q.isError && <p className="mt-5 text-ink-muted">Couldn't load their hangar right now.</p>}
+        {!d && !q.isError && <p className="mt-5 text-ink-muted">Loading…</p>}
+        {d && (
+          <>
+            <dl className="mt-5 grid grid-cols-3 border-y border-cloud-200 py-3">
+              {[
+                ['XP', d.xp.toLocaleString()],
+                ['Catches', d.catches.toLocaleString()],
+                ['Types', d.types.toLocaleString()],
+              ].map(([k, v]) => (
+                <div key={k}>
+                  <dt className="font-mono text-[10px] uppercase tracking-[0.08em] text-ink-muted">{k}</dt>
+                  <dd className="tabular mt-0.5 font-mono text-lg">{v}</dd>
+                </div>
+              ))}
+            </dl>
+            <h3 className="mt-5 font-mono text-[11px] uppercase tracking-[0.08em] text-ink-muted">Best planes</h3>
+            {d.planes.length === 0 ? (
+              <p className="mt-2 text-ink-muted">No catches yet.</p>
+            ) : (
+              <ul className="mt-3 grid grid-cols-2 gap-x-3 gap-y-4 sm:grid-cols-3">
+                {d.planes.map((pl) => (
+                  <li key={pl.hex} className="min-w-0">
+                    <PeekPhoto url={pl.photo?.url ?? null} alt={`${pl.airlineName ?? ''} ${pl.typeName}`.trim()} />
+                    <div className="mt-1.5">
+                      <TierTag tier={pl.tier} />
+                    </div>
+                    <p className="mt-1 truncate text-sm font-semibold leading-tight">{pl.airlineName ?? pl.callsign}</p>
+                    <p className="truncate text-sm text-ink-muted">{pl.typeName}</p>
+                    {pl.photo?.credit && <p className="truncate text-[10px] text-ink-faint">© {pl.photo.credit}</p>}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {isYou && (
+              <Link to="/hangar" className={buttonClass('secondary', 'sm', 'mt-5')}>
+                Open your hangar
+              </Link>
+            )}
+          </>
+        )}
+      </div>
+    </div>,
+    document.body,
   );
 }
 
@@ -144,10 +312,22 @@ function statusFor(e: LeaderboardEntry, prev: LeaderboardEntry | undefined, abov
 
 const STATUS_TONE: Record<Status['tone'], string> = { lead: 'text-ink', you: 'text-jade', other: 'text-ink-faint' };
 
-function Row({ entry, isYou, status }: { entry: LeaderboardEntry; isYou: boolean; status: Status }) {
+function Row({ entry, isYou, status, onOpen }: { entry: LeaderboardEntry; isYou: boolean; status: Status; onOpen: (id: string) => void }) {
   const statusEl = status.text ? <span className={`font-mono text-xs uppercase tracking-[0.05em] ${STATUS_TONE[status.tone]}`}>{status.text}</span> : null;
   return (
-    <li className={`${COLS} border-b border-cloud-200 py-3 ${isYou ? 'bg-white' : ''}`}>
+    <li
+      role="button"
+      tabIndex={0}
+      aria-label={`${entry.displayName}: see their hangar`}
+      onClick={() => onOpen(entry.pilotId)}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onOpen(entry.pilotId);
+        }
+      }}
+      className={`${COLS} cursor-pointer border-b border-cloud-200 py-3 outline-none hover:bg-white/70 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ink ${isYou ? 'bg-white' : ''}`}
+    >
       <Flap text={String(entry.rank).padStart(2, '0')} dim={entry.rank > 3} label={`${ordinal(entry.rank)} place`} />
       <div className="flex min-w-0 items-center gap-2.5">
         <Avatar src={entry.avatar} seed={entry.pilotId} size={28} />

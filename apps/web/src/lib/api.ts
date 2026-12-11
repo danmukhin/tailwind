@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import type { AircraftDetail, LeaderboardResponse, LiveResponse, StatsResponse } from '@tw/shared';
+import type { AircraftDetail, LeaderboardResponse, LiveResponse, PilotHangarResponse, StatsResponse } from '@tw/shared';
 import { pilotId } from './pilot.ts';
 
 async function getJson<T>(path: string): Promise<T> {
@@ -31,6 +31,16 @@ export function useAircraft(hex: string | null) {
     enabled: Boolean(hex),
     refetchInterval: 10_000,
     placeholderData: (prev) => prev,
+  });
+}
+
+/** Another pilot's best planes, for the leaderboard's hangar peek. */
+export function usePilotHangar(pilotId: string | null) {
+  return useQuery({
+    queryKey: ['pilot-hangar', pilotId],
+    queryFn: () => getJson<PilotHangarResponse>(`/api/pilots/${pilotId}/hangar`),
+    enabled: pilotId != null,
+    staleTime: 60_000,
   });
 }
 

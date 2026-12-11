@@ -14,6 +14,8 @@ import { RadarGame } from './RadarGame.tsx';
 import { DodgeGame } from './DodgeGame.tsx';
 import { TuneGame } from './TuneGame.tsx';
 import { WaypointsGame } from './WaypointsGame.tsx';
+import { TsaGame } from './TsaGame.tsx';
+import { ClaimGame } from './ClaimGame.tsx';
 
 /**
  * Every minigame's component. Kept apart from index.ts so the game files can import their types
@@ -35,4 +37,6 @@ export const GAME_COMPONENTS: Record<GameKind, ComponentType<MiniGameProps>> = {
   refuel: RefuelGame,
   bridge: BridgeGame,
   dodge: DodgeGame,
+  tsa: TsaGame,
+  claim: ClaimGame,
 };

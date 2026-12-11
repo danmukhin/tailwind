@@ -11,6 +11,8 @@ import { bagsSummary } from './BagsGame.tsx';
 import { refuelSummary } from './RefuelGame.tsx';
 import { bridgeSummary } from './BridgeGame.tsx';
 import { dodgeSummary } from './DodgeGame.tsx';
+import { tsaSummary } from './TsaGame.tsx';
+import { claimSummary } from './ClaimGame.tsx';
 
 /**
  * The catch minigames. Each plane gets one (picked from its hex, so it's the same game every
@@ -32,7 +34,9 @@ export type GameKind =
   | 'bags'
   | 'refuel'
   | 'bridge'
-  | 'dodge';
+  | 'dodge'
+  | 'tsa'
+  | 'claim';
 export const GAME_KINDS: readonly GameKind[] = [
   'radar',
   'tune',
@@ -48,6 +52,8 @@ export const GAME_KINDS: readonly GameKind[] = [
   'refuel',
   'bridge',
   'dodge',
+  'tsa',
+  'claim',
 ] as const;
 
 /** The plane being caught, for games that use it (Practice makes one up). */
@@ -68,11 +74,11 @@ export interface MiniGameProps {
 
 /** Tune in: hold the needle inside a drifting band until the signal locks. */
 export const TUNE: Record<RarityTier, { band: number; speed: number; hold: number }> = {
-  common: { band: 0.133, speed: 1.05, hold: 2.1 },
-  uncommon: { band: 0.125, speed: 1.1, hold: 2.2 },
-  rare: { band: 0.11, speed: 1.2, hold: 2.4 },
-  epic: { band: 0.097, speed: 1.35, hold: 2.6 },
-  legendary: { band: 0.088, speed: 1.5, hold: 2.8 },
+  common: { band: 0.17, speed: 0.85, hold: 1.8 },
+  uncommon: { band: 0.155, speed: 0.95, hold: 1.9 },
+  rare: { band: 0.14, speed: 1.05, hold: 2.1 },
+  epic: { band: 0.125, speed: 1.15, hold: 2.3 },
+  legendary: { band: 0.11, speed: 1.3, hold: 2.5 },
 };
 /** Seconds to lock before it counts as a miss and starts over. */
 export const TUNE_LIMIT_S = 12;
@@ -101,6 +107,8 @@ export const GAME_INFO: Record<GameKind, { name: string; how: string }> = {
   refuel: { name: 'Refuel', how: 'Hold to pump fuel and let go inside the green band.' },
   bridge: { name: 'Jet bridge', how: 'Tap when the bridge lines up with the door, then tap again to stop it in the green.' },
   dodge: { name: 'Dodge', how: 'Drag left and right (or hold ← →) to fly around the balloons and drones until you’re through.' },
+  tsa: { name: 'TSA screening', how: 'Watch the X-ray and tap every bag with something red in it before it leaves the belt. Leave the clean ones.' },
+  claim: { name: 'Baggage claim', how: 'Tap your bags (the gold ribbon) when they come round in front of you. Leave everyone else’s.' },
 };
 
 /** One line on how hard this game is for this rarity. */
@@ -134,6 +142,10 @@ export function gameSummary(kind: GameKind, tier: RarityTier): string {
       return bridgeSummary(tier);
     case 'dodge':
       return dodgeSummary(tier);
+    case 'tsa':
+      return tsaSummary(tier);
+    case 'claim':
+      return claimSummary(tier);
   }
 }
 
