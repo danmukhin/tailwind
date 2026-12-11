@@ -7,6 +7,7 @@ import { InfoTip } from '../components/InfoTip.tsx';
 import { nextUnlock } from '../components/LevelLadder.tsx';
 import { StateTag } from '../components/StateTag.tsx';
 import { NextPlaneBoard } from '../components/NextPlaneBoard.tsx';
+import { CountdownLink } from '../components/CountdownLink.tsx';
 import { Radar } from '../components/Radar.tsx';
 import { TargetCard } from '../components/TargetCard.tsx';
 import { SkyList } from '../components/SkyList.tsx';
@@ -57,6 +58,7 @@ export function NearbyPage() {
   const scrollRef = useRef<HTMLDivElement>(null);
   const scopeRef = useRef<HTMLDivElement>(null);
   const targetColRef = useRef<HTMLDivElement>(null);
+  const pairRef = useRef<HTMLDivElement>(null);
   useCentreOn(scopeRef, targetColRef);
   usePageTour('radar', RADAR_TOUR, spot != null);
 
@@ -188,7 +190,7 @@ export function NearbyPage() {
 
         {/* The second row is 1fr so the target column (which spans both rows) never stretches the
             radar's row and pushes the range readout down. */}
-        <div className="relative mt-6 grid grid-cols-[minmax(0,1fr)] gap-x-14 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:grid-rows-[auto_1fr]">
+        <div ref={pairRef} className="relative mt-6 grid grid-cols-[minmax(0,1fr)] gap-x-14 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:grid-rows-[auto_1fr]">
           {/* The scope */}
           <section aria-label="Radar" className="lg:col-start-1 lg:row-start-1">
             <div ref={scopeRef} data-tour="scope" data-link-hover className="aspect-square w-full max-w-[540px]">
@@ -220,6 +222,8 @@ export function NearbyPage() {
               <NextPlaneBoard upcoming={upcoming} loading={live.isLoading} onNext={setWatch} />
             )}
           </div>
+          {/* Countdown only: a line from its plane on the scope to its tag (none for the card) */}
+          {!target && <CountdownLink container={pairRef} />}
         </div>
 
         {/* Everything around you as one list, in time order: now, soon, nearby */}

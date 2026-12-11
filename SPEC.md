@@ -36,7 +36,8 @@ Difficulty by tier lives in `apps/web/src/lib/radarLock.ts`:
 After each lock the sweep reverses and gets 6% faster. 3 misses = "Lost contact": the plane
 flies off the scope and **escapes**. An escaped plane can't be tried again until it has left your
 15 km zone and come back (`apps/web/src/lib/escapes.ts`, per browser; cleared after 3 h). Zero
-misses = ×1.5 XP no-miss bonus.
+misses = ×1.5 XP no-miss bonus. After a catch the dialog is just the scope ("Caught!" and the XP) and a
+Done button; the game's instructions hide, and a line shows only if the catch failed to save.
 
 ### Fair-catch rules (airports)
 Living next to an airport would mean endless easy catches, so (`packages/shared/src/progression.ts`):
@@ -518,7 +519,9 @@ Brand identity: **jade with the departure-board font** (decided 2026-12-02, afte
 - **Nothing in your zones:** instead of a plane, a flip-clock countdown (`FlipClock`) to the next
   plane forecast to fly in (`/api/alerts/incoming?minTier=common`): "Next into your zones", the
   clock, then that plane's callsign tag and name. The radar marks that plane with a ring (no
-  callsign label on the radar: the card or board shows it), with a dashed line to where it enters your zone. At 00:00 the clock holds up to 30 s ("Entering your zones now") for the live
+  callsign label on the radar: the card or board shows it), with a dashed line to where it enters your zone. On desktop a dashed leader line also runs from
+  that plane on the scope to its tag under the clock, so you can tell which plane it is (only for
+  the countdown, not the plane card; `CountdownLink`). At 00:00 the clock holds up to 30 s ("Entering your zones now") for the live
   positions to catch up, then drops a forecast that didn't arrive. The clock stays on one plane
   until it arrives or stops being forecast (or another is forecast 2+ min sooner); each 10 s
   re-forecast eases 30% of a small ETA change in, and changes over 3 min apply at once.

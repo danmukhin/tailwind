@@ -86,7 +86,6 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
   const flashRef = useRef<SVGCircleElement>(null);
   const stampRef = useRef<SVGGElement>(null);
   const burstRef = useRef<SVGGElement>(null);
-  const xpRef = useRef<HTMLSpanElement>(null);
   const planeRef = useRef<SVGGElement>(null);
   const tetherRef = useRef<SVGLineElement>(null);
   const ringRef = useRef<SVGGElement>(null);
@@ -392,24 +391,12 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
       );
   });
 
-  // Result: XP counts up, then the strip shows the catch.
+  // Result: the way out slides in, and the catch is reported up once the stamp has settled.
   useGSAP(
     () => {
       if (phase !== 'won') return;
       gsap.from('[data-anim=result]', { y: 12, opacity: 0, duration: 0.3, ease: 'power2.out' });
-      const counter = { v: 0 };
-      gsap.to(counter, {
-        v: earnedXp,
-        duration: reduceMotion ? 0.01 : 0.8,
-        ease: 'power2.out',
-        onUpdate: () => {
-          if (xpRef.current) xpRef.current.textContent = `+${Math.round(counter.v)} XP`;
-        },
-        onComplete: () => {
-          if (xpRef.current) xpRef.current.textContent = `+${earnedXp} XP`;
-          onCaught(earnedXp);
-        },
-      });
+      gsap.delayedCall(reduceMotion ? 0.01 : 0.8, () => onCaught(earnedXp));
     },
     { scope: rootRef, dependencies: [phase] },
   );
@@ -455,9 +442,11 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
             <h2 className="mt-1 truncate text-xl font-semibold">
               {plane.airlineName ?? plane.callsign} {plane.typeCode ? plane.typeName : ''}
             </h2>
-            <p className="mt-0.5 text-sm text-ink-muted">
-              {GAME_INFO[kind].name}. {gameSummary(kind, plane.tier)}
-            </p>
+            {phase !== 'won' && (
+              <p className="mt-0.5 text-sm text-ink-muted">
+                {GAME_INFO[kind].name}. {gameSummary(kind, plane.tier)}
+              </p>
+            )}
           </div>
           <Button variant="ghost" size="sm" icon={X} onClick={onClose} aria-label="Close" className="!px-2" />
         </div>
@@ -558,19 +547,11 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
         </div>
 
         {phase === 'won' ? (
+          // The scope already says it all ("Caught!" and the XP), so this is just the way out.
           <div data-anim="result" className="px-5 pb-5 pt-3">
-            <p className="text-2xl font-semibold">Caught</p>
-            <p className="mt-1 text-ink-muted">
-              <span ref={xpRef} className="tabular font-display font-semibold text-ink">
-                +0 XP
-              </span>
-              {misses === 0 && <span>, with the no-miss bonus</span>}
-            </p>
-            <p className="mt-1 text-sm text-ink-muted">
-              {sync === 'pending' ? 'Sending to the leaderboard…' : sync === 'counted' ? 'Counted on the leaderboard.' : sync}
-            </p>
-            <Button variant="dark" size="lg" onClick={onClose} block className="mt-4">
-              Back to the scope
+            {sync !== 'pending' && sync !== 'counted' && <p className="mb-3 text-sm" style={{ color: DANGER }}>{sync}</p>}
+            <Button variant="dark" size="lg" onClick={onClose} block>
+              Done
             </Button>
           </div>
         ) : (

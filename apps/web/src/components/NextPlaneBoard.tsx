@@ -90,6 +90,7 @@ export function NextPlaneBoard({
           {/* Same tag as on the scope */}
           <div className="mt-3 inline-flex flex-wrap items-center justify-center gap-2">
             <span
+              data-countdown-tag
               className="tabular rounded-[3px] px-1.5 py-0.5 font-display text-base font-semibold leading-tight text-white"
               style={{ backgroundColor: TIER_INK[next.tier] }}
             >
