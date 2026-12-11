@@ -204,6 +204,10 @@ Selecting a plane shows `GET /api/aircraft/:hex`: a ~30 min track (collector kee
   - Commons a bit harder (the user, 2026-12-11: "harder for the common but not too difficult"):
     every game's common row moved about halfway towards uncommon (a little faster, a little
     smaller, a little less time); uncommon and up are unchanged, and counts didn't change.
+  - Crosswind landing harder at every rarity (the user, 2026-12-11: "too easy"): gusts up to
+    20 kt on commons (was 14) and 30 kt on legendaries, changing every 1.6 s down to 1 s, building
+    faster, and switching sides from common up. The strongest gust stays under full steering, so
+    every approach can be saved.
   `gameFor` spreads planes over all 14; `games/all.ts` maps each to its component, so the catch
   dialog and `/practice` (all 14 at any rarity; nothing is saved) render whichever it is.
   The rule (the user, 2026-12-10): games you get at a glance, fun by feel, like Crosswind landing;
@@ -254,7 +258,10 @@ Every placement gets a rating (low / moderate / high penalty, or not allowed), a
 and reasons, each tagged with where it comes from:
 - **Verified** (OurAirports, public domain; `npm run airports:build -w @tw/api` builds
   `airports.json` from `data/ourairports/*.csv`): airports with airline service near coverage and
-  their runway ends. Zone centers within 5 km (large) / 3 km (medium) of a runway are refused.
+  their runway ends. Zone centers within 5 km (large) / 3 km (medium) of a runway are allowed but
+  rated high: planes below 10,000 ft there pay half XP (`AIRPORT_CENTER_FACTOR`), on top of the
+  corridor penalty. (They were refused until 2026-12-11; the user: your first zone lands on your
+  home, which may be by an airport, and then you couldn't move it around there.)
 - **Estimated**: approach/departure corridors along each runway's extended centerline, sized by the
   airport's measured traffic (average planes below 10,000 ft within 20 km): 18 km + 10 km × √traffic,
   up to 50 km, far half-width 3–8 km (e.g. ORD 50 km, STL ~32 km, small airports 18 km); a default by
@@ -614,11 +621,19 @@ scripts/
   `backup/before-coolify` branch.
 
 ### Leaderboard
-Last 7 days or all time. A podium for the top three (photos, first in the middle with a crown;
-empty steps invite a friend), a line on where you stand ("You're 2nd. 38 XP more passes Alex."),
-then every pilot: photo, overall level and rank, catches, aircraft types, best catch with its
-rarity, and an XP bar against the leader. Beside it, the period's records: rarest catch, biggest
-single catch, most catches, most types. `GET /leaderboard` returns all of this (`above`, `records`).
+Last 7 days or all time, set as an airport departures board (the user picked it from an options
+page, 2026-12-11, because the old page "looked very AI": generic icons, a podium with a crown).
+- A line on where you stand ("You're 2nd. 38 XP more passes Alex."), then the board: mono column
+  heads (Pos, Pilot, Best catch, XP, Status) over an ink rule. Position and XP sit in split-flap
+  cells (dark for the top three, light after) that flick through digits and settle when the board
+  loads; reduced motion skips that. Pilot: small photo, name, level and rank. Best catch: its
+  rarity as the outlined tier tag, then airline and type. Status, like a flight's: "Leads", your
+  "+38 to pass Alex" in jade, others "120 behind" or "Tied". On phones best catch is hidden and the
+  status sits under the name. Your row is white.
+- Beside it, the period's records as "Notices" with three-letter codes instead of icons: RAR
+  rarest catch (with its tier tag), MAX biggest single catch, CNT most catches, TYP most types.
+  Then "Flying as" your name, with Change name or photo. Buttons here have no icons.
+`GET /leaderboard` returns all of this (`above`, `records`).
 
 ### Location
 "My location" (map, Radar) asks the device for a fresh position every time: a quick network fix,

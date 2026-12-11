@@ -28,7 +28,7 @@ export const HELP = {
   },
   fairness: {
     title: 'Fairness rating',
-    text: 'Each zone gets an XP multiplier from where it is, so living next to an airport isn’t an unfair advantage. Zone centers can’t sit right on major runways (verified airport data). Approach and departure corridors (estimated) lower XP for planes below 10,000 ft. Busy areas pay less and quiet ones up to 25% more (traffic measured by Tailwind).',
+    text: 'Each zone gets an XP multiplier from where it is, so living next to an airport isn’t an unfair advantage. A zone centered right by a major airport’s runways (verified airport data) pays half XP for planes below 10,000 ft. Approach and departure corridors (estimated) lower XP for planes below 10,000 ft. Busy areas pay less and quiet ones up to 25% more (traffic measured by Tailwind).',
   },
   catch: {
     title: 'Catching a plane',

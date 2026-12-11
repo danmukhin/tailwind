@@ -12,11 +12,11 @@ const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v
  * the wind to the other side, seconds: length of the approach to touchdown.
  */
 export const CROSSWIND: Record<RarityTier, { gust: number; every: number; flip: number; seconds: number }> = {
-  common: { gust: 0.45, every: 2.2, flip: 0, seconds: 6 },
-  uncommon: { gust: 0.5, every: 2, flip: 0.3, seconds: 6.5 },
-  rare: { gust: 0.6, every: 1.75, flip: 0.45, seconds: 7 },
-  epic: { gust: 0.7, every: 1.5, flip: 0.55, seconds: 7.5 },
-  legendary: { gust: 0.8, every: 1.3, flip: 0.65, seconds: 8 },
+  common: { gust: 0.65, every: 1.6, flip: 0.3, seconds: 6.5 },
+  uncommon: { gust: 0.75, every: 1.45, flip: 0.45, seconds: 7 },
+  rare: { gust: 0.85, every: 1.3, flip: 0.55, seconds: 7.5 },
+  epic: { gust: 0.95, every: 1.15, flip: 0.65, seconds: 8 },
+  legendary: { gust: 1, every: 1, flip: 0.75, seconds: 8.5 },
 };
 
 /** Knots shown per unit of wind (display only). */
@@ -122,7 +122,8 @@ export function CrosswindGame({ tier, onMiss, onWin }: MiniGameProps) {
         if (Math.random() < p.flip) g.side = -g.side;
         g.windTarget = g.side * p.gust * (0.55 + Math.random() * 0.45);
       }
-      g.wind += (g.windTarget - g.wind) * Math.min(1, dt * 2.5);
+      // Gusts build quickly (made harder 2026-12-11), but the strongest stays under full steering.
+      g.wind += (g.windTarget - g.wind) * Math.min(1, dt * 4);
       const wind = (g.wind + 0.05 * Math.sin(g.t * 2.7)) * slow;
 
       // Steering, with a little inertia so it feels like an aeroplane.

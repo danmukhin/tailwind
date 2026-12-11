@@ -286,7 +286,7 @@ function ZonePlacing({ state, placing, proposal, busy, error, onConfirm, onCance
     <>
       <p className="text-lg">{proposal ? 'Tap somewhere else to try another spot.' : 'Tap the map inside the dashed circle.'}</p>
       <p className="mt-1 text-sm text-ink-muted">
-        It has to be within {state?.reachKm ?? 0} km of home and outside the red airport areas. Busy spots pay a bit less XP.
+        It has to be within {state?.reachKm ?? 0} km of home. Spots by an airport (red) or in busy areas pay less XP.
       </p>
       {proposal?.loading && <p className="mt-4 text-ink-muted">Checking that spot…</p>}
       {proposal?.error && <p className="mt-4 text-sm" style={{ color: DANGER }}>{proposal.error}</p>}
@@ -332,7 +332,7 @@ function Legend() {
     <ul className="mt-3 flex flex-col gap-1.5 text-sm">
       <li className="flex items-center gap-2">
         <span className="h-3 w-5 shrink-0 rounded-sm border border-[#E5484D] bg-[#E5484D]/20" aria-hidden />
-        Airport protection: no zone centers (verified runways)
+        Right by the runways: low planes pay half XP (verified runways)
       </li>
       <li className="flex items-center gap-2">
         <span className="h-3 w-5 shrink-0 rounded-sm border border-dashed border-[#B98000] bg-[#B98000]/15" aria-hidden />

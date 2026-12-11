@@ -50,6 +50,8 @@ export const AIRPORT_SOURCE = DATA.source;
 
 /** No zone centers within this distance of a runway (verified positions). */
 const PROTECT_KM = { large: 5, medium: 3 } as const;
+/** Low planes (below 10,000 ft) pay this much in a zone centered that close to a runway. */
+const AIRPORT_CENTER_FACTOR = 0.5;
 /**
  * Estimated corridors run out along each runway's extended centerline. How far and how wide
  * depends on how busy the airport is, measured by our collector: the average number of planes
@@ -289,13 +291,15 @@ const names = (as: Airport[]) => as.map((a) => a.iata ?? a.ident).join(', ');
 export async function evaluateFairness(db: Db, z: ZoneCenter, others: ZoneCenter[], coverage: Area): Promise<FairnessReport> {
   const reasons: FairnessReason[] = [];
 
-  // 1. Verified: airport protection zones block the center outright.
+  // 1. Verified: a center right by an airport's runways is allowed (lots of players live near one)
+  // but halves the XP of low planes there, on top of the corridor penalty.
   const protectedBy = protectionZoneAt(z.lat, z.lon);
+  const airport = protectedBy ? AIRPORT_CENTER_FACTOR : 1;
   if (protectedBy) {
     reasons.push({
       source: 'verified',
-      severity: 'blocked',
-      text: `Too close to ${protectedBy.name} (${protectedBy.iata ?? protectedBy.ident}). Zone centers must be at least ${PROTECT_KM[protectedBy.type]} km from its runways.`,
+      severity: 'high',
+      text: `Within ${PROTECT_KM[protectedBy.type]} km of the runways at ${protectedBy.name} (${protectedBy.iata ?? protectedBy.ident}), so planes below 10,000 ft here pay half as much XP.`,
     });
   }
   const inside = airportsInside(z);
@@ -358,10 +362,10 @@ export async function evaluateFairness(db: Db, z: ZoneCenter, others: ZoneCenter
   }
 
   const multiplier = round05(clamp(density * overlap, 0.3, 1.25));
-  const lowMultiplier = round05(clamp(density * overlap * corridors, 0.3, 1.25));
+  const lowMultiplier = round05(clamp(density * overlap * corridors * airport, 0.3, 1.25));
   const blocked = reasons.some((r) => r.severity === 'blocked');
   // Rate on a blend: in an airport area roughly half of what you can catch is low traffic.
-  const effective = corridors < 1 ? (multiplier + lowMultiplier) / 2 : multiplier;
+  const effective = corridors < 1 || airport < 1 ? (multiplier + lowMultiplier) / 2 : multiplier;
   const rating = blocked ? 'blocked' : effective < 0.6 ? 'high' : effective < 0.9 ? 'moderate' : 'low';
   return {
     rating,
