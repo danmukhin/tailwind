@@ -38,9 +38,11 @@ flies off the scope and **escapes**. An escaped plane can't be tried again until
 15 km zone and come back (`apps/web/src/lib/escapes.ts`, per browser; cleared after 3 h). Zero
 misses = ×1.5 XP no-miss bonus. After a catch the dialog is just the scope ("Caught!" and the XP) and a
 Done button; the game's instructions hide, and a line shows only if the catch failed to save.
-Opening a catch dims the page to dark navy (blurred). When you catch the plane, four rings in its
-rarity colour rush inward from the edges (the lock-on tunnel, picked 2026-12-11; moved from the
-opening to the catch 2026-12-12). While reeling in,
+Opening a catch dims the page to dark navy (blurred). The catch moment (picked 2026-12-12, radar ping
++ contrail XP; it replaced the lock-on tunnel and the spark burst): pings in the plane's rarity colour
+ripple out from the scope across the dark room and the dialog gives one heartbeat; then the plane
+loops round the scope drawing a contrail in its rarity colour and lands in the middle, where the XP
+pops up and counts up, and the "Caught!" stamp lands. While reeling in,
 nothing shows under the scope; "Lost contact" leaves one retry line and Done.
 While playing, it's the plane, one how-to line under its name, the game, then the XP on offer
 and the misses on one row; the line under that is only for feedback (misses, locks, reeling).
@@ -235,7 +237,7 @@ Selecting a plane shows `GET /api/aircraft/:hex`: a ~30 min track (collector kee
   puzzles). Squawk as a memory game was dropped earlier.
 - When you win, the plane is reeled in to the middle of the scope (a line pulls it, it fights back
   harder the rarer it is) and a jade capture ring draws around it while the server records the
-  catch, then it bursts with rising XP and a "Caught!" stamp. The server no longer rolls anything
+  catch, then it pings, loops out on a contrail into the counting XP and a "Caught!" stamp. The server no longer rolls anything
   (no `escaped:*` keys); escapes after three misses stay per browser (`lib/escapes.ts`).
 - While a catch is open, the Radar page pins that plane as the target so a rarer arrival can't
   close the game mid-catch.
@@ -398,6 +400,7 @@ one picture each, Back / Next, and Skip at any point:
 4. **Collect them all**: cards, XP and the leaderboard, with each rarity and its XP.
 "Start spotting" returns you to where you were headed. Shown once per browser
 (`lib/welcome.ts`, `tailwind.welcomed.v1`): a first visit to any page goes to `/welcome?next=…`.
+No alerts (toasts) show while the welcome is open; any already showing are cleared (2026-12-12).
 People already playing (catches, a level, or the old tours' key in this browser) count as welcomed.
 Help and Settings both have "Replay the welcome".
 - **Header drop-downs are boarding passes** (decided 2026-12-07; `components/Pass.tsx`,

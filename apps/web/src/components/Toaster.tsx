@@ -1,7 +1,8 @@
 import { useGSAP } from '@gsap/react';
 import gsap from 'gsap';
 import { X, type LucideIcon } from 'lucide-react';
-import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useLocation } from 'react-router';
 import { useReducedMotion } from '../lib/motion.ts';
 import { Button } from './Button.tsx';
 
@@ -35,9 +36,17 @@ const MAX_VISIBLE = 3;
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
+  // The welcome is a quiet, full-screen guide: no alerts of any kind while it's open.
+  const quiet = useLocation().pathname === '/welcome';
+  const quietRef = useRef(quiet);
+  quietRef.current = quiet;
+  useEffect(() => {
+    if (quiet) setToasts([]);
+  }, [quiet]);
 
   const dismiss = useCallback((id: string) => setToasts((all) => all.filter((t) => t.id !== id)), []);
   const show = useCallback((t: ToastInput) => {
+    if (quietRef.current) return;
     setToasts((all) => (all.some((x) => x.id === t.id) ? all : [...all, { ...t, createdAt: Date.now() }].slice(-MAX_VISIBLE)));
   }, []);
   const value = useMemo(() => ({ show, dismiss }), [show, dismiss]);

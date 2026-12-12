@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { catchPlane } from '../lib/catches.ts';
-import { JADE, JADE_DARK, INK, DANGER, planePath, SKY_200, TIER_HEX } from '../lib/format.ts';
+import { JADE, JADE_DARK, INK, DANGER, planePath, SKY_200, TIER_HEX, TIER_INK } from '../lib/format.ts';
 import { submitCatch } from '../lib/pilot.ts';
 import { markEscaped } from '../lib/escapes.ts';
 import {
@@ -44,7 +44,8 @@ interface RadarLockProps {
 
 const R = 92; // radar radius in SVG units
 const TRAIL_DEG = 36;
-const SPARKS = 16;
+/** The caught plane's victory loop round the scope; it ends in the middle, where the XP appears. */
+const CONTRAIL = 'M0 0 Q40 -30 55 0 A55 55 0 1 1 0 -55 Q25 -45 0 -4';
 /** Radius of the capture ring drawn around the reeled-in plane. */
 const RING = 30;
 /** Least time the reel-in runs before the catch lands, so the moment plays out. */
@@ -86,7 +87,7 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
   const targetRef = useRef<SVGGElement>(null);
   const flashRef = useRef<SVGCircleElement>(null);
   const stampRef = useRef<SVGGElement>(null);
-  const burstRef = useRef<SVGGElement>(null);
+  const contrailRef = useRef<SVGPathElement>(null);
   const planeRef = useRef<SVGGElement>(null);
   const tetherRef = useRef<SVGLineElement>(null);
   const ringRef = useRef<SVGGElement>(null);
@@ -320,16 +321,6 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
 
   const caught = contextSafe((xp: number, syncState: string) => {
     catchPlane(plane, spot?.isRemote ?? false, xp);
-    // The catch: rings in the plane's rarity colour rush in from the edges of the dark room.
-    if (!reduceMotion) {
-      const rings = rootRef.current?.querySelectorAll('[data-anim=tunnel]');
-      if (rings?.length)
-        gsap.fromTo(
-          rings,
-          { scale: 1.05, opacity: 0 },
-          { keyframes: { scale: [1.05, 0.36], opacity: [0, 0.85, 0.85, 0], easeEach: 'none' }, duration: 1, ease: 'power1.inOut', stagger: 0.12 },
-        );
-    }
     // New verified XP: refresh level, zones and the leaderboard straight away.
     void queryClient.invalidateQueries({ queryKey: ['profile'] });
     void queryClient.invalidateQueries({ queryKey: ['zones'] });
@@ -337,40 +328,61 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
     setEarnedXp(xp);
     setSync(syncState);
     setMessage('Caught!');
-    if (xpFloatRef.current) xpFloatRef.current.textContent = `+${xp} XP`;
+    const xpText = xpFloatRef.current;
+    if (xpText) xpText.textContent = reduceMotion ? `+${xp} XP` : '+0 XP';
     const d = reduceMotion ? 0.01 : 1;
+
+    // Radar ping: rings in the rarity colour ripple out from the scope across the dark room.
+    const scope = radarRef.current?.getBoundingClientRect();
+    const pings = rootRef.current?.querySelectorAll<SVGCircleElement>('[data-anim=ping]');
+    if (!reduceMotion && scope && pings?.length) {
+      const from = ((scope.width - 40) / 200) * R;
+      gsap.set(pings, { attr: { cx: scope.left + scope.width / 2, cy: scope.top + scope.height / 2 } });
+      gsap.fromTo(
+        pings,
+        { attr: { r: from }, opacity: 0.9 },
+        { attr: { r: Math.hypot(window.innerWidth, window.innerHeight) / 2 }, opacity: 0, duration: 1.8, ease: 'power1.out', stagger: 0.4, delay: 0.2 },
+      );
+    }
+
+    // Contrail: the plane loops round the scope, drawing its trail, and lands in the XP.
+    const trail = contrailRef.current;
+    const len = trail?.getTotalLength() ?? 0;
+    const flight = { p: 0 };
+    const fly = () => {
+      if (!trail) return;
+      const at = trail.getPointAtLength(flight.p * len);
+      const ahead = trail.getPointAtLength(Math.min(len, flight.p * len + 1));
+      const heading = (Math.atan2(ahead.y - at.y, ahead.x - at.x) * 180) / Math.PI;
+      // The plane art points north at its track, so turn it to face along the trail.
+      gsap.set(planeRef.current, { x: at.x, y: at.y, rotation: heading + 90 - (plane.trackDeg ?? 0) });
+    };
+    const shown = { xp: 0 };
+    gsap.set('[data-anim=contrail]', { strokeDasharray: len, strokeDashoffset: len, opacity: 1 });
+
     gsap
       .timeline({ defaults: { ease: 'power3.out' }, onComplete: () => setPhase('won') })
       // The ring flashes and the brackets snap shut on the plane…
       .to(arcRef.current, { attr: { 'stroke-width': 7 }, duration: 0.12 * d, yoyo: true, repeat: 1 })
       .to(bracketsRef.current, { scale: 1.05, duration: 0.18 * d, ease: 'back.in(3)' }, '<')
-      .to(planeRef.current, { scale: 2, duration: 0.18 * d, ease: 'back.out(3)' }, '<0.1')
-      // …then it bursts: the ring flies outward, a shockwave crosses the scope, sparks scatter.
-      .to(ringRef.current, { scale: 1.35, opacity: 0, transformOrigin: '50% 50%', duration: 0.45 * d })
-      .fromTo(shockRef.current, { attr: { r: 12 }, opacity: 0.55 }, { attr: { r: R }, opacity: 0, duration: 0.7 * d, ease: 'power2.out' }, '<')
-      .fromTo('[data-anim=burst-ring]', { attr: { r: 6 }, opacity: 0.9 }, { attr: { r: 52 }, opacity: 0, duration: 0.7 * d }, '<')
-      .fromTo(
-        '[data-anim=spark]',
-        { x: 0, y: 0, opacity: 1, scale: 1.2 },
-        {
-          x: (i: number) => Math.sin((i / SPARKS) * Math.PI * 2) * (34 + (i % 3) * 10),
-          y: (i: number) => -Math.cos((i / SPARKS) * Math.PI * 2) * (34 + (i % 3) * 10),
-          opacity: 0,
-          scale: 0.3,
-          duration: 0.85 * d,
-          ease: 'power2.out',
-          stagger: 0.008,
-        },
-        '<',
-      )
-      .to(planeRef.current, { scale: 1.7, duration: 0.3 * d, ease: 'power2.out' }, '<')
-      // The XP rises off the plane and the stamp lands with a thump.
-      .fromTo(xpFloatRef.current, { y: 0, opacity: 0 }, { y: -20, opacity: 1, duration: 0.5 * d }, '<0.1')
+      // …the scope pings and the dialog gives one heartbeat…
+      .fromTo(shockRef.current, { attr: { r: 12 }, opacity: 0.6 }, { attr: { r: R }, opacity: 0, duration: 0.8 * d, ease: 'power2.out' })
+      .to('[data-anim=panel]', { keyframes: { scale: [1, 1.04, 0.99, 1] }, duration: 0.5 * d, ease: 'none' }, '<')
+      .to([ringRef.current, bracketsRef.current], { opacity: 0, duration: 0.25 * d }, '<')
+      // …then the plane loops out on its contrail and comes home into the XP.
+      .to(planeRef.current, { scale: 1.3, duration: 0.2 * d }, '<0.1')
+      .to(flight, { p: 1, duration: 1.3 * d, ease: 'power1.inOut', onUpdate: fly }, '<')
+      .to('[data-anim=contrail]', { strokeDashoffset: 0, duration: 1.3 * d, ease: 'power1.inOut' }, '<')
+      .to(planeRef.current, { scale: 0, opacity: 0, duration: 0.15 * d, ease: 'power2.in' })
+      .fromTo(xpText, { scale: 0.5, opacity: 0, transformOrigin: '50% 50%' }, { scale: 1, opacity: 1, duration: 0.45 * d, ease: 'back.out(3)' }, '<0.05')
+      .to(shown, { xp, duration: 0.6 * d, ease: 'power1.out', onUpdate: () => { if (xpText) xpText.textContent = `+${Math.round(shown.xp)} XP`; } }, '<')
+      .to('[data-anim=contrail]', { opacity: 0, duration: 0.6 * d, ease: 'power1.in' }, '<')
+      // The stamp lands with a thump.
       .fromTo(
         caughtStampRef.current,
         { scale: 2.2, opacity: 0, rotation: 10, transformOrigin: '50% 50%' },
         { scale: 1, opacity: 1, rotation: -6, duration: 0.35 * d, ease: 'back.out(2.6)' },
-        '<0.05',
+        '<0.3',
       )
       .fromTo(radarRef.current, { y: 0 }, { keyframes: { y: [3, -2, 1, 0] }, duration: 0.25 * d, ease: 'none' }, '<0.25');
   });
@@ -445,18 +457,22 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
   return createPortal(
     <div ref={rootRef} className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal aria-label={`Catch ${plane.callsign}`}>
       {/* The room goes dark while you play, so everything else falls away. When you catch the
-          plane, rings in its rarity colour rush inward from the edges (the lock-on tunnel). */}
+          plane, pings in its rarity colour ripple out from the scope across the room. */}
       <div data-anim="backdrop" className="absolute inset-0 bg-ink/80 backdrop-blur-md" onClick={onClose} />
-      <div aria-hidden className="pointer-events-none absolute inset-0 flex items-center justify-center overflow-hidden">
-        {[0, 1, 2, 3].map((i) => (
-          <span
+      <svg aria-hidden className="pointer-events-none absolute inset-0 h-full w-full">
+        {[0, 1, 2].map((i) => (
+          <circle
             key={i}
-            data-anim="tunnel"
-            className="absolute aspect-square w-[150vmax] rounded-full opacity-0"
-            style={{ border: `3px solid ${TIER_HEX[plane.tier]}` }}
+            data-anim="ping"
+            r="0"
+            fill="none"
+            stroke={tierColor}
+            strokeWidth="2.5"
+            opacity="0"
+            style={{ filter: `drop-shadow(0 0 6px ${tierColor})` }}
           />
         ))}
-      </div>
+      </svg>
 
       <div data-anim="panel" className="relative w-full max-w-[420px] overflow-hidden rounded-xl bg-white">
         <div className="flex items-start justify-between gap-4 px-5 pt-5">
@@ -515,13 +531,19 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
               <circle key={i} data-anim="pull" r={R} fill="none" stroke={JADE} strokeWidth="0.8" opacity="0" />
             ))}
             <line ref={tetherRef} x1="0" y1="0" x2={target.x} y2={target.y} stroke={INK} strokeWidth="1.3" strokeDasharray="4 3" strokeLinecap="round" opacity="0" />
-            <circle ref={shockRef} r="12" fill="none" stroke={JADE} strokeWidth="2" opacity="0" />
+            <circle ref={shockRef} r="12" fill="none" stroke={tierColor} strokeWidth="2" opacity="0" />
           </g>
 
           {/* The capture ring: draws itself around the plane as it's reeled in */}
           <g ref={ringRef} opacity="0" pointerEvents="none">
             <circle r={RING} fill="none" stroke={SKY_200} strokeWidth="3" />
             <path ref={arcRef} d={arcPath(RING, 0, 360)} fill="none" stroke={JADE} strokeWidth="3.5" strokeLinecap="round" pathLength={1} strokeDasharray="1 1" strokeDashoffset="1" />
+          </g>
+
+          {/* The caught plane's contrail: a soft glow in its rarity colour with a crisp line inside */}
+          <g pointerEvents="none">
+            <path ref={contrailRef} data-anim="contrail" d={CONTRAIL} fill="none" stroke={tierColor} strokeOpacity="0.3" strokeWidth="7" strokeLinecap="round" opacity="0" />
+            <path data-anim="contrail" d={CONTRAIL} fill="none" stroke={TIER_INK[plane.tier]} strokeWidth="1.6" strokeLinecap="round" opacity="0" />
           </g>
 
           <g ref={targetRef} transform={`translate(${target.x.toFixed(2)} ${target.y.toFixed(2)})`}>
@@ -540,15 +562,9 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
               <path d="M13 7 V13 H7" />
               <path d="M-7 13 H-13 V7" />
             </g>
-            <g ref={burstRef} pointerEvents="none">
-              <circle data-anim="burst-ring" r="4" fill="none" stroke={JADE} strokeWidth="1.5" opacity="0" />
-              {Array.from({ length: SPARKS }, (_, i) => (
-                <circle key={i} data-anim="spark" r={i % 2 ? 1.6 : 2.2} fill={i % 3 ? JADE : tierColor} opacity="0" />
-              ))}
-            </g>
           </g>
 
-          <text ref={xpFloatRef} y={-RING - 8} textAnchor="middle" fill={INK} fontSize="13" fontWeight="700" fontFamily="Barlow Semi Condensed" opacity="0" pointerEvents="none">
+          <text ref={xpFloatRef} y="8" textAnchor="middle" fill={INK} fontSize="24" fontWeight="700" fontFamily="Barlow Semi Condensed" opacity="0" pointerEvents="none">
             +XP
           </text>
 
