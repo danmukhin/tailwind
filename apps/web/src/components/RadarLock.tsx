@@ -1,7 +1,7 @@
 import { useGSAP } from '@gsap/react';
 import { Button } from './Button.tsx';
 import { Crosshair, X } from 'lucide-react';
-import { CATCH_RADIUS_KM, type CatchXp, type NearbyAircraft } from '@tw/shared';
+import { CATCH_RADIUS_KM, TYPE_SPECS, type CatchXp, type NearbyAircraft } from '@tw/shared';
 import { useToast } from './Toaster.tsx';
 import gsap from 'gsap';
 import { useEffect, useRef, useState } from 'react';
@@ -44,8 +44,20 @@ interface RadarLockProps {
 
 const R = 92; // radar radius in SVG units
 const TRAIL_DEG = 36;
-/** The caught plane's victory loop round the scope; it ends in the middle, where the XP appears. */
-const CONTRAIL = 'M0 0 Q40 -30 55 0 A55 55 0 1 1 0 -55 Q25 -45 0 -4';
+/** The caught plane's victory loop round the scope (radius r); it ends in the middle, where the XP appears. */
+const contrailPath = (r: number) =>
+  `M0 0 Q${(r * 0.73).toFixed(1)} ${(-r * 0.55).toFixed(1)} ${r} 0 A${r} ${r} 0 1 1 0 ${-r} Q${(r * 0.45).toFixed(1)} ${(-r * 0.82).toFixed(1)} 0 -4`;
+/** Most pings the biggest planes send across the room. */
+const MAX_PINGS = 5;
+
+/**
+ * How big the plane is, 0 to 1, from its wingspan: a regional jet (~70 ft) is 0, a 737 about 0.25,
+ * a 777 about 0.7, an A380 (262 ft) 1. The catch gets grander with it. Unknown types sit at 0.3.
+ */
+function planeSize(typeCode: string | null) {
+  const span = typeCode ? TYPE_SPECS[typeCode]?.wingspanFt : undefined;
+  return span == null ? 0.3 : Math.min(1, Math.max(0, (span - 70) / 190));
+}
 /** Radius of the capture ring drawn around the reeled-in plane. */
 const RING = 30;
 /** Least time the reel-in runs before the catch lands, so the moment plays out. */
@@ -117,6 +129,10 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
   const zonePath = wedgePath(R, -rules.zoneDeg / 2, rules.zoneDeg / 2);
   const trail = dir === 1 ? wedgePath(R, -TRAIL_DEG, 0) : wedgePath(R, 0, TRAIL_DEG);
   const tierColor = TIER_HEX[plane.tier];
+  // Bigger planes, grander catch: more and brighter pings, a wider loop, a thicker contrail, bigger XP.
+  const size = planeSize(plane.typeCode);
+  const pingCount = 2 + Math.round(size * (MAX_PINGS - 2));
+  const contrail = contrailPath(Math.round(48 + size * 17));
 
   const zoneCenter = () => plane.bearingDeg + game.current.drift.deg;
   const placeZone = () => zoneRef.current?.setAttribute('transform', `rotate(${zoneCenter().toFixed(2)})`);
@@ -339,9 +355,9 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
       const from = ((scope.width - 40) / 200) * R;
       gsap.set(pings, { attr: { cx: scope.left + scope.width / 2, cy: scope.top + scope.height / 2 } });
       gsap.fromTo(
-        pings,
+        [...pings].slice(0, pingCount),
         { attr: { r: from }, opacity: 0.9 },
-        { attr: { r: Math.hypot(window.innerWidth, window.innerHeight) / 2 }, opacity: 0, duration: 1.8, ease: 'power1.out', stagger: 0.35 },
+        { attr: { r: Math.hypot(window.innerWidth, window.innerHeight) / 2 }, opacity: 0, duration: 1.6 + size * 0.6, ease: 'power1.out', stagger: 0.32 },
       );
     }
 
@@ -367,14 +383,17 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
       .to(bracketsRef.current, { scale: 1.05, duration: 0.18 * d, ease: 'back.in(3)' }, '<')
       // …the scope pings and the dialog gives one heartbeat…
       .fromTo(shockRef.current, { attr: { r: 12 }, opacity: 0.6 }, { attr: { r: R }, opacity: 0, duration: 0.8 * d, ease: 'power2.out' }, 0)
-      .to('[data-anim=panel]', { keyframes: { scale: [1, 1.04, 0.99, 1] }, duration: 0.5 * d, ease: 'none' }, '<')
+      .to('[data-anim=panel]', { keyframes: { scale: [1, 1.025 + size * 0.05, 0.99, 1] }, duration: (0.45 + size * 0.2) * d, ease: 'none' }, '<')
+      // The big ones light up the whole room in their rarity colour and shake the dialog.
+      .fromTo('[data-anim=flash]', { opacity: 0.12 + size * 0.3 }, { opacity: 0, duration: (0.4 + size * 0.5) * d, ease: 'power2.out' }, 0)
+      .fromTo('[data-anim=panel]', { x: 0 }, { keyframes: { x: [0, -4 * size, 4 * size, -2 * size, 0] }, duration: 0.3 * d, ease: 'none' }, 0)
       .to([ringRef.current, bracketsRef.current], { opacity: 0, duration: 0.25 * d }, 0.15 * d)
       // …then the plane loops out on its contrail and comes home into the XP.
-      .to(planeRef.current, { scale: 1.3, duration: 0.2 * d }, 0.1 * d)
-      .to(flight, { p: 1, duration: 1.1 * d, ease: 'power1.inOut', onUpdate: fly }, '<')
-      .to('[data-anim=contrail]', { strokeDashoffset: 0, duration: 1.1 * d, ease: 'power1.inOut' }, '<')
+      .to(planeRef.current, { scale: 1.15 + size * 0.55, duration: 0.2 * d }, 0.1 * d)
+      .to(flight, { p: 1, duration: (1 + size * 0.3) * d, ease: 'power1.inOut', onUpdate: fly }, '<')
+      .to('[data-anim=contrail]', { strokeDashoffset: 0, duration: (1 + size * 0.3) * d, ease: 'power1.inOut' }, '<')
       .to(planeRef.current, { scale: 0, opacity: 0, duration: 0.15 * d, ease: 'power2.in' })
-      .fromTo(xpText, { scale: 0.5, opacity: 0, transformOrigin: '50% 50%' }, { scale: 1, opacity: 1, duration: 0.45 * d, ease: 'back.out(3)' }, '<0.05')
+      .fromTo(xpText, { scale: 0.5, opacity: 0, transformOrigin: '50% 50%' }, { scale: 1, opacity: 1, duration: 0.45 * d, ease: `back.out(${(2 + size * 2.5).toFixed(1)})` }, '<0.05')
       .to(shown, { xp, duration: 0.6 * d, ease: 'power1.out', onUpdate: () => { if (xpText) xpText.textContent = `+${Math.round(shown.xp)} XP`; } }, '<')
       .to('[data-anim=contrail]', { opacity: 0, duration: 0.6 * d, ease: 'power1.in' }, '<')
       // The stamp lands with a thump.
@@ -384,7 +403,7 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
         { scale: 1, opacity: 1, rotation: -6, duration: 0.35 * d, ease: 'back.out(2.6)' },
         '<0.3',
       )
-      .fromTo(radarRef.current, { y: 0 }, { keyframes: { y: [3, -2, 1, 0] }, duration: 0.25 * d, ease: 'none' }, '<0.25');
+      .fromTo(radarRef.current, { y: 0 }, { keyframes: { y: [2 + size * 5, -1.5 - size * 3, 1, 0] }, duration: (0.22 + size * 0.15) * d, ease: 'none' }, '<0.25');
   });
 
   /** It gets away: three misses. It's off limits until it leaves your zone and comes back. */
@@ -459,17 +478,18 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
       {/* The room goes dark while you play, so everything else falls away. When you catch the
           plane, pings in its rarity colour ripple out from the scope across the room. */}
       <div data-anim="backdrop" className="absolute inset-0 bg-ink/80 backdrop-blur-md" onClick={onClose} />
+      <div data-anim="flash" aria-hidden className="pointer-events-none absolute inset-0 opacity-0" style={{ background: tierColor }} />
       <svg aria-hidden className="pointer-events-none absolute inset-0 h-full w-full">
-        {[0, 1, 2].map((i) => (
+        {Array.from({ length: MAX_PINGS }, (_, i) => (
           <circle
             key={i}
             data-anim="ping"
             r="0"
             fill="none"
             stroke={tierColor}
-            strokeWidth="2.5"
+            strokeWidth={1.6 + size * 2.6}
             opacity="0"
-            style={{ filter: `drop-shadow(0 0 6px ${tierColor})` }}
+            style={{ filter: `drop-shadow(0 0 ${Math.round(4 + size * 12)}px ${tierColor})` }}
           />
         ))}
       </svg>
@@ -542,8 +562,8 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
 
           {/* The caught plane's contrail: a soft glow in its rarity colour with a crisp line inside */}
           <g pointerEvents="none">
-            <path ref={contrailRef} data-anim="contrail" d={CONTRAIL} fill="none" stroke={tierColor} strokeOpacity="0.3" strokeWidth="7" strokeLinecap="round" opacity="0" />
-            <path data-anim="contrail" d={CONTRAIL} fill="none" stroke={TIER_INK[plane.tier]} strokeWidth="1.6" strokeLinecap="round" opacity="0" />
+            <path ref={contrailRef} data-anim="contrail" d={contrail} fill="none" stroke={tierColor} strokeOpacity="0.3" strokeWidth={5 + size * 6} strokeLinecap="round" opacity="0" />
+            <path data-anim="contrail" d={contrail} fill="none" stroke={TIER_INK[plane.tier]} strokeWidth={1.3 + size * 1.2} strokeLinecap="round" opacity="0" />
           </g>
 
           <g ref={targetRef} transform={`translate(${target.x.toFixed(2)} ${target.y.toFixed(2)})`}>
@@ -564,7 +584,7 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
             </g>
           </g>
 
-          <text ref={xpFloatRef} y="8" textAnchor="middle" fill={INK} fontSize="24" fontWeight="700" fontFamily="Barlow Semi Condensed" opacity="0" pointerEvents="none">
+          <text ref={xpFloatRef} y="8" textAnchor="middle" fill={INK} fontSize={Math.round(21 + size * 9)} fontWeight="700" fontFamily="Barlow Semi Condensed" opacity="0" pointerEvents="none">
             +XP
           </text>
 

@@ -44,7 +44,10 @@ Opening a catch dims the page to dark navy (blurred). The catch moment (picked 2
 + contrail XP; it replaced the lock-on tunnel and the spark burst): pings in the plane's rarity colour
 ripple out from the scope across the dark room and the dialog gives one heartbeat; then the plane
 loops round the scope drawing a contrail in its rarity colour and lands in the middle, where the XP
-pops up and counts up, and the "Caught!" stamp lands. While reeling in,
+pops up and counts up, and the "Caught!" stamp lands. Bigger planes get a grander catch (2026-12-12),
+graded 0 to 1 by wingspan from `TYPE_SPECS` (regional jet ~70 ft = 0, A380 262 ft = 1, unknown 0.3):
+2 to 5 pings that glow brighter, a flash of the rarity colour over the room and a shake for the big
+ones, a wider loop, a thicker contrail, a bigger plane and XP, and a harder thump. While reeling in,
 nothing shows under the scope; "Lost contact" leaves one retry line and Done.
 While playing, it's the plane, one how-to line under its name, the game, then the XP on offer
 and the misses on one row; the line under that is only for feedback (misses, locks, reeling).
