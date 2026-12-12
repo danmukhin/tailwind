@@ -656,9 +656,10 @@ page, 2026-12-11, because the old page "looked very AI": generic icons, a podium
   rarity as the outlined tier tag, then airline and type. Status, like a flight's: "Leads", your
   "+38 to pass Alex" in jade, others "120 behind" or "Tied". On phones best catch is hidden and the
   status sits under the name. Your row is white.
-- Beside it, the period's records as a small dark record board in the departure-board font (picked
-  2026-12-11): Rarest (tier square, plane without the maker's name), Top XP, Catches, Types, each
-  with its holder in amber ("You" for you).
+- Beside it, the period's records as a small navy (ink) record board in the departure-board font,
+  like the podium's steps (picked 2026-12-11; green-and-amber colours dropped the same day): Rarest
+  (tier square, plane without the maker's name), Top XP, Catches, Types, each with its holder in
+  soft blue-grey, or a white YOU cell for your own records.
   Then "Flying as" your name, with Change name or photo. Buttons here have no icons.
 - The top three stand on a podium above the board (the user, 2026-12-11): photo, name, level,
   status, and a dark step (1st tallest, in the middle) with the place in a big split-flap cell
