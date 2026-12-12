@@ -1,7 +1,7 @@
 import type { RarityTier } from '@tw/shared';
 import gsap from 'gsap';
 import { useEffect, useRef } from 'react';
-import { DANGER, INK, PLANE_PATH, SKY_100, SKY_200 } from '../lib/format.ts';
+import { DANGER, INK, INK_MUTED, PLANE_PATH, SKY_100, SKY_200 } from '../lib/format.ts';
 import { gameLoop, gameSfx } from '../lib/gameSound.ts';
 import type { MiniGameProps } from './index.ts';
 
@@ -70,7 +70,7 @@ export function CrosswindGame({ tier, onMiss, onWin }: MiniGameProps) {
   const zoneRef = useRef<SVGPathElement>(null);
   const planeRef = useRef<SVGGElement>(null);
   const planePathRef = useRef<SVGPathElement>(null);
-  const windRef = useRef<HTMLParagraphElement>(null);
+  const windRef = useRef<SVGTextElement>(null);
   const meterRef = useRef<HTMLDivElement>(null);
   const stateRef = useRef({
     x: 0,
@@ -247,11 +247,12 @@ export function CrosswindGame({ tier, onMiss, onWin }: MiniGameProps) {
           />
           <path ref={dashRef} fill={INK} fillOpacity="0.7" />
           <path ref={zoneRef} fill={INK} fillOpacity="0.45" />
+          {/* The wind, in the sky's top-left corner (inside the drawing, so it stays on the panel) */}
+          <text ref={windRef} x="3" y="8" fontSize="4.2" fill={INK_MUTED} style={{ fontFamily: "'Departure Mono', monospace", fontVariantNumeric: 'tabular-nums' }} />
           <g ref={planeRef}>
             <path ref={planePathRef} d={PLANE_PATH} fill={INK} fillRule="nonzero" />
           </g>
         </svg>
-        <p ref={windRef} className="tabular pointer-events-none absolute left-2 top-1.5 font-mono text-xs text-ink-muted" aria-live="off" />
       </div>
 
       <div className="mt-3">
