@@ -434,8 +434,8 @@ function TierTag({ tier }: { tier: RarityTier }) {
 /** "Lufthansa Boeing 747-8" → "Lufthansa 747-8": the maker's name doesn't fit on the board. */
 const shortPlane = (s: string) => s.replace(/\b(Boeing|Airbus|Embraer|Bombardier|McDonnell Douglas|De Havilland Canada|ATR)\s+/gi, '');
 
-/** The period's records as a small navy board in the departure-board font, like the podium's steps;
- *  your own records carry a white YOU cell. */
+/** The period's records in the departure-board font on hairlines, no panel: the rarest plane in its
+ *  tier's colour, top XP in jade, and a jade YOU cell on your own records. */
 function Records({ records, period, me }: { records: LeaderboardResponse['records']; period: 'week' | 'all'; me: string }) {
   const who = (r: { pilotId: string; displayName: string }) => (r.pilotId === me ? 'You' : r.displayName);
   const rarestTier = records.rarest && (RARITY_TIERS as readonly string[]).includes(records.rarest.detail) ? (records.rarest.detail as RarityTier) : null;
@@ -458,24 +458,24 @@ function Records({ records, period, me }: { records: LeaderboardResponse['record
     records.mostTypes && { key: 'Types', value: records.mostTypes.value.replace(/\D+$/, ''), title: 'Most aircraft types', tier: null, who: who(records.mostTypes) },
   ].filter((x) => x != null);
   return (
-    <section className="rounded bg-ink px-3.5 pb-2.5 pt-3.5 font-mono uppercase tracking-[0.04em]">
-      <h2 className="mb-1.5 font-mono text-[11px] font-normal tracking-[0.08em] text-cloud-300/80">Records · {period === 'week' ? 'this week' : 'all time'}</h2>
+    <section className="font-mono uppercase tracking-[0.04em]">
+      <h2 className="border-b border-ink pb-2 font-mono text-[11px] font-normal tracking-[0.08em] text-ink-muted">Records · {period === 'week' ? 'this week' : 'all time'}</h2>
       <ul>
-        {rows.map((r, i) => (
+        {rows.map((r) => (
           <li
             key={r.key}
             title={r.title}
-            className={`grid grid-cols-[62px_minmax(0,1fr)_auto] items-baseline gap-2 py-2 text-[13px] ${i ? 'border-t border-white/10' : ''}`}
+            className="grid grid-cols-[62px_minmax(0,1fr)_auto] items-baseline gap-2 border-b border-cloud-200 py-2.5 text-[13px]"
           >
-            <span className="text-[11px] text-cloud-300/80">{r.key}</span>
-            <span className="flex min-w-0 items-baseline gap-1.5 text-white">
+            <span className="text-[11px] text-ink-faint">{r.key}</span>
+            <span className="flex min-w-0 items-baseline gap-1.5" style={{ color: r.tier ? TIER_INK[r.tier] : r.key === 'Top XP' ? '#0C6354' : undefined }}>
               {r.tier && <span aria-hidden className="size-2 shrink-0 translate-y-[-1px] rounded-[1px]" style={{ backgroundColor: TIER_HEX[r.tier] }} />}
               <span className="min-w-0 break-words">{r.value}</span>
             </span>
             {r.who === 'You' ? (
-              <span className="rounded-[2px] bg-white px-1.5 text-ink">You</span>
+              <span className="rounded-[2px] bg-jade-soft px-1.5 text-jade-dark">You</span>
             ) : (
-              <span className="max-w-[84px] truncate text-cloud-300">{r.who}</span>
+              <span className="max-w-[84px] truncate text-ink-muted">{r.who}</span>
             )}
           </li>
         ))}
