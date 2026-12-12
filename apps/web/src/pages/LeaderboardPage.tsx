@@ -433,7 +433,12 @@ function TierTag({ tier }: { tier: RarityTier }) {
 
 /** The period's records as board notices: a three-letter code where an icon used to be. */
 /** "Lufthansa Boeing 747-8" → "Lufthansa 747-8": the maker's name doesn't fit on the board. */
-const shortPlane = (s: string) => s.replace(/\b(Boeing|Airbus|Embraer|Bombardier|McDonnell Douglas|De Havilland Canada|ATR)\s+/gi, '');
+const shortPlane = (s: string) => {
+  const t = s.replace(/\b(Boeing|Airbus|Embraer|Bombardier|McDonnell Douglas|De Havilland Canada|ATR)\s+/gi, '');
+  // "Qatar Airways A350-1000" → "Qatar A350-1000": only the airline's first word, so it fits one line.
+  const words = t.split(' ');
+  return words.length > 2 ? `${words[0]} ${words[words.length - 1]}` : t;
+};
 
 /** The period's records in the departure-board font on hairlines, no panel: the rarest plane in its
  *  tier's colour, top XP in jade, and a jade YOU cell on your own records. */
@@ -466,15 +471,15 @@ function Records({ records, period, me }: { records: LeaderboardResponse['record
           <li
             key={r.key}
             title={r.title}
-            className="grid grid-cols-[62px_minmax(0,1fr)_auto] items-baseline gap-2 border-b border-cloud-200 py-2.5 text-[13px]"
+            className="grid grid-cols-[58px_minmax(0,1fr)_auto] items-baseline gap-2 border-b border-cloud-200 py-2.5 text-[13px]"
           >
             <span className="text-[11px] text-ink-faint">{r.key}</span>
             <span className="flex min-w-0 items-baseline gap-1.5" style={{ color: r.tier ? TIER_INK[r.tier] : r.key === 'Top XP' ? '#0C6354' : undefined }}>
               {r.tier && <span aria-hidden className="size-2 shrink-0 translate-y-[-1px] rounded-[1px]" style={{ backgroundColor: TIER_HEX[r.tier] }} />}
-              <span className="min-w-0 break-words">{r.value}</span>
+              <span className="min-w-0 truncate whitespace-nowrap">{r.value}</span>
             </span>
             {r.who === 'You' ? (
-              <span className="rounded-[2px] bg-jade-soft px-1.5 text-jade-dark">You</span>
+              <span className="rounded-[2px] bg-jade-soft px-1 text-[12px] text-jade-dark">You</span>
             ) : (
               <span className="max-w-[84px] truncate text-ink-muted">{r.who}</span>
             )}

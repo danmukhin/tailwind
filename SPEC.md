@@ -660,7 +660,7 @@ page, 2026-12-11, because the old page "looked very AI": generic icons, a podium
   status sits under the name. Your row is white.
 - Beside it, the period's records in the departure-board font on hairlines, no panel (picked
   2026-12-11 as a record board, then made transparent the same day): Rarest (tier square, plane
-  without the maker's name, in its tier's ink colour), Top XP in jade, Catches, Types, each with its
+  without the maker's name and only the airline's first word, on one line, in its tier's ink colour), Top XP in jade, Catches, Types, each with its
   holder in muted ink, or a jade YOU cell for your own records.
   Then "Flying as" your name, with Change name or photo. Buttons here have no icons.
 - The top three stand on a podium above the board (the user, 2026-12-11): photo, name, level,
