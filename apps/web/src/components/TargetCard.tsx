@@ -221,8 +221,6 @@ export function TargetCard({ plane, queue, hovered, onHover, onPick, direction, 
           </Button>
         )}
       </div>
-
-      {c.game}
     </section>
   );
 }

@@ -21,7 +21,9 @@ product is the **collection**, the **rarity engine**, and **alerts**.
 5. Read the daily **Sky Report** for your region.
 
 ### Catching: radar lock mini-game
-Tapping Catch opens a radar (`apps/web/src/components/RadarLock.tsx`, animated with GSAP).
+Tapping Catch opens a radar (`apps/web/src/components/RadarLock.tsx`, animated with GSAP). The game is
+held at the top of the app (`lib/catchHost.tsx`), not inside the row or card that started it, so the
+catch animation always plays to the end even when that row goes away (2026-12-12).
 Tap / click / Space while the sweep line is inside the magenta zone around the plane.
 Difficulty by tier lives in `apps/web/src/lib/radarLock.ts`:
 
@@ -478,7 +480,7 @@ Brand identity: **jade with the departure-board font** (decided 2026-12-02, afte
   LOCATE and LAYERS; the legend as one line along the bottom, hidden while a panel is open. The NEW ribbon and "NEW TYPE" are coral `#C2462E`, apart from jade CAUGHT.
 - **A hand of cards** (`components/CardHand.tsx`, decided 2026-12-09; replaced the callsign tags):
   with two or more planes in your zones, a fanned hand of small cards above the big one, rarest
-  first, each in "big numbers" like the big card: the model's first number on top, the whole photo, the callsign and the rest of the model below. The one you're looking at is
+  first, each in "big numbers" like the big card: the model's first number on top, the whole photo, then the rest of the model with the callsign on its own line under it (2026-12-12, so a long callsign is never cut short). The one you're looking at is
   lifted and outlined in ink; tap another to play it. Caught ones are faded with a check. The hand
   overlaps more as it grows and is never wider than the card.
 - **Plane card:** the plane as a **trading card** (no distance line above it; the radar shows where it is)

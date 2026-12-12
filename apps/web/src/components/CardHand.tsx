@@ -72,13 +72,16 @@ export function CardHand({
               <span className="relative mt-[4cqw] block aspect-[3/2] w-full shrink-0 overflow-hidden">
                 <Thumb card={q} />
               </span>
-              <span className="mt-auto flex items-end justify-between gap-1 px-1.5 pb-1.5 text-white">
-                <span className="flex min-w-0 items-center gap-0.5 truncate font-mono text-[8px] uppercase leading-none tracking-wide">
+              {/* The rest of the model, then the callsign on its own line so it's never cut short */}
+              <span className="mt-auto block px-1.5 pb-1.5 text-white">
+                {parts(q)[1] && (
+                  <span aria-hidden className="block whitespace-nowrap font-display font-bold leading-[0.8]" style={{ fontSize: bigSize(parts(q)[1], 86, 17) }}>
+                    {parts(q)[1]}
+                  </span>
+                )}
+                <span className="mt-1 flex items-center gap-0.5 whitespace-nowrap font-mono text-[8px] uppercase leading-none tracking-wide">
                   {q.caught && <Check size={9} strokeWidth={3} aria-hidden className="shrink-0" />}
                   {q.callsign}
-                </span>
-                <span aria-hidden className="shrink-0 whitespace-nowrap font-display font-bold leading-[0.8]" style={{ fontSize: bigSize(parts(q)[1], 45, 17) }}>
-                  {parts(q)[1]}
                 </span>
               </span>
             </span>

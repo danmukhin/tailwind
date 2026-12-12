@@ -68,7 +68,6 @@ export function PlaneRow({ plane, selected = false, onSelect }: PlaneRowProps) {
           </p>
         </div>
       </div>
-      {c.game}
     </article>
   );
 }
