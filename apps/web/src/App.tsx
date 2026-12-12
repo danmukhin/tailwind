@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router';
 import { AlertBell } from './components/AlertBell.tsx';
 import { HelpMenu } from './components/HelpMenu.tsx';
+import { TodayMenu } from './components/TodayMenu.tsx';
 import { HereMark } from './components/HereMark.tsx';
 import { ProfileMenu } from './components/ProfileMenu.tsx';
 import { useRareAlertToasts } from './lib/alerts.tsx';
@@ -56,11 +57,12 @@ export function App() {
       <header className="z-20 border-b border-cloud-200 bg-cloud">
         <div className="flex h-14 items-stretch gap-10 px-4 lg:px-8">
           {/* The wordmark is set in Departure Mono, the departure-board font. */}
-          <NavLink to="/" className="flex items-center gap-2 font-mono text-xl uppercase">
+          {/* Phones show just the plane, to leave room for Today, Help, Alerts and the profile. */}
+          <NavLink to="/" aria-label="Tailwind" className="flex items-center gap-2 font-mono text-xl uppercase">
             <svg viewBox="0 0 24 24" className="size-6 rotate-45 fill-ink" aria-hidden>
               <path d={PLANE_PATH} />
             </svg>
-            Tailwind
+            <span className="hidden sm:inline">Tailwind</span>
           </NavLink>
 
           {/* Desktop: tabs after the wordmark, set like a terminal sign; a jade plane points at the current page */}
@@ -87,6 +89,7 @@ export function App() {
           </nav>
 
           <div className="ml-auto flex items-center gap-2 sm:gap-3">
+            <TodayMenu />
             <HelpMenu />
             <div data-tour="header-alerts">
               <AlertBell />

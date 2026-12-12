@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import type { AircraftDetail, LeaderboardResponse, LiveResponse, PilotHangarResponse, StatsResponse } from '@tw/shared';
+import type { AircraftDetail, ChallengeState, LeaderboardResponse, LiveResponse, PilotHangarResponse, StatsResponse } from '@tw/shared';
 import { pilotId } from './pilot.ts';
 
 async function getJson<T>(path: string): Promise<T> {
@@ -57,5 +57,15 @@ export function useStats() {
     queryKey: ['stats'],
     queryFn: () => getJson<StatsResponse>('/api/stats'),
     refetchInterval: 30_000,
+  });
+}
+
+/** Today's challenge for this pilot (the header's Today item). Catches update it straight away. */
+export function useChallenge() {
+  return useQuery({
+    queryKey: ['challenge', pilotId()],
+    queryFn: () => getJson<ChallengeState>(`/api/pilots/${pilotId()}/challenge`),
+    refetchInterval: 5 * 60_000,
+    staleTime: 60_000,
   });
 }

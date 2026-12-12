@@ -7,3 +7,4 @@ export * from './api.ts';
 export * from './progression.ts';
 export * from './zones.ts';
 export * from './typeSpecs.ts';
+export * from './challenge.ts';

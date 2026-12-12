@@ -156,6 +156,22 @@ export interface CatchResponse {
   ok: boolean;
   xp?: number;
   error?: string;
+  /** Today's challenge after this catch; `justDone` when this catch finished it (bonus paid). */
+  challenge?: ChallengeState & { justDone: boolean };
+}
+
+/** GET /api/pilots/:id/challenge: today's challenge for one pilot. */
+export interface ChallengeState {
+  /** Local date, "YYYY-MM-DD". */
+  day: string;
+  id: string;
+  text: string;
+  need: number;
+  have: number;
+  reward: number;
+  done: boolean;
+  /** When today ends (local midnight), ISO. */
+  endsAt: string;
 }
 
 export interface IncomingAlert {

@@ -1,4 +1,4 @@
-import { aircraft, airlines, catches, users, type Db } from '@tw/db';
+import { aircraft, airlines, catches, challengeCompletions, users, type Db } from '@tw/db';
 import {
   aircraftTypeName,
   catchXp,
@@ -10,6 +10,7 @@ import {
   type FairnessReport,
   ZONE_SLACK_KM,
   type CatchResponse,
+  type ChallengeState,
   type LeaderboardEntry,
   type LeaderboardResponse,
   type PilotHangarResponse,
@@ -17,10 +18,11 @@ import {
   RARITY_TIERS,
   rankFor,
 } from '@tw/shared';
-import { and, count, countDistinct, desc, eq, gt, inArray, max, sql, sum } from 'drizzle-orm';
+import { and, count, countDistinct, desc, eq, gt, inArray, max, sql } from 'drizzle-orm';
 import type { FastifyPluginAsync } from 'fastify';
 import type { Redis } from 'ioredis';
 import { z } from 'zod';
+import { challengeState, settleChallenge } from '../challenge.ts';
 import { config } from '../config.ts';
 import { findLive } from '../snapshot.ts';
 import { catchingZonesOf } from './zones.ts';
@@ -122,7 +124,19 @@ export const pilotRoutes: FastifyPluginAsync<{ db: Db; redis: Redis }> = async (
       isRemote: c.isRemote,
     });
     await db.update(users).set({ xp: sql`${users.xp} + ${total}` }).where(eq(users.id, c.pilotId));
-    return { ok: true, xp: total };
+    // The daily challenge counts this catch; a failure there must not lose the catch itself.
+    const challenge = await settleChallenge(db, c.pilotId).catch((err: unknown) => {
+      req.log.warn({ err }, 'daily challenge check failed');
+      return undefined;
+    });
+    return { ok: true, xp: total, challenge };
+  });
+
+  /** Today's challenge for a pilot (the header's Today item). */
+  app.get<{ Params: { id: string } }>('/pilots/:id/challenge', async (req, reply): Promise<ChallengeState | void> => {
+    const id = z.string().uuid().safeParse(req.params.id);
+    if (!id.success) return reply.code(400).send({ error: 'Invalid pilot id' });
+    return challengeState(db, id.data);
   });
 
   /** Top pilots this week or all time, the requesting pilot's own row, and the period's records. */
@@ -180,6 +194,11 @@ export const pilotRoutes: FastifyPluginAsync<{ db: Db; redis: Redis }> = async (
     async (req): Promise<LeaderboardResponse> => {
       const period = req.query.period === 'all' ? 'all' : 'week';
       const since = period === 'week' ? gt(catches.caughtAt, sql`now() - interval '7 days'`) : undefined;
+      // A period's XP is its catches plus the daily-challenge bonuses finished in it.
+      const bonus = sql`coalesce((select sum(${challengeCompletions.xp}) from ${challengeCompletions} where ${challengeCompletions.userId} = ${users.id}${
+        period === 'week' ? sql` and ${challengeCompletions.completedAt} > now() - interval '7 days'` : sql``
+      }), 0)`;
+      const periodXp = sql<number>`(coalesce(sum(${catches.xpEarned}), 0) + ${bonus})`;
 
       const [rows, bestRows, biggestRows] = await Promise.all([
         db
@@ -188,7 +207,7 @@ export const pilotRoutes: FastifyPluginAsync<{ db: Db; redis: Redis }> = async (
             displayName: users.displayName,
             avatar: users.avatar,
             totalXp: users.xp,
-            xp: sum(catches.xpEarned).mapWith(Number),
+            xp: periodXp.mapWith(Number),
             catches: count(catches.id),
             types: countDistinct(catches.typeCode),
             bestTier: max(catches.tier),
@@ -197,7 +216,7 @@ export const pilotRoutes: FastifyPluginAsync<{ db: Db; redis: Redis }> = async (
           .innerJoin(users, eq(users.id, catches.userId))
           .where(since)
           .groupBy(users.id, users.displayName, users.avatar, users.xp)
-          .orderBy(desc(sum(catches.xpEarned)), desc(count(catches.id))),
+          .orderBy(desc(periodXp), desc(count(catches.id))),
         // Each pilot's rarest catch in the period (newest first among equals).
         db
           .selectDistinctOn([catches.userId], { userId: catches.userId, tier: catches.tier, typeCode: catches.typeCode, airlineIcao: catches.airlineIcao, caughtAt: catches.caughtAt })

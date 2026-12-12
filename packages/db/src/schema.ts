@@ -282,3 +282,21 @@ export const pilotAwards = pgTable(
   },
   (t) => [primaryKey({ columns: [t.userId, t.awardId] })],
 );
+
+/**
+ * Daily challenges a pilot finished (added 2026-12-12): one row per pilot per local day, so the bonus
+ * is paid once. Which challenge it was comes from the pilot id and the day (see @tw/shared challenge.ts).
+ */
+export const challengeCompletions = pgTable(
+  'challenge_completions',
+  {
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    day: text('day').notNull(),
+    challengeId: text('challenge_id').notNull(),
+    xp: integer('xp').notNull(),
+    completedAt: timestamp('completed_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.day] })],
+);

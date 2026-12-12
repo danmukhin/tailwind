@@ -1,6 +1,6 @@
 import { useGSAP } from '@gsap/react';
 import { Button } from './Button.tsx';
-import { Crosshair, Volume2, VolumeX, X } from 'lucide-react';
+import { Check, Crosshair, Volume2, VolumeX, X } from 'lucide-react';
 import { CATCH_RADIUS_KM, TYPE_SPECS, type CatchXp, type NearbyAircraft } from '@tw/shared';
 import { useToast } from './Toaster.tsx';
 import gsap from 'gsap';
@@ -9,7 +9,8 @@ import { createPortal } from 'react-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { catchPlane } from '../lib/catches.ts';
 import { JADE, JADE_DARK, INK, DANGER, planePath, SKY_200, TIER_HEX, TIER_INK } from '../lib/format.ts';
-import { submitCatch } from '../lib/pilot.ts';
+import { hasSeenGame, markGameSeen } from '../lib/gamesSeen.ts';
+import { pilotId, submitCatch } from '../lib/pilot.ts';
 import { markEscaped } from '../lib/escapes.ts';
 import { catchSounds, primeAudio, setSoundOn, useSoundOn } from '../lib/catchSound.ts';
 import {
@@ -93,7 +94,6 @@ function planeSize(typeCode: string | null) {
 const RING = 30;
 /** Least time the reel-in runs before the catch lands, so the moment plays out. */
 const REEL_MS = 850;
-const PROMPT = 'Tap when the sweep is inside the green zone.';
 
 /**
  * Catch mini-game. GSAP tweens plain objects for the sweep angle and the zone drift;
@@ -108,6 +108,9 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
   const reduceMotion = useRef(window.matchMedia('(prefers-reduced-motion: reduce)').matches).current;
   const startSeconds = rules.sweepSeconds * (reduceMotion ? 1.4 : 1);
 
+  // The full directions the first time you meet a game; after that, just a short cue.
+  const [firstTime] = useState(() => !hasSeenGame(kind));
+  useEffect(() => markGameSeen(kind), [kind]);
   const [phase, setPhase] = useState<Phase>('intro');
   const [locks, setLocks] = useState(0);
   const [misses, setMisses] = useState(0);
@@ -118,6 +121,8 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
   const [gameOver, setGameOver] = useState(false);
   const [earnedXp, setEarnedXp] = useState(0);
   const [sync, setSync] = useState<'pending' | 'counted' | string>('pending');
+  /** Set when this catch finished today's challenge. */
+  const [challengeBonus, setChallengeBonus] = useState<{ text: string; xp: number } | null>(null);
   const { show: toast } = useToast();
   const soundIsOn = useSoundOn();
 
@@ -283,7 +288,15 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
     void Promise.all([request, minWait]).then(([r]) => {
       // No server: keep the catch in this browser only.
       if (r.unreachable) return land(() => caught(claim, r.error ?? 'Saved in this browser only.'));
-      if (r.ok) return land(() => caught(r.xp ?? claim, 'counted'));
+      if (r.ok) {
+        // Today's challenge moved on: update the header now, and say so here if this catch finished it.
+        if (r.challenge) {
+          const { justDone, ...state } = r.challenge;
+          queryClient.setQueryData(['challenge', pilotId()], state);
+          if (justDone) setChallengeBonus({ text: state.text, xp: state.reward });
+        }
+        return land(() => caught(r.xp ?? claim, 'counted'));
+      }
       // Anything else (left your zone, already caught today): nothing was caught.
       stopReel();
       gsap.to(ringRef.current, { opacity: 0, duration: 0.2 });
@@ -552,7 +565,7 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
             </h2>
             {(phase === 'intro' || phase === 'playing') && (
               <p className="mt-0.5 text-sm text-ink-muted">
-                {kind === 'radar' ? PROMPT : GAME_INFO[kind].how}
+                {firstTime ? GAME_INFO[kind].how : GAME_INFO[kind].cue}
               </p>
             )}
           </div>
@@ -669,6 +682,16 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
           // The scope already says it all ("Caught!" and the XP), so this is just the way out.
           <div data-anim="result" className="px-5 pb-5 pt-3">
             {sync !== 'pending' && sync !== 'counted' && <p className="mb-3 text-sm" style={{ color: DANGER }}>{sync}</p>}
+            {challengeBonus && (
+              <p className="mb-3 flex items-baseline gap-2 text-sm text-ink">
+                <Check className="size-4 shrink-0 translate-y-[3px] text-jade" strokeWidth={2.5} aria-hidden />
+                <span>
+                  <span className="font-semibold">Today’s challenge done</span>
+                  <span className="tabular font-mono text-[13px] text-jade"> +{challengeBonus.xp} XP</span>
+                  <span className="block text-ink-muted">{challengeBonus.text}</span>
+                </span>
+              </p>
+            )}
             <Button variant="dark" size="lg" onClick={onClose} block>
               Done
             </Button>

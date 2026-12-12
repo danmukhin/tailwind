@@ -92,23 +92,27 @@ export const WAYPOINTS: Record<RarityTier, { count: number; seconds: number; dri
   legendary: { count: 7, seconds: 7.5, drift: 0.035 },
 };
 
-export const GAME_INFO: Record<GameKind, { name: string; how: string }> = {
-  radar: { name: 'Radar lock', how: 'Tap when the sweep is inside the green zone.' },
-  tune: { name: 'Tune in', how: 'Drag the needle (or hold ← →) into the green band and keep it there until the signal locks.' },
-  waypoints: { name: 'Waypoints', how: 'Tap the waypoints in order, starting at 1, before the time runs out.' },
-  glide: { name: 'Glide slope', how: 'Drag the diamond (or use the arrow keys) to keep it where the two needles cross until the lock fills.' },
-  crosswind: { name: 'Crosswind landing', how: 'Steer left and right (drag, arrow keys or tap the sides) to stay on the centre line until touchdown.' },
-  flare: { name: 'Flare', how: 'Hold to raise the nose and touch down softly on the markers.' },
-  park: { name: 'Park it', how: 'Hold to roll toward the gate, let go to brake, and stop on the line.' },
-  taxi: { name: 'Taxi', how: 'Steer along the yellow line to the runway and stay off the grass.' },
-  birds: { name: 'Bird strike', how: 'Tap the birds before they reach the engines.' },
-  deice: { name: 'De-ice', how: 'Rub the ice off the wings before the clock runs out.' },
-  bags: { name: 'Bag drop', how: 'Slide the cart (drag or ← →) to catch the falling bags.' },
-  refuel: { name: 'Refuel', how: 'Hold to pump fuel and let go inside the green band.' },
-  bridge: { name: 'Jet bridge', how: 'Tap when the bridge lines up with the door, then tap again to stop it in the green.' },
-  dodge: { name: 'Dodge', how: 'Drag left and right (or hold ← →) to fly around the balloons and drones until you’re through.' },
-  tsa: { name: 'TSA screening', how: 'Watch the X-ray and tap every bag with something red in it before it leaves the belt. Leave the clean ones.' },
-  claim: { name: 'Baggage claim', how: 'Tap your bags (the gold ribbon) when they come round in front of you. Leave everyone else’s.' },
+/**
+ * What each game is called, how to play it in one plain sentence (shown the first time you meet the
+ * game, and on Practice), and a two-to-four-word cue for every time after that.
+ */
+export const GAME_INFO: Record<GameKind, { name: string; how: string; cue: string }> = {
+  radar: { name: 'Radar lock', how: 'Tap when the sweep is in the green zone.', cue: 'Tap in the green' },
+  tune: { name: 'Tune in', how: 'Drag the needle into the green band and hold it there.', cue: 'Hold it in the green' },
+  waypoints: { name: 'Waypoints', how: 'Tap the points in order: 1, 2, 3…', cue: 'Tap 1, 2, 3…' },
+  glide: { name: 'Glide slope', how: 'Keep the diamond where the two lines cross.', cue: 'Stay on the cross' },
+  crosswind: { name: 'Crosswind landing', how: 'Steer left and right to stay on the center line.', cue: 'Stay on the line' },
+  flare: { name: 'Flare', how: 'Hold to lift the nose, then land softly on the markers.', cue: 'Hold, then land soft' },
+  park: { name: 'Park it', how: 'Hold to roll, let go to stop on the line.', cue: 'Stop on the line' },
+  taxi: { name: 'Taxi', how: 'Steer along the yellow line. Stay off the grass.', cue: 'Follow the yellow line' },
+  birds: { name: 'Bird strike', how: 'Tap the birds before they reach the engines.', cue: 'Tap the birds' },
+  deice: { name: 'De-ice', how: 'Rub the ice off the wings.', cue: 'Rub off the ice' },
+  bags: { name: 'Bag drop', how: 'Slide the cart to catch the falling bags.', cue: 'Catch the bags' },
+  refuel: { name: 'Refuel', how: 'Hold to pump fuel. Let go in the green.', cue: 'Let go in the green' },
+  bridge: { name: 'Jet bridge', how: 'Tap when the bridge meets the door, then tap again in the green.', cue: 'Tap, then tap in the green' },
+  dodge: { name: 'Dodge', how: 'Drag left and right to dodge the balloons and drones.', cue: 'Dodge the traffic' },
+  tsa: { name: 'TSA screening', how: 'Tap every bag with something red inside. Leave the clean ones.', cue: 'Tap the red bags' },
+  claim: { name: 'Baggage claim', how: 'Tap your bags (gold ribbon) as they pass. Leave the rest.', cue: 'Tap the gold bags' },
 };
 
 /** One line on how hard this game is for this rarity. */

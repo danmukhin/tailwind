@@ -1,10 +1,11 @@
 import { RARITY_TIERS, type RarityTier } from '@tw/shared';
 import { RotateCcw } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button, Segmented } from '../components/Button.tsx';
 import { GAME_COMPONENTS } from '../games/all.ts';
 import { GAME_INFO, GAME_KINDS, gameSummary, type GameKind } from '../games/index.ts';
 import { TIER_LABEL } from '../lib/format.ts';
+import { markGameSeen } from '../lib/gamesSeen.ts';
 import { MAX_MISSES } from '../lib/radarLock.ts';
 
 /**
@@ -20,6 +21,8 @@ export function PracticePage() {
   const [startedAt, setStartedAt] = useState(() => Date.now());
   const [took, setTook] = useState(0);
   const Game = GAME_COMPONENTS[kind];
+  // Practice shows the full directions, so the catch dialog can skip to the short cue for this game.
+  useEffect(() => markGameSeen(kind), [kind]);
 
   const restart = () => {
     setRun((r) => r + 1);

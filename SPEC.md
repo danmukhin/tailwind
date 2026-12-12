@@ -80,6 +80,22 @@ Badges in
 `apps/web/src/lib/badges.ts`. The Profile page (`/profile`) shows level, XP, every level's
 unlocks, badges, the aircraft type collection, stats and the logbook.
 
+### Daily challenge (the header's Today item)
+Decided 2026-12-12 (the user picked the header placement from an options page, and wanted it
+"random for each person playing"). One small goal a day per pilot (`packages/shared/src/challenge.ts`):
+11 goals like "Catch 2 Airbus planes", "Catch 3 different plane types", "Catch a widebody", worth
++60 to +150 XP. Which one is an FNV hash of pilot id + local date, so everyone gets a different one
+and reloading never rerolls it. Every goal is checked only against stored catch fields (type,
+airline, rarity), so the server verifies it: after each `POST /api/catches` it counts today's
+catches (`REGION_TZ` day) and, the moment the goal is met, records a `challenge_completions` row
+(one per pilot per day, so it pays once) and adds the bonus to `users.xp`. Leaderboard XP for a
+period is its catches plus the challenge bonuses finished in it. The catch response carries the
+challenge, and the catch screen says "Today's challenge done +N XP" on the catch that finished it.
+- Header: "Today 1/3" (a jade tick when done) beside Help. It opens a boarding pass like Help's:
+  date and reward, the goal, a segmented progress bar, "Find a plane", and "Ends in 6 h 42 m"
+  (a new one at local midnight). `GET /api/pilots/:id/challenge`. On phones the wordmark shows
+  just the plane so the header fits, and the pass spans the screen.
+
 ### Competition
 Leaderboard (`/leaderboard`, last 7 days or all time). DRAFT identity: the browser generates a
 pilot id and display name (`POST /api/pilots`). Every catch is also sent to `POST /api/catches`,
@@ -192,7 +208,10 @@ Selecting a plane shows `GET /api/aircraft/:hex`: a ~30 min track (collector kee
   the whole rarity gate. (A first, harder pass was too hard; the numbers below are the eased ones.)
 - Each plane has one of three games, picked from its hex (`gameFor` in `apps/web/src/games/`), so a
   plane always plays the same game; the line under Catch names it and how hard it is ("Radar lock ·
-  Two locks. The target sways."). Difficulty tables live in `games/index.ts` and `radarLock.ts`:
+  Two locks. The target sways."). In the catch screen the directions (`GAME_INFO.how`, one plain
+  sentence) show only the first time you meet a game; after that just a short cue ("Tap the
+  birds"). Seen games are kept in `tailwind.gamesSeen.v1`; Practice marks a game seen too
+  (the user, 2026-12-12: "make it simpler to read"). Difficulty tables live in `games/index.ts` and `radarLock.ts`:
   - Radar lock: tap when the sweep is in the green zone (table above). The hit window is about
     165 ms on a common plane and 75 ms on a legendary one, shrinking after each lock.
   - Tune in: drag the needle (or hold ← →) into a drifting green band until the lock meter fills; the
@@ -736,7 +755,7 @@ doesn't route, Node's fetch hung 10 s on it and every photo failed.
 - **Collected:** `aircraft` (hex, reg, type, airline, photo), `sightings` (hex, local date,
   callsign, first/last seen, closest distance to region center, max altitude)
 - **Computed:** `rarity_stats` (type+airline → count, tier), `sky_reports`
-- **User:** `users` (Clerk id), `catches`, `user_badges`, alert prefs on `users`
+- **User:** `users` (Clerk id), `catches`, `user_badges`, alert prefs on `users`, `challenge_completions` (daily challenge bonuses paid)
 
 ---
 
