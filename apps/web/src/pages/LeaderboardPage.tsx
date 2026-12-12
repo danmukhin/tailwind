@@ -431,28 +431,47 @@ function TierTag({ tier }: { tier: RarityTier }) {
 }
 
 /** The period's records as board notices: a three-letter code where an icon used to be. */
+/** "Lufthansa Boeing 747-8" → "Lufthansa 747-8": the maker's name doesn't fit on the board. */
+const shortPlane = (s: string) => s.replace(/\b(Boeing|Airbus|Embraer|Bombardier|McDonnell Douglas|De Havilland Canada|ATR)\s+/gi, '');
+
+/** The period's records as a small dark board in the departure-board font; holders glow amber. */
 function Records({ records, period, me }: { records: LeaderboardResponse['records']; period: 'week' | 'all'; me: string }) {
-  const who = (r: { pilotId: string; displayName: string }) => (r.pilotId === me ? 'you' : r.displayName);
+  const who = (r: { pilotId: string; displayName: string }) => (r.pilotId === me ? 'You' : r.displayName);
   const rarestTier = records.rarest && (RARITY_TIERS as readonly string[]).includes(records.rarest.detail) ? (records.rarest.detail as RarityTier) : null;
-  const items = [
-    records.rarest && { code: 'RAR', value: records.rarest.value, tag: rarestTier, note: `Rarest catch, by ${who(records.rarest)}` },
-    records.biggest && { code: 'MAX', value: records.biggest.value, tag: null, note: `Biggest single catch, ${who(records.biggest)}${records.biggest.detail ? `, ${records.biggest.detail}` : ''}` },
-    records.mostCatches && { code: 'CNT', value: records.mostCatches.value, tag: null, note: `Most catches, ${who(records.mostCatches)}` },
-    records.mostTypes && { code: 'TYP', value: records.mostTypes.value, tag: null, note: `Most aircraft types, ${who(records.mostTypes)}` },
+  const rows = [
+    records.rarest && {
+      key: 'Rarest',
+      value: shortPlane(records.rarest.value),
+      title: `Rarest catch: ${records.rarest.value}${rarestTier ? `, ${TIER_LABEL[rarestTier]}` : ''}`,
+      tier: rarestTier,
+      who: who(records.rarest),
+    },
+    records.biggest && {
+      key: 'Top XP',
+      value: records.biggest.value.replace(/\s*XP$/, ''),
+      title: `Biggest single catch${records.biggest.detail ? `: ${records.biggest.detail}` : ''}`,
+      tier: null,
+      who: who(records.biggest),
+    },
+    records.mostCatches && { key: 'Catches', value: records.mostCatches.value.replace(/\D+$/, ''), title: 'Most catches', tier: null, who: who(records.mostCatches) },
+    records.mostTypes && { key: 'Types', value: records.mostTypes.value.replace(/\D+$/, ''), title: 'Most aircraft types', tier: null, who: who(records.mostTypes) },
   ].filter((x) => x != null);
   return (
-    <section>
-      <h2 className="border-b border-ink pb-2 font-mono text-[11px] uppercase tracking-[0.08em] text-ink-muted">Notices · {period === 'week' ? 'this week' : 'all time'}</h2>
+    <section className="rounded bg-jade-night px-3.5 pb-2.5 pt-3.5 font-mono uppercase tracking-[0.04em]">
+      <h2 className="mb-1.5 text-[11px] text-[#8FB7AE]">Records · {period === 'week' ? 'this week' : 'all time'}</h2>
       <ul>
-        {items.map((it) => (
-          <li key={it.code} className="grid grid-cols-[44px_minmax(0,1fr)] gap-2.5 border-b border-cloud-200 py-2.5">
-            <span className="font-mono text-xs leading-5 tracking-[0.06em] text-ink-muted">{it.code}</span>
-            <div className="min-w-0">
-              <p className="font-display text-[17px] font-semibold leading-tight">
-                {it.value} {it.tag && <TierTag tier={it.tag} />}
-              </p>
-              <p className="mt-0.5 text-sm text-ink-muted">{it.note}</p>
-            </div>
+        {rows.map((r, i) => (
+          <li
+            key={r.key}
+            title={r.title}
+            className={`grid grid-cols-[62px_minmax(0,1fr)_auto] items-baseline gap-2 py-2 text-[13px] ${i ? 'border-t border-white/[0.08]' : ''}`}
+          >
+            <span className="text-[11px] text-[#8FB7AE]">{r.key}</span>
+            <span className="flex min-w-0 items-baseline gap-1.5 text-white">
+              {r.tier && <span aria-hidden className="size-2 shrink-0 translate-y-[-1px] rounded-[1px]" style={{ backgroundColor: TIER_HEX[r.tier] }} />}
+              <span className="min-w-0 break-words">{r.value}</span>
+            </span>
+            <span className="max-w-[84px] truncate text-[#F5C64B]">{r.who}</span>
           </li>
         ))}
       </ul>

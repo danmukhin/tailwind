@@ -15,7 +15,6 @@ import { useState } from 'react';
 import { DANGER } from '../lib/format.ts';
 import { isActive, useZoneStatus } from '../lib/zones.ts';
 import { Button } from './Button.tsx';
-import { InfoTip } from './InfoTip.tsx';
 import { nextUnlock } from './LevelLadder.tsx';
 import { StateTag } from './StateTag.tsx';
 
@@ -66,7 +65,6 @@ export function ZonesPanel(props: ZonesPanelProps) {
       <div className="mb-2 flex items-start justify-between gap-3">
         <h2 className="flex items-center gap-1 text-2xl">
           {placing ? placingTitle(placing, state) : 'Detection zones'}
-          {!placing && <InfoTip topic="zone" />}
         </h2>
         <Button variant="ghost" icon={X} onClick={placing ? props.onCancel : props.onClose} aria-label={placing ? 'Cancel' : 'Close zones'} className="!px-2.5" />
       </div>
@@ -148,7 +146,6 @@ function ListView({ state, busy, error, layersOn, onLayers, onStart, onRemove }:
       <label className="mt-5 flex cursor-pointer items-center gap-2 text-sm">
         <input type="checkbox" checked={layersOn} onChange={(e) => onLayers(e.target.checked)} className="size-4 accent-ink" />
         Show airports, corridors and traffic on the map
-        <InfoTip topic="fairness" />
       </label>
       {layersOn && <Legend />}
     </>
@@ -208,24 +205,10 @@ function ZoneRow({ zone, n, busy, onMove, onRemove }: { zone: Zone; n: number; b
 
       {open && (
         <div className="mt-2">
-          <p className="text-sm">
-            <span className="font-medium" style={{ color: RATING[f.rating].color }}>
-              {RATING[f.rating].label}
-            </span>
-            <span className="text-ink-muted">
-              {f.lowMultiplier !== f.multiplier
-                ? `: ${fmtMultiplier(f.multiplier)}, ${fmtMultiplier(f.lowMultiplier)} below 10,000 ft`
-                : `: ${fmtMultiplier(f.multiplier)} on every catch`}
-            </span>
-          </p>
-          {pending && zone.inCoverage && (
-            <p className="mt-1 inline-flex items-center gap-1 text-sm text-ink-muted">
-              New and moved zones wait a few minutes before catching. <InfoTip topic="settle" />
-            </p>
-          )}
-          {!zone.inCoverage && <p className="mt-1 text-sm text-ink-muted">It's outside live coverage. Move it to use it again.</p>}
-          <Reasons reasons={f.reasons} />
-          <div className="mt-2 flex flex-wrap items-center gap-1">
+          {pending && zone.inCoverage && <p className="mb-2 text-sm text-ink-muted">New and moved zones wait {ZONE_SETTLE_MS / 60_000} minutes before catching.</p>}
+          {!zone.inCoverage && <p className="mb-2 text-sm text-ink-muted">It's outside live coverage. Move it to use it again.</p>}
+          <Factors f={f} />
+          <div className="mt-2 flex flex-wrap items-center justify-end gap-1">
             {confirming ? (
               <>
                 <span className="mr-2 text-sm">Remove zone {n}? It stops catching right away.</span>
@@ -266,15 +249,70 @@ function Multipliers({ f }: { f: FairnessReport }) {
   );
 }
 
-function Reasons({ reasons }: { reasons: FairnessReason[] }) {
+type Factor = { label: string; effect: string; tone: 'bad' | 'meh' | 'good' | 'none' | 'blocked' };
+const fmtX = (v: number) => `×${Math.round(v * 100) / 100}`;
+const densityX = (ratio: number) => Math.round(Math.min(1.25, Math.max(0.45, ratio ** -0.5)) * 20) / 20;
+
+/** One reason as a short line plus its effect. Reads the server's sentence templates (they're
+ *  ours and stored with each zone); anything unrecognised shows its full sentence. */
+function toFactor(r: FairnessReason): Factor {
+  const t = r.text;
+  const tone: Factor['tone'] = r.severity === 'blocked' ? 'blocked' : r.severity === 'high' ? 'bad' : r.severity === 'moderate' ? 'meh' : 'none';
+  let m: RegExpMatchArray | null;
+  if ((m = t.match(/^Within \d+ km of the runways at .*\(([^)]+)\)/))) return { label: `Right by ${m[1]}'s runways`, effect: '×0.5 low', tone };
+  if ((m = t.match(/^Covers the runways of (.+?), where/))) return { label: `${m[1]} runways`, effect: 'low', tone };
+  if ((m = t.match(/corridors for (.+?) run through it, so planes below 10,000 ft here pay (×\d+(?:\.\d+)?)/))) return { label: `${m[1]} approach paths`, effect: `${m[2]} low`, tone };
+  if ((m = t.match(/^Not enough traffic measured yet \((\d+) of 15 minutes\)/))) return { label: `Traffic (${m[1]} of 15 min measured)`, effect: 'not yet', tone: 'none' };
+  if (t.startsWith('No traffic measured')) return { label: 'Traffic (not measured yet)', effect: 'not yet', tone: 'none' };
+  if ((m = t.match(/^([\d.]+)× the traffic/))) return { label: `Busy: ${m[1]}× average traffic`, effect: fmtX(densityX(Number(m[1]))), tone };
+  if ((m = t.match(/^Quieter than average \(([\d.]+)×/))) return { label: `Quiet: ${m[1]}× average traffic`, effect: fmtX(densityX(Number(m[1]))), tone: 'good' };
+  if (t.startsWith('About average traffic')) return { label: 'Average traffic', effect: '×1', tone: 'none' };
+  if ((m = t.match(/^Overlaps your other zones by (\d+)%\. The limit is (\d+)%/))) return { label: `Overlaps your zones ${m[1]}% (limit ${m[2]}%)`, effect: 'not allowed', tone };
+  if ((m = t.match(/^Overlaps your other zones by (\d+)%/))) return { label: `Overlaps your zones ${m[1]}%`, effect: `−${m[1]}%`, tone };
+  return { label: t, effect: '', tone };
+}
+
+const TONE: Record<Factor['tone'], string> = { bad: '#A32D2D', meh: '#826819', good: '#0C6354', none: '#C7D1EC', blocked: DANGER };
+
+/** Why a zone pays what it does, as a receipt: one line per factor, then what it pays. */
+function Factors({ f }: { f: Pick<FairnessReport, 'reasons' | 'multiplier' | 'lowMultiplier' | 'rating'> }) {
+  const split = f.lowMultiplier !== f.multiplier;
+  const total = (label: string, v: number) => (
+    <li className="grid grid-cols-[14px_minmax(0,1fr)_auto] items-baseline gap-2.5 py-2 text-[15px] font-semibold">
+      <span />
+      <span>{label}</span>
+      <span className="tabular font-display" style={{ color: v >= 1 ? '#0C6354' : v >= 0.6 ? '#826819' : '#A32D2D' }}>
+        {fmtX(v)}
+      </span>
+    </li>
+  );
   return (
-    <ul className="mt-2 flex flex-col gap-1.5">
-      {reasons.map((r, i) => (
-        <li key={i} className="text-sm">
-          <span className="block text-xs font-medium text-ink-faint">{SOURCE[r.source]}</span>
-          <span style={r.severity === 'blocked' ? { color: DANGER } : undefined}>{r.text}</span>
-        </li>
-      ))}
+    <ul className="border-t border-cloud-200">
+      {f.reasons.map((r, i) => {
+        const x = toFactor(r);
+        return (
+          <li key={i} title={`${SOURCE[r.source]}: ${r.text}`} className="grid grid-cols-[14px_minmax(0,1fr)_auto] items-baseline gap-2.5 border-b border-cloud-200 py-2 text-[15px]">
+            <span aria-hidden className="size-2 translate-y-[-1px] rounded-full" style={{ backgroundColor: TONE[x.tone] }} />
+            <span className={x.tone === 'none' ? 'text-ink-muted' : ''}>{x.label}</span>
+            <span className="tabular font-display font-semibold" style={{ color: x.tone === 'none' ? '#8590AA' : TONE[x.tone] }}>
+              {x.effect}
+            </span>
+          </li>
+        );
+      })}
+      {f.rating !== 'blocked' && (
+        <>
+          <li aria-hidden className="border-b border-ink" />
+          {split ? (
+            <>
+              {total('Above 10,000 ft', f.multiplier)}
+              {total('Below 10,000 ft', f.lowMultiplier)}
+            </>
+          ) : (
+            total('Every catch', f.multiplier)
+          )}
+        </>
+      )}
     </ul>
   );
 }
@@ -339,7 +377,11 @@ function ZonePlacing({ state, placing, proposal, busy, error, onConfirm, onCance
               {why ? 'Hide why' : 'Why this rating'}
             </Button>
           </div>
-          {why && <Reasons reasons={report.reasons} />}
+          {why && (
+            <div className="mt-3">
+              <Factors f={report} />
+            </div>
+          )}
           {report.allowed && (state?.zones.length ?? 0) > 0 && (
             <p className="mt-2 text-sm text-ink-faint">It starts catching {ZONE_SETTLE_MS / 60_000} minutes after you place it.</p>
           )}

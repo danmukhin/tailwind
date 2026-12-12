@@ -337,11 +337,14 @@ fields, a perforated tear line, then Settings and Invite friends, and the next u
   them ("Level 3, 297 XP to go").
 - Zones panel (simplified 2026-12-11, "too much going on"): each zone is one line: name, a short
   state ("Catching" / "Starts in N min" / "Out of coverage"), its XP multiplier coloured by rating,
-  Move, and a chevron that opens the rating, its reasons and Remove. Then empty slots ("Not
+  Move, and a chevron that opens a factor checklist (picked 2026-12-11): one short line per reason
+  with a coloured dot and its effect ("STL approach paths ×0.35 low", "Traffic (5 of 15 min
+  measured) not yet"), read from the server's reason sentences (full sentence on hover), then
+  what it pays above and below 10,000 ft, and Remove. Placing a zone shows the same checklist. Then empty slots ("Not
   placed", Place it) and only the next locked slot ("Level 2, 53 XP to go"). The white panel
   scrolls inside itself, so its thin scrollbar sits within the panel, not out over the map.
-- Info tips (`InfoTip`, text in `lib/help.ts`, numbers read from the shared constants) explain zones,
-  settling, overlap, fairness, catching, XP and levels, coverage and alerts where they come up.
+- No ⓘ info buttons (removed 2026-12-11, the user: "they don't look great"); the Help page and
+  page tours explain the mechanics.
 - Feedback: toasts for zone placed/moved (active or pending), a zone turning active, home set, and
   level up with what it unlocked (`lib/milestones.tsx`).
 - Map status strip: zones active, catchable now (opens the list; catchable planes get a ring
@@ -653,8 +656,9 @@ page, 2026-12-11, because the old page "looked very AI": generic icons, a podium
   rarity as the outlined tier tag, then airline and type. Status, like a flight's: "Leads", your
   "+38 to pass Alex" in jade, others "120 behind" or "Tied". On phones best catch is hidden and the
   status sits under the name. Your row is white.
-- Beside it, the period's records as "Notices" with three-letter codes instead of icons: RAR
-  rarest catch (with its tier tag), MAX biggest single catch, CNT most catches, TYP most types.
+- Beside it, the period's records as a small dark record board in the departure-board font (picked
+  2026-12-11): Rarest (tier square, plane without the maker's name), Top XP, Catches, Types, each
+  with its holder in amber ("You" for you).
   Then "Flying as" your name, with Change name or photo. Buttons here have no icons.
 - The top three stand on a podium above the board (the user, 2026-12-11): photo, name, level,
   status, and a dark step (1st tallest, in the middle) with the place in a big split-flap cell

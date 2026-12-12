@@ -3,7 +3,6 @@ import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { Link } from 'react-router';
 import { Button, buttonClass } from '../components/Button.tsx';
 import { PilotNameForm } from '../components/PilotNameForm.tsx';
-import { InfoTip } from '../components/InfoTip.tsx';
 import { nextUnlock } from '../components/LevelLadder.tsx';
 import { StateTag } from '../components/StateTag.tsx';
 import { NextPlaneBoard } from '../components/NextPlaneBoard.tsx';

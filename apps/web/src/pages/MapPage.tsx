@@ -13,7 +13,6 @@ import { PlaneRow } from '../components/PlaneRow.tsx';
 import { TargetCard } from '../components/TargetCard.tsx';
 import { FlightData } from '../components/FlightData.tsx';
 import { ZonesPanel, type Placing, type Proposal } from '../components/ZonesPanel.tsx';
-import { InfoTip } from '../components/InfoTip.tsx';
 import { useAircraft, useLive } from '../lib/api.ts';
 import { useReleaseEscapes } from '../lib/escapes.ts';
 import { JADE, INK, DANGER, PLANE_PATH, PLANE_PATHS, TIER_HEX, TIER_LABEL, TIER_RANK } from '../lib/format.ts';
@@ -853,7 +852,6 @@ function CatchableList({ planes, onSelect, onClose }: { planes: NearbyAircraft[]
       <div className="mb-2 flex items-start justify-between gap-3">
         <h2 className="flex items-baseline gap-2.5 text-2xl">
           Catchable now <span className="font-mono font-normal text-ink-muted">{planes.length}</span>
-          <InfoTip topic="catch" />
         </h2>
         <Button variant="ghost" icon={X} onClick={onClose} aria-label="Close" className="!px-2.5" />
       </div>
