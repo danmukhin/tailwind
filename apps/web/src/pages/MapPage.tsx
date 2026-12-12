@@ -18,8 +18,6 @@ import { JADE, INK, DANGER, PLANE_PATH, PLANE_PATHS, TIER_HEX, TIER_LABEL, TIER_
 import { useCaughtToday } from '../lib/catches.ts';
 import { useGlide } from '../lib/glide.ts';
 import { useSpot } from '../lib/spot.tsx';
-import { usePageTour } from '../lib/tour.tsx';
-import { MAP_TOUR } from '../lib/tours.ts';
 import { evaluatePlacement, isActive, useZoneActions, useZones } from '../lib/zones.ts';
 
 const MAP_RADIUS_KM = 450;
@@ -65,7 +63,6 @@ export function MapPage() {
   // The map's rotation, so the corner column can offer "N" to point north again.
   const [bearing, setBearing] = useState(0);
   const { show: toast } = useToast();
-  usePageTour('map', MAP_TOUR, zoneState != null);
   const caughtSet = useCaughtToday();
   const catchable = planes.filter((p) => p.catchable && !caughtSet.has(p.hex)).sort((a, b) => TIER_RANK[b.tier] - TIER_RANK[a.tier] || a.distanceKm - b.distanceKm);
   const [placing, setPlacing] = useState<Placing | null>(() => (params.get('home') === 'pick' ? { kind: 'home' } : null));

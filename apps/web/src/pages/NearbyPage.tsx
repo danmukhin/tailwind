@@ -17,8 +17,6 @@ import { useSmoothScroll } from '../lib/smoothScroll.ts';
 import { useCaughtToday } from '../lib/catches.ts';
 import { useNextIntoZones } from '../lib/alerts.tsx';
 import { useSpot, WAITING_HINT } from '../lib/spot.tsx';
-import { usePageTour } from '../lib/tour.tsx';
-import { RADAR_TOUR } from '../lib/tours.ts';
 import { isActive, useZones } from '../lib/zones.ts';
 
 /** The close-up scope range, and the distance the traffic list covers. */
@@ -59,7 +57,6 @@ export function NearbyPage() {
   const targetColRef = useRef<HTMLDivElement>(null);
   const pairRef = useRef<HTMLDivElement>(null);
   useCentreOn(scopeRef, targetColRef);
-  usePageTour('radar', RADAR_TOUR, spot != null);
 
   const planes = live.data?.aircraft ?? [];
   useReleaseEscapes(planes);

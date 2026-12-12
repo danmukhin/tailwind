@@ -16,6 +16,8 @@ import { PracticePage } from './pages/PracticePage.tsx';
 import { HangarPage } from './pages/HangarPage.tsx';
 import { SettingsPage } from './pages/SettingsPage.tsx';
 import { RidePage } from './ride/RidePage.tsx';
+import { WelcomePage } from './pages/WelcomePage.tsx';
+import { hasWelcomed } from './lib/welcome.ts';
 
 const NAV: { to: string; label: string; end?: boolean }[] = [
   { to: '/', label: 'Radar', end: true },
@@ -45,6 +47,9 @@ export function App() {
       </Routes>
     );
   }
+  // The welcome is full-screen too. First visit anywhere else: see it once, then come back here.
+  if (location.pathname === '/welcome') return <WelcomePage />;
+  if (!hasWelcomed()) return <Navigate to={`/welcome?next=${encodeURIComponent(location.pathname + location.search + location.hash)}`} replace />;
 
   return (
     <div className="flex h-full flex-col">

@@ -348,8 +348,8 @@ fields, a perforated tear line, then Settings and Invite friends, and the next u
   what it pays above and below 10,000 ft, and Remove. Placing a zone shows the same checklist. Then empty slots ("Not
   placed", Place it) and only the next locked slot ("Level 2, 53 XP to go"). The white panel
   scrolls inside itself, so its thin scrollbar sits within the panel, not out over the map.
-- No ⓘ info buttons (removed 2026-12-11, the user: "they don't look great"); the Help page and
-  page tours explain the mechanics.
+- No ⓘ info buttons (removed 2026-12-11, the user: "they don't look great"); the welcome and
+  Help explain the mechanics.
 - Feedback: toasts for zone placed/moved (active or pending), a zone turning active, home set, and
   level up with what it unlocked (`lib/milestones.tsx`).
 - Map status strip: zones active, catchable now (opens the list; catchable planes get a ring
@@ -385,28 +385,25 @@ the big card when there's no hand) match at a glance. Pointing at a plane on the
 small card in the hand, and pointing at a small card rings its plane on the scope (mouse only). Drawing zone planes as tiny cards on
 the scope was tried the same day and dropped: they don't hold up when the scope is zoomed out.
 
-### Page tours (first-visit onboarding)
-No permanent instruction blocks: each page explains itself once, with a walkthrough over the real
-interface (`lib/tour.tsx`, `components/TourOverlay.tsx`, steps in `lib/tours.ts`). **Three steps a
-page at most** (decided 2026-12-07: pointers, not a lesson). Radar: the scope and zones, Catch, where
-Help is. Map: placing zones, catchable now, the layers. Hangar: rank, numbers, ribbons. Settings and
-Leaderboard: three each.
-- A page registers its tour with `usePageTour`; elements are marked `data-tour="…"`. A step whose
-  element isn't on the page is skipped; late-rendering elements join as they appear.
-- The rest of the screen dims, an ink-framed spotlight follows the element (scrolling it into
-  view), and a flat sign sits beside it without covering it (white, hairline ink border, no shadow),
-  kept on screen on desktop and mobile. "STEP 1 OF 3" and the page name in mono caps, Back / Next /
-  Done, Skip; arrow keys and Escape.
-  Clicks outside the spotlight are blocked; a step can let clicks through (map Layers). Toasts wait
-  while a tour runs.
-- Finishing or skipping is saved per page in this browser (`tailwind.tours.v2`, bumped when the
-  tours were cut so everyone sees the new ones once), so a tour starts by itself only on the first
-  visit. Settings can show all of them again.
+### Welcome (first-visit onboarding)
+Decided 2026-12-11 (the user: "instead of the tutorials on each page… a welcome page… keep it
+simple"); it replaced the per-page tours, which were removed. `pages/WelcomePage.tsx` at `/welcome`,
+full screen (no header or tabs), four steps with "01 / 04", a big title, one or two sentences and
+one picture each, Back / Next, and Skip at any point:
+1. **Planes are flying over you**: a small scope with planes drifting across.
+2. **Your zones catch them**: the same scope with a jade zone and a ringed plane inside it.
+3. **Catch it with a quick game**: the real radar-lock game at common (practice: misses don't
+   count, nothing is saved), "Caught!" and Play again; the button reads "Skip the game" until won.
+4. **Collect them all**: cards, XP and the leaderboard, with each rarity and its XP.
+"Start spotting" returns you to where you were headed. Shown once per browser
+(`lib/welcome.ts`, `tailwind.welcomed.v1`): a first visit to any page goes to `/welcome?next=…`.
+People already playing (catches, a level, or the old tours' key in this browser) count as welcomed.
+Help and Settings both have "Replay the welcome".
 - **Header drop-downs are boarding passes** (decided 2026-12-07; `components/Pass.tsx`,
   `components/menu.tsx`): mono fields above a perforated tear line, what you can do below it, a
   one-line footer. Profile: pilot, level, XP, catches / Settings, Invite friends / next unlock.
-  Help: page, its tour / Tour this page, Practice catches, How rarity works (shown in place: each
-  tier's XP and the radar-lock locks it needs) / "N of 5 page tours seen". Alerts: on/off, minimum rarity,
+  Help: Welcome, 4 steps / Replay the welcome, Practice catches, How rarity works (shown in place: each
+  tier's XP and the radar-lock locks it needs) / "Practice any game at any rarity". Alerts: on/off, minimum rarity,
   incoming, rarest / the rarity picker, the incoming list, Turn alerts on/off / "Shown while
   Tailwind is open".
 

@@ -1,20 +1,16 @@
 import { ArrowLeft } from 'lucide-react';
-import { useState } from 'react';
 import { Link } from 'react-router';
 import { AlertPreferences } from '../components/AlertBell.tsx';
-import { Button, buttonClass } from '../components/Button.tsx';
+import { buttonClass } from '../components/Button.tsx';
 import { PilotNameForm } from '../components/PilotNameForm.tsx';
 import { HomeSettings, PhotoEditor } from '../components/PilotParts.tsx';
 import { useProfile } from '../lib/profile.ts';
-import { usePageTour, useTour } from '../lib/tour.tsx';
-import { SETTINGS_TOUR } from '../lib/tours.ts';
 import { useZones } from '../lib/zones.ts';
 
 /** Your name, photo, home, notifications and tutorials. Reached from the Hangar and the profile menu. */
 export function SettingsPage() {
   const profile = useProfile().data;
   const zones = useZones().data;
-  usePageTour('settings', SETTINGS_TOUR);
 
   return (
     <div className="h-full overflow-y-auto">
@@ -45,33 +41,15 @@ export function SettingsPage() {
   );
 }
 
-/** Bring back every page's walkthrough. */
+/** The first-visit welcome, again. */
 function TutorialSettings() {
-  const { resetAll, replay } = useTour();
-  const [done, setDone] = useState(false);
   return (
-    <section data-tour="settings-tutorials">
-      <h2 className="text-2xl">Tutorials</h2>
-      <p className="mt-1 text-ink-muted">Each page has a short walkthrough the first time you open it. Help at the top replays the one for the page you're on.</p>
-      <div className="mt-3 flex flex-wrap items-center gap-3">
-        <Button
-          variant="secondary"
-          onClick={() => {
-            resetAll();
-            setDone(true);
-          }}
-        >
-          Show all tutorials again
-        </Button>
-        <Button variant="ghost" onClick={replay}>
-          Replay this one
-        </Button>
-        {done && (
-          <span role="status" className="text-sm text-ink-muted">
-            Done. They'll appear as you visit each page.
-          </span>
-        )}
-      </div>
+    <section>
+      <h2 className="text-2xl">Welcome guide</h2>
+      <p className="mt-1 text-ink-muted">The short intro from your first visit: planes, zones, a practice catch and collecting.</p>
+      <Link to="/welcome" className={buttonClass('secondary', 'md', 'mt-3')}>
+        Replay the welcome
+      </Link>
     </section>
   );
 }

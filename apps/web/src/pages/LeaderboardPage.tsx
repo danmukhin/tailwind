@@ -10,8 +10,6 @@ import { useLeaderboard, usePilotHangar } from '../lib/api.ts';
 import { TIER_HEX, TIER_INK, TIER_LABEL } from '../lib/format.ts';
 import { useReducedMotion } from '../lib/motion.ts';
 import { pilotId, usePilotName } from '../lib/pilot.ts';
-import { usePageTour } from '../lib/tour.tsx';
-import { LEADERBOARD_TOUR } from '../lib/tours.ts';
 
 const ordinal = (n: number) => `${n}${n % 10 === 1 && n % 100 !== 11 ? 'st' : n % 10 === 2 && n % 100 !== 12 ? 'nd' : n % 10 === 3 && n % 100 !== 13 ? 'rd' : 'th'}`;
 const title = (level: number) => RANKS[level - 1]?.title ?? '';
@@ -34,7 +32,6 @@ export function LeaderboardPage() {
   const youInTop = entries.some((e) => e.pilotId === me);
   const statusAt = (e: LeaderboardEntry, i: number) => statusFor(e, entries[i - 1], e.pilotId === me ? data!.above : null);
   const rest = entries.slice(3);
-  usePageTour('leaderboard', LEADERBOARD_TOUR, data != null);
 
   return (
     <div className="h-full overflow-y-auto">

@@ -2,8 +2,6 @@ import { RARITY_TIERS, TIER_XP } from '@tw/shared';
 import { LOCK_RULES } from '../lib/radarLock.ts';
 import { useLayoutEffect, useState } from 'react';
 import { Link } from 'react-router';
-import { readStatus, useTour } from '../lib/tour.tsx';
-import { TOUR_LABEL, TOUR_PAGES } from '../lib/tours.ts';
 import { focusFirst, MENU_ITEM, MenuItemLabel, useHeaderMenu } from './menu.tsx';
 import { PASS_BOTTOM, PASS_FOOT, PASS_TOP, PassField, Perforation } from './Pass.tsx';
 import { RarityMark } from './RarityMark.tsx';
@@ -11,12 +9,10 @@ import { RarityMark } from './RarityMark.tsx';
 const SIGN = 'font-mono text-[13px] uppercase tracking-[0.05em]';
 
 /**
- * Header Help, as a boarding pass like the profile menu: the page you're on and its tour above the
- * tear line; below it, the tour, practice catches and how rarity works (shown in place: each tier's
- * XP and locks needed); at the foot, how many page tours you've seen.
+ * Header Help, as a boarding pass like the profile menu: below the tear line, the welcome guide again,
+ * practice catches and how rarity works (shown in place: each tier's XP and locks needed).
  */
 export function HelpMenu() {
-  const { current, replay } = useTour();
   const { open, setOpen, rootRef, buttonRef, menuProps } = useHeaderMenu();
   const [view, setView] = useState<'list' | 'rarity'>('list');
 
@@ -27,9 +23,6 @@ export function HelpMenu() {
   useLayoutEffect(() => {
     if (open) focusFirst(rootRef.current);
   }, [view, open, rootRef]);
-
-  const status = open ? readStatus() : {};
-  const seen = TOUR_PAGES.filter((id) => status[id]).length;
 
   return (
     <div ref={rootRef} className="relative">
@@ -50,28 +43,17 @@ export function HelpMenu() {
       {open && (
         <div {...menuProps} aria-label="Help" className="absolute right-0 top-12 z-40 w-[min(92vw,320px)]">
           <dl className={PASS_TOP}>
-            <PassField label="Page">{current ? TOUR_LABEL[current.id] : '—'}</PassField>
-            <PassField label="Tour">
-              {current ? `${current.steps.length} steps${status[current.id] ? ', seen' : ''}` : 'None'}
-            </PassField>
+            <PassField label="Guide">Welcome</PassField>
+            <PassField label="Steps">4</PassField>
           </dl>
           <Perforation />
           <div className={PASS_BOTTOM}>
             {view === 'list' ? (
               <ul className="py-1">
                 <li>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    disabled={!current}
-                    onClick={() => {
-                      setOpen(false);
-                      replay();
-                    }}
-                    className={MENU_ITEM}
-                  >
-                    <MenuItemLabel>Tour this page</MenuItemLabel>
-                  </button>
+                  <Link to="/welcome" role="menuitem" onClick={() => setOpen(false)} className={MENU_ITEM}>
+                    <MenuItemLabel>Replay the welcome</MenuItemLabel>
+                  </Link>
                 </li>
                 <li className="border-t border-cloud-100">
                   <Link to="/practice" role="menuitem" onClick={() => setOpen(false)} className={MENU_ITEM}>
@@ -120,12 +102,7 @@ export function HelpMenu() {
                 </div>
               </div>
             )}
-            <p className={PASS_FOOT}>
-              <span className="text-jade">
-                {seen} of {TOUR_PAGES.length}
-              </span>{' '}
-              page tours seen
-            </p>
+            <p className={PASS_FOOT}>Practice any game at any rarity</p>
           </div>
         </div>
       )}

@@ -9,8 +9,6 @@ import { PlaneCard, type CardMetric, type CardPlane } from '../components/PlaneC
 import { usePilot, type LocalCatch } from '../lib/catches.ts';
 import { TIER_RANK } from '../lib/format.ts';
 import { AIRLINER_TYPES, hangarTypes, typeFullName, type TypeEntry } from '../lib/hangar.ts';
-import { usePageTour } from '../lib/tour.tsx';
-import { PROFILE_TOUR } from '../lib/tours.ts';
 
 type Order = 'most' | 'rarest' | 'newest' | 'number';
 const ORDERS: { value: Order; label: string }[] = [
@@ -74,7 +72,6 @@ export function HangarPage() {
   const [index, setIndex] = useState(0);
   const [flipped, setFlipped] = useState(false);
 
-  usePageTour('profile', PROFILE_TOUR);
 
   const cards = useMemo(() => {
     const list = hangarTypes(catches).map((t) => cardInfo(t, catches));

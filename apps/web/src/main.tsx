@@ -5,7 +5,6 @@ import { BrowserRouter } from 'react-router';
 import { App } from './App.tsx';
 import { ToastProvider } from './components/Toaster.tsx';
 import { SpotProvider } from './lib/spot.tsx';
-import { TourProvider } from './lib/tour.tsx';
 import './index.css';
 
 const queryClient = new QueryClient({
@@ -18,9 +17,7 @@ createRoot(document.getElementById('root')!).render(
       <BrowserRouter>
         <SpotProvider>
           <ToastProvider>
-            <TourProvider>
-              <App />
-            </TourProvider>
+            <App />
           </ToastProvider>
         </SpotProvider>
       </BrowserRouter>

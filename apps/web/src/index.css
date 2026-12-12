@@ -94,11 +94,6 @@ h3 {
   display: none;
 }
 
-/* Toasts step aside while a page tour is running. */
-body[data-touring] [data-toaster] {
-  visibility: hidden;
-}
-
 /*
  * Plane cards (components/PlaneCard.tsx). The card tilts toward the pointer and its foil catches the
  * light at --mx/--my. Nothing moves on its own: the light rests at one spot until the pointer moves.
