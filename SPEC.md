@@ -608,7 +608,7 @@ plane to the new one and the selection pops in.
 | `/map` | Live map (MapLibre), planes colored by rarity tier |
 | `/aircraft/:hex` | Photo, type, airline, rarity, local frequency, your catches |
 | `/hangar` | Your cards on a carousel |
-| `/settings` | Photo, name, home, alerts, tutorials |
+| `/settings` | Photo (crop window: drag, zoom, round guide; saved as a 192 px JPEG; Crop reopens it on the original kept in this browser), name, home, alerts, catch sounds, tutorials |
 | `/practice` | Play the catch minigames at any rarity, nothing saved |
 | `/leaderboard` | Weekly / all-time ranking, pilot name |
 | `/report` | Daily Sky Report |

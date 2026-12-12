@@ -17,10 +17,11 @@ export function useProfile() {
   });
 }
 
-const SIZE = 128;
+/** Saved photo size: sharp at the 112 px it's shown in Settings, even on high-DPI screens. */
+const SIZE = 192;
 
-/** Center-crop an image file to a 128 px square JPEG data URL (done in the browser). */
-export async function fileToAvatar(file: File): Promise<string> {
+/** Open an image file for cropping (the caller revokes the URL when done). */
+export async function loadImageFile(file: File): Promise<{ img: HTMLImageElement; url: string }> {
   if (!file.type.startsWith('image/')) throw new Error('Choose an image file.');
   const url = URL.createObjectURL(file);
   try {
@@ -30,14 +31,71 @@ export async function fileToAvatar(file: File): Promise<string> {
       i.onerror = () => reject(new Error("That image couldn't be read."));
       i.src = url;
     });
-    const side = Math.min(img.naturalWidth, img.naturalHeight);
-    const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = SIZE;
-    canvas.getContext('2d')!.drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, SIZE, SIZE);
-    return canvas.toDataURL('image/jpeg', 0.85);
-  } finally {
+    return { img, url };
+  } catch (err) {
     URL.revokeObjectURL(url);
+    throw err;
   }
+}
+
+/** Cut a square (sx, sy, side, in the image's own pixels) out of an image as a small JPEG data URL. */
+export function cropToAvatar(img: HTMLImageElement, sx: number, sy: number, side: number): string {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = SIZE;
+  const g = canvas.getContext('2d')!;
+  g.fillStyle = '#FFFFFF'; // transparent PNGs get a white background, not black
+  g.fillRect(0, 0, SIZE, SIZE);
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(img, sx, sy, side, side, 0, 0, SIZE, SIZE);
+  return canvas.toDataURL('image/jpeg', 0.86);
+}
+
+const SOURCE_KEY = 'tailwind.avatarSource.v1';
+
+/**
+ * Keep a medium-size copy of the whole photo in this browser (never sent anywhere), so the crop can
+ * be changed later without choosing the file again. Skipped quietly if storage is full.
+ */
+export function keepAvatarSource(img: HTMLImageElement) {
+  const scale = Math.min(1, 900 / Math.max(img.naturalWidth, img.naturalHeight));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(img.naturalWidth * scale);
+  canvas.height = Math.round(img.naturalHeight * scale);
+  const g = canvas.getContext('2d')!;
+  g.fillStyle = '#FFFFFF';
+  g.fillRect(0, 0, canvas.width, canvas.height);
+  g.drawImage(img, 0, 0, canvas.width, canvas.height);
+  try {
+    localStorage.setItem(SOURCE_KEY, canvas.toDataURL('image/jpeg', 0.85));
+  } catch {
+    localStorage.removeItem(SOURCE_KEY);
+  }
+}
+
+export function avatarSource(): string | null {
+  try {
+    return localStorage.getItem(SOURCE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function forgetAvatarSource() {
+  try {
+    localStorage.removeItem(SOURCE_KEY);
+  } catch {
+    // nothing kept
+  }
+}
+
+/** Load an image from a URL (a data URL here). */
+export function loadImageUrl(url: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const i = new Image();
+    i.onload = () => resolve(i);
+    i.onerror = () => reject(new Error("That image couldn't be read."));
+    i.src = url;
+  });
 }
 
 /** Save (or with null, remove) your profile picture. */

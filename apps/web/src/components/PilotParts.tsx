@@ -1,11 +1,13 @@
 import { untilText } from '@tw/shared';
+import { Crop } from 'lucide-react';
 import { useRef, useState, type ChangeEvent } from 'react';
 import { Link } from 'react-router';
 import { JADE, INK, INK_FAINT, SKY_200 } from '../lib/format.ts';
 import { pilotId } from '../lib/pilot.ts';
-import { fileToAvatar, useSaveAvatar } from '../lib/profile.ts';
+import { avatarSource, forgetAvatarSource, keepAvatarSource, loadImageFile, loadImageUrl, useSaveAvatar } from '../lib/profile.ts';
 import { useSpot } from '../lib/spot.tsx';
 import { Avatar } from './Avatar.tsx';
+import { PhotoCropper } from './PhotoCropper.tsx';
 import { Button, buttonClass } from './Button.tsx';
 import { HomeStatus } from './HomeStatus.tsx';
 
@@ -35,25 +37,42 @@ export function Rec({ k, v }: { k: string; v: string }) {
   );
 }
 
-/** Your photo, with upload and remove. The default is a plane-themed avatar. */
+/**
+ * Your photo, with upload, crop and remove. A new photo opens the crop window first; Crop reopens
+ * it on the original kept in this browser (or the saved photo if there's no original here).
+ * The default is a plane-themed avatar.
+ */
 export function PhotoEditor({ src }: { src: string | null }) {
   const save = useSaveAvatar();
   const inputRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [cropping, setCropping] = useState<{ img: HTMLImageElement; release?: () => void; isNew: boolean } | null>(null);
 
+  const close = () => {
+    cropping?.release?.();
+    setCropping(null);
+  };
   const onFile = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
-    setBusy(true);
     setError(null);
     try {
-      await save(await fileToAvatar(file));
+      const { img, url } = await loadImageFile(file);
+      setCropping({ img, release: () => URL.revokeObjectURL(url), isNew: true });
     } catch (err) {
       setError((err as Error).message);
-    } finally {
-      setBusy(false);
+    }
+  };
+  const onRecrop = async () => {
+    const from = avatarSource() ?? src;
+    if (!from) return;
+    setError(null);
+    try {
+      setCropping({ img: await loadImageUrl(from), isNew: false });
+    } catch (err) {
+      setError((err as Error).message);
     }
   };
   const onRemove = async () => {
@@ -61,6 +80,7 @@ export function PhotoEditor({ src }: { src: string | null }) {
     setError(null);
     try {
       await save(null);
+      forgetAvatarSource();
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -77,12 +97,28 @@ export function PhotoEditor({ src }: { src: string | null }) {
           {src ? 'Change photo' : 'Add a photo'}
         </Button>
         {src && (
-          <Button size="sm" variant="ghost" onClick={() => void onRemove()} disabled={busy}>
-            Remove
-          </Button>
+          <>
+            <Button size="sm" variant="ghost" icon={Crop} onClick={() => void onRecrop()} disabled={busy}>
+              Crop
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => void onRemove()} disabled={busy}>
+              Remove
+            </Button>
+          </>
         )}
       </div>
       {error && <p className="max-w-[14rem] text-sm text-tier-epic-ink">{error}</p>}
+      {cropping && (
+        <PhotoCropper
+          img={cropping.img}
+          onCancel={close}
+          onSave={async (dataUrl) => {
+            await save(dataUrl);
+            if (cropping.isNew) keepAvatarSource(cropping.img);
+            close();
+          }}
+        />
+      )}
     </div>
   );
 }
