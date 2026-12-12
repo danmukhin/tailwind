@@ -2,7 +2,7 @@ import type { RarityTier } from '@tw/shared';
 import gsap from 'gsap';
 import { useEffect, useRef, useState } from 'react';
 import { DANGER, INK, INK_FAINT, INK_MUTED, SKY_100, SKY_200 } from '../lib/format.ts';
-import { gameLoop, gameSfx } from '../lib/gameSound.ts';
+import { gameSfx } from '../lib/gameSound.ts';
 import { useReducedMotion } from '../lib/motion.ts';
 import type { MiniGameProps } from './index.ts';
 
@@ -167,16 +167,12 @@ export function ClaimGame({ tier, onMiss, onWin }: MiniGameProps) {
 
   useEffect(() => {
     const g = stateRef.current;
-    // The carousel's motor, a quiet hum while it turns.
-    const belt = gameLoop('engine', 0.3);
-    belt.set(0.1);
     /** Whole seconds left on the clock, for the last-three-seconds beeps. */
     let lastLeft = Math.ceil(p.seconds - g.elapsed);
     const tick = (_time: number, deltaMs: number) => {
       const dt = Math.min(0.05, deltaMs / 1000);
       const slow = reducedRef.current ? 0.85 : 1;
       g.noteT += dt;
-      if (g.done) belt.stop();
       if (!g.done) {
         g.elapsed += dt;
         if (g.elapsed >= p.seconds) {
@@ -225,7 +221,6 @@ export function ClaimGame({ tier, onMiss, onWin }: MiniGameProps) {
     return () => {
       gsap.ticker.remove(tick);
       gsap.killTweensOf([root, meter]);
-      belt.stop();
     };
     // showStatus and note only read refs and p.
     // eslint-disable-next-line react-hooks/exhaustive-deps

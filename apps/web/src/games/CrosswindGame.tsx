@@ -135,7 +135,7 @@ export function CrosswindGame({ tier, onMiss, onWin }: MiniGameProps) {
       // Gusts build quickly (made harder 2026-12-11), but the strongest stays under full steering.
       g.wind += (g.windTarget - g.wind) * Math.min(1, dt * 4);
       const wind = (g.wind + 0.05 * Math.sin(g.t * 2.7)) * slow;
-      windSound.set(0.15 + (Math.abs(wind) / p.gust) * 0.6);
+      windSound.set((Math.abs(wind) / p.gust) * 0.5);
 
       // Steering, with a little inertia so it feels like an aeroplane.
       const steer = clamp((g.keys.right ? 1 : 0) - (g.keys.left ? 1 : 0) + g.ptr, -1, 1);

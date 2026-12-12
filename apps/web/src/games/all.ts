@@ -1,5 +1,5 @@
-import { createElement, useCallback, useRef, type ComponentType } from 'react';
-import { gameSfx } from '../lib/gameSound.ts';
+import { createElement, useCallback, useEffect, useRef, type ComponentType } from 'react';
+import { gameSfx, stopAllLoops } from '../lib/gameSound.ts';
 import { CrosswindGame } from './CrosswindGame.tsx';
 import { GlideGame } from './GlideGame.tsx';
 import type { GameKind, MiniGameProps } from './index.ts';
@@ -44,7 +44,8 @@ const GAMES: Record<GameKind, ComponentType<MiniGameProps>> = {
 
 /**
  * Every game plays the same miss and win sounds, so the host's callbacks are wrapped here rather than
- * in each game. The wrapped callbacks keep one identity for the game's whole life.
+ * in each game. The wrapped callbacks keep one identity for the game's whole life, and leaving the game
+ * stops any sound loop it left running.
  */
 function withSounds(Game: ComponentType<MiniGameProps>): ComponentType<MiniGameProps> {
   function Sounded(props: MiniGameProps) {
@@ -58,6 +59,8 @@ function withSounds(Game: ComponentType<MiniGameProps>): ComponentType<MiniGameP
       gameSfx.win();
       latest.current.onWin();
     }, []);
+    // However the game ends or closes, nothing it started keeps playing.
+    useEffect(() => stopAllLoops, []);
     return createElement(Game, { ...props, onMiss, onWin });
   }
   Sounded.displayName = `Sounded(${Game.displayName ?? Game.name})`;

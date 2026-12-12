@@ -119,6 +119,23 @@ export interface GameLoop {
 
 const SILENT: GameLoop = { set() {}, stop() {} };
 
+/** Every loop still running, so they can all be stopped at once. */
+const running = new Set<GameLoop>();
+
+/**
+ * Stop every game loop. A safety net on top of each game's own cleanup: it runs when a game unmounts
+ * (the wrapper in games/all.ts) and when the tab is hidden, so no hum can outlive its game.
+ */
+export function stopAllLoops() {
+  [...running].forEach((l) => l.stop());
+}
+
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) stopAllLoops();
+  });
+}
+
 /** A sound that runs while something is held or moving. Starts quiet; set a level to hear it. */
 export function gameLoop(kind: LoopKind, volume = 1): GameLoop {
   const a = audio();
@@ -136,7 +153,7 @@ export function gameLoop(kind: LoopKind, volume = 1): GameLoop {
     saw.type = 'sawtooth';
     const low = ctx.createBiquadFilter();
     low.type = 'lowpass';
-    low.Q.value = 2;
+    low.Q.value = 0.7;
     const rumble = ctx.createBufferSource();
     rumble.buffer = a.noise;
     rumble.loop = true;
@@ -144,14 +161,15 @@ export function gameLoop(kind: LoopKind, volume = 1): GameLoop {
     rumbleFilter.type = 'lowpass';
     rumbleFilter.frequency.value = 300;
     const rumbleGain = ctx.createGain();
-    rumbleGain.gain.value = 0.5;
+    rumbleGain.gain.value = 0.35;
     saw.connect(low).connect(out);
     rumble.connect(rumbleFilter).connect(rumbleGain).connect(out);
     sources.push(saw, rumble);
     apply = (l, at) => {
       saw.frequency.setTargetAtTime(55 + l * 70, at, 0.08);
-      low.frequency.setTargetAtTime(250 + l * 1100, at, 0.08);
-      out.gain.setTargetAtTime(Math.max(0.0001, (0.04 + l * 0.14) * volume), at, 0.06);
+      low.frequency.setTargetAtTime(180 + l * 800, at, 0.08);
+      // Level 0 is silence: an engine is only heard while something is actually happening.
+      out.gain.setTargetAtTime(l <= 0.001 ? 0.0001 : (0.02 + l * 0.09) * volume, at, 0.06);
     };
   } else if (kind === 'hiss') {
     const src = ctx.createBufferSource();
@@ -164,7 +182,7 @@ export function gameLoop(kind: LoopKind, volume = 1): GameLoop {
     sources.push(src);
     apply = (l, at) => {
       band.frequency.setTargetAtTime(700 + l * 2600, at, 0.05);
-      out.gain.setTargetAtTime(Math.max(0.0001, l * 0.22 * volume), at, 0.04);
+      out.gain.setTargetAtTime(Math.max(0.0001, l * 0.16 * volume), at, 0.04);
     };
   } else {
     const osc = ctx.createOscillator();
@@ -187,7 +205,7 @@ export function gameLoop(kind: LoopKind, volume = 1): GameLoop {
   out.gain.setValueAtTime(0.0001, t);
   sources.forEach((s) => s.start(t));
   let stopped = false;
-  return {
+  const loop: GameLoop = {
     set(level) {
       if (stopped) return;
       apply(Math.max(0, Math.min(1, level)), ctx.currentTime);
@@ -195,6 +213,7 @@ export function gameLoop(kind: LoopKind, volume = 1): GameLoop {
     stop() {
       if (stopped) return;
       stopped = true;
+      running.delete(loop);
       const at = ctx.currentTime;
       out.gain.cancelScheduledValues(at);
       out.gain.setTargetAtTime(0.0001, at, 0.05);
@@ -202,4 +221,6 @@ export function gameLoop(kind: LoopKind, volume = 1): GameLoop {
       setTimeout(() => out.disconnect(), 400);
     },
   };
+  running.add(loop);
+  return loop;
 }

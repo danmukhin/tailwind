@@ -2,7 +2,7 @@ import type { RarityTier } from '@tw/shared';
 import gsap from 'gsap';
 import { useEffect, useId, useRef, useState } from 'react';
 import { DANGER, INK, INK_FAINT, INK_MUTED, JADE, SKY_100, SKY_200 } from '../lib/format.ts';
-import { gameLoop, gameSfx } from '../lib/gameSound.ts';
+import { gameSfx } from '../lib/gameSound.ts';
 import { useReducedMotion } from '../lib/motion.ts';
 import type { MiniGameProps } from './index.ts';
 
@@ -165,9 +165,6 @@ export function TsaGame({ tier, onMiss, onWin }: MiniGameProps) {
 
   useEffect(() => {
     const g = stateRef.current;
-    // The belt's motor, a quiet hum while bags are coming.
-    const belt = gameLoop('engine', 0.35);
-    belt.set(0.15);
 
     const spawn = (i: number) => {
       // Banned about half the time, and never more than two clean bags in a row.
@@ -192,7 +189,6 @@ export function TsaGame({ tier, onMiss, onWin }: MiniGameProps) {
       const dt = Math.min(0.05, deltaMs / 1000);
       const slow = reducedRef.current ? 0.85 : 1;
       g.noteT += dt;
-      if (g.done) belt.stop();
 
       if (!g.done) {
         g.spawnIn -= dt;
@@ -260,7 +256,6 @@ export function TsaGame({ tier, onMiss, onWin }: MiniGameProps) {
     return () => {
       gsap.ticker.remove(tick);
       gsap.killTweensOf([root, meter]);
-      belt.stop();
     };
     // showStatus and spawn only read refs and p.
     // eslint-disable-next-line react-hooks/exhaustive-deps

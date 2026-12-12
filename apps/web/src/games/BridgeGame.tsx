@@ -207,7 +207,7 @@ export function BridgeGame({ tier, onMiss, onWin }: MiniGameProps) {
           wait(0.3, 'roll');
         }
       }
-      motor.set(g.phase === 'roll' ? 0.55 : g.phase === 'back' ? 0.45 : g.phase === 'aim' ? 0.3 : 0);
+      motor.set(g.phase === 'roll' ? 0.55 : g.phase === 'back' ? 0.45 : g.phase === 'aim' ? 0.12 : 0);
       draw();
     };
 

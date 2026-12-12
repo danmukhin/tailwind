@@ -166,7 +166,7 @@ export function TaxiGame({ tier, plane, onMiss, onWin }: MiniGameProps) {
         g.heading += g.turn * dt;
         g.x += Math.sin(g.heading * RAD) * speed * dt;
         g.y -= Math.cos(g.heading * RAD) * speed * dt;
-        engine.set(0.25 + 0.15 * (Math.abs(g.turn) / TURN_RATE));
+        engine.set(0.08 + 0.25 * (Math.abs(g.turn) / TURN_RATE));
 
         const at = locate(route, g.x, g.y);
         // Round a corner onto the next straight: a note that climbs with each one.

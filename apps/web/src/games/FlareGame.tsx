@@ -167,7 +167,7 @@ export function FlareGame({ tier, onMiss, onWin }: MiniGameProps) {
         return;
       }
       const held = g.ptr || g.key;
-      engine.set(held ? 0.1 : 0.4);
+      engine.set(held ? 0 : 0.2);
 
       // Near the ground the air gets bumpy on rarer planes: a little lift or a little drop.
       if (p.gust && g.h < GUST_H) {

@@ -135,7 +135,7 @@ export function DodgeGame({ tier, plane, onMiss, onWin }: MiniGameProps) {
       g.x += (g.target - g.x) * Math.min(1, dt * FOLLOW);
       const bank = clamp(((g.x - before) / Math.max(dt, 0.001)) * 0.35, -25, 25);
       planeRef.current?.setAttribute('transform', `translate(${g.x.toFixed(2)} ${PY}) rotate(${bank.toFixed(1)}) scale(0.62) translate(-12 -12)`);
-      engine.set(0.4 + (Math.abs(bank) / 25) * 0.4);
+      engine.set((Math.abs(bank) / 25) * 0.6);
 
       // New obstacles, often in your path so you have to move. None in the last stretch.
       if (t >= nextAt && t < p.seconds - 1.4) {

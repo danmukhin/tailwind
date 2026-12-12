@@ -173,7 +173,7 @@ export function ParkGame({ tier, plane, onMiss, onWin }: MiniGameProps) {
 
       if (g.back) {
         g.wasRolling = false;
-        engine.set(0.15);
+        engine.set(0.05);
         // Back up to the start, straightening out on the way.
         g.nose = reducedRef.current ? START : Math.min(START, g.nose + 50 * dt);
         g.x *= Math.max(0, 1 - dt * 6);

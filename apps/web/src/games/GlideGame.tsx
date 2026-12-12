@@ -145,7 +145,7 @@ export function GlideGame({ tier, onMiss, onWin }: MiniGameProps) {
         g.chimes += 1;
         gameSfx.hit(g.chimes * 2);
       } else if (g.chimes > 0 && g.meter < g.chimes * 0.25 - 0.12) g.chimes -= 1;
-      engine.set(0.15 + g.meter * 0.85);
+      engine.set(g.meter * 0.7);
       if (g.armed && g.meter === 0) miss();
       if (g.elapsed >= p.limit) {
         g.elapsed = 0;
