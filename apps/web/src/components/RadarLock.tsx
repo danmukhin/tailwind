@@ -44,9 +44,39 @@ interface RadarLockProps {
 
 const R = 92; // radar radius in SVG units
 const TRAIL_DEG = 36;
-/** The caught plane's victory loop round the scope (radius r); it ends in the middle, where the XP appears. */
-const contrailPath = (r: number) =>
-  `M0 0 Q${(r * 0.73).toFixed(1)} ${(-r * 0.55).toFixed(1)} ${r} 0 A${r} ${r} 0 1 1 0 ${-r} Q${(r * 0.45).toFixed(1)} ${(-r * 0.82).toFixed(1)} 0 -4`;
+/**
+ * The caught plane's victory loop, a ribbon that's different every catch: it spirals out from the
+ * middle, sweeps 320–540° round the scope (either way, starting anywhere) with its distance from
+ * the middle gently wobbling, and spirals back in to the middle, where the XP appears. `reach` is
+ * how far out it swings. A smooth curve (Catmull-Rom) through points along the way, as an SVG path.
+ */
+function randomContrail(reach: number) {
+  const dir = Math.random() < 0.5 ? 1 : -1;
+  const start = Math.random() * 360;
+  const sweep = 320 + Math.random() * 220;
+  const waves = 1 + Math.floor(Math.random() * 3);
+  const wobble = 0.08 + Math.random() * 0.17;
+  const phase = Math.random() * Math.PI * 2;
+  const steps = 12;
+  const pts = [{ x: 0, y: 0 }];
+  for (let i = 1; i <= steps; i++) {
+    const t = i / steps;
+    // Out from the middle quickly, round at full reach, then home to the middle.
+    const envelope = Math.min(1, 0.25 + t * 3.5) * Math.min(1, (1 - t) * 3.6);
+    const r = reach * envelope * (1 - wobble + wobble * Math.sin(t * Math.PI * 2 * waves + phase));
+    const a = ((start + dir * sweep * t) * Math.PI) / 180;
+    pts.push({ x: Math.cos(a) * r, y: Math.sin(a) * r });
+  }
+  const at = (k: number) => pts[Math.min(pts.length - 1, Math.max(0, k))]!;
+  const f = (v: number) => v.toFixed(1);
+  let d = 'M0 0';
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = at(i - 1), p1 = at(i), p2 = at(i + 1), p3 = at(i + 2);
+    d += ` C${f(p1.x + (p2.x - p0.x) / 6)} ${f(p1.y + (p2.y - p0.y) / 6)} ${f(p2.x - (p3.x - p1.x) / 6)} ${f(p2.y - (p3.y - p1.y) / 6)} ${f(p2.x)} ${f(p2.y)}`;
+  }
+  return d;
+}
+
 /** Most pings the biggest planes send across the room. */
 const MAX_PINGS = 5;
 
@@ -132,7 +162,6 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
   // Bigger planes, grander catch: more and brighter pings, a wider loop, a thicker contrail, bigger XP.
   const size = planeSize(plane.typeCode);
   const pingCount = 2 + Math.round(size * (MAX_PINGS - 2));
-  const contrail = contrailPath(Math.round(48 + size * 17));
 
   const zoneCenter = () => plane.bearingDeg + game.current.drift.deg;
   const placeZone = () => zoneRef.current?.setAttribute('transform', `rotate(${zoneCenter().toFixed(2)})`);
@@ -363,6 +392,9 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
 
     // Contrail: the plane loops round the scope, drawing its trail, and lands in the XP.
     const trail = contrailRef.current;
+    // A fresh flight path every catch; bigger planes swing wider.
+    const path = randomContrail(48 + size * 17);
+    rootRef.current?.querySelectorAll('[data-anim=contrail]').forEach((el) => el.setAttribute('d', path));
     const len = trail?.getTotalLength() ?? 0;
     const flight = { p: 0 };
     const fly = () => {
@@ -562,8 +594,8 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
 
           {/* The caught plane's contrail: a soft glow in its rarity colour with a crisp line inside */}
           <g pointerEvents="none">
-            <path ref={contrailRef} data-anim="contrail" d={contrail} fill="none" stroke={tierColor} strokeOpacity="0.3" strokeWidth={5 + size * 6} strokeLinecap="round" opacity="0" />
-            <path data-anim="contrail" d={contrail} fill="none" stroke={TIER_INK[plane.tier]} strokeWidth={1.3 + size * 1.2} strokeLinecap="round" opacity="0" />
+            <path ref={contrailRef} data-anim="contrail" d="M0 0" fill="none" stroke={tierColor} strokeOpacity="0.3" strokeWidth={5 + size * 6} strokeLinecap="round" opacity="0" />
+            <path data-anim="contrail" d="M0 0" fill="none" stroke={TIER_INK[plane.tier]} strokeWidth={1.3 + size * 1.2} strokeLinecap="round" opacity="0" />
           </g>
 
           <g ref={targetRef} transform={`translate(${target.x.toFixed(2)} ${target.y.toFixed(2)})`}>
