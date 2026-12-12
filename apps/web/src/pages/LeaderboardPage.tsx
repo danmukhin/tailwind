@@ -40,14 +40,11 @@ export function LeaderboardPage() {
     <div className="h-full overflow-y-auto">
       <div className="page grid gap-x-16 gap-y-12 lg:grid-cols-[minmax(0,1fr)_260px]">
         <section>
-          <div className="flex flex-wrap items-end justify-between gap-4">
-            <h1 className="text-5xl leading-none">Leaderboard</h1>
-            <Button variant="secondary" onClick={() => setInviting(true)}>
-              Invite friends
-            </Button>
-          </div>
+          <h1 className="text-5xl leading-none">Leaderboard</h1>
           {inviting && <InviteDialog onClose={() => setInviting(false)} />}
-          <div data-tour="board-period" className="mt-5">
+          {/* The period filter and Invite friends share one row */}
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
+            <div data-tour="board-period">
             <Segmented
               label="Time period"
               value={period}
@@ -57,6 +54,10 @@ export function LeaderboardPage() {
                 { value: 'all', label: 'All time' },
               ]}
             />
+            </div>
+            <Button variant="secondary" onClick={() => setInviting(true)}>
+              Invite friends
+            </Button>
           </div>
 
           {board.isError && <p className="mt-6 text-ink-muted">Can't reach the leaderboard right now.</p>}
