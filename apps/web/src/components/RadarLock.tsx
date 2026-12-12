@@ -133,8 +133,15 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
           startDrift();
         },
       });
-      tl.from('[data-anim=backdrop]', { opacity: 0 })
-        .from('[data-anim=panel]', { y: 20, opacity: 0 }, '<0.05')
+      // The tunnel runs on its own, so the game doesn't wait for the last ring to fade.
+      if (!reduceMotion)
+        gsap.fromTo(
+          '[data-anim=tunnel]',
+          { scale: 1.05, opacity: 0 },
+          { keyframes: { scale: [1.05, 0.36], opacity: [0, 0.85, 0.85, 0], easeEach: 'none' }, duration: 1, ease: 'power1.inOut', stagger: 0.12 },
+        );
+      tl.from('[data-anim=backdrop]', { opacity: 0, duration: reduceMotion ? 0.01 : 0.45 })
+        .from('[data-anim=panel]', { y: 20, scale: 0.96, opacity: 0, duration: reduceMotion ? 0.01 : 0.4, ease: 'back.out(1.6)' }, reduceMotion ? '<' : 0.35)
         .from('[data-anim=ring]', { scale: 0, svgOrigin: '0 0', stagger: 0.05 }, '-=0.1')
         .from('[data-anim=target]', { scale: 0, transformOrigin: '50% 50%', ease: 'back.out(3)' }, '-=0.1')
         .from(zoneRef.current, { opacity: 0 }, '<');
@@ -434,7 +441,19 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
 
   return createPortal(
     <div ref={rootRef} className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal aria-label={`Catch ${plane.callsign}`}>
-      <div data-anim="backdrop" className="absolute inset-0 bg-ink/30 backdrop-blur-sm" onClick={onClose} />
+      {/* Lock-on tunnel: the room goes dark and rings in the plane's rarity colour rush inward to
+          where the game lands, so everything else falls away. */}
+      <div data-anim="backdrop" className="absolute inset-0 bg-ink/80 backdrop-blur-md" onClick={onClose} />
+      <div aria-hidden className="pointer-events-none absolute inset-0 flex items-center justify-center overflow-hidden">
+        {[0, 1, 2, 3].map((i) => (
+          <span
+            key={i}
+            data-anim="tunnel"
+            className="absolute aspect-square w-[150vmax] rounded-full opacity-0"
+            style={{ border: `3px solid ${TIER_HEX[plane.tier]}` }}
+          />
+        ))}
+      </div>
 
       <div data-anim="panel" className="relative w-full max-w-[420px] overflow-hidden rounded-xl bg-white">
         <div className="flex items-start justify-between gap-4 px-5 pt-5">
@@ -443,7 +462,7 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
             <h2 className="mt-1 truncate text-xl font-semibold">
               {plane.airlineName ?? plane.callsign} {plane.typeCode ? plane.typeName : ''}
             </h2>
-            {phase !== 'won' && (
+            {(phase === 'intro' || phase === 'playing') && (
               <p className="mt-0.5 text-sm text-ink-muted">
                 {kind === 'radar' ? PROMPT : GAME_INFO[kind].how}
               </p>
@@ -555,6 +574,21 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
               Done
             </Button>
           </div>
+        ) : phase === 'reeling' ? (
+          // Reeling in: the scope says it all, so nothing below it.
+          <div className="h-5" aria-live="polite">
+            <span className="sr-only">{message}</span>
+          </div>
+        ) : phase === 'lost' || phase === 'failed' ? (
+          // The scope's stamp says "Lost contact"; this is just when you can retry, and the way out.
+          <div className="px-5 pb-5 pt-3">
+            <p className="text-sm text-ink-muted" aria-live="polite">
+              {phase === 'lost' ? 'You can try again once it leaves your zones and comes back.' : message}
+            </p>
+            <Button variant="dark" size="lg" onClick={onClose} block className="mt-3">
+              Done
+            </Button>
+          </div>
         ) : (
           <div className="px-5 pb-5 pt-3">
             <div className="flex items-center justify-between text-sm text-ink-muted">
@@ -568,26 +602,11 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
             <p className="mt-2 min-h-[1.5rem] text-ink" aria-live="polite">
               {message}
             </p>
-            {phase === 'lost' ? (
-              <>
-                <p className="text-sm text-ink-muted">You can try this plane again after it leaves your zones and comes back in.</p>
-                <Button variant="dark" size="lg" onClick={onClose} block className="mt-3">
-                  Back to the scope
-                </Button>
-              </>
-            ) : phase === 'failed' ? (
-              <Button variant="dark" size="lg" onClick={onClose} block className="mt-3">
-                Back to the scope
+            {kind === 'radar' && (
+              <Button size="lg" icon={Crosshair} onClick={onTap} disabled={phase !== 'playing'} block className="mt-3">
+                Lock on
+                <kbd className="ml-1 rounded-md bg-ink/10 px-1.5 py-0.5 font-sans text-xs font-medium">Space</kbd>
               </Button>
-            ) : (
-              <>
-                {(kind === 'radar' || phase === 'reeling') && (
-                  <Button size="lg" icon={Crosshair} onClick={onTap} disabled={phase !== 'playing'} block className="mt-3">
-                    {phase === 'reeling' ? 'Reeling it in…' : 'Lock on'}
-                    {phase !== 'reeling' && <kbd className="ml-1 rounded-md bg-ink/10 px-1.5 py-0.5 font-sans text-xs font-medium">Space</kbd>}
-                  </Button>
-                )}
-              </>
             )}
           </div>
         )}

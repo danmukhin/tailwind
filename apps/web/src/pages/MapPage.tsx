@@ -4,10 +4,9 @@ import { ChevronRight, Crosshair, LocateFixed, Plus, X } from 'lucide-react';
 import maplibregl, { type GeoJSONSource, type Map as MlMap } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useLocation, useNavigate, useSearchParams } from 'react-router';
+import { useLocation, useSearchParams } from 'react-router';
 import { Button } from '../components/Button.tsx';
 import { HomeStatus } from '../components/HomeStatus.tsx';
-import { nextUnlock } from '../components/LevelLadder.tsx';
 import { useToast } from '../components/Toaster.tsx';
 import { PlaneRow } from '../components/PlaneRow.tsx';
 import { TargetCard } from '../components/TargetCard.tsx';
@@ -48,7 +47,6 @@ export function MapPage() {
   const mapRef = useRef<MlMap | null>(null);
   const [ready, setReady] = useState(false);
   const [params] = useSearchParams();
-  const navigate = useNavigate();
   const [selectedHex, setSelectedHex] = useState<string | null>(() => params.get('plane'));
   const flownTo = useRef<string | null>(null);
   const selected = planes.find((p) => p.hex === selectedHex) ?? null;
@@ -631,7 +629,6 @@ export function MapPage() {
 
   const showZones = zonesOpen || placing != null;
   const activeZones = zoneState ? zoneState.zones.filter((z) => z.inCoverage && isActive(z)).length : 0;
-  const unlock = zoneState ? nextUnlock(zoneState.verifiedXp) : null;
   const freeSlot = zoneState ? zoneState.zones.length < zoneState.allowed : false;
   const toggleZones = () => {
     if (showZones) {
@@ -656,8 +653,8 @@ export function MapPage() {
     <div className="relative h-full">
       <div ref={containerRef} className="absolute inset-0" />
 
-      {/* Top left, like the Radar page: one sentence on a white fade, then the next unlock as a readout.
-          The plane count opens the catchable list; "your N zones" opens the zones panel. */}
+      {/* Top left, like the Radar page: one sentence on a white fade. The plane count opens the
+          catchable list; the "My zones" key under it opens the zones panel. */}
       <div className="pointer-events-none absolute inset-x-0 top-0 bg-gradient-to-b from-white/95 from-55% to-white/0 px-4 pb-8 pt-3">
         <p className="text-xl text-ink-muted">
           <button
@@ -669,38 +666,14 @@ export function MapPage() {
           >
             {catchable.length === 0 ? 'Nothing' : `${catchable.length} ${catchable.length === 1 ? 'plane' : 'planes'}`}
           </button>{' '}
-          to catch in{' '}
-          <button
-            type="button"
-            data-tour="map-zones"
-            onClick={toggleZones}
-            aria-pressed={showZones}
-            className="pointer-events-auto rounded-sm text-ink hover:text-jade-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-jade-dark"
-          >
-            your {activeZones} {activeZones === 1 ? 'zone' : 'zones'}
-          </button>
+          to catch in your {activeZones} {activeZones === 1 ? 'zone' : 'zones'}
           {catchable.length === 0 && ' right now'}
-        </p>
-        <p className="mt-1 flex flex-wrap gap-x-4 font-mono text-sm text-ink-faint">
-          {unlock && (
-            <button
-              type="button"
-              data-tour="map-next"
-              onClick={() => navigate('/hangar#progression')}
-              className="pointer-events-auto rounded-sm hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-jade-dark"
-            >
-              {unlock.moreZones ? `ZONE ${unlock.zones}` : `${unlock.reachKm} KM REACH`} IN <span className="text-ink">{unlock.xpNeeded.toLocaleString()} XP</span>
-            </button>
-          )}
-          <span>
-            <span className="text-ink">{planes.length.toLocaleString()}</span> AIRLINERS LIVE
-          </span>
         </p>
         {/* Your zones, one tap away: a dark key that opens the zones panel (and flies to them), and
             "Back to my zones" whenever the map isn't framed on them (panned away or zoomed out). */}
         {spot && !placing && (
           <div className="pointer-events-auto mt-2.5 flex flex-wrap gap-2">
-            <Button size="sm" variant="dark" onClick={toggleZones} aria-pressed={showZones}>
+            <Button size="sm" variant="dark" data-tour="map-zones" onClick={toggleZones} aria-pressed={showZones}>
               {zones.length ? `My zones · ${zones.length}` : 'Zones'}
             </Button>
             {!zonesFramed && zones.length > 0 && (
@@ -792,7 +765,7 @@ export function MapPage() {
         <div
           className={`absolute inset-x-0 bottom-0 flex max-h-[70%] flex-col p-4 sm:inset-x-auto sm:bottom-auto sm:left-4 sm:w-[440px] ${
             // Below the header's "My zones" row when it shows, so the two never overlap.
-            spot && !placing ? 'sm:top-[7.5rem] sm:max-h-[calc(100%-9rem)]' : 'sm:top-[5.5rem] sm:max-h-[calc(100%-7rem)]'
+            spot && !placing ? 'sm:top-[6rem] sm:max-h-[calc(100%-7.5rem)]' : 'sm:top-[5.5rem] sm:max-h-[calc(100%-7rem)]'
           }`}
         >
           {/* Zones and the list sit on a white panel; a picked plane's card sits straight on the map

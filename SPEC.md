@@ -38,6 +38,9 @@ flies off the scope and **escapes**. An escaped plane can't be tried again until
 15 km zone and come back (`apps/web/src/lib/escapes.ts`, per browser; cleared after 3 h). Zero
 misses = ×1.5 XP no-miss bonus. After a catch the dialog is just the scope ("Caught!" and the XP) and a
 Done button; the game's instructions hide, and a line shows only if the catch failed to save.
+Opening a catch dims the page to dark navy (blurred) and four rings in the plane's rarity colour
+rush inward to where the game lands (the lock-on tunnel, picked 2026-12-11). While reeling in,
+nothing shows under the scope; "Lost contact" leaves one retry line and Done.
 While playing, it's the plane, one how-to line under its name, the game, then the XP on offer
 and the misses on one row; the line under that is only for feedback (misses, locks, reeling).
 
@@ -468,8 +471,9 @@ Brand identity: **jade with the departure-board font** (decided 2026-12-02, afte
   lists), photos as small prints in a white border. The map's plane panel is the same `TargetCard`
   as the Radar page (no aircraft details under it). The Map's controls (layout B, chosen
   2026-12-02): top left, on a white fade, the Radar page's sentence ("2 planes to catch in your 1
-  zone"; the count opens the catchable list, "your 1 zone" opens the zones panel) over a readout
-  ("ZONE 2 IN 100 XP · 326 AIRLINERS LIVE"); bottom right, one column of +, −, N (when rotated),
+  zone"; the count opens the catchable list; "your 1 zone" is plain text, and the readout line
+  of next unlock and airliners live was dropped 2026-12-11), with the "My zones" key under it;
+  bottom right, one column of +, −, N (when rotated),
   LOCATE and LAYERS; the legend as one line along the bottom, hidden while a panel is open. The NEW ribbon and "NEW TYPE" are coral `#C2462E`, apart from jade CAUGHT.
 - **A hand of cards** (`components/CardHand.tsx`, decided 2026-12-09; replaced the callsign tags):
   with two or more planes in your zones, a fanned hand of small cards above the big one, rarest
