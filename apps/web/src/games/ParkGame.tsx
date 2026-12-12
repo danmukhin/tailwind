@@ -2,6 +2,7 @@ import { planeShapeFor, type PlaneShape, type RarityTier } from '@tw/shared';
 import gsap from 'gsap';
 import { useEffect, useRef, useState } from 'react';
 import { DANGER, INK, INK_MUTED, JADE, SKY_100, SKY_200, planePath } from '../lib/format.ts';
+import { gameLoop, gameSfx } from '../lib/gameSound.ts';
 import { useReducedMotion } from '../lib/motion.ts';
 import type { MiniGameProps } from './index.ts';
 
@@ -101,6 +102,9 @@ export function ParkGame({ tier, plane, onMiss, onWin }: MiniGameProps) {
     keys: { left: false, right: false },
     ptrX: 0,
     speedText: '',
+    /** Last frame's rolling and in-zone, so their sounds play once when they change. */
+    wasRolling: false,
+    wasInZone: false,
     done: false,
   }));
   const cb = useRef({ onMiss, onWin });
@@ -114,6 +118,8 @@ export function ParkGame({ tier, plane, onMiss, onWin }: MiniGameProps) {
   };
 
   useEffect(() => {
+    // The engines: idle at the gate, spooling up while you hold to roll.
+    const engine = gameLoop('engine', 0.6);
     const shake = () => {
       if (!reducedRef.current) gsap.fromTo(rootRef.current, { x: 0 }, { keyframes: { x: [-7, 6, -4, 2, 0] }, duration: 0.3, ease: 'none' });
     };
@@ -128,6 +134,9 @@ export function ParkGame({ tier, plane, onMiss, onWin }: MiniGameProps) {
 
     const draw = () => {
       const inZone = Math.abs(g.nose - STOP_Y) <= p.band;
+      // The marshaller crosses the batons: a little click as the nose enters the zone.
+      if (inZone && !g.wasInZone && !g.back && !g.done) gameSfx.tap(1.1);
+      g.wasInZone = inZone && !g.back;
       planeRef.current?.setAttribute('transform', `translate(${(50 + g.x).toFixed(2)} ${g.nose.toFixed(2)}) scale(${SCALE}) translate(-12 -${noseOff})`);
       planePathRef.current?.setAttribute('fill', g.back || Math.abs(g.x) > OFF * 0.65 ? DANGER : INK);
       bandRef.current?.setAttribute('fill-opacity', inZone && !g.back ? '0.32' : '0.14');
@@ -163,6 +172,8 @@ export function ParkGame({ tier, plane, onMiss, onWin }: MiniGameProps) {
       g.t += dt;
 
       if (g.back) {
+        g.wasRolling = false;
+        engine.set(0.15);
         // Back up to the start, straightening out on the way.
         g.nose = reducedRef.current ? START : Math.min(START, g.nose + 50 * dt);
         g.x *= Math.max(0, 1 - dt * 6);
@@ -184,6 +195,10 @@ export function ParkGame({ tier, plane, onMiss, onWin }: MiniGameProps) {
       } else {
         g.v = Math.max(0, g.v - p.brake * dt);
       }
+      // Let go while moving: a hiss of brakes.
+      if (g.wasRolling && !rolling && g.v > 2) gameSfx.whoosh(0.3, 0.07);
+      g.wasRolling = rolling;
+      engine.set(rolling ? 0.35 + 0.35 * (g.v / SPEED) : 0);
       g.nose -= g.v * dt;
       if (p.drift) g.x += g.driftDir * p.drift * (0.75 + 0.25 * Math.sin(g.t * 1.7)) * (g.v / SPEED) * dt;
       g.x += ((g.keys.right ? 1 : 0) - (g.keys.left ? 1 : 0)) * STEER * dt;
@@ -195,11 +210,14 @@ export function ParkGame({ tier, plane, onMiss, onWin }: MiniGameProps) {
         const off = Math.abs(g.nose - STOP_Y);
         if (off <= p.band) {
           g.done = true;
+          engine.stop();
           say(off <= p.band * 0.3 ? 'Perfect stop' : 'Parked', JADE);
           if (!reducedRef.current) gsap.fromTo(bandRef.current, { opacity: 0.4 }, { opacity: 1, duration: 0.12, yoyo: true, repeat: 3 });
           cb.current.onWin();
         } else {
           say('Short. Roll on', INK_MUTED);
+          // Stopped short: a soft settle on the gear.
+          gameSfx.thud(0.2);
         }
       }
       draw();
@@ -210,6 +228,7 @@ export function ParkGame({ tier, plane, onMiss, onWin }: MiniGameProps) {
     return () => {
       gsap.ticker.remove(tick);
       gsap.killTweensOf(els);
+      engine.stop();
     };
   }, [p, g, noseOff]);
 

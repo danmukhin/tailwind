@@ -1,5 +1,6 @@
 import gsap from 'gsap';
 import { useEffect, useRef, useState } from 'react';
+import { gameSfx } from '../lib/gameSound.ts';
 import { WAYPOINTS, type MiniGameProps } from './index.ts';
 
 interface Pt {
@@ -31,7 +32,8 @@ export function WaypointsGame({ tier, onMiss, onWin }: MiniGameProps) {
   const timeRef = useRef<HTMLDivElement>(null);
   const btnRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const lineRef = useRef<SVGPolylineElement>(null);
-  const clock = useRef({ elapsed: 0, t: 0, done: false });
+  /** `ticks`: how many of the last-seconds warning ticks have played this round. */
+  const clock = useRef({ elapsed: 0, t: 0, done: false, ticks: 0 });
   const cb = useRef({ onMiss, onWin });
   cb.current = { onMiss, onWin };
   const nextRef = useRef(next);
@@ -41,12 +43,19 @@ export function WaypointsGame({ tier, onMiss, onWin }: MiniGameProps) {
 
   useEffect(() => {
     clock.current.elapsed = 0;
+    clock.current.ticks = 0;
     const tick = (_time: number, deltaMs: number) => {
       const c = clock.current;
       if (c.done) return;
       const dt = Math.min(0.05, deltaMs / 1000);
       c.elapsed += dt;
       c.t += dt;
+      // A quiet clock tick for each of the last three seconds.
+      const warn = Math.floor(c.elapsed - (p.seconds - 3));
+      if (warn >= 0 && warn < 3 && warn >= c.ticks) {
+        c.ticks = warn + 1;
+        gameSfx.beep(1100, 0.04, 0.05);
+      }
       if (timeRef.current) timeRef.current.style.transform = `scaleX(${Math.max(0, 1 - c.elapsed / p.seconds)})`;
       // Drift: each point circles gently around its spot.
       const pos = pts.map((q, i) => ({
@@ -86,6 +95,8 @@ export function WaypointsGame({ tier, onMiss, onWin }: MiniGameProps) {
     setNext(n);
     const hit = btnRefs.current[i];
     if (hit) gsap.fromTo(hit, { scale: 1.35 }, { scale: 1, duration: 0.3, ease: 'back.out(3)' });
+    // Each waypoint a note higher; the host plays the win sound for the last one.
+    if (n < pts.length) gameSfx.hit(i);
     if (n === pts.length) {
       clock.current.done = true;
       cb.current.onWin();

@@ -1,5 +1,6 @@
 import gsap from 'gsap';
 import { useEffect, useRef } from 'react';
+import { gameLoop, gameSfx } from '../lib/gameSound.ts';
 import { TUNE, TUNE_LIMIT_S, type MiniGameProps } from './index.ts';
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
@@ -19,12 +20,15 @@ export function TuneGame({ tier, onMiss, onWin }: MiniGameProps) {
   const meterRef = useRef<HTMLDivElement>(null);
   const timeRef = useRef<HTMLDivElement>(null);
   const waveRef = useRef<SVGPathElement>(null);
-  const stateRef = useRef({ needle: 0.15, keys: 0, t: 0, phase: Math.random() * Math.PI * 2, meter: 0, armed: false, elapsed: 0, done: false, dragging: false });
+  const stateRef = useRef({ needle: 0.15, keys: 0, t: 0, phase: Math.random() * Math.PI * 2, meter: 0, armed: false, elapsed: 0, done: false, dragging: false, chimes: 0 });
   const cb = useRef({ onMiss, onWin });
   cb.current = { onMiss, onWin };
 
   useEffect(() => {
     const shake = () => gsap.fromTo(rootRef.current, { x: 0 }, { keyframes: { x: [-7, 6, -4, 2, 0] }, duration: 0.3, ease: 'none' });
+    // Like a radio: static that fades away as you tune in, following the waveform.
+    const staticLoop = gameLoop('hiss', 0.5);
+    const stopSound = () => staticLoop.stop();
     const tick = (_time: number, deltaMs: number) => {
       const g = stateRef.current;
       if (g.done) return;
@@ -39,6 +43,13 @@ export function TuneGame({ tier, onMiss, onWin }: MiniGameProps) {
       // Drifting out drains the meter a little slower than holding fills it (eased 2026-12-11).
       g.meter = clamp(g.meter + (inBand ? dt / p.hold : -dt / (p.hold * 1.25)), 0, 1);
       if (g.meter >= 0.3) g.armed = true;
+      // A rising note as the lock passes a quarter, half and three quarters. Drifting back well
+      // below a mark lets it chime again, so hovering on the line doesn't chatter.
+      if (g.chimes < 3 && g.meter >= (g.chimes + 1) * 0.25) {
+        g.chimes += 1;
+        gameSfx.hit(g.chimes * 2);
+      } else if (g.chimes > 0 && g.meter < g.chimes * 0.25 - 0.12) g.chimes -= 1;
+      staticLoop.set(clamp(dist / 0.3, 0, 1) * 0.7);
       if (g.armed && g.meter === 0) {
         g.armed = false;
         shake();
@@ -53,6 +64,7 @@ export function TuneGame({ tier, onMiss, onWin }: MiniGameProps) {
       }
       if (g.meter >= 1) {
         g.done = true;
+        stopSound();
         gsap.fromTo(meterRef.current, { opacity: 0.4 }, { opacity: 1, duration: 0.12, yoyo: true, repeat: 3 });
         cb.current.onWin();
       }
@@ -79,7 +91,10 @@ export function TuneGame({ tier, onMiss, onWin }: MiniGameProps) {
       }
     };
     gsap.ticker.add(tick);
-    return () => gsap.ticker.remove(tick);
+    return () => {
+      gsap.ticker.remove(tick);
+      stopSound();
+    };
   }, [p]);
 
   // Keyboard: hold ← → to move the needle.
@@ -128,6 +143,7 @@ export function TuneGame({ tier, onMiss, onWin }: MiniGameProps) {
           onPointerDown={(e) => {
             e.currentTarget.setPointerCapture(e.pointerId);
             stateRef.current.dragging = true;
+            if (!stateRef.current.done) gameSfx.tap(0.8);
             setFromPointer(e.clientX);
           }}
           onPointerMove={(e) => stateRef.current.dragging && setFromPointer(e.clientX)}

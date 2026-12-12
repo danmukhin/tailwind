@@ -2,6 +2,7 @@ import type { RarityTier } from '@tw/shared';
 import gsap from 'gsap';
 import { useEffect, useRef, useState } from 'react';
 import { DANGER, INK, INK_MUTED, JADE, SKY_100, SKY_200 } from '../lib/format.ts';
+import { gameLoop, gameSfx } from '../lib/gameSound.ts';
 import { useReducedMotion } from '../lib/motion.ts';
 import type { MiniGameProps } from './index.ts';
 
@@ -86,6 +87,8 @@ export function BridgeGame({ tier, onMiss, onWin }: MiniGameProps) {
   cb.current = { onMiss, onWin };
 
   useEffect(() => {
+    // The bridge's motor: a low hum that works harder as the cab slides and rolls.
+    const motor = gameLoop('engine', 0.5);
     const say = (text: string, color: string) => {
       const el = lineRef.current;
       if (!el) return;
@@ -145,6 +148,7 @@ export function BridgeGame({ tier, onMiss, onWin }: MiniGameProps) {
           draw();
           front(JADE);
           say('Lined up', JADE);
+          gameSfx.hit(2);
           wait(0.45, 'roll');
         } else {
           miss(g.y < doorY ? 'Too high' : 'Too low');
@@ -154,6 +158,9 @@ export function BridgeGame({ tier, onMiss, onWin }: MiniGameProps) {
         const gap = WALL - g.x;
         if (gap <= p.zone) {
           g.phase = 'done';
+          motor.stop();
+          // The cab docks against the fuselage.
+          gameSfx.thud(0.45);
           front(JADE);
           doorRef.current?.setAttribute('stroke', JADE);
           say(gap < p.zone * 0.35 ? 'Perfect' : 'Docked', JADE);
@@ -188,6 +195,7 @@ export function BridgeGame({ tier, onMiss, onWin }: MiniGameProps) {
           g.x = WALL;
           draw();
           if (!reducedRef.current) gsap.fromTo(thunkRef.current, { x: 1.2 }, { x: 0, duration: 0.35, ease: 'power2.out' });
+          gameSfx.thud(0.75);
           miss('Bumped the plane');
           wait(0.6, 'back');
           return;
@@ -199,6 +207,7 @@ export function BridgeGame({ tier, onMiss, onWin }: MiniGameProps) {
           wait(0.3, 'roll');
         }
       }
+      motor.set(g.phase === 'roll' ? 0.55 : g.phase === 'back' ? 0.45 : g.phase === 'aim' ? 0.3 : 0);
       draw();
     };
 
@@ -209,6 +218,7 @@ export function BridgeGame({ tier, onMiss, onWin }: MiniGameProps) {
     return () => {
       gsap.ticker.remove(tick);
       gsap.killTweensOf(els);
+      motor.stop();
     };
   }, [p, g, tol, doorY]);
 

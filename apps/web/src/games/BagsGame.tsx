@@ -2,6 +2,7 @@ import type { RarityTier } from '@tw/shared';
 import gsap from 'gsap';
 import { useEffect, useRef } from 'react';
 import { DANGER, INK, JADE, SKY_100, SKY_200 } from '../lib/format.ts';
+import { gameSfx } from '../lib/gameSound.ts';
 import { useReducedMotion } from '../lib/motion.ts';
 import type { MiniGameProps } from './index.ts';
 
@@ -183,6 +184,8 @@ export function BagsGame({ tier, onMiss, onWin }: MiniGameProps) {
         if (b.state === 'hold' && b.t >= HOLD_S) {
           b.state = 'fall';
           b.t = 0;
+          // A light tick as it tips off the belt.
+          if (!g.done) gameSfx.tap(0.8);
         }
         if (b.state === 'fall') {
           const prevY = b.y;
@@ -193,10 +196,14 @@ export function BagsGame({ tier, onMiss, onWin }: MiniGameProps) {
             b.t = 0;
             b.y = Y_CART;
             b.off = clamp(b.x - g.cx, -half + BAG_W / 2, half - BAG_W / 2);
+            // A soft clunk as it lands on the cart.
+            gameSfx.thud(0.15);
             if (b.fragile) {
               miss('Fragile, let it fall');
             } else {
               g.caught += 1;
+              // A note that climbs with every bag loaded.
+              gameSfx.hit(g.caught - 1);
               tickAt(b, g.cx, Y_CART - 9);
               g.note = null;
               if (meterRef.current) meterRef.current.style.transform = `scaleX(${Math.min(1, g.caught / p.need)})`;
@@ -215,8 +222,11 @@ export function BagsGame({ tier, onMiss, onWin }: MiniGameProps) {
               b.state = 'off';
               continue;
             }
+            // A heavier thump as it hits the apron.
+            gameSfx.thud(0.35);
             if (b.fragile) {
               g.note = { text: 'Good call', bad: false, at: g.now };
+              gameSfx.tap(1.4);
               tickAt(b, b.x, Y_GROUND - 9);
             } else {
               miss('Dropped one');

@@ -5,6 +5,7 @@ import { Button, Segmented } from '../components/Button.tsx';
 import { GAME_COMPONENTS } from '../games/all.ts';
 import { GAME_INFO, GAME_KINDS, gameSummary, type GameKind } from '../games/index.ts';
 import { TIER_LABEL } from '../lib/format.ts';
+import { primeAudio } from '../lib/catchSound.ts';
 import { markGameSeen } from '../lib/gamesSeen.ts';
 import { MAX_MISSES } from '../lib/radarLock.ts';
 
@@ -91,7 +92,8 @@ export function PracticePage() {
               {TIER_LABEL[tier]}: {gameSummary(kind, tier)}
             </p>
 
-            <div className="relative mt-5 aspect-square w-full max-w-[440px] overflow-hidden rounded-xl bg-white">
+            {/* Taps here wake the audio so the game sounds can play. */}
+            <div onPointerDownCapture={primeAudio} onKeyDownCapture={primeAudio} className="relative mt-5 aspect-square w-full max-w-[440px] overflow-hidden rounded-xl bg-white">
               {result ? (
                 <div className="flex size-full flex-col items-center justify-center gap-2 p-6 text-center">
                   <p className="font-display text-4xl font-semibold">{result === 'won' ? 'Locked on' : 'It got away'}</p>

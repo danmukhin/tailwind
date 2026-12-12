@@ -2,6 +2,7 @@ import type { RarityTier } from '@tw/shared';
 import gsap from 'gsap';
 import { useEffect, useRef } from 'react';
 import { DANGER, INK, PLANE_PATH, SKY_100, SKY_200 } from '../lib/format.ts';
+import { gameLoop, gameSfx } from '../lib/gameSound.ts';
 import type { MiniGameProps } from './index.ts';
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
@@ -85,6 +86,8 @@ export function CrosswindGame({ tier, onMiss, onWin }: MiniGameProps) {
     /** Steering from a held pointer, -1..1. */
     ptr: 0,
     windText: '',
+    /** Near a runway edge (the plane shows red), so the warning beeps once per drift. */
+    edge: false,
     done: false,
   });
   const cb = useRef({ onMiss, onWin });
@@ -93,6 +96,8 @@ export function CrosswindGame({ tier, onMiss, onWin }: MiniGameProps) {
   useEffect(() => {
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const slow = reduce ? 0.85 : 1;
+    // Wind noise that swells with the gust.
+    const windSound = gameLoop('hiss', 0.6);
     const shake = () => {
       if (!reduce) gsap.fromTo(rootRef.current, { x: 0 }, { keyframes: { x: [-7, 6, -4, 2, 0] }, duration: 0.3, ease: 'none' });
     };
@@ -106,6 +111,7 @@ export function CrosswindGame({ tier, onMiss, onWin }: MiniGameProps) {
       g.windTarget = g.side * p.gust * 0.6;
       g.nextChange = p.every;
       g.progress = 0;
+      g.edge = false;
     };
     restart();
 
@@ -119,12 +125,17 @@ export function CrosswindGame({ tier, onMiss, onWin }: MiniGameProps) {
       g.nextChange -= dt;
       if (g.nextChange <= 0) {
         g.nextChange = p.every * (0.8 + Math.random() * 0.4);
-        if (Math.random() < p.flip) g.side = -g.side;
+        if (Math.random() < p.flip) {
+          g.side = -g.side;
+          // The wind swings to the other side: a rush of air.
+          gameSfx.whoosh(0.45, 0.12);
+        }
         g.windTarget = g.side * p.gust * (0.55 + Math.random() * 0.45);
       }
       // Gusts build quickly (made harder 2026-12-11), but the strongest stays under full steering.
       g.wind += (g.windTarget - g.wind) * Math.min(1, dt * 4);
       const wind = (g.wind + 0.05 * Math.sin(g.t * 2.7)) * slow;
+      windSound.set(0.15 + (Math.abs(wind) / p.gust) * 0.6);
 
       // Steering, with a little inertia so it feels like an aeroplane.
       const steer = clamp((g.keys.right ? 1 : 0) - (g.keys.left ? 1 : 0) + g.ptr, -1, 1);
@@ -140,6 +151,9 @@ export function CrosswindGame({ tier, onMiss, onWin }: MiniGameProps) {
         restart();
       } else if (g.progress >= 1) {
         g.done = true;
+        windSound.stop();
+        // Main gear on the runway.
+        gameSfx.thud(0.9);
         gsap.fromTo(meterRef.current, { opacity: 0.4 }, { opacity: 1, duration: 0.12, yoyo: true, repeat: 3 });
         cb.current.onWin();
       }
@@ -156,7 +170,11 @@ export function CrosswindGame({ tier, onMiss, onWin }: MiniGameProps) {
         const crab = clamp(-g.wind * 18, -14, 14) + clamp(g.v * 8, -8, 8);
         planeRef.current.setAttribute('transform', `translate(${50 + g.x * PLANE_HALF} ${PLANE_Y}) rotate(${crab.toFixed(1)}) scale(0.8) translate(-12 -12)`);
       }
-      planePathRef.current?.setAttribute('fill', Math.abs(g.x) > 0.75 ? DANGER : INK);
+      const nearEdge = Math.abs(g.x) > 0.75;
+      // A warning beep as the plane drifts close to an edge (once, until it's back inside).
+      if (nearEdge && !g.edge && !g.done) gameSfx.beep(740, 0.07, 0.07);
+      g.edge = nearEdge;
+      planePathRef.current?.setAttribute('fill', nearEdge ? DANGER : INK);
       if (meterRef.current) meterRef.current.style.transform = `scaleX(${g.progress})`;
       const kt = Math.round(Math.abs(wind) * KT);
       const text = kt === 0 ? 'Wind calm' : `Wind ${kt} kt ${wind > 0 ? '→' : '←'}`;
@@ -166,7 +184,10 @@ export function CrosswindGame({ tier, onMiss, onWin }: MiniGameProps) {
       }
     };
     gsap.ticker.add(tick);
-    return () => gsap.ticker.remove(tick);
+    return () => {
+      gsap.ticker.remove(tick);
+      windSound.stop();
+    };
   }, [p]);
 
   // Keyboard: hold ← → to steer.

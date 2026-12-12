@@ -2,6 +2,7 @@ import type { RarityTier } from '@tw/shared';
 import gsap from 'gsap';
 import { useEffect, useRef } from 'react';
 import { DANGER, INK, INK_MUTED, JADE, SKY_100, SKY_200 } from '../lib/format.ts';
+import { gameLoop, gameSfx } from '../lib/gameSound.ts';
 import { useReducedMotion } from '../lib/motion.ts';
 import type { MiniGameProps } from './index.ts';
 
@@ -105,6 +106,8 @@ export function FlareGame({ tier, onMiss, onWin }: MiniGameProps) {
   useEffect(() => {
     const g = stateRef.current;
     const glide = p.slope * p.speed;
+    // The engines on approach: some thrust on the glide, back to idle as you flare.
+    const engine = gameLoop('engine', 0.55);
     const restart = () => {
       g.x = START_X;
       g.h = startH;
@@ -159,10 +162,12 @@ export function FlareGame({ tier, onMiss, onWin }: MiniGameProps) {
       if (g.pause > 0) {
         g.pause -= dt;
         if (g.pause <= 0) restart();
+        engine.set(0);
         draw();
         return;
       }
       const held = g.ptr || g.key;
+      engine.set(held ? 0.1 : 0.4);
 
       // Near the ground the air gets bumpy on rarer planes: a little lift or a little drop.
       if (p.gust && g.h < GUST_H) {
@@ -172,6 +177,7 @@ export function FlareGame({ tier, onMiss, onWin }: MiniGameProps) {
           const up = Math.random() < 0.5;
           g.vs += (up ? -1 : 1) * p.gust * (0.6 + Math.random() * 0.4);
           showMark(up ? 'Gust: lift' : 'Gust: sink', INK_MUTED);
+          gameSfx.whoosh(0.35, 0.1);
         }
       }
 
@@ -185,11 +191,14 @@ export function FlareGame({ tier, onMiss, onWin }: MiniGameProps) {
 
       if (g.h <= 0) {
         g.h = 0;
+        // Main gear on the runway: firmer the faster it was sinking.
+        gameSfx.thud(clamp(0.6 + (0.4 * g.vs) / p.hard, 0.6, 1));
         if (g.vs > p.hard) miss('Too hard');
         else if (g.x < zoneStart - 2) miss('Landed short');
         else if (g.x > zoneEnd + 2) miss('Landed long');
         else {
           g.done = true;
+          engine.stop();
           g.pitch = 2;
           showMark(g.vs < BUTTER ? 'Butter!' : g.vs < p.hard * 0.65 ? 'Smooth!' : 'Firm, but down', JADE, true);
           gsap.fromTo(zoneRef.current, { opacity: 0.4 }, { opacity: 1, duration: 0.12, yoyo: true, repeat: 3 });
@@ -205,6 +214,7 @@ export function FlareGame({ tier, onMiss, onWin }: MiniGameProps) {
     return () => {
       gsap.ticker.remove(tick);
       gsap.killTweensOf(els);
+      engine.stop();
     };
   }, [p, startH, zoneStart, zoneEnd]);
 

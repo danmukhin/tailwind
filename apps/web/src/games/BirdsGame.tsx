@@ -2,6 +2,7 @@ import { planeShapeFor, type PlaneShape, type RarityTier } from '@tw/shared';
 import gsap from 'gsap';
 import { useEffect, useRef } from 'react';
 import { DANGER, INK, JADE, PLANE_PATHS, SKY_100 } from '../lib/format.ts';
+import { gameSfx } from '../lib/gameSound.ts';
 import { useReducedMotion } from '../lib/motion.ts';
 import type { MiniGameProps } from './index.ts';
 
@@ -153,6 +154,7 @@ export function BirdsGame({ tier, plane, onMiss, onWin }: MiniGameProps) {
       b.x += ((b.x - b.tx) / d) * 10;
       b.y += ((b.y - b.ty) / d) * 10;
       b.speed *= 0.8;
+      gameSfx.thud(0.2);
       return;
     }
     b.state = 'flee';
@@ -163,6 +165,8 @@ export function BirdsGame({ tier, plane, onMiss, onWin }: MiniGameProps) {
     b.vx = (ax / l) * FLEE_SPEED;
     b.vy = (ay / l) * FLEE_SPEED;
     g.scattered += 1;
+    // A bubbly pop as it scatters, a touch higher with each bird.
+    gameSfx.pop(0.9 + (g.scattered / p.count) * 0.4);
     if (meterRef.current) meterRef.current.style.transform = `scaleX(${g.scattered / p.count})`;
     if (g.scattered >= p.count) {
       g.done = true;
@@ -217,6 +221,9 @@ export function BirdsGame({ tier, plane, onMiss, onWin }: MiniGameProps) {
         goose,
         hp: goose ? 2 : 1,
       });
+      // A quiet tweet as a bird flies in (a low honk for a goose).
+      if (goose) gameSfx.beep(330, 0.09, 0.05);
+      else gameSfx.tap(1.7);
     };
 
     const tick = (_time: number, deltaMs: number) => {

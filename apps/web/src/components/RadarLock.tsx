@@ -9,6 +9,7 @@ import { createPortal } from 'react-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { catchPlane } from '../lib/catches.ts';
 import { JADE, JADE_DARK, INK, DANGER, planePath, SKY_200, TIER_HEX, TIER_INK } from '../lib/format.ts';
+import { gameSfx } from '../lib/gameSound.ts';
 import { hasSeenGame, markGameSeen } from '../lib/gamesSeen.ts';
 import { pilotId, submitCatch } from '../lib/pilot.ts';
 import { markEscaped } from '../lib/escapes.ts';
@@ -239,6 +240,9 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
     if (result === 'hit') {
       g.locks += 1;
       setLocks(g.locks);
+      // A lock rings higher each time; the last one is the win's three notes instead.
+      if (g.locks >= rules.locks) gameSfx.win();
+      else gameSfx.hit(g.locks * 2);
       gsap.fromTo(
         lockRingRef.current,
         { scale: 2.4, opacity: 1, transformOrigin: '50% 50%' },
@@ -262,6 +266,7 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
 
     g.misses += 1;
     setMisses(g.misses);
+    gameSfx.miss();
     if (!reduceMotion) {
       gsap.fromTo(radarRef.current, { x: 0 }, { keyframes: { x: [-8, 7, -5, 3, 0] }, duration: 0.3, ease: 'none' });
     }
@@ -575,7 +580,7 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
               size="sm"
               icon={soundIsOn ? Volume2 : VolumeX}
               onClick={() => setSoundOn(!soundIsOn)}
-              aria-label={soundIsOn ? 'Mute catch sounds' : 'Turn catch sounds on'}
+              aria-label={soundIsOn ? 'Mute sounds' : 'Turn sounds on'}
               aria-pressed={!soundIsOn}
               className="!px-2"
             />

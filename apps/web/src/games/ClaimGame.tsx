@@ -2,6 +2,7 @@ import type { RarityTier } from '@tw/shared';
 import gsap from 'gsap';
 import { useEffect, useRef, useState } from 'react';
 import { DANGER, INK, INK_FAINT, INK_MUTED, SKY_100, SKY_200 } from '../lib/format.ts';
+import { gameLoop, gameSfx } from '../lib/gameSound.ts';
 import { useReducedMotion } from '../lib/motion.ts';
 import type { MiniGameProps } from './index.ts';
 
@@ -146,11 +147,14 @@ export function ClaimGame({ tier, onMiss, onWin }: MiniGameProps) {
       cb.current.onMiss();
     } else if (!inFront) {
       g.wobble[i] = 0;
+      gameSfx.tap(0.8);
       note('Wait till it reaches you', false);
     } else {
       g.state[i] = 'grabbed';
       g.t[i] = 0;
       g.got += 1;
+      // Grabbed: a note that climbs with each of your bags.
+      gameSfx.hit(g.got - 1);
       if (meterRef.current) meterRef.current.style.transform = `scaleX(${g.got / p.need})`;
       if (g.got >= p.need) {
         g.done = true;
@@ -163,10 +167,16 @@ export function ClaimGame({ tier, onMiss, onWin }: MiniGameProps) {
 
   useEffect(() => {
     const g = stateRef.current;
+    // The carousel's motor, a quiet hum while it turns.
+    const belt = gameLoop('engine', 0.3);
+    belt.set(0.1);
+    /** Whole seconds left on the clock, for the last-three-seconds beeps. */
+    let lastLeft = Math.ceil(p.seconds - g.elapsed);
     const tick = (_time: number, deltaMs: number) => {
       const dt = Math.min(0.05, deltaMs / 1000);
       const slow = reducedRef.current ? 0.85 : 1;
       g.noteT += dt;
+      if (g.done) belt.stop();
       if (!g.done) {
         g.elapsed += dt;
         if (g.elapsed >= p.seconds) {
@@ -175,6 +185,10 @@ export function ClaimGame({ tier, onMiss, onWin }: MiniGameProps) {
           shake();
           cb.current.onMiss();
         }
+        // A soft tick for each of the last three seconds.
+        const left = Math.ceil(p.seconds - g.elapsed);
+        if (left !== lastLeft && left <= 3) gameSfx.beep(660, 0.04, 0.05);
+        lastLeft = left;
       }
       if (timeRef.current) timeRef.current.style.transform = `scaleX(${Math.max(0, 1 - g.elapsed / p.seconds)})`;
 
@@ -183,7 +197,11 @@ export function ClaimGame({ tier, onMiss, onWin }: MiniGameProps) {
         g.wobble[i]! += dt;
         const el = bagRefs.current[i];
         if (g.state[i] === 'ride') g.s[i]! += p.speed * slow * dt;
-        if (g.state[i] === 'grabbed' && g.t[i]! > 0.45) g.state[i] = 'gone';
+        if (g.state[i] === 'grabbed' && g.t[i]! > 0.45) {
+          g.state[i] = 'gone';
+          // Set down beside you.
+          gameSfx.thud(0.1);
+        }
         if (!el) return;
         if (g.state[i] === 'gone') {
           el.style.display = 'none';
@@ -207,6 +225,7 @@ export function ClaimGame({ tier, onMiss, onWin }: MiniGameProps) {
     return () => {
       gsap.ticker.remove(tick);
       gsap.killTweensOf([root, meter]);
+      belt.stop();
     };
     // showStatus and note only read refs and p.
     // eslint-disable-next-line react-hooks/exhaustive-deps

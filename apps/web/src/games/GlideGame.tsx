@@ -2,6 +2,7 @@ import type { RarityTier } from '@tw/shared';
 import gsap from 'gsap';
 import { useEffect, useRef } from 'react';
 import { INK, JADE, SKY_100 } from '../lib/format.ts';
+import { gameLoop, gameSfx } from '../lib/gameSound.ts';
 import type { MiniGameProps } from './index.ts';
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
@@ -70,6 +71,8 @@ export function GlideGame({ tier, onMiss, onWin }: MiniGameProps) {
     nextGust: 3,
     gustShow: 0,
     done: false,
+    /** Quarter marks of the lock meter already chimed (0..3). */
+    chimes: 0,
   });
   const cb = useRef({ onMiss, onWin });
   cb.current = { onMiss, onWin };
@@ -80,6 +83,8 @@ export function GlideGame({ tier, onMiss, onWin }: MiniGameProps) {
     const shake = () => {
       if (!reduce) gsap.fromTo(rootRef.current, { x: 0 }, { keyframes: { x: [-7, 6, -4, 2, 0] }, duration: 0.3, ease: 'none' });
     };
+    // The engines on approach: a low hum that spools up as the lock builds.
+    const engine = gameLoop('engine', 0.5);
     const miss = () => {
       const g = stateRef.current;
       g.armed = false;
@@ -108,6 +113,7 @@ export function GlideGame({ tier, onMiss, onWin }: MiniGameProps) {
           g.vx = (Math.cos(a) * p.gust * slow) / GUST_TAU;
           g.vy = (Math.sin(a) * p.gust * slow) / GUST_TAU;
           g.gustShow = 0.9;
+          gameSfx.whoosh(0.35, 0.14);
         }
         const nx = clamp(g.x + g.vx * dt, 0, 1);
         const ny = clamp(g.y + g.vy * dt, 0, 1);
@@ -133,6 +139,13 @@ export function GlideGame({ tier, onMiss, onWin }: MiniGameProps) {
       // Drifting off drains the meter a little slower than holding fills it.
       g.meter = clamp(g.meter + (on ? dt / p.hold : -dt / (p.hold * 1.25)), 0, 1);
       if (g.meter >= 0.3) g.armed = true;
+      // A rising note as the lock passes a quarter, half and three quarters. Drifting back well
+      // below a mark lets it chime again, so hovering on the edge doesn't chatter.
+      if (g.chimes < 3 && g.meter >= (g.chimes + 1) * 0.25) {
+        g.chimes += 1;
+        gameSfx.hit(g.chimes * 2);
+      } else if (g.chimes > 0 && g.meter < g.chimes * 0.25 - 0.12) g.chimes -= 1;
+      engine.set(0.15 + g.meter * 0.85);
       if (g.armed && g.meter === 0) miss();
       if (g.elapsed >= p.limit) {
         g.elapsed = 0;
@@ -141,6 +154,7 @@ export function GlideGame({ tier, onMiss, onWin }: MiniGameProps) {
       }
       if (g.meter >= 1) {
         g.done = true;
+        engine.stop();
         gsap.fromTo(meterRef.current, { opacity: 0.4 }, { opacity: 1, duration: 0.12, yoyo: true, repeat: 3 });
         cb.current.onWin();
       }
@@ -164,7 +178,10 @@ export function GlideGame({ tier, onMiss, onWin }: MiniGameProps) {
       if (timeRef.current) timeRef.current.style.transform = `scaleX(${1 - g.elapsed / p.limit})`;
     };
     gsap.ticker.add(tick);
-    return () => gsap.ticker.remove(tick);
+    return () => {
+      gsap.ticker.remove(tick);
+      engine.stop();
+    };
   }, [p]);
 
   // Keyboard: hold the arrow keys (two at once for diagonals).

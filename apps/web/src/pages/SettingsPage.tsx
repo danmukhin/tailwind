@@ -49,10 +49,10 @@ function SoundSettings() {
   return (
     <div className="flex items-start justify-between gap-4">
       <div>
-        <p className="font-display text-lg font-semibold">Catch sounds</p>
-        <p className="text-sm text-ink-muted">Pings, a whoosh and a chime when you catch a plane. Bigger planes sound bigger.</p>
+        <p className="font-display text-lg font-semibold">Sounds</p>
+        <p className="text-sm text-ink-muted">Sound effects in the catch games, and pings, a whoosh and a chime when you catch a plane.</p>
       </div>
-      <Switch checked={on} onChange={setSoundOn} label="Catch sounds" />
+      <Switch checked={on} onChange={setSoundOn} label="Sounds" />
     </div>
   );
 }

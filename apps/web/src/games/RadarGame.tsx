@@ -1,5 +1,6 @@
 import gsap from 'gsap';
 import { useEffect, useRef, useState } from 'react';
+import { gameSfx } from '../lib/gameSound.ts';
 import { JADE, INK, PLANE_PATH, SCOPE_BG, SCOPE_LINE, SKY_200 } from '../lib/format.ts';
 import { DRIFT_SECONDS, judgeTap, LOCK_RULES, polar, SPEEDUP, wedgePath } from '../lib/radarLock.ts';
 import type { MiniGameProps } from './index.ts';
@@ -22,7 +23,7 @@ export function RadarGame({ tier, onMiss, onWin }: MiniGameProps) {
   const zoneRef = useRef<SVGGElement>(null);
   const fillRef = useRef<SVGPathElement>(null);
   const ringRef = useRef<SVGRectElement>(null);
-  const g = useRef({ sweep: { deg: 0 }, drift: { deg: 0 }, dir: 1 as 1 | -1, seconds: rules.sweepSeconds, locks: 0, busy: false, done: false });
+  const g = useRef({ sweep: { deg: 0 }, drift: { deg: 0 }, dir: 1 as 1 | -1, seconds: rules.sweepSeconds, locks: 0, busy: false, done: false, inZone: false });
   const tweens = useRef<gsap.core.Tween[]>([]);
   const cb = useRef({ onMiss, onWin });
   cb.current = { onMiss, onWin };
@@ -39,8 +40,12 @@ export function RadarGame({ tier, onMiss, onWin }: MiniGameProps) {
       repeat: -1,
       onUpdate: () => {
         const deg = ((s.sweep.deg % 360) + 360) % 360;
+        const inZone = judgeTap(deg, center(), rules.zoneDeg, s.dir) === 'hit';
         sweepRef.current?.setAttribute('transform', `rotate(${deg.toFixed(2)})`);
-        fillRef.current?.setAttribute('fill-opacity', judgeTap(deg, center(), rules.zoneDeg, s.dir) === 'hit' ? '0.5' : '0.14');
+        fillRef.current?.setAttribute('fill-opacity', inZone ? '0.5' : '0.14');
+        // A soft blip as the zone lights up, once per pass.
+        if (inZone && !s.inZone) gameSfx.beep(1320, 0.05, 0.04);
+        s.inZone = inZone;
       },
     });
   };
@@ -73,6 +78,8 @@ export function RadarGame({ tier, onMiss, onWin }: MiniGameProps) {
     if (judgeTap(deg, center(), rules.zoneDeg, s.dir) === 'hit') {
       s.locks += 1;
       setLocks(s.locks);
+      // The host plays the win sound on the last lock; the ones before climb.
+      if (s.locks < rules.locks) gameSfx.hit(s.locks * 2);
       gsap.fromTo(ringRef.current, { scale: 2.4, opacity: 1, transformOrigin: '50% 50%' }, { scale: 1, opacity: 0, duration: 0.4, ease: 'power3.in' });
       if (s.locks >= rules.locks) {
         s.done = true;

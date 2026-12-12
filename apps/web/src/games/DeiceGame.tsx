@@ -2,6 +2,7 @@ import { planeShapeFor, type PlaneShape, type RarityTier } from '@tw/shared';
 import gsap from 'gsap';
 import { useEffect, useRef } from 'react';
 import { DANGER, INK, JADE, PLANE_PATHS, SKY_100 } from '../lib/format.ts';
+import { gameLoop, gameSfx } from '../lib/gameSound.ts';
 import { useReducedMotion } from '../lib/motion.ts';
 import type { MiniGameProps } from './index.ts';
 
@@ -140,6 +141,8 @@ export function DeiceGame({ tier, plane, onMiss, onWin }: MiniGameProps) {
     const shake = () => {
       if (!reducedRef.current) gsap.fromTo(rootRef.current, { x: 0 }, { keyframes: { x: [-7, 6, -4, 2, 0] }, duration: 0.3, ease: 'none' });
     };
+    // The de-icer spray: a hiss while you spray, brighter when it's on frost.
+    const spray = gameLoop('hiss', 0.6);
 
     const tick = (_time: number, deltaMs: number) => {
       const dt = Math.min(0.05, deltaMs / 1000);
@@ -156,14 +159,18 @@ export function DeiceGame({ tier, plane, onMiss, onWin }: MiniGameProps) {
       const spraying = !g.done && (g.ptrDown || g.keys.space);
 
       let left = 0;
+      let onFrost = false;
+      let melted = false;
       for (const q of patches) {
         q.tickT += dt;
         if (g.done || q.r <= 0) continue;
         if (spraying && Math.hypot(g.nx - q.x, g.ny - q.y) < BRUSH + q.r * 0.6) {
+          onFrost = true;
           q.r -= RUB * dt;
           if (q.r < GONE) {
             q.r = 0;
             q.tickT = 0;
+            melted = true;
             continue;
           }
         } else if (p.regrow) {
@@ -171,11 +178,18 @@ export function DeiceGame({ tier, plane, onMiss, onWin }: MiniGameProps) {
         }
         left++;
       }
+      spray.set(spraying ? (onFrost ? 1 : 0.45) : 0);
+      // A rising note for each patch cleared.
+      if (melted) gameSfx.hit(patches.length - left - 1);
 
       if (!g.done) {
+        const before = g.left;
         g.left -= dt;
+        // The last three seconds of the departure clock tick out loud.
+        if (g.left > 0 && g.left <= 3 && Math.ceil(g.left) < Math.ceil(before)) gameSfx.beep(660, 0.05, 0.05);
         if (left === 0) {
           g.done = true;
+          spray.stop();
           gsap.fromTo(statusRef.current, { opacity: 0.3 }, { opacity: 1, duration: 0.12, yoyo: true, repeat: 3 });
           cb.current.onWin();
         } else if (g.left <= 0) {
@@ -242,6 +256,7 @@ export function DeiceGame({ tier, plane, onMiss, onWin }: MiniGameProps) {
     const status = statusRef.current;
     return () => {
       gsap.ticker.remove(tick);
+      spray.stop();
       gsap.killTweensOf([root, status]);
     };
   }, [p, patches]);

@@ -26,6 +26,8 @@ export function setSoundOn(on: boolean) {
   } catch {
     // Storage blocked: the switch just won't stick.
   }
+  // Silence anything already playing (a game's engine loop, a chime) straight away.
+  if (shared) shared.master.gain.setTargetAtTime(on ? MASTER : 0, shared.ctx.currentTime, 0.02);
   listeners.forEach((l) => l());
 }
 
@@ -39,10 +41,12 @@ export function useSoundOn() {
   );
 }
 
-let shared: { ctx: AudioContext; out: AudioNode; noise: AudioBuffer } | null = null;
+export type SoundOut = { ctx: AudioContext; out: AudioNode; master: GainNode; noise: AudioBuffer };
+const MASTER = 0.6;
+let shared: SoundOut | null = null;
 
 /** The one audio context, created (or woken) on demand. Null when sound is off or unsupported. */
-function audio() {
+export function audio(): SoundOut | null {
   if (!soundOn()) return null;
   try {
     if (!shared) {
@@ -52,12 +56,12 @@ function audio() {
       comp.threshold.value = -14;
       comp.ratio.value = 4;
       const master = ctx.createGain();
-      master.gain.value = 0.6;
+      master.gain.value = MASTER;
       master.connect(comp).connect(ctx.destination);
       const noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
       const data = noise.getChannelData(0);
       for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
-      shared = { ctx, out: master, noise };
+      shared = { ctx, out: master, master, noise };
     }
     if (shared.ctx.state === 'suspended') void shared.ctx.resume();
     return shared;
@@ -72,7 +76,7 @@ export function primeAudio() {
 }
 
 /** A gain envelope: up to `peak` in `attack` s, then an exponential fade over `decay` s. */
-function envelope(ctx: AudioContext, t: number, peak: number, attack: number, decay: number) {
+export function envelope(ctx: AudioContext, t: number, peak: number, attack: number, decay: number) {
   const g = ctx.createGain();
   g.gain.setValueAtTime(0.0001, t);
   g.gain.exponentialRampToValueAtTime(peak, t + attack);
@@ -80,7 +84,7 @@ function envelope(ctx: AudioContext, t: number, peak: number, attack: number, de
   return g;
 }
 
-function tone(a: NonNullable<typeof shared>, type: OscillatorType, freq: number, t: number, peak: number, decay: number, to: AudioNode, endFreq?: number) {
+export function tone(a: SoundOut, type: OscillatorType, freq: number, t: number, peak: number, decay: number, to: AudioNode, endFreq?: number) {
   const o = a.ctx.createOscillator();
   o.type = type;
   o.frequency.setValueAtTime(freq, t);
@@ -91,7 +95,7 @@ function tone(a: NonNullable<typeof shared>, type: OscillatorType, freq: number,
   o.stop(t + decay + 0.05);
 }
 
-function burst(a: NonNullable<typeof shared>, t: number, filter: BiquadFilterType, freq: number, peak: number, decay: number) {
+export function burst(a: SoundOut, t: number, filter: BiquadFilterType, freq: number, peak: number, decay: number) {
   const n = a.ctx.createBufferSource();
   n.buffer = a.noise;
   const f = a.ctx.createBiquadFilter();

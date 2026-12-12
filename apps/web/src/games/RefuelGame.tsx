@@ -2,6 +2,7 @@ import type { RarityTier } from '@tw/shared';
 import gsap from 'gsap';
 import { useEffect, useRef, useState } from 'react';
 import { DANGER, INK, INK_MUTED, JADE, SKY_100, SKY_200, planePath } from '../lib/format.ts';
+import { gameLoop, gameSfx, type GameLoop } from '../lib/gameSound.ts';
 import { useReducedMotion } from '../lib/motion.ts';
 import type { MiniGameProps } from './index.ts';
 
@@ -77,6 +78,8 @@ export function RefuelGame({ tier, plane, onMiss, onWin }: MiniGameProps) {
     held: 0,
     hold: { key: false, ptr: false },
     pumped: false,
+    /** Whether the level was in the band last frame (to chime as it enters). */
+    inBand: false,
     elapsed: 0,
     /** Draining back to empty after a miss. */
     drain: false,
@@ -99,7 +102,17 @@ export function RefuelGame({ tier, plane, onMiss, onWin }: MiniGameProps) {
     const shake = () => {
       if (!reducedRef.current) gsap.fromTo(rootRef.current, { x: 0 }, { keyframes: { x: [-7, 6, -4, 2, 0] }, duration: 0.3, ease: 'none' });
     };
+    // Fuel rushing through the hose (follows the flow, so you hear the run-on), and a tone that
+    // climbs as the tank fills, only while fuel is flowing.
+    const hose = gameLoop('hiss', 0.55);
+    let fill: GameLoop | null = null;
+    const quiet = () => {
+      hose.set(0);
+      fill?.stop();
+      fill = null;
+    };
     const miss = (why: string) => {
+      quiet();
       shake();
       say(why, DANGER);
       g.flow = 0;
@@ -158,6 +171,8 @@ export function RefuelGame({ tier, plane, onMiss, onWin }: MiniGameProps) {
       const pumping = g.hold.key || g.hold.ptr;
       if (pumping) {
         // Slow at first, then faster; from epic up the pump surges.
+        // The nozzle clicks open.
+        if (g.held === 0) gameSfx.tap(0.7);
         g.held += dt;
         const k = Math.min(1, g.held / RAMP);
         const surge = p.surge ? 1 + p.surge * (0.7 * Math.sin(g.t * 4.3) + 0.3 * Math.sin(g.t * 9.1 + 2)) : 1;
@@ -172,6 +187,17 @@ export function RefuelGame({ tier, plane, onMiss, onWin }: MiniGameProps) {
       }
       g.level += g.flow * dt;
       if (!reducedRef.current) g.dash -= g.flow * dt * 60;
+      if (g.flow > 0) {
+        hose.set(g.flow / p.pump);
+        fill ??= gameLoop('tone', 0.45);
+        fill.set(g.level);
+      } else {
+        quiet();
+      }
+      // A soft chime as the level rises into the band (when it lights up).
+      const inBand = Math.abs(g.level - g.center) <= p.band;
+      if (inBand && !g.inBand) gameSfx.beep(988, 0.06, 0.05);
+      g.inBand = inBand;
 
       if (g.level > g.center + p.band) miss('Spilled');
       else if (g.elapsed >= p.seconds) miss('Out of time');
@@ -180,6 +206,8 @@ export function RefuelGame({ tier, plane, onMiss, onWin }: MiniGameProps) {
         const off = Math.abs(g.level - g.center);
         if (off <= p.band) {
           g.done = true;
+          hose.stop();
+          fill?.stop();
           draw();
           say(off <= p.band * 0.3 ? 'Spot on' : 'Tanks full', JADE);
           if (!reducedRef.current) gsap.fromTo(bandRef.current, { opacity: 0.4 }, { opacity: 1, duration: 0.12, yoyo: true, repeat: 3 });
@@ -195,6 +223,8 @@ export function RefuelGame({ tier, plane, onMiss, onWin }: MiniGameProps) {
     const els = [rootRef.current, bandRef.current].filter((el): el is HTMLDivElement | SVGGElement => el !== null);
     return () => {
       gsap.ticker.remove(tick);
+      hose.stop();
+      fill?.stop();
       gsap.killTweensOf(els);
     };
   }, [p, g]);

@@ -1,4 +1,5 @@
-import type { ComponentType } from 'react';
+import { createElement, useCallback, useRef, type ComponentType } from 'react';
+import { gameSfx } from '../lib/gameSound.ts';
 import { CrosswindGame } from './CrosswindGame.tsx';
 import { GlideGame } from './GlideGame.tsx';
 import type { GameKind, MiniGameProps } from './index.ts';
@@ -22,7 +23,7 @@ import { ClaimGame } from './ClaimGame.tsx';
  * from index.ts without a loop. (In a real catch, radar lock is drawn on the catch scope itself,
  * RadarLock.tsx; RadarGame is the stand-alone version Practice plays.)
  */
-export const GAME_COMPONENTS: Record<GameKind, ComponentType<MiniGameProps>> = {
+const GAMES: Record<GameKind, ComponentType<MiniGameProps>> = {
   radar: RadarGame,
   tune: TuneGame,
   waypoints: WaypointsGame,
@@ -40,3 +41,29 @@ export const GAME_COMPONENTS: Record<GameKind, ComponentType<MiniGameProps>> = {
   tsa: TsaGame,
   claim: ClaimGame,
 };
+
+/**
+ * Every game plays the same miss and win sounds, so the host's callbacks are wrapped here rather than
+ * in each game. The wrapped callbacks keep one identity for the game's whole life.
+ */
+function withSounds(Game: ComponentType<MiniGameProps>): ComponentType<MiniGameProps> {
+  function Sounded(props: MiniGameProps) {
+    const latest = useRef(props);
+    latest.current = props;
+    const onMiss = useCallback(() => {
+      gameSfx.miss();
+      latest.current.onMiss();
+    }, []);
+    const onWin = useCallback(() => {
+      gameSfx.win();
+      latest.current.onWin();
+    }, []);
+    return createElement(Game, { ...props, onMiss, onWin });
+  }
+  Sounded.displayName = `Sounded(${Game.displayName ?? Game.name})`;
+  return Sounded;
+}
+
+export const GAME_COMPONENTS = Object.fromEntries(
+  Object.entries(GAMES).map(([kind, Game]) => [kind, withSounds(Game)]),
+) as Record<GameKind, ComponentType<MiniGameProps>>;

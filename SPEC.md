@@ -54,7 +54,13 @@ a snap as the brackets close, a sonar ping per ring (deeper for bigger planes, w
 that follows the plane round its loop and pans with it (plus a jet rumble for big planes), ticks rising
 as the XP counts up, and a thump with a chime when "Caught!" lands (2 to 6 notes by rarity, a sparkle
 for legendary). On by default; a speaker button in the catch window and a Settings switch turn them
-off (`tailwind.sound.v1`). With reduced motion only the chime plays. While reeling in,
+off (`tailwind.sound.v1`). With reduced motion only the chime plays.
+Game sounds (2026-12-12, the user: "can the games also have sounds with their respective
+animations"; `lib/gameSound.ts`, same engine and the same switch, now called "Sounds"): every game
+has its own sounds on its own moments (pops, beeps, thuds, whooshes, and loops like an engine or a
+pump while you hold), and all share a low "bwomp" on a miss and three rising notes on the win
+(played by a wrapper in `games/all.ts`, so a game only adds its own). Radar locks ring higher each
+time. While reeling in,
 nothing shows under the scope; "Lost contact" leaves one retry line and Done.
 While playing, it's the plane, one how-to line under its name, the game, then the XP on offer
 and the misses on one row; the line under that is only for feedback (misses, locks, reeling).
@@ -362,7 +368,7 @@ redirects here. Top to bottom:
 Nothing else: **Sets** and **Logbook** were taken off the Hangar on 2026-12-10, and sets were removed
 entirely on 2026-12-11. Dropped earlier: the pilot's licence and the rank climb (rank and XP are in
 the profile menu), the five readouts, This week, and the collection/all-types/airlines lists.
-Old anchors (`#badges`, `#logbook`, …) just land on the cards. Settings (photo, name, home, rare-plane alerts, catch sounds, tutorials) are their own page,
+Old anchors (`#badges`, `#logbook`, …) just land on the cards. Settings (photo, name, home, rare-plane alerts, sounds, tutorials) are their own page,
 `/settings`; `/hangar#settings` redirects there.
 
 Header: your shoulder board, rank and XP to the next rank open a menu shaped like a boarding pass
@@ -627,7 +633,7 @@ plane to the new one and the selection pops in.
 | `/map` | Live map (MapLibre), planes colored by rarity tier |
 | `/aircraft/:hex` | Photo, type, airline, rarity, local frequency, your catches |
 | `/hangar` | Your cards on a carousel |
-| `/settings` | Photo (crop window: drag, zoom, round guide; saved as a 192 px JPEG; Crop reopens it on the original kept in this browser), name, home, alerts, catch sounds, tutorials |
+| `/settings` | Photo (crop window: drag, zoom, round guide; saved as a 192 px JPEG; Crop reopens it on the original kept in this browser), name, home, alerts, sounds, tutorials |
 | `/practice` | Play the catch minigames at any rarity, nothing saved |
 | `/leaderboard` | Weekly / all-time ranking, pilot name |
 | `/report` | Daily Sky Report |

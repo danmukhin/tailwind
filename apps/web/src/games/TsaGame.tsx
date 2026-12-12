@@ -2,6 +2,7 @@ import type { RarityTier } from '@tw/shared';
 import gsap from 'gsap';
 import { useEffect, useId, useRef, useState } from 'react';
 import { DANGER, INK, INK_FAINT, INK_MUTED, JADE, SKY_100, SKY_200 } from '../lib/format.ts';
+import { gameLoop, gameSfx } from '../lib/gameSound.ts';
 import { useReducedMotion } from '../lib/motion.ts';
 import type { MiniGameProps } from './index.ts';
 
@@ -81,6 +82,8 @@ interface Bag {
   t: number;
   /** A clean bag you tapped (counted once). */
   wrong: boolean;
+  /** Has gone into the X-ray window (its beep has played). */
+  scanned: boolean;
 }
 
 /**
@@ -105,7 +108,7 @@ export function TsaGame({ tier, onMiss, onWin }: MiniGameProps) {
   const xrayRefs = useRef<(SVGGElement | null)[]>([]);
   const markRefs = useRef<(SVGGElement | null)[]>([]);
   const stateRef = useRef({
-    bags: Array.from({ length: SLOTS }, (): Bag => ({ state: 'off', x: -20, t: 0, wrong: false })),
+    bags: Array.from({ length: SLOTS }, (): Bag => ({ state: 'off', x: -20, t: 0, wrong: false, scanned: false })),
     banned: Array.from({ length: SLOTS }, () => false),
     stopped: 0,
     spawnIn: 0.3,
@@ -139,6 +142,9 @@ export function TsaGame({ tier, onMiss, onWin }: MiniGameProps) {
       b.state = 'pulled';
       b.t = 0;
       g.stopped += 1;
+      // Pulled off the belt: a note that climbs with each bag, and a swish as it lifts away.
+      gameSfx.hit(g.stopped - 1);
+      gameSfx.whoosh(0.25, 0.08);
       if (meterRef.current) meterRef.current.style.transform = `scaleX(${g.stopped / p.need})`;
       if (g.stopped >= p.need) {
         g.done = true;
@@ -159,6 +165,9 @@ export function TsaGame({ tier, onMiss, onWin }: MiniGameProps) {
 
   useEffect(() => {
     const g = stateRef.current;
+    // The belt's motor, a quiet hum while bags are coming.
+    const belt = gameLoop('engine', 0.35);
+    belt.set(0.15);
 
     const spawn = (i: number) => {
       // Banned about half the time, and never more than two clean bags in a row.
@@ -175,7 +184,7 @@ export function TsaGame({ tier, onMiss, onWin }: MiniGameProps) {
         ],
       };
       g.banned[i] = banned;
-      g.bags[i] = { state: 'ride', x: -BAG_W / 2 - 2, t: 0, wrong: false };
+      g.bags[i] = { state: 'ride', x: -BAG_W / 2 - 2, t: 0, wrong: false, scanned: false };
       setContents((prev) => prev.map((old, k) => (k === i ? { ...c, items: banned ? [...c.items, [-1, slotsX[1]!]] : c.items } : old)));
     };
 
@@ -183,6 +192,7 @@ export function TsaGame({ tier, onMiss, onWin }: MiniGameProps) {
       const dt = Math.min(0.05, deltaMs / 1000);
       const slow = reducedRef.current ? 0.85 : 1;
       g.noteT += dt;
+      if (g.done) belt.stop();
 
       if (!g.done) {
         g.spawnIn -= dt;
@@ -201,6 +211,11 @@ export function TsaGame({ tier, onMiss, onWin }: MiniGameProps) {
         b.t += dt;
         if (b.state === 'ride') {
           b.x += p.speed * slow * dt;
+          // The scanner beeps as each bag goes in (the same beep for every bag, so it's no hint).
+          if (!b.scanned && b.x + BAG_W / 2 >= winL) {
+            b.scanned = true;
+            gameSfx.beep(1320, 0.05, 0.05);
+          }
           if (b.x - BAG_W / 2 > 100) {
             // Off the end of the belt. A banned bag that got through is a miss.
             b.state = 'off';
@@ -245,6 +260,7 @@ export function TsaGame({ tier, onMiss, onWin }: MiniGameProps) {
     return () => {
       gsap.ticker.remove(tick);
       gsap.killTweensOf([root, meter]);
+      belt.stop();
     };
     // showStatus and spawn only read refs and p.
     // eslint-disable-next-line react-hooks/exhaustive-deps

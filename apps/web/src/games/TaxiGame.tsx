@@ -2,6 +2,7 @@ import type { RarityTier } from '@tw/shared';
 import gsap from 'gsap';
 import { useEffect, useMemo, useRef } from 'react';
 import { DANGER, INK, planePath } from '../lib/format.ts';
+import { gameLoop, gameSfx } from '../lib/gameSound.ts';
 import type { MiniGameProps } from './index.ts';
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
@@ -116,6 +117,8 @@ export function TaxiGame({ tier, plane, onMiss, onWin }: MiniGameProps) {
     keys: { left: false, right: false },
     ptr: 0,
     pause: 0,
+    /** Furthest straight reached, so each corner chimes once. */
+    seg: 0,
     done: false,
   });
   const cb = useRef({ onMiss, onWin });
@@ -140,7 +143,10 @@ export function TaxiGame({ tier, plane, onMiss, onWin }: MiniGameProps) {
       g.turn = 0;
     };
     placeAt(0);
+    stateRef.current.seg = 0;
     say('Follow the line');
+    // The engines at taxi thrust, a little busier while the nose wheel is turning.
+    const engine = gameLoop('engine', 0.5);
 
     const tick = (_time: number, deltaMs: number) => {
       const g = stateRef.current;
@@ -149,6 +155,7 @@ export function TaxiGame({ tier, plane, onMiss, onWin }: MiniGameProps) {
 
       if (g.pause > 0) {
         g.pause -= dt;
+        engine.set(0);
         if (g.pause <= 0) {
           planeFillRef.current?.setAttribute('fill', INK);
           say('Follow the line');
@@ -159,10 +166,17 @@ export function TaxiGame({ tier, plane, onMiss, onWin }: MiniGameProps) {
         g.heading += g.turn * dt;
         g.x += Math.sin(g.heading * RAD) * speed * dt;
         g.y -= Math.cos(g.heading * RAD) * speed * dt;
+        engine.set(0.25 + 0.15 * (Math.abs(g.turn) / TURN_RATE));
 
         const at = locate(route, g.x, g.y);
+        // Round a corner onto the next straight: a note that climbs with each one.
+        if (at.seg > g.seg && at.off <= p.half) {
+          g.seg = at.seg;
+          gameSfx.hit(at.seg * 2);
+        }
         if (at.along >= at.total - 0.5 && at.off <= p.half) {
           g.done = true;
+          engine.stop();
           say('Holding short', '#0C6354');
           gsap.fromTo(meterRef.current, { opacity: 0.4 }, { opacity: 1, duration: 0.12, yoyo: true, repeat: 3 });
           cb.current.onWin();
@@ -170,6 +184,8 @@ export function TaxiGame({ tier, plane, onMiss, onWin }: MiniGameProps) {
           if (!reduce) gsap.fromTo(rootRef.current, { x: 0 }, { keyframes: { x: [-7, 6, -4, 2, 0] }, duration: 0.3, ease: 'none' });
           planeFillRef.current?.setAttribute('fill', DANGER);
           say('On the grass', DANGER);
+          // The wheels drop off the edge onto the grass.
+          gameSfx.thud(0.35);
           cb.current.onMiss();
           placeAt(at.seg);
           g.pause = 0.6;
@@ -181,7 +197,10 @@ export function TaxiGame({ tier, plane, onMiss, onWin }: MiniGameProps) {
       worldRef.current?.setAttribute('transform', `translate(${PX} ${PY}) rotate(${(-g.heading).toFixed(2)}) translate(${(-g.x).toFixed(2)} ${(-g.y).toFixed(2)})`);
     };
     gsap.ticker.add(tick);
-    return () => gsap.ticker.remove(tick);
+    return () => {
+      gsap.ticker.remove(tick);
+      engine.stop();
+    };
   }, [p, route]);
 
   // Keyboard: hold ← → to turn.

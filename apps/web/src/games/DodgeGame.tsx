@@ -2,6 +2,7 @@ import type { RarityTier } from '@tw/shared';
 import gsap from 'gsap';
 import { useEffect, useRef } from 'react';
 import { DANGER, INK, SKY_100, planePath } from '../lib/format.ts';
+import { gameLoop, gameSfx } from '../lib/gameSound.ts';
 import type { MiniGameProps } from './index.ts';
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
@@ -50,6 +51,8 @@ interface Thing {
   bx: number;
   amp: number;
   ph: number;
+  /** Gone past the plane (or hit it), so its whoosh has played. */
+  passed: boolean;
 }
 
 /**
@@ -83,12 +86,14 @@ export function DodgeGame({ tier, plane, onMiss, onWin }: MiniGameProps) {
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const g = stateRef.current;
     g.done = false;
-    const things: Thing[] = Array.from({ length: SLOTS }, () => ({ on: false, drone: false, x: 0, y: -20, r: 0, bx: 0, amp: 0, ph: 0 }));
+    const things: Thing[] = Array.from({ length: SLOTS }, () => ({ on: false, drone: false, x: 0, y: -20, r: 0, bx: 0, amp: 0, ph: 0, passed: false }));
     const clouds = [0, 1, 2].map((i) => ({ x: 15 + Math.random() * 70, y: i * 40 - 10 }));
     let t = 0;
     let nextAt = 0.8;
     let safe = 0;
     const speed = p.speed * (reduce ? 0.85 : 1);
+    // Your plane's engine, a little louder while it banks.
+    const engine = gameLoop('engine', 0.5);
 
     const say = (text: string, color = INK) => {
       if (!statusRef.current) return;
@@ -108,6 +113,7 @@ export function DodgeGame({ tier, plane, onMiss, onWin }: MiniGameProps) {
       s.y = -s.r - 2;
       s.amp = drone ? 6 + Math.random() * 6 : 0;
       s.ph = Math.random() * Math.PI * 2;
+      s.passed = false;
       const el = slotRefs.current[things.indexOf(s)];
       if (el) {
         el.style.display = '';
@@ -129,6 +135,7 @@ export function DodgeGame({ tier, plane, onMiss, onWin }: MiniGameProps) {
       g.x += (g.target - g.x) * Math.min(1, dt * FOLLOW);
       const bank = clamp(((g.x - before) / Math.max(dt, 0.001)) * 0.35, -25, 25);
       planeRef.current?.setAttribute('transform', `translate(${g.x.toFixed(2)} ${PY}) rotate(${bank.toFixed(1)}) scale(0.62) translate(-12 -12)`);
+      engine.set(0.4 + (Math.abs(bank) / 25) * 0.4);
 
       // New obstacles, often in your path so you have to move. None in the last stretch.
       if (t >= nextAt && t < p.seconds - 1.4) {
@@ -165,10 +172,19 @@ export function DodgeGame({ tier, plane, onMiss, onWin }: MiniGameProps) {
         el?.setAttribute('transform', `translate(${k.x.toFixed(2)} ${k.y.toFixed(2)})`);
         if (safe <= 0 && Math.hypot(k.x - g.x, k.y - PY) < k.r + HIT) {
           safe = SAFE_S;
+          k.passed = true;
+          // A balloon pops; a drone clonks.
+          if (k.drone) gameSfx.thud(0.2);
+          else gameSfx.pop(0.8);
           planeFillRef.current?.setAttribute('fill', DANGER);
           say(k.drone ? 'Hit a drone' : 'Hit a balloon', DANGER);
           if (!reduce) gsap.fromTo(rootRef.current, { x: 0 }, { keyframes: { x: [-7, 6, -4, 2, 0] }, duration: 0.3, ease: 'none' });
           cb.current.onMiss();
+        } else if (!k.passed && k.y >= PY) {
+          // It rushes past: louder the closer it was.
+          k.passed = true;
+          const d = Math.abs(k.x - g.x);
+          if (d < 25) gameSfx.whoosh(k.drone ? 0.22 : 0.32, 0.03 + 0.12 * (1 - d / 25));
         }
       });
 
@@ -185,6 +201,7 @@ export function DodgeGame({ tier, plane, onMiss, onWin }: MiniGameProps) {
       if (meterRef.current) meterRef.current.style.transform = `scaleX(${clamp(t / p.seconds, 0, 1)})`;
       if (t >= p.seconds) {
         g.done = true;
+        engine.stop();
         planeRef.current?.setAttribute('opacity', '1');
         planeFillRef.current?.setAttribute('fill', INK);
         say('Clear skies', '#0C6354');
@@ -196,6 +213,7 @@ export function DodgeGame({ tier, plane, onMiss, onWin }: MiniGameProps) {
     return () => {
       gsap.ticker.remove(tick);
       if (root) gsap.killTweensOf(root);
+      engine.stop();
     };
   }, [p]);
 
