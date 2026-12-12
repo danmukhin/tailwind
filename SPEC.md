@@ -62,7 +62,8 @@ pump while you hold), and all share a low "bwomp" on a miss and three rising not
 (played by a wrapper in `games/all.ts`, so a game only adds its own). Radar locks ring higher each
 time. Loops are silent at idle and only sound while you're doing something (holding, steering,
 a gust, a filling meter); the constant belt hums were dropped after the user heard "a continuous
-sound", and `stopAllLoops` runs when any game unmounts or the tab is hidden. While reeling in,
+sound", and the engine is a soft rush of air over a low sine rather than a sawtooth ("the buzzing
+sound ... its not pleasant"); `stopAllLoops` runs when any game unmounts or the tab is hidden. While reeling in,
 nothing shows under the scope; "Lost contact" leaves one retry line and Done.
 While playing, it's the plane, one how-to line under its name, the game, then the XP on offer
 and the misses on one row; the line under that is only for feedback (misses, locks, reeling).

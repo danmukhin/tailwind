@@ -104,7 +104,7 @@ export const gameSfx = {
 };
 
 export type LoopKind =
-  /** A jet engine: a low, rough tone that rises in pitch and loudness with level. */
+  /** A jet engine: a soft rush of air that rises and opens up with level (no buzz). */
   | 'engine'
   /** Air or liquid: filtered noise that opens up with level (a pump, a de-icing spray, wind). */
   | 'hiss'
@@ -149,27 +149,29 @@ export function gameLoop(kind: LoopKind, volume = 1): GameLoop {
   let apply: (level: number, at: number) => void;
 
   if (kind === 'engine') {
-    const saw = ctx.createOscillator();
-    saw.type = 'sawtooth';
-    const low = ctx.createBiquadFilter();
-    low.type = 'lowpass';
-    low.Q.value = 0.7;
-    const rumble = ctx.createBufferSource();
-    rumble.buffer = a.noise;
-    rumble.loop = true;
-    const rumbleFilter = ctx.createBiquadFilter();
-    rumbleFilter.type = 'lowpass';
-    rumbleFilter.frequency.value = 300;
-    const rumbleGain = ctx.createGain();
-    rumbleGain.gain.value = 0.35;
-    saw.connect(low).connect(out);
-    rumble.connect(rumbleFilter).connect(rumbleGain).connect(out);
-    sources.push(saw, rumble);
+    // A soft jet rush, not a buzz (the user, 2026-12-12: the sawtooth engine "isn't pleasant"):
+    // air through a gentle band that opens and rises with level, over a quiet low sine.
+    const air = ctx.createBufferSource();
+    air.buffer = a.noise;
+    air.loop = true;
+    const band = ctx.createBiquadFilter();
+    band.type = 'bandpass';
+    band.Q.value = 0.5;
+    const soften = ctx.createBiquadFilter();
+    soften.type = 'lowpass';
+    soften.frequency.value = 2200;
+    const body = ctx.createOscillator();
+    body.type = 'sine';
+    const bodyGain = ctx.createGain();
+    bodyGain.gain.value = 0.25;
+    air.connect(band).connect(soften).connect(out);
+    body.connect(bodyGain).connect(out);
+    sources.push(air, body);
     apply = (l, at) => {
-      saw.frequency.setTargetAtTime(55 + l * 70, at, 0.08);
-      low.frequency.setTargetAtTime(180 + l * 800, at, 0.08);
+      band.frequency.setTargetAtTime(260 + l * 700, at, 0.12);
+      body.frequency.setTargetAtTime(90 + l * 40, at, 0.12);
       // Level 0 is silence: an engine is only heard while something is actually happening.
-      out.gain.setTargetAtTime(l <= 0.001 ? 0.0001 : (0.02 + l * 0.09) * volume, at, 0.06);
+      out.gain.setTargetAtTime(l <= 0.001 ? 0.0001 : (0.03 + l * 0.08) * volume, at, 0.1);
     };
   } else if (kind === 'hiss') {
     const src = ctx.createBufferSource();
