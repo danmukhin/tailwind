@@ -412,7 +412,7 @@ Help and Settings both have "Replay the welcome".
   `components/menu.tsx`): mono fields above a perforated tear line, what you can do below it, a
   one-line footer. Profile: pilot, level, XP, catches / Settings, Invite friends / next unlock.
   Help: Welcome, 4 steps / Replay the welcome, Practice catches, How rarity works (shown in place: each
-  tier's XP and the radar-lock locks it needs) / "Practice any game at any rarity". Alerts: on/off, minimum rarity,
+  tier's XP and a 1–5 difficulty scale that holds for all 16 games, since 2026-12-12) / "Practice any game at any rarity". Alerts: on/off, minimum rarity,
   incoming, rarest / the rarity picker, the incoming list, Turn alerts on/off / "Shown while
   Tailwind is open".
 
