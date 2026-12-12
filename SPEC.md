@@ -557,7 +557,7 @@ Mono caps like a terminal sign, after the wordmark on desktop and in a bottom ta
 icons, pills or underlines: a small jade plane points at the current page (over it on mobile), and
 Help and Alerts are words (Alerts shows its count in jade, or "off"). Radar page:
 radar with sweep + pulsing in-range planes beside the target (photo,
-Catch button), then "The sky around you" (decided 2026-12-02): one list in time order with the
+Catch button), then "Around you" (decided 2026-12-02; renamed from "The sky around you" 2026-12-11, same size as "Above you"): one list in time order with the
 time down the left, no description line. SOON: planes forecast into your zones (any rarity), soonest
 first, with the countdown "1:37 TO ZONE 1". NEARBY: airborne planes within 60 km outside your zones,
 closest first, each plane listed once. Planes in your zones aren't repeated (they're the hand of

@@ -224,8 +224,9 @@ export function NearbyPage() {
 
         {/* Everything around you as one list, in time order: now, soon, nearby */}
         <section className="mt-16">
-          <h2 data-reveal className="text-2xl">
-            The sky around you
+          {/* Same size as "Above you" at the top of the page */}
+          <h2 data-reveal className="text-4xl leading-none lg:text-5xl">
+            Around you
           </h2>
           <div className="mt-5">
             <SkyList
