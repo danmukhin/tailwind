@@ -38,8 +38,9 @@ flies off the scope and **escapes**. An escaped plane can't be tried again until
 15 km zone and come back (`apps/web/src/lib/escapes.ts`, per browser; cleared after 3 h). Zero
 misses = ×1.5 XP no-miss bonus. After a catch the dialog is just the scope ("Caught!" and the XP) and a
 Done button; the game's instructions hide, and a line shows only if the catch failed to save.
-Opening a catch dims the page to dark navy (blurred) and four rings in the plane's rarity colour
-rush inward to where the game lands (the lock-on tunnel, picked 2026-12-11). While reeling in,
+Opening a catch dims the page to dark navy (blurred). When you catch the plane, four rings in its
+rarity colour rush inward from the edges (the lock-on tunnel, picked 2026-12-11; moved from the
+opening to the catch 2026-12-12). While reeling in,
 nothing shows under the scope; "Lost contact" leaves one retry line and Done.
 While playing, it's the plane, one how-to line under its name, the game, then the XP on offer
 and the misses on one row; the line under that is only for feedback (misses, locks, reeling).

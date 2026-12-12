@@ -133,15 +133,8 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
           startDrift();
         },
       });
-      // The tunnel runs on its own, so the game doesn't wait for the last ring to fade.
-      if (!reduceMotion)
-        gsap.fromTo(
-          '[data-anim=tunnel]',
-          { scale: 1.05, opacity: 0 },
-          { keyframes: { scale: [1.05, 0.36], opacity: [0, 0.85, 0.85, 0], easeEach: 'none' }, duration: 1, ease: 'power1.inOut', stagger: 0.12 },
-        );
-      tl.from('[data-anim=backdrop]', { opacity: 0, duration: reduceMotion ? 0.01 : 0.45 })
-        .from('[data-anim=panel]', { y: 20, scale: 0.96, opacity: 0, duration: reduceMotion ? 0.01 : 0.4, ease: 'back.out(1.6)' }, reduceMotion ? '<' : 0.35)
+      tl.from('[data-anim=backdrop]', { opacity: 0, duration: reduceMotion ? 0.01 : 0.4 })
+        .from('[data-anim=panel]', { y: 20, opacity: 0 }, '<0.05')
         .from('[data-anim=ring]', { scale: 0, svgOrigin: '0 0', stagger: 0.05 }, '-=0.1')
         .from('[data-anim=target]', { scale: 0, transformOrigin: '50% 50%', ease: 'back.out(3)' }, '-=0.1')
         .from(zoneRef.current, { opacity: 0 }, '<');
@@ -327,6 +320,16 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
 
   const caught = contextSafe((xp: number, syncState: string) => {
     catchPlane(plane, spot?.isRemote ?? false, xp);
+    // The catch: rings in the plane's rarity colour rush in from the edges of the dark room.
+    if (!reduceMotion) {
+      const rings = rootRef.current?.querySelectorAll('[data-anim=tunnel]');
+      if (rings?.length)
+        gsap.fromTo(
+          rings,
+          { scale: 1.05, opacity: 0 },
+          { keyframes: { scale: [1.05, 0.36], opacity: [0, 0.85, 0.85, 0], easeEach: 'none' }, duration: 1, ease: 'power1.inOut', stagger: 0.12 },
+        );
+    }
     // New verified XP: refresh level, zones and the leaderboard straight away.
     void queryClient.invalidateQueries({ queryKey: ['profile'] });
     void queryClient.invalidateQueries({ queryKey: ['zones'] });
@@ -441,8 +444,8 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
 
   return createPortal(
     <div ref={rootRef} className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal aria-label={`Catch ${plane.callsign}`}>
-      {/* Lock-on tunnel: the room goes dark and rings in the plane's rarity colour rush inward to
-          where the game lands, so everything else falls away. */}
+      {/* The room goes dark while you play, so everything else falls away. When you catch the
+          plane, rings in its rarity colour rush inward from the edges (the lock-on tunnel). */}
       <div data-anim="backdrop" className="absolute inset-0 bg-ink/80 backdrop-blur-md" onClick={onClose} />
       <div aria-hidden className="pointer-events-none absolute inset-0 flex items-center justify-center overflow-hidden">
         {[0, 1, 2, 3].map((i) => (
