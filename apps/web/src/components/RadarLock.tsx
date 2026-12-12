@@ -24,7 +24,7 @@ import {
   wedgePath,
 } from '../lib/radarLock.ts';
 import { useSpot } from '../lib/spot.tsx';
-import { GAME_INFO, gameFor, gameSummary, type GameKind } from '../games/index.ts';
+import { GAME_INFO, gameFor, type GameKind } from '../games/index.ts';
 import { GAME_COMPONENTS } from '../games/all.ts';
 import { RarityMark } from './RarityMark.tsx';
 
@@ -68,7 +68,8 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
   const [locks, setLocks] = useState(0);
   const [misses, setMisses] = useState(0);
   const [dir, setDir] = useState<1 | -1>(1);
-  const [message, setMessage] = useState(kind === 'radar' ? PROMPT : GAME_INFO[kind].how);
+  // Feedback only (locks, misses, reeling): the how-to sits once, under the plane's name.
+  const [message, setMessage] = useState('');
   /** The minigame panel closes as soon as it's decided, so the scope shows the getaway. */
   const [gameOver, setGameOver] = useState(false);
   const [earnedXp, setEarnedXp] = useState(0);
@@ -444,7 +445,7 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
             </h2>
             {phase !== 'won' && (
               <p className="mt-0.5 text-sm text-ink-muted">
-                {GAME_INFO[kind].name}. {gameSummary(kind, plane.tier)}
+                {kind === 'radar' ? PROMPT : GAME_INFO[kind].how}
               </p>
             )}
           </div>
@@ -557,10 +558,14 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
         ) : (
           <div className="px-5 pb-5 pt-3">
             <div className="flex items-center justify-between text-sm text-ink-muted">
-              {kind === 'radar' ? <Tally label="Locks" count={rules.locks} filled={locks} color={JADE} /> : <span>{GAME_INFO[kind].name}</span>}
+              {kind === 'radar' ? (
+                <Tally label="Locks" count={rules.locks} filled={locks} color={JADE} />
+              ) : (
+                <span className="tabular font-display text-base font-semibold text-ink">{reward.xp} XP</span>
+              )}
               <Tally label="Misses" count={MAX_MISSES} filled={misses} color={DANGER} />
             </div>
-            <p className="mt-3 min-h-[1.5rem] text-ink" aria-live="polite">
+            <p className="mt-2 min-h-[1.5rem] text-ink" aria-live="polite">
               {message}
             </p>
             {phase === 'lost' ? (
@@ -582,11 +587,6 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
                     {phase !== 'reeling' && <kbd className="ml-1 rounded-md bg-ink/10 px-1.5 py-0.5 font-sans text-xs font-medium">Space</kbd>}
                   </Button>
                 )}
-                <p className="mt-2 text-center text-xs text-ink-faint">
-                  {phase === 'reeling'
-                    ? 'Almost yours…'
-                    : `Win it and it's yours. Worth ${reward.xp} XP, ${Math.round(reward.xp * CLEAN_BONUS)} with no misses.`}
-                </p>
               </>
             )}
           </div>

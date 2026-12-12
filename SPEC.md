@@ -38,6 +38,8 @@ flies off the scope and **escapes**. An escaped plane can't be tried again until
 15 km zone and come back (`apps/web/src/lib/escapes.ts`, per browser; cleared after 3 h). Zero
 misses = ×1.5 XP no-miss bonus. After a catch the dialog is just the scope ("Caught!" and the XP) and a
 Done button; the game's instructions hide, and a line shows only if the catch failed to save.
+While playing, it's the plane, one how-to line under its name, the game, then the XP on offer
+and the misses on one row; the line under that is only for feedback (misses, locks, reeling).
 
 ### Fair-catch rules (airports)
 Living next to an airport would mean endless easy catches, so (`packages/shared/src/progression.ts`):
