@@ -1,13 +1,14 @@
 import { ArrowLeft } from 'lucide-react';
 import { Link } from 'react-router';
-import { AlertPreferences } from '../components/AlertBell.tsx';
+import { AlertPreferences, Switch } from '../components/AlertBell.tsx';
 import { buttonClass } from '../components/Button.tsx';
 import { PilotNameForm } from '../components/PilotNameForm.tsx';
 import { HomeSettings, PhotoEditor } from '../components/PilotParts.tsx';
+import { setSoundOn, useSoundOn } from '../lib/catchSound.ts';
 import { useProfile } from '../lib/profile.ts';
 import { useZones } from '../lib/zones.ts';
 
-/** Your name, photo, home, notifications and tutorials. Reached from the Hangar and the profile menu. */
+/** Your name, photo, home, notifications, sound and tutorials. Reached from the Hangar and the profile menu. */
 export function SettingsPage() {
   const profile = useProfile().data;
   const zones = useZones().data;
@@ -34,9 +35,24 @@ export function SettingsPage() {
           <div data-tour="settings-alerts">
             <AlertPreferences />
           </div>
+          <SoundSettings />
           <TutorialSettings />
         </div>
       </div>
+    </div>
+  );
+}
+
+/** Catch sounds on or off (also the speaker button in the catch window). */
+function SoundSettings() {
+  const on = useSoundOn();
+  return (
+    <div className="flex items-start justify-between gap-4">
+      <div>
+        <p className="font-display text-lg font-semibold">Catch sounds</p>
+        <p className="text-sm text-ink-muted">Pings, a whoosh and a chime when you catch a plane. Bigger planes sound bigger.</p>
+      </div>
+      <Switch checked={on} onChange={setSoundOn} label="Catch sounds" />
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import { useGSAP } from '@gsap/react';
 import { Button } from './Button.tsx';
-import { Crosshair, X } from 'lucide-react';
+import { Crosshair, Volume2, VolumeX, X } from 'lucide-react';
 import { CATCH_RADIUS_KM, TYPE_SPECS, type CatchXp, type NearbyAircraft } from '@tw/shared';
 import { useToast } from './Toaster.tsx';
 import gsap from 'gsap';
@@ -11,6 +11,7 @@ import { catchPlane } from '../lib/catches.ts';
 import { JADE, JADE_DARK, INK, DANGER, planePath, SKY_200, TIER_HEX, TIER_INK } from '../lib/format.ts';
 import { submitCatch } from '../lib/pilot.ts';
 import { markEscaped } from '../lib/escapes.ts';
+import { catchSounds, primeAudio, setSoundOn, useSoundOn } from '../lib/catchSound.ts';
 import {
   arcPath,
   CLEAN_BONUS,
@@ -118,6 +119,7 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
   const [earnedXp, setEarnedXp] = useState(0);
   const [sync, setSync] = useState<'pending' | 'counted' | string>('pending');
   const { show: toast } = useToast();
+  const soundIsOn = useSoundOn();
 
   const rootRef = useRef<HTMLDivElement>(null);
   const radarRef = useRef<SVGSVGElement>(null);
@@ -376,6 +378,14 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
     const xpText = xpFloatRef.current;
     if (xpText) xpText.textContent = reduceMotion ? `+${xp} XP` : '+0 XP';
     const d = reduceMotion ? 0.01 : 1;
+    // Sounds on each beat of the animation (just the "Caught!" chime when motion is reduced).
+    const sfx = catchSounds(size, plane.tier);
+    if (reduceMotion) sfx?.stamp();
+    else {
+      sfx?.snap();
+      sfx?.pings(pingCount, 0.32);
+    }
+    let whoosh: ReturnType<NonNullable<typeof sfx>['whoosh']> | undefined;
 
     // Radar ping: rings in the rarity colour ripple out from the scope across the dark room.
     const scope = radarRef.current?.getBoundingClientRect();
@@ -404,7 +414,9 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
       const heading = (Math.atan2(ahead.y - at.y, ahead.x - at.x) * 180) / Math.PI;
       // The plane art points north at its track, so turn it to face along the trail.
       gsap.set(planeRef.current, { x: at.x, y: at.y, rotation: heading + 90 - (plane.trackDeg ?? 0) });
+      whoosh?.follow(at.x, at.y);
     };
+    const flightSeconds = (1 + size * 0.3) * d;
     const shown = { xp: 0 };
     gsap.set('[data-anim=contrail]', { strokeDasharray: len, strokeDashoffset: len, opacity: 1 });
 
@@ -422,11 +434,11 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
       .to([ringRef.current, bracketsRef.current], { opacity: 0, duration: 0.25 * d }, 0.15 * d)
       // …then the plane loops out on its contrail and comes home into the XP.
       .to(planeRef.current, { scale: 1.15 + size * 0.55, duration: 0.2 * d }, 0.1 * d)
-      .to(flight, { p: 1, duration: (1 + size * 0.3) * d, ease: 'power1.inOut', onUpdate: fly }, '<')
-      .to('[data-anim=contrail]', { strokeDashoffset: 0, duration: (1 + size * 0.3) * d, ease: 'power1.inOut' }, '<')
+      .to(flight, { p: 1, duration: flightSeconds, ease: 'power1.inOut', onStart: () => { if (!reduceMotion) whoosh = sfx?.whoosh(flightSeconds); }, onUpdate: fly }, '<')
+      .to('[data-anim=contrail]', { strokeDashoffset: 0, duration: flightSeconds, ease: 'power1.inOut' }, '<')
       .to(planeRef.current, { scale: 0, opacity: 0, duration: 0.15 * d, ease: 'power2.in' })
       .fromTo(xpText, { scale: 0.5, opacity: 0, transformOrigin: '50% 50%' }, { scale: 1, opacity: 1, duration: 0.45 * d, ease: `back.out(${(2 + size * 2.5).toFixed(1)})` }, '<0.05')
-      .to(shown, { xp, duration: 0.6 * d, ease: 'power1.out', onUpdate: () => { if (xpText) xpText.textContent = `+${Math.round(shown.xp)} XP`; } }, '<')
+      .to(shown, { xp, duration: 0.6 * d, ease: 'power1.out', onStart: () => { if (!reduceMotion) sfx?.ticks(0.6); }, onUpdate: () => { if (xpText) xpText.textContent = `+${Math.round(shown.xp)} XP`; } }, '<')
       .to('[data-anim=contrail]', { opacity: 0, duration: 0.6 * d, ease: 'power1.in' }, '<')
       // The stamp lands with a thump.
       .fromTo(
@@ -435,7 +447,12 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
         { scale: 1, opacity: 1, rotation: -6, duration: 0.35 * d, ease: 'back.out(2.6)' },
         '<0.3',
       )
-      .fromTo(radarRef.current, { y: 0 }, { keyframes: { y: [2 + size * 5, -1.5 - size * 3, 1, 0] }, duration: (0.22 + size * 0.15) * d, ease: 'none' }, '<0.25');
+      .fromTo(
+        radarRef.current,
+        { y: 0 },
+        { keyframes: { y: [2 + size * 5, -1.5 - size * 3, 1, 0] }, duration: (0.22 + size * 0.15) * d, ease: 'none', onStart: () => { if (!reduceMotion) sfx?.stamp(); } },
+        '<0.25',
+      );
   });
 
   /** It gets away: three misses. It's off limits until it leaves your zone and comes back. */
@@ -506,7 +523,7 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
   });
 
   return createPortal(
-    <div ref={rootRef} className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal aria-label={`Catch ${plane.callsign}`}>
+    <div ref={rootRef} className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal aria-label={`Catch ${plane.callsign}`} onPointerDownCapture={primeAudio} onKeyDownCapture={primeAudio}>
       {/* The room goes dark while you play, so everything else falls away. When you catch the
           plane, pings in its rarity colour ripple out from the scope across the room. */}
       <div data-anim="backdrop" className="absolute inset-0 bg-ink/80 backdrop-blur-md" onClick={onClose} />
@@ -539,7 +556,18 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
               </p>
             )}
           </div>
-          <Button variant="ghost" size="sm" icon={X} onClick={onClose} aria-label="Close" className="!px-2" />
+          <div className="flex shrink-0">
+            <Button
+              variant="ghost"
+              size="sm"
+              icon={soundIsOn ? Volume2 : VolumeX}
+              onClick={() => setSoundOn(!soundIsOn)}
+              aria-label={soundIsOn ? 'Mute catch sounds' : 'Turn catch sounds on'}
+              aria-pressed={!soundIsOn}
+              className="!px-2"
+            />
+            <Button variant="ghost" size="sm" icon={X} onClick={onClose} aria-label="Close" className="!px-2" />
+          </div>
         </div>
 
         <div className="relative mx-auto mt-3 w-full max-w-[360px]">

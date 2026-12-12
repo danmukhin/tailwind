@@ -48,7 +48,13 @@ loops round the scope drawing a contrail in its rarity colour (a new random ribb
 pops up and counts up, and the "Caught!" stamp lands. Bigger planes get a grander catch (2026-12-12),
 graded 0 to 1 by wingspan from `TYPE_SPECS` (regional jet ~70 ft = 0, A380 262 ft = 1, unknown 0.3):
 2 to 5 pings that glow brighter, a flash of the rarity colour over the room and a shake for the big
-ones, a wider loop, a thicker contrail, a bigger plane and XP, and a harder thump. While reeling in,
+ones, a wider loop, a thicker contrail, a bigger plane and XP, and a harder thump.
+Catch sounds (2026-12-12, `lib/catchSound.ts`, synthesized with Web Audio, no files), each on its beat:
+a snap as the brackets close, a sonar ping per ring (deeper for bigger planes, with an echo), a whoosh
+that follows the plane round its loop and pans with it (plus a jet rumble for big planes), ticks rising
+as the XP counts up, and a thump with a chime when "Caught!" lands (2 to 6 notes by rarity, a sparkle
+for legendary). On by default; a speaker button in the catch window and a Settings switch turn them
+off (`tailwind.sound.v1`). With reduced motion only the chime plays. While reeling in,
 nothing shows under the scope; "Lost contact" leaves one retry line and Done.
 While playing, it's the plane, one how-to line under its name, the game, then the XP on offer
 and the misses on one row; the line under that is only for feedback (misses, locks, reeling).
@@ -337,7 +343,7 @@ redirects here. Top to bottom:
 Nothing else: **Sets** and **Logbook** were taken off the Hangar on 2026-12-10, and sets were removed
 entirely on 2026-12-11. Dropped earlier: the pilot's licence and the rank climb (rank and XP are in
 the profile menu), the five readouts, This week, and the collection/all-types/airlines lists.
-Old anchors (`#badges`, `#logbook`, …) just land on the cards. Settings (photo, name, home, rare-plane alerts, tutorials) are their own page,
+Old anchors (`#badges`, `#logbook`, …) just land on the cards. Settings (photo, name, home, rare-plane alerts, catch sounds, tutorials) are their own page,
 `/settings`; `/hangar#settings` redirects there.
 
 Header: your shoulder board, rank and XP to the next rank open a menu shaped like a boarding pass
