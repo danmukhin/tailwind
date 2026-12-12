@@ -49,7 +49,7 @@ const CONTRAIL = 'M0 0 Q40 -30 55 0 A55 55 0 1 1 0 -55 Q25 -45 0 -4';
 /** Radius of the capture ring drawn around the reeled-in plane. */
 const RING = 30;
 /** Least time the reel-in runs before the catch lands, so the moment plays out. */
-const REEL_MS = 1500;
+const REEL_MS = 850;
 const PROMPT = 'Tap when the sweep is inside the green zone.';
 
 /**
@@ -261,22 +261,22 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
       const tl = gsap.timeline({ defaults: { ease: 'power3.out' } });
       tl.to([sweepRef.current, zoneRef.current], { opacity: 0, duration: t(0.2) })
         .to(tether, { opacity: 1, duration: t(0.15) }, '<')
-        .fromTo(bracketsRef.current, { scale: 2.6, opacity: 0, rotation: 0, transformOrigin: '50% 50%' }, { scale: 1, opacity: 1, duration: t(0.3) }, '<')
+        .fromTo(bracketsRef.current, { scale: 2.6, opacity: 0, rotation: 0, transformOrigin: '50% 50%' }, { scale: 1, opacity: 1, duration: t(0.2) }, '<')
         // The pull: a first tug, a little slip back as it fights, then it comes in fast.
         .to(targetRef.current, {
           keyframes: [
-            { x: target.x * 0.72, y: target.y * 0.72, duration: t(0.3), ease: 'power2.out' },
-            { x: target.x * 0.82, y: target.y * 0.82, duration: t(0.18), ease: 'sine.inOut' },
-            { x: 0, y: 0, duration: t(0.5), ease: 'power3.in' },
+            { x: target.x * 0.72, y: target.y * 0.72, duration: t(0.18), ease: 'power2.out' },
+            { x: target.x * 0.82, y: target.y * 0.82, duration: t(0.1), ease: 'sine.inOut' },
+            { x: 0, y: 0, duration: t(0.3), ease: 'power3.in' },
           ],
           onUpdate: follow,
         })
-        .to(tether, { opacity: 0, duration: t(0.15) })
+        .to(tether, { opacity: 0, duration: t(0.1) })
         // Up close: the plane grows, the brackets frame it and the capture ring draws around it.
-        .to(planeRef.current, { scale: 1.7, transformOrigin: '50% 50%', duration: t(0.35), ease: 'back.out(2.2)' }, '<')
-        .to(bracketsRef.current, { scale: 1.45, duration: t(0.35), ease: 'back.out(2.2)' }, '<')
+        .to(planeRef.current, { scale: 1.7, transformOrigin: '50% 50%', duration: t(0.25), ease: 'back.out(2.2)' }, '<')
+        .to(bracketsRef.current, { scale: 1.45, duration: t(0.25), ease: 'back.out(2.2)' }, '<')
         .to(ringRef.current, { opacity: 1, duration: t(0.2) }, '<')
-        .fromTo(arcRef.current, { strokeDashoffset: 1 }, { strokeDashoffset: 0, duration: t(0.55), ease: 'power2.inOut' }, '<');
+        .fromTo(arcRef.current, { strokeDashoffset: 1 }, { strokeDashoffset: 0, duration: t(0.3), ease: 'power2.inOut' }, '<');
 
       if (reduceMotion) return;
       g.reel.push(
@@ -341,7 +341,7 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
       gsap.fromTo(
         pings,
         { attr: { r: from }, opacity: 0.9 },
-        { attr: { r: Math.hypot(window.innerWidth, window.innerHeight) / 2 }, opacity: 0, duration: 1.8, ease: 'power1.out', stagger: 0.4, delay: 0.2 },
+        { attr: { r: Math.hypot(window.innerWidth, window.innerHeight) / 2 }, opacity: 0, duration: 1.8, ease: 'power1.out', stagger: 0.35 },
       );
     }
 
@@ -366,13 +366,13 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
       .to(arcRef.current, { attr: { 'stroke-width': 7 }, duration: 0.12 * d, yoyo: true, repeat: 1 })
       .to(bracketsRef.current, { scale: 1.05, duration: 0.18 * d, ease: 'back.in(3)' }, '<')
       // …the scope pings and the dialog gives one heartbeat…
-      .fromTo(shockRef.current, { attr: { r: 12 }, opacity: 0.6 }, { attr: { r: R }, opacity: 0, duration: 0.8 * d, ease: 'power2.out' })
+      .fromTo(shockRef.current, { attr: { r: 12 }, opacity: 0.6 }, { attr: { r: R }, opacity: 0, duration: 0.8 * d, ease: 'power2.out' }, 0)
       .to('[data-anim=panel]', { keyframes: { scale: [1, 1.04, 0.99, 1] }, duration: 0.5 * d, ease: 'none' }, '<')
-      .to([ringRef.current, bracketsRef.current], { opacity: 0, duration: 0.25 * d }, '<')
+      .to([ringRef.current, bracketsRef.current], { opacity: 0, duration: 0.25 * d }, 0.15 * d)
       // …then the plane loops out on its contrail and comes home into the XP.
-      .to(planeRef.current, { scale: 1.3, duration: 0.2 * d }, '<0.1')
-      .to(flight, { p: 1, duration: 1.3 * d, ease: 'power1.inOut', onUpdate: fly }, '<')
-      .to('[data-anim=contrail]', { strokeDashoffset: 0, duration: 1.3 * d, ease: 'power1.inOut' }, '<')
+      .to(planeRef.current, { scale: 1.3, duration: 0.2 * d }, 0.1 * d)
+      .to(flight, { p: 1, duration: 1.1 * d, ease: 'power1.inOut', onUpdate: fly }, '<')
+      .to('[data-anim=contrail]', { strokeDashoffset: 0, duration: 1.1 * d, ease: 'power1.inOut' }, '<')
       .to(planeRef.current, { scale: 0, opacity: 0, duration: 0.15 * d, ease: 'power2.in' })
       .fromTo(xpText, { scale: 0.5, opacity: 0, transformOrigin: '50% 50%' }, { scale: 1, opacity: 1, duration: 0.45 * d, ease: 'back.out(3)' }, '<0.05')
       .to(shown, { xp, duration: 0.6 * d, ease: 'power1.out', onUpdate: () => { if (xpText) xpText.textContent = `+${Math.round(shown.xp)} XP`; } }, '<')
