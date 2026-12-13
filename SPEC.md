@@ -539,8 +539,8 @@ better and feel more snappier"; desktop unchanged):
 - Radar, "catch first" (picked 2026-12-13 from four layouts): under 768px the plane you can catch
   (or the countdown) comes straight after the heading; the scope shrinks to a small live radar
   beside the title that opens the full radar (with the range keys) over the page; tapping a plane
-  there closes it and shows that plane's card. When the Catch ticket is scrolled out of sight a
-  copy floats above the tab bar. Wider screens keep the big scope beside the card.
+  there closes it and shows that plane's card. The Catch ticket stays under the card (no floating
+  copy: the user didn't like it hovering). Wider screens keep the big scope beside the card.
 - Catch screen: a full-width bottom sheet (grab handle, slides up) so the game is big and under
   your thumb, with the dark room above for the catch ripples; keyboard hints only where there's a
   keyboard.

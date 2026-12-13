@@ -5,7 +5,6 @@ import gsap from 'gsap';
 import { ArrowLeft, RotateCw } from 'lucide-react';
 import { useNavigate } from 'react-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { CatchTicket, CaughtTicket, OutOfRangeTicket } from './CatchTicket.tsx';
 import { useCatches } from '../lib/catches.ts';
 import { useCatch } from '../lib/useCatch.tsx';
@@ -54,18 +53,6 @@ export function TargetCard({ plane, queue, hovered, onHover, onPick, direction, 
   const rootRef = useRef<HTMLElement>(null);
   const swipe = useRef<number | null>(null);
   const cardRef = useRef<HTMLDivElement>(null);
-  const ticketRef = useRef<HTMLDivElement>(null);
-
-  // Phones: when the Catch ticket is scrolled out of sight, a copy floats above the tab bar, so the
-  // catch is always one thumb away (2026-12-13 mobile redesign). Not on the map, which has no scroll.
-  const [ticketHidden, setTicketHidden] = useState(false);
-  useEffect(() => {
-    const el = ticketRef.current;
-    if (!el || onMap) return;
-    const io = new IntersectionObserver(([e]) => setTicketHidden(!e!.isIntersecting), { rootMargin: '0px 0px -72px 0px' });
-    io.observe(el);
-    return () => io.disconnect();
-  }, [onMap]);
 
   // A two-finger sideways swipe on a trackpad turns the card over too: once per swipe (the swipe's
   // own momentum keeps sending scroll events for a moment, so wait for a pause before the next).
@@ -168,7 +155,7 @@ export function TargetCard({ plane, queue, hovered, onHover, onPick, direction, 
         </Button>
       </div>
 
-      <div ref={ticketRef} data-tour="target" data-flip-text className="mx-auto mt-6 w-full max-w-[340px]">
+      <div data-tour="target" data-flip-text className="mx-auto mt-6 w-full max-w-[340px]">
         {c.status === 'ready' ? (
           <>
             <CatchTicket
@@ -219,22 +206,6 @@ export function TargetCard({ plane, queue, hovered, onHover, onPick, direction, 
                   ? 'Got away. Try again after it leaves your zone and comes back.'
                   : c.label}
           </p>
-        )}
-        {/* In a portal: the card's entrance animation leaves a transform here, which would pin a
-            fixed element to the card instead of the screen. */}
-        {c.status === 'ready' && ticketHidden && !onMap && createPortal(
-          <div className="fixed inset-x-3 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-30 animate-rise rounded-lg shadow-float md:hidden">
-            <CatchTicket
-              tier={plane.tier}
-              typeCode={plane.typeCode}
-              xp={c.reward.xp}
-              onClick={() => {
-                onEngage?.();
-                c.start();
-              }}
-            />
-          </div>,
-          document.body,
         )}
         {/* Your zones are empty: from any plane you open, the way back to the countdown. */}
         {onShowCountdown && c.status !== 'ready' && (
