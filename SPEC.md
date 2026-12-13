@@ -724,6 +724,7 @@ plane to the new one and the selection pops in.
 | `/map` | Live map (MapLibre), planes colored by rarity tier |
 | `/aircraft/:hex` | Photo, type, airline, rarity, local frequency, your catches |
 | `/hangar` | Your cards on a carousel |
+| `/airport` | My Airport: build your own airport in 3D and park your catches at its gates |
 | `/settings` | Photo (crop window: drag, zoom, round guide; saved as a 192 px JPEG; Crop reopens it on the original kept in this browser), name, home, alerts, sounds, other devices, tutorials |
 | `/link` | Sign this device in as a pilot from another device with a one-time code (full-screen, before the welcome) |
 | `/practice` | Play the catch minigames at any rarity, nothing saved |
@@ -808,6 +809,34 @@ page, 2026-12-11, because the old page "looked very AI": generic icons, a podium
   it there). Read-only; `GET /api/pilots/:id/hangar`.
 `GET /leaderboard` returns all of this (`above`, `records`).
 
+### My Airport
+A permanent airport you keep building (2026-12-13, the user: "build your own airport with xp and you
+use your existing planes to somehow expand the airport kind of a permanent thing that you can keep
+on building"; picked from a plan: airport budget, planes fill gates, 3D diorama, its own page with
+set plots). Rules in `packages/shared/src/airport.ts`, checked by the server.
+- **Budget**: all the XP you've earned minus what you've built. Building never lowers your XP,
+  level or leaderboard place. Spent XP is worked out from what's built (no balance to drift).
+- **Plots**: a runway across the middle (grass strip → paved → long → lit) and eight plots, four each
+  side. Tap an empty plot to pick a terminal, regional apron, widebody stands, cargo apron,
+  maintenance hangar, control tower, fire station, fuel farm or car park, then upgrade it (up to 3
+  levels; each adds gates or grows the building). Widebody and cargo need a paved runway; a tower,
+  fire station and fuel farm are one each; a piece with gates needs a catch that could park there.
+- **Gates**: each gate takes planes you've caught that fit it (single-aisle, regional/turboprop,
+  widebody, cargo airline, or anything in a hangar bay). Tap a gate and pick one: it taxis in from
+  the runway and parks in its airline's paint. Planes are never used up; each catch parks at one gate.
+- **Class** grows with XP built: Airstrip, Regional airport (300), City airport (2,000), Hub (7,000),
+  International airport (18,000). Shown under the title with gates and planes parked.
+- **The diorama** (`apps/web/src/airport/`): three.js on a board with grass, ink sides and trees;
+  low-poly buildings in the app's palette, stood 1.5× taller than life so they read from above;
+  planes from the ride's procedural model and liveries at 0.7 scale. Drag to spin, pinch or scroll
+  to zoom (toward the cursor). It only draws when something moves. Wide screens look from the south,
+  phones from the side, with the runway running up the screen.
+- **Panel**: a boarding pass beside the airport on wide screens, a sheet over its bottom on phones:
+  your class and budget; for a plot what's built, its level, the next upgrade and its gates; for a
+  gate what it takes, what's parked and your planes that fit (Park, Move, Clear gate). A new building
+  grows up out of the ground with a thud.
+- API: `GET /api/pilots/:id/airport`, `POST …/airport/build {plot, piece}`, `POST …/airport/park {spot, catchId|null}`.
+
 ### Chat
 One global chat for every pilot (2026-12-13, the user: "a global chat for everyone to talk in but
 it clears every 6 hours"; the same day: "clear each message after its been there for 6 hours on a
@@ -877,7 +906,7 @@ doesn't route, Node's fetch hung 10 s on it and every photo failed.
 - **Collected:** `aircraft` (hex, reg, type, airline, photo), `sightings` (hex, local date,
   callsign, first/last seen, closest distance to region center, max altitude)
 - **Computed:** `rarity_stats` (type+airline → count, tier), `sky_reports`
-- **User:** `users` (Clerk id), `catches`, `user_badges`, alert prefs on `users`, `challenge_completions` (daily challenge bonuses paid), `area_sightings` (local rarity counts), `users.time_zone`
+- **User:** `users` (Clerk id), `catches`, `user_badges`, alert prefs on `users`, `challenge_completions` (daily challenge bonuses paid), `area_sightings` (local rarity counts), `users.time_zone`, `airport_builds` (plot, piece, level) and `airport_spots` (gate → catch) for My Airport
 
 ---
 
@@ -891,6 +920,7 @@ doesn't route, Node's fetch hung 10 s on it and every photo failed.
 | POST | `/pilots/link-code`, `/pilots/link` | One-time code to play as you on another device |
 | GET | `/pilots/:id/catches` | Every catch the server has, to fill the hangar on any device |
 | GET, POST | `/chat` | Global chat (each message lasts 6 h); send a line or share a catch |
+| GET, POST | `/pilots/:id/airport`, `/airport/build`, `/airport/park` | My Airport: state, build or upgrade, park a plane |
 | GET | `/me/collection` | Dex progress, badges, XP |
 | GET | `/reports/:date` | Sky Report |
 | WS | `/ws` | Live snapshot pushes + alerts |

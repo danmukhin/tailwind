@@ -12,6 +12,7 @@ import { PLANE_PATH } from './lib/format.ts';
 import { ensureRegistered } from './lib/pilot.ts';
 import { useCatchSync } from './lib/catches.ts';
 import { LinkPage } from './pages/LinkPage.tsx';
+import { AirportPage } from './pages/AirportPage.tsx';
 import { LeaderboardPage } from './pages/LeaderboardPage.tsx';
 import { MapPage } from './pages/MapPage.tsx';
 import { NearbyPage } from './pages/NearbyPage.tsx';
@@ -108,6 +109,7 @@ export function App() {
           <Route path="/" element={<NearbyPage />} />
           <Route path="/map" element={<MapPage />} />
           <Route path="/hangar" element={<HangarPage />} />
+          <Route path="/airport" element={<AirportPage />} />
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="/leaderboard" element={<LeaderboardPage />} />
           <Route path="/practice" element={<PracticePage />} />

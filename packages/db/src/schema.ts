@@ -322,3 +322,38 @@ export const areaSightings = pgTable(
   },
   (t) => [primaryKey({ columns: [t.area, t.day, t.hex] })],
 );
+
+/**
+ * My Airport (added 2026-12-13): what each pilot has built on each plot ('runway' or n1–n4, s1–s4),
+ * and at which level. XP spent is worked out from these and the catalog in @tw/shared airport.ts,
+ * so there's no balance to drift.
+ */
+export const airportBuilds = pgTable(
+  'airport_builds',
+  {
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    plot: text('plot').notNull(),
+    piece: text('piece').notNull(),
+    level: integer('level').notNull(),
+    builtAt: timestamp('built_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.plot] })],
+);
+
+/** My Airport: which caught plane is parked at each gate, stand or bay ('plot:index'). One spot per catch. */
+export const airportSpots = pgTable(
+  'airport_spots',
+  {
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    spot: text('spot').notNull(),
+    catchId: integer('catch_id')
+      .notNull()
+      .references(() => catches.id, { onDelete: 'cascade' }),
+    parkedAt: timestamp('parked_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.spot] }), uniqueIndex('airport_spots_catch_idx').on(t.userId, t.catchId)],
+);

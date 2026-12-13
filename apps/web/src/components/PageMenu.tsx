@@ -7,6 +7,7 @@ export const PAGES: { to: string; label: string; end?: boolean }[] = [
   { to: '/', label: 'Radar', end: true },
   { to: '/map', label: 'Map' },
   { to: '/hangar', label: 'Hangar' },
+  { to: '/airport', label: 'Airport' },
   { to: '/leaderboard', label: 'Leaderboard' },
 ];
 
