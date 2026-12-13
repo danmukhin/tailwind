@@ -7,7 +7,9 @@ export const PAGES: { to: string; label: string; end?: boolean }[] = [
   { to: '/', label: 'Radar', end: true },
   { to: '/map', label: 'Map' },
   { to: '/hangar', label: 'Hangar' },
-  { to: '/airport', label: 'Airport' },
+  // My Airport is hidden from the live site while it's being built (2026-12-13, the user: "remove the
+  // airports tab while its in development"); it still shows on the dev server, and /airport still works.
+  ...(import.meta.env.DEV ? [{ to: '/airport', label: 'Airport' }] : []),
   { to: '/leaderboard', label: 'Leaderboard' },
 ];
 
@@ -15,6 +17,7 @@ export const PAGES: { to: string; label: string; end?: boolean }[] = [
 function pageName(path: string) {
   if (path === '/settings') return 'Settings';
   if (path === '/practice') return 'Practice';
+  if (path.startsWith('/airport')) return 'Airport';
   return PAGES.find((p) => (p.end ? path === p.to : path.startsWith(p.to)))?.label ?? 'Tailwind';
 }
 
