@@ -724,7 +724,7 @@ plane to the new one and the selection pops in.
 | `/map` | Live map (MapLibre), planes colored by rarity tier |
 | `/aircraft/:hex` | Photo, type, airline, rarity, local frequency, your catches |
 | `/hangar` | Your cards on a carousel |
-| `/airport` | My Airport: build your own airport in 3D and park your catches at its gates |
+| `/airport` | My Airport: build your own airport in 3D and park your catches at its gates (not in the page menu on the live site while it's being built; the dev server shows it) |
 | `/settings` | Photo (crop window: drag, zoom, round guide; saved as a 192 px JPEG; Crop reopens it on the original kept in this browser), name, home, alerts, sounds, other devices, tutorials |
 | `/link` | Sign this device in as a pilot from another device with a one-time code (full-screen, before the welcome) |
 | `/practice` | Play the catch minigames at any rarity, nothing saved |
@@ -850,8 +850,14 @@ set plots). Rules in `packages/shared/src/airport.ts`, checked by the server.
   planes from the ride's procedural model and liveries at 0.7 scale. Drag to spin, pinch or scroll
   to zoom (toward the cursor). It only draws when something moves. Wide screens look from the south,
   phones from the side, with the runway running up the screen.
-- **Panel**: a boarding pass beside the airport on wide screens, a sheet over its bottom on phones:
-  your class and budget; for a plot what's built, its level, the next upgrade and its gates; for a
+- **Collect**: beside the budget, a Collect button with the uncollected cash ticking up live (and
+  the $/hour under it, or "Full" at the cap); collecting plays rising coin notes.
+- **Panel**: a boarding pass beside the airport on wide screens, a sheet over its bottom on phones.
+  With nothing picked it's the ops board: $/hour, flights an hour, passengers (or cargo) a day,
+  flights that run; the next move with a Show me button that selects the plot or gate; how full the
+  runway is; progress to the next class. Every build and upgrade says what it does before you buy it
+  ("Runway: 4.5 → 9 flights an hour · +$85/h", worked out with the same simulation, parking your best
+  spare planes at new gates), and gates show what each plane earns there; for a plot what's built, its level, the next upgrade and its gates; for a
   gate what it takes, what's parked and your planes that fit (Park, Move, Clear gate). A new building
   grows up out of the ground with a thud.
 - API: `GET /api/pilots/:id/airport`, `POST …/airport/build {plot, piece}`, `POST …/airport/park {spot, catchId|null}`,

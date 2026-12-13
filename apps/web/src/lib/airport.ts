@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
 import type { AirportState, PieceId } from '@tw/shared';
 import { ensureRegistered, pilotId } from './pilot.ts';
 
@@ -17,6 +18,8 @@ export function useAirport() {
       return (await res.json()) as AirportState;
     },
     staleTime: 30_000,
+    // Uncollected cash is worked out on the server; refetch now and then so a left-open page stays honest.
+    refetchInterval: 5 * 60_000,
   });
 }
 
@@ -36,7 +39,7 @@ async function post(path: string, body: unknown): Promise<{ state?: AirportState
   }
 }
 
-/** Build or upgrade, and park or clear: each returns an error to show, or null when it worked. */
+/** Build or upgrade, park or clear, and collect: each returns an error to show, or null when it worked. */
 export function useAirportActions() {
   const qc = useQueryClient();
   const apply = (r: { state?: AirportState; error?: string }) => {
@@ -46,5 +49,26 @@ export function useAirportActions() {
   return {
     build: async (plot: string, piece: PieceId) => apply(await post('build', { plot, piece })),
     park: async (spot: string, catchId: number | null) => apply(await post('park', { spot, catchId })),
+    collect: async () => apply(await post('collect', {})),
   };
+}
+
+/**
+ * Uncollected cash, ticking up live between server reads: what the server said, plus the airport's
+ * $/hour since then, up to the cap. Whole dollars, like the server.
+ */
+export function usePending(data: AirportState | undefined): { amount: number; full: boolean } {
+  const [now, setNow] = useState(() => Date.now());
+  const rate = data?.sim.cashPerHour ?? 0;
+  useEffect(() => {
+    if (!data || rate <= 0) return;
+    // Tick about once per dollar, at most once a second.
+    const every = Math.max(1000, Math.min(60_000, 3_600_000 / rate));
+    const t = window.setInterval(() => setNow(Date.now()), every);
+    return () => window.clearInterval(t);
+  }, [data, rate]);
+  if (!data) return { amount: 0, full: false };
+  const hours = Math.max(0, (now - new Date(data.pendingAt).getTime()) / 3_600_000);
+  const amount = Math.floor(Math.min(data.pending + rate * hours, data.pendingCap));
+  return { amount, full: data.pendingCap > 0 && amount >= data.pendingCap };
 }

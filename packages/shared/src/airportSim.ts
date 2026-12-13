@@ -1,4 +1,15 @@
-import { airportSpots, PIECES, RUNWAY_PLOT, runwayLevel, type AirportBuild, type GateKind, type PieceId } from './airport.ts';
+import {
+  airportSpots,
+  gateFits,
+  PIECES,
+  RUNWAY_PLOT,
+  runwayLevel,
+  type AirportBuild,
+  type FleetPlane,
+  type GateKind,
+  type ParkedPlane,
+  type PieceId,
+} from './airport.ts';
 import { planeShapeFor } from './aircraftTypes.ts';
 import type { RarityTier } from './types.ts';
 
@@ -159,4 +170,70 @@ function tipFor(
   if (s.parking < 2) return { text: 'Planes leave with empty seats: a car park brings more passengers.', plot: plotOf('parking') ?? freePlot() };
   if (s.fuel < 2) return { text: 'Turnarounds are slow: a fuel farm gets planes back out faster.', plot: plotOf('fuel') ?? freePlot() };
   return { text: 'Running smoothly. More gates and rarer planes mean more money.', plot: freePlot() };
+}
+
+const round1 = (n: number) => Math.round(n * 10) / 10;
+const pct = (n: number) => `${Math.round(n * 100)}%`;
+const KIND_WORD: Record<GateKind, string> = { narrowbody: 'single-aisle', regional: 'regional', widebody: 'widebody', cargo: 'cargo', any: 'hangar' };
+
+export interface AirportLike {
+  builds: AirportBuild[];
+  parked: ParkedPlane[];
+  fleet: FleetPlane[];
+}
+
+export interface BuildEffect {
+  /** Change in $/hour, with your best spare planes parked at any new gates. */
+  cashPerHour: number;
+  /** What the building does, in a few words: "Runway: 3 → 4.5 flights an hour". */
+  line: string;
+}
+
+/** What building (or upgrading) `piece` on `plot` would do, before you buy it. */
+export function buildEffect(a: AirportLike, plot: string, piece: PieceId): BuildEffect {
+  const here = a.builds.find((b) => b.plot === plot);
+  const level = (here?.level ?? 0) + 1;
+  const after = here ? a.builds.map((b) => (b.plot === plot ? { ...b, level } : b)) : [...a.builds, { plot, piece, level }];
+  const before = simulate(a.builds, a.parked);
+  // Fill new gates with your best planes that aren't parked yet, to show what they'd earn.
+  const oldSpots = new Set(airportSpots(a.builds).map((x) => x.spot));
+  const used = new Set(a.parked.map((p) => p.catchId));
+  const parked = [...a.parked];
+  const added = airportSpots(after).filter((x) => !oldSpots.has(x.spot));
+  let filled = 0;
+  for (const x of added) {
+    if (x.kind === 'any') continue;
+    const best = a.fleet.filter((p) => !used.has(p.catchId) && gateFits(x.kind, p)).sort((p, q) => TIER_BONUS[q.tier] - TIER_BONUS[p.tier])[0];
+    if (!best) continue;
+    used.add(best.catchId);
+    parked.push({ ...best, spot: x.spot });
+    filled++;
+  }
+  const sim = simulate(after, parked);
+  const cashPerHour = sim.cashPerHour - before.cashPerHour;
+  const info = PIECES[piece];
+  let line: string;
+  if (piece === 'runway' || piece === 'tower') {
+    line = `Runway: ${round1(before.runway.cap / 2)} → ${round1(sim.runway.cap / 2)} flights an hour`;
+  } else if (piece === 'hangar') {
+    line = `+${added.length} ${added.length === 1 ? 'bay' : 'bays'} · cancelled flights ${pct(1 - before.reliability)} → ${pct(1 - sim.reliability)}`;
+  } else if (info.gateKind) {
+    const n = added.length;
+    line = `+${n} ${KIND_WORD[info.gateKind]} ${n === 1 ? 'gate' : 'gates'}`;
+    if (filled > 0) line += ` · ${filled === n ? (n === 1 ? 'you have a plane for it' : 'you have planes for them') : `planes for ${filled}`}`;
+  } else if (piece === 'parking') {
+    line = `Seats filled: ${pct(before.load)} → ${pct(sim.load)}`;
+  } else if (piece === 'fuel') {
+    line = `Turnarounds ${level === 1 ? '15%' : '30%'} quicker${level > 1 ? ' (from 15%)' : ''}`;
+  } else {
+    line = 'Widebody and cargo planes fly full schedules';
+  }
+  return { cashPerHour, line };
+}
+
+/** What a plane would earn an hour parked at `spot` (moving it there if it's parked elsewhere). */
+export function planeRateAt(a: AirportLike, spot: string, plane: FleetPlane): number {
+  const parked = a.parked.filter((p) => p.spot !== spot && p.catchId !== plane.catchId);
+  parked.push({ ...plane, spot });
+  return simulate(a.builds, parked).planes.find((p) => p.spot === spot)?.cashPerHour ?? 0;
 }
