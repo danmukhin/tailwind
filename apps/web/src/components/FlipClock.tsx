@@ -2,17 +2,28 @@ import { useEffect, useState, type AnimationEventHandler } from 'react';
 
 const reducedMotion = () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-/** Minutes and seconds on split-flap cards; each digit flips over when it changes. `null` shows dashes. */
-export function FlipClock({ seconds, label }: { seconds: number | null; label: string }) {
+/**
+ * Minutes and seconds on split-flap cards; each digit flips over when it changes. `null` shows dashes.
+ * `word` (four letters) flips the cards to a word instead, like a departure board's status: the
+ * countdown shows HERE when the plane reaches your zone rather than sitting at 00:00 (2026-12-13).
+ */
+export function FlipClock({ seconds, label, word }: { seconds: number | null; label: string; word?: string }) {
   const s = seconds == null ? null : Math.max(0, Math.round(seconds));
-  const text = s == null ? '--:--' : `${String(Math.min(99, Math.floor(s / 60))).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+  const text = word
+    ? `${word.slice(0, 2)}:${word.slice(2, 4)}`.toUpperCase()
+    : s == null
+      ? '--:--'
+      : `${String(Math.min(99, Math.floor(s / 60))).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
   return (
     <div role="timer" aria-label={label} className="flex items-center gap-1.5">
       {text.split('').map((ch, i) =>
         ch === ':' ? (
-          <span key={i} className="px-0.5 font-mono text-4xl text-jade-night" aria-hidden>
-            :
-          </span>
+          // No colon while the cards spell a word (the cards keep their keys, so they still flip).
+          !word && (
+            <span key={i} className="px-0.5 font-mono text-4xl text-jade-night" aria-hidden>
+              :
+            </span>
+          )
         ) : (
           <FlipDigit key={i} value={ch} />
         ),

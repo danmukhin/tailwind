@@ -655,7 +655,7 @@ Brand identity: **jade with the departure-board font** (decided 2026-12-02, afte
   clock, then that plane's callsign tag and name. The radar marks that plane with a ring (no
   callsign label on the radar: the card or board shows it), with a dashed line to where it enters your zone. On desktop a dashed leader line also runs from
   that plane on the scope to its tag under the clock, so you can tell which plane it is (only for
-  the countdown, not the plane card; `CountdownLink`). At 00:00 the clock holds up to 30 s ("Entering your zones now") for the live
+  the countdown, not the plane card; `CountdownLink`). At zero the cards flip to HERE (not 00:00, 2026-12-13) and hold up to 30 s ("Entering your zones now") for the live
   positions to catch up, then drops a forecast that didn't arrive. The clock stays on one plane
   until it arrives or stops being forecast (or another is forecast 2+ min sooner); each 10 s
   re-forecast eases 30% of a small ETA change in, and changes over 3 min apply at once.

@@ -83,7 +83,11 @@ export function NextPlaneBoard({
     <section data-tour="target" aria-label="Next plane into your zones" className="flex flex-col items-center self-center py-6 text-center">
       <p className="text-ink-muted">{loading ? 'Scanning the sky…' : entering ? 'Entering your zones now' : next ? 'Next into your zones' : 'Nothing headed into your zones'}</p>
       <div className="mt-3">
-        <FlipClock seconds={left} label={next ? `Next plane in about ${mins} ${mins === 1 ? 'minute' : 'minutes'}` : 'No plane forecast'} />
+        <FlipClock
+          seconds={left}
+          word={entering ? 'here' : undefined}
+          label={entering ? 'Entering your zones now' : next ? `Next plane in about ${mins} ${mins === 1 ? 'minute' : 'minutes'}` : 'No plane forecast'}
+        />
       </div>
       {next ? (
         <>
