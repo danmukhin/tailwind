@@ -81,54 +81,62 @@ export function ProfileMenu() {
                 </div>
               </div>
             ) : (
-              <ul className="py-1">
-                <li>
-                  <Link to="/practice" role="menuitem" onClick={() => setOpen(false)} className={MENU_ITEM}>
-                    <MenuItemLabel>Practice catches</MenuItemLabel>
-                  </Link>
-                </li>
-                <li className="border-t border-cloud-100">
-                  <button type="button" role="menuitem" onClick={() => setView('rarity')} className={MENU_ITEM}>
-                    <MenuItemLabel>How rarity works</MenuItemLabel>
-                  </button>
-                </li>
-                <li className="border-t border-cloud-100">
-                  <Link to="/welcome" role="menuitem" onClick={() => setOpen(false)} className={MENU_ITEM}>
-                    <MenuItemLabel>Replay the welcome</MenuItemLabel>
-                  </Link>
-                </li>
-                <li className="border-t border-cloud-200">
-                  <Link to="/settings" role="menuitem" onClick={() => setOpen(false)} className={MENU_ITEM}>
-                    <MenuItemLabel>Settings</MenuItemLabel>
-                  </Link>
-                </li>
-                <li className="border-t border-cloud-100">
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setOpen(false);
-                      setInviting(true);
-                    }}
-                    className={MENU_ITEM}
-                  >
-                    <MenuItemLabel>Invite friends</MenuItemLabel>
-                  </button>
-                </li>
-                <li className="border-t border-cloud-100">
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setOpen(false);
-                      setLinking(true);
-                    }}
-                    className={MENU_ITEM}
-                  >
-                    <MenuItemLabel>Play on your phone</MenuItemLabel>
-                  </button>
-                </li>
-              </ul>
+              <>
+                {/* Three groups, most used first: playing, other people and devices, then the
+                    once-in-a-while things (reordered 2026-12-13). */}
+                <ul className="py-1">
+                  <li>
+                    <Link to="/practice" role="menuitem" onClick={() => setOpen(false)} className={MENU_ITEM}>
+                      <MenuItemLabel>Practice catches</MenuItemLabel>
+                    </Link>
+                  </li>
+                  <li className="border-t border-cloud-100">
+                    <button type="button" role="menuitem" onClick={() => setView('rarity')} className={MENU_ITEM}>
+                      <MenuItemLabel>How rarity works</MenuItemLabel>
+                    </button>
+                  </li>
+                </ul>
+                <ul className="border-t border-cloud-200 py-1">
+                  <li>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setOpen(false);
+                        setInviting(true);
+                      }}
+                      className={MENU_ITEM}
+                    >
+                      <MenuItemLabel>Invite friends</MenuItemLabel>
+                    </button>
+                  </li>
+                  <li className="border-t border-cloud-100">
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setOpen(false);
+                        setLinking(true);
+                      }}
+                      className={MENU_ITEM}
+                    >
+                      <MenuItemLabel>Play on your phone</MenuItemLabel>
+                    </button>
+                  </li>
+                </ul>
+                <ul className="border-t border-cloud-200 py-1">
+                  <li>
+                    <Link to="/settings" role="menuitem" onClick={() => setOpen(false)} className={MENU_ITEM}>
+                      <MenuItemLabel>Settings</MenuItemLabel>
+                    </Link>
+                  </li>
+                  <li className="border-t border-cloud-100">
+                    <Link to="/welcome" role="menuitem" onClick={() => setOpen(false)} className={MENU_ITEM}>
+                      <MenuItemLabel>Replay the welcome</MenuItemLabel>
+                    </Link>
+                  </li>
+                </ul>
+              </>
             )}
             {next && (
               <p className={PASS_FOOT}>

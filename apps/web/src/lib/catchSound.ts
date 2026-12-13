@@ -50,6 +50,7 @@ export function audio(): SoundOut | null {
   if (!soundOn()) return null;
   try {
     if (!shared) {
+      preferPlayback();
       const ctx = new AudioContext();
       // A compressor in front of the speakers keeps the busy moments from clipping.
       const comp = ctx.createDynamicsCompressor();
@@ -63,7 +64,8 @@ export function audio(): SoundOut | null {
       for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
       shared = { ctx, out: master, master, noise };
     }
-    if (shared.ctx.state === 'suspended') void shared.ctx.resume();
+    // 'suspended' until a tap allows it; 'interrupted' on iPhones after a call or switching apps.
+    if (shared.ctx.state !== 'running') void shared.ctx.resume().catch(() => {});
     return shared;
   } catch {
     return null;
@@ -73,6 +75,39 @@ export function audio(): SoundOut | null {
 /** Wake the audio while the player is tapping, so browsers allow it to play later. */
 export function primeAudio() {
   audio();
+}
+
+/**
+ * iPhones (the user: "my sound on phone wont work", 2026-12-13): Safari mutes web audio when the
+ * phone's silent switch is on, unless the page asks for the "playback" audio session (Safari 17+),
+ * the way a video or a game does. The catch: music from another app pauses while Tailwind plays.
+ */
+function preferPlayback() {
+  const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
+  try {
+    if (session) session.type = 'playback';
+  } catch {
+    // Older Safari: no audio session control.
+  }
+}
+
+/**
+ * iPhones also only start web audio from a finished tap (touchend or click, not the finger landing),
+ * so every tap anywhere wakes it, and the first one plays a silent sample to unlock it for good.
+ * Later taps bring it back after a call or switching apps.
+ */
+let unlocked = false;
+function unlockOnTap() {
+  const a = audio();
+  if (!a || unlocked) return;
+  const blip = a.ctx.createBufferSource();
+  blip.buffer = a.ctx.createBuffer(1, 1, 22050);
+  blip.connect(a.ctx.destination);
+  blip.start(0);
+  unlocked = true;
+}
+if (typeof window !== 'undefined') {
+  for (const type of ['touchend', 'click', 'keydown']) window.addEventListener(type, unlockOnTap, { capture: true, passive: true });
 }
 
 /** A gain envelope: up to `peak` in `attack` s, then an exponential fade over `decay` s. */

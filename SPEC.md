@@ -495,9 +495,10 @@ People already playing (catches, a level, or the old tours' key in this browser)
 The pilot menu and Settings both have "Replay the welcome".
 - **Header drop-downs are boarding passes** (decided 2026-12-07; `components/Pass.tsx`,
   `components/menu.tsx`): mono fields above a perforated tear line, what you can do below it, a
-  one-line footer. Profile: pilot, level, XP, catches / Practice catches, How rarity works (shown in
-  place: each tier's XP and a 1–5 difficulty scale that holds for all 16 games), Replay the welcome,
-  then Settings, Invite friends, Play on your phone / next unlock. (Help was its own menu until
+  one-line footer. Profile: pilot, level, XP, catches / three groups, most used first (2026-12-13):
+  Practice catches, How rarity works (shown in place: each tier's XP and a 1–5 difficulty scale
+  that holds for all 16 games); Invite friends, Play on your phone; Settings, Replay the welcome /
+  next unlock. (Help was its own menu until
   2026-12-13; its items moved here.) Alerts (the bell): on/off, minimum rarity,
   incoming, rarest / the rarity picker, the incoming list, Turn alerts on/off / "Shown while
   Tailwind is open".
@@ -534,6 +535,9 @@ better and feel more snappier"; desktop unchanged):
   Navigation): the plane in the top-left is the page menu; taps act at once (`touch-action: manipulation`, no tap flash, every
   button dips on press); the app doesn't rubber-band as a whole.
 - No smooth-scroll library and no fade-ups on touch screens: content is simply there.
+- Sound on iPhones (2026-12-13): web audio asks for the "playback" audio session so it plays with
+  the silent switch on (music from another app pauses while it plays), and any finished tap wakes
+  the audio (a silent sample on the first one), also after a call or switching apps.
 - Toasts drop in at the top like the phone's own banners, leave sooner, swipe up or sideways.
 - Radar, "catch first" (picked 2026-12-13 from four layouts): under 768px the plane you can catch
   (or the countdown) comes straight after the heading; the scope shrinks to a small live radar
