@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { usePilot } from '../lib/catches.ts';
 import { usePilotName } from '../lib/pilot.ts';
@@ -6,14 +6,17 @@ import { useZones } from '../lib/zones.ts';
 import { InviteDialog } from './InviteDialog.tsx';
 import { PhoneLinkDialog } from './PhoneLinkDialog.tsx';
 import { nextUnlock } from './LevelLadder.tsx';
-import { HEADER_PANEL, MENU_ITEM, MenuItemLabel, useHeaderMenu } from './menu.tsx';
+import { focusFirst, HEADER_PANEL, MENU_ITEM, MenuItemLabel, useHeaderMenu } from './menu.tsx';
+import { RarityGuide } from './RarityGuide.tsx';
 import { PASS_BOTTOM, PASS_FOOT, PASS_TOP, PassField as Field, Perforation } from './Pass.tsx';
 import { ShoulderBoard } from './ShoulderBoard.tsx';
 
 /**
  * Header profile button (your shoulder board, rank and XP to the next one) and the menu it opens:
  * a boarding pass with your details above the tear line and where you can go below it. Hangar and
- * zones aren't on it: the top bar and the map already have them.
+ * zones aren't on it: the top bar and the map already have them. Help lives here too (practice, how
+ * rarity works, the welcome again), since the header was simplified to a bell and this badge
+ * (2026-12-13).
  */
 export function ProfileMenu() {
   const pilot = usePilot();
@@ -23,6 +26,14 @@ export function ProfileMenu() {
   const [linking, setLinking] = useState(false);
   const { open, setOpen, rootRef, buttonRef, menuProps } = useHeaderMenu();
   const next = zones ? nextUnlock(zones.verifiedXp) : null;
+  const [view, setView] = useState<'list' | 'rarity'>('list');
+  // Opening always starts at the list; switching views keeps the keyboard inside the menu.
+  useLayoutEffect(() => {
+    if (!open) setView('list');
+  }, [open]);
+  useLayoutEffect(() => {
+    if (open) focusFirst(rootRef.current);
+  }, [view, open, rootRef]);
 
   return (
     <div ref={rootRef} className="relative">
@@ -60,39 +71,65 @@ export function ProfileMenu() {
           <Perforation />
           {/* Below it: where you can go, then the next unlock like the gate line */}
           <div className={PASS_BOTTOM}>
-            <ul className="py-1">
-              <li>
-                <Link to="/settings" role="menuitem" onClick={() => setOpen(false)} className={MENU_ITEM}>
-                  <MenuItemLabel>Settings</MenuItemLabel>
-                </Link>
-              </li>
-              <li className="border-t border-cloud-100">
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    setOpen(false);
-                    setInviting(true);
-                  }}
-                  className={MENU_ITEM}
-                >
-                  <MenuItemLabel>Invite friends</MenuItemLabel>
-                </button>
-              </li>
-              <li className="border-t border-cloud-100">
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    setOpen(false);
-                    setLinking(true);
-                  }}
-                  className={MENU_ITEM}
-                >
-                  <MenuItemLabel>Play on your phone</MenuItemLabel>
-                </button>
-              </li>
-            </ul>
+            {view === 'rarity' ? (
+              <div>
+                <RarityGuide />
+                <div className="border-t border-cloud-100">
+                  <button type="button" role="menuitem" onClick={() => setView('list')} className={MENU_ITEM}>
+                    <MenuItemLabel>Back</MenuItemLabel>
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <ul className="py-1">
+                <li>
+                  <Link to="/practice" role="menuitem" onClick={() => setOpen(false)} className={MENU_ITEM}>
+                    <MenuItemLabel>Practice catches</MenuItemLabel>
+                  </Link>
+                </li>
+                <li className="border-t border-cloud-100">
+                  <button type="button" role="menuitem" onClick={() => setView('rarity')} className={MENU_ITEM}>
+                    <MenuItemLabel>How rarity works</MenuItemLabel>
+                  </button>
+                </li>
+                <li className="border-t border-cloud-100">
+                  <Link to="/welcome" role="menuitem" onClick={() => setOpen(false)} className={MENU_ITEM}>
+                    <MenuItemLabel>Replay the welcome</MenuItemLabel>
+                  </Link>
+                </li>
+                <li className="border-t border-cloud-200">
+                  <Link to="/settings" role="menuitem" onClick={() => setOpen(false)} className={MENU_ITEM}>
+                    <MenuItemLabel>Settings</MenuItemLabel>
+                  </Link>
+                </li>
+                <li className="border-t border-cloud-100">
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setOpen(false);
+                      setInviting(true);
+                    }}
+                    className={MENU_ITEM}
+                  >
+                    <MenuItemLabel>Invite friends</MenuItemLabel>
+                  </button>
+                </li>
+                <li className="border-t border-cloud-100">
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setOpen(false);
+                      setLinking(true);
+                    }}
+                    className={MENU_ITEM}
+                  >
+                    <MenuItemLabel>Play on your phone</MenuItemLabel>
+                  </button>
+                </li>
+              </ul>
+            )}
             {next && (
               <p className={PASS_FOOT}>
                 {next.moreZones ? `Zone ${next.zones}` : `${next.reachKm} km reach`} in <span className="text-jade">{next.xpNeeded.toLocaleString()} XP</span>

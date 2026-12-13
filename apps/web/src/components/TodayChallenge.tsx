@@ -1,12 +1,9 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { Check } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router';
 import { useChallenge } from '../lib/api.ts';
-import { HEADER_PANEL, MENU_ITEM, MenuItemLabel, useHeaderMenu } from './menu.tsx';
+import { useHeaderMenu } from './menu.tsx';
 import { PASS_BOTTOM, PASS_FOOT, PASS_TOP, PassField, Perforation } from './Pass.tsx';
-
-const SIGN = 'font-mono text-[13px] uppercase tracking-[0.05em]';
 
 /** "12 Dec" from "2026-12-12". */
 function dayLabel(day: string) {
@@ -21,11 +18,12 @@ function timeLeft(endsAt: string, now: number) {
 }
 
 /**
- * The header's Today item: each pilot's daily challenge (one per day, picked from their pilot id and
- * the date, so it's different for everyone). It shows progress in the header; tapping it opens a
- * boarding pass with the goal, the reward and how long is left.
+ * Today's challenge, as one line under the Radar page's heading: each pilot's daily challenge (one per
+ * day, picked from their pilot id and the date, so it's different for everyone). It was a header item
+ * until the header was simplified (2026-12-13). Tapping the line opens a boarding pass with the goal,
+ * the reward and how long is left.
  */
-export function TodayMenu() {
+export function TodayChallenge({ className = '' }: { className?: string }) {
   const { open, setOpen, rootRef, buttonRef, menuProps } = useHeaderMenu();
   const { data: c } = useChallenge();
   const queryClient = useQueryClient();
@@ -47,7 +45,7 @@ export function TodayMenu() {
   if (!c) return null;
 
   return (
-    <div ref={rootRef} className="relative">
+    <div ref={rootRef} className={`relative ${className}`}>
       <button
         ref={buttonRef}
         type="button"
@@ -55,22 +53,25 @@ export function TodayMenu() {
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={`Today's challenge: ${c.text}, ${c.done ? 'done' : `${c.have} of ${c.need}`}`}
-        className={`flex h-10 items-center gap-1.5 rounded-[3px] px-1.5 ${SIGN} transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink ${
-          open ? 'text-ink' : 'text-ink-muted hover:text-ink'
-        }`}
+        className={`group -mx-1 block min-h-11 max-w-full rounded-[3px] px-1 py-2 text-left leading-snug focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink sm:min-h-0 sm:py-1 ${open ? 'text-jade-dark' : 'text-ink'}`}
       >
-        Today
-        {c.done ? (
-          <Check className="size-4 text-jade" strokeWidth={2.5} aria-hidden />
-        ) : (
-          <span className="tabular text-ink">
-            {c.have}/{c.need}
-          </span>
-        )}
+        {/* Reads as one sentence that wraps: the goal in plain type, the numbers in the board font */}
+        <span className="mr-2 font-mono text-[12px] uppercase tracking-[0.05em] text-ink-faint">Today</span>
+        <span className="text-[15px] transition-colors group-hover:text-jade-dark">{c.text}</span>
+        <span className="ml-2 whitespace-nowrap font-mono text-[12px] uppercase tracking-[0.05em]">
+          {c.done ? (
+            <Check className="inline size-4 align-[-3px] text-jade" strokeWidth={2.5} aria-hidden />
+          ) : (
+            <span className="tabular text-ink-muted">
+              {c.have}/{c.need}
+            </span>
+          )}
+          <span className="ml-2 text-jade">+{c.reward} XP</span>
+        </span>
       </button>
 
       {open && (
-        <div {...menuProps} aria-label="Today's challenge" className={`${HEADER_PANEL} sm:w-[320px]`}>
+        <div {...menuProps} aria-label="Today's challenge" className="absolute left-0 top-full z-30 mt-1 w-[min(320px,calc(100vw-2rem))]">
           <dl className={PASS_TOP}>
             <PassField label="Challenge">{dayLabel(c.day)}</PassField>
             <PassField label="Reward">+{c.reward} XP</PassField>
@@ -96,13 +97,6 @@ export function TodayMenu() {
                   : 'Counts every catch you make today. The bonus lands the moment you finish.'}
               </p>
             </div>
-            {!c.done && (
-              <div className="border-t border-cloud-100">
-                <Link to="/" role="menuitem" onClick={() => setOpen(false)} className={MENU_ITEM}>
-                  <MenuItemLabel>Find a plane</MenuItemLabel>
-                </Link>
-              </div>
-            )}
             <p className={PASS_FOOT}>{c.done ? `Next challenge in ${timeLeft(c.endsAt, now)}` : `Ends in ${timeLeft(c.endsAt, now)}`}</p>
           </div>
         </div>

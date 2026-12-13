@@ -107,7 +107,7 @@ Badges in
 `apps/web/src/lib/badges.ts`. The Profile page (`/profile`) shows level, XP, every level's
 unlocks, badges, the aircraft type collection, stats and the logbook.
 
-### Daily challenge (the header's Today item)
+### Daily challenge (the Today line on the Radar page)
 Decided 2026-12-12 (the user picked the header placement from an options page, and wanted it
 "random for each person playing"). One small goal a day per pilot (`packages/shared/src/challenge.ts`):
 11 goals like "Catch 2 Airbus planes", "Catch 3 different plane types", "Catch a widebody", worth
@@ -121,10 +121,10 @@ the challenge and the one-catch-per-plane-a-day rule turn over at their own midn
 `REGION_TZ` if unknown). Leaderboard XP for a
 period is its catches plus the challenge bonuses finished in it. The catch response carries the
 challenge, and the catch screen says "Today's challenge done +N XP" on the catch that finished it.
-- Header: "Today 1/3" (a jade tick when done) beside Help. It opens a boarding pass like Help's:
-  date and reward, the goal, a segmented progress bar, "Find a plane", and "Ends in 6 h 42 m"
-  (a new one at local midnight). `GET /api/pilots/:id/challenge`. On phones the wordmark shows
-  just the plane so the header fits, and the pass spans the screen.
+- Radar page, under the heading (moved out of the header 2026-12-13, when the header was simplified):
+  "TODAY Catch 2 Airbus planes 1/3 +120 XP" as one sentence that wraps (a jade tick when done). It
+  opens a boarding pass: date and reward, the goal, a segmented progress bar, and "Ends in 6 h 42 m"
+  (a new one at local midnight). `GET /api/pilots/:id/challenge`.
 
 ### Competition
 Leaderboard (`/leaderboard`, last 7 days or all time). DRAFT identity: the browser generates a
@@ -155,10 +155,9 @@ server-side, so they match on every device.
 ahead (`predictApproach` in `packages/shared/src/geo.ts`, 15 s steps) and returns rare-enough
 planes whose closest approach is still ahead and inside the 15 km catch zone. The web app polls it
 every 10 s and shows a toast once per plane ("Show on map" deep-links to `/map?plane=hex`), the SOON
-rows with countdowns on the Radar page, the "Incoming" list under the header's Alerts, and the Alerts panel with on/off + minimum
+rows with countdowns on the Radar page, the "Incoming" list under the header's bell, and the bell's panel with on/off + minimum
 rarity (stored per browser). No web push, so nothing is sent to browser push services.
-On phones (under 640 px) only the newest toast shows, compact, above the tab bar and the home
-indicator, and a sideways swipe dismisses it; header menus (Today, Help, Alerts, profile) open
+On phones (under 640 px) only the newest toast shows, compact, at the top, and a sideways swipe dismisses it; header menus (pages, alerts, profile) open
 full-width under the header and scroll inside if taller than the screen (2026-12-13, the user:
 "the notifications take up the entire screen"). Segmented tabs span the width on phones so every
 tab is in view ("i cant reach a lot of tabs"), and the Hangar's card row never shifts the front
@@ -493,12 +492,13 @@ one picture each, Back / Next, and Skip at any point:
 (`lib/welcome.ts`, `tailwind.welcomed.v1`): a first visit to any page goes to `/welcome?next=…`.
 No alerts (toasts) show while the welcome is open; any already showing are cleared (2026-12-12).
 People already playing (catches, a level, or the old tours' key in this browser) count as welcomed.
-Help and Settings both have "Replay the welcome".
+The pilot menu and Settings both have "Replay the welcome".
 - **Header drop-downs are boarding passes** (decided 2026-12-07; `components/Pass.tsx`,
   `components/menu.tsx`): mono fields above a perforated tear line, what you can do below it, a
-  one-line footer. Profile: pilot, level, XP, catches / Settings, Invite friends / next unlock.
-  Help: Welcome, 4 steps / Replay the welcome, Practice catches, How rarity works (shown in place: each
-  tier's XP and a 1–5 difficulty scale that holds for all 16 games, since 2026-12-12) / "Practice any game at any rarity". Alerts: on/off, minimum rarity,
+  one-line footer. Profile: pilot, level, XP, catches / Practice catches, How rarity works (shown in
+  place: each tier's XP and a 1–5 difficulty scale that holds for all 16 games), Replay the welcome,
+  then Settings, Invite friends, Play on your phone / next unlock. (Help was its own menu until
+  2026-12-13; its items moved here.) Alerts (the bell): on/off, minimum rarity,
   incoming, rarest / the rarity picker, the incoming list, Turn alerts on/off / "Shown while
   Tailwind is open".
 
@@ -530,9 +530,8 @@ airlines start at Rare or higher.
 ### Visual design
 **Phones** (redesigned 2026-12-13 with the ui-ux-pro-max skill, the user: "it needs to look a lot
 better and feel more snappier"; desktop unchanged):
-- Shell: `viewport-fit=cover` with safe-area padding on the header and tab bar; the tab bar is
-  60px with an icon over each word (Radar, Map, Hangar, Leaders), the current one ink with a jade
-  icon, switching instantly; taps act at once (`touch-action: manipulation`, no tap flash, every
+- Shell: `viewport-fit=cover` with safe-area padding; no bottom tab bar (removed 2026-12-13, see
+  Navigation): the plane in the top-left is the page menu; taps act at once (`touch-action: manipulation`, no tap flash, every
   button dips on press); the app doesn't rubber-band as a whole.
 - No smooth-scroll library and no fade-ups on touch screens: content is simply there.
 - Toasts drop in at the top like the phone's own banners, leave sooner, swipe up or sideways.
@@ -674,10 +673,14 @@ outline, the selected one filled ink. Icons only where
 they help (Catch, Ride along, mobile tabs). Actions use `Button` or `buttonClass` (links too); a raw
 `<button>` is only for compound rows (status items, list rows, ribbon chips, info tips). No underlined
 text as a button or link (decided 2026-12-02).
-Navigation (decided 2026-12-07, "wayfinding sign"): Radar, Map, Hangar, Leaderboard set in Departure
-Mono caps like a terminal sign, after the wordmark on desktop and in a bottom tab bar on mobile. No
-icons, pills or underlines: a small jade plane points at the current page (over it on mobile), and
-Help and Alerts are words (Alerts shows its count in jade, or "off"). Radar page:
+Navigation (decided 2026-12-07, "wayfinding sign"; simplified 2026-12-13, the user picked "a bell and
+your badge" + "the plane in the corner" from an options page): Radar, Map, Hangar, Leaderboard set in
+Departure Mono caps like a terminal sign after the wordmark on desktop, a small jade plane pointing at
+the current page. The right side is only a bell (incoming rare planes, the count in jade beside it;
+a crossed-out bell when alerts are off) and your pilot badge, whose menu holds Help. Today's
+challenge is a line on the Radar page. Phones have no tab bar: the top-left shows the plane and the
+page you're on; tap it, the plane turns, and the four pages drop down as a menu in the same style as
+the others (big rows, the jade plane at the current one). Radar page:
 radar with sweep + pulsing in-range planes beside the target (photo,
 Catch button), then "Around you" (decided 2026-12-02; renamed from "The sky around you" 2026-12-11, same size as "Above you"): one list in time order with the
 time down the left, no description line. SOON: planes forecast into your zones (any rarity), soonest

@@ -1,9 +1,7 @@
-import { GalleryHorizontalEnd, Map as MapIcon, Radar as RadarIcon, Trophy, type LucideIcon } from 'lucide-react';
 import { useEffect } from 'react';
 import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router';
 import { AlertBell } from './components/AlertBell.tsx';
-import { HelpMenu } from './components/HelpMenu.tsx';
-import { TodayMenu } from './components/TodayMenu.tsx';
+import { PageMenu, PAGES } from './components/PageMenu.tsx';
 import { HereMark } from './components/HereMark.tsx';
 import { ProfileMenu } from './components/ProfileMenu.tsx';
 import { useRareAlertToasts } from './lib/alerts.tsx';
@@ -23,13 +21,6 @@ import { RidePage } from './ride/RidePage.tsx';
 import { WelcomePage } from './pages/WelcomePage.tsx';
 import { hasWelcomed } from './lib/welcome.ts';
 
-const NAV: { to: string; label: string; icon: LucideIcon; end?: boolean }[] = [
-  { to: '/', label: 'Radar', icon: RadarIcon, end: true },
-  { to: '/map', label: 'Map', icon: MapIcon },
-  { to: '/hangar', label: 'Hangar', icon: GalleryHorizontalEnd },
-  { to: '/leaderboard', label: 'Leaders', icon: Trophy },
-];
-
 /** Header text: the departure-board font, like a terminal sign. */
 const SIGN = 'font-mono text-[13px] uppercase tracking-[0.05em]';
 
@@ -43,7 +34,7 @@ export function App() {
   }, []);
   useCatchSync();
 
-  // Ride Along takes over the whole screen: no header or tab bar.
+  // Ride Along takes over the whole screen: no header.
   // (After all hooks: React needs the same hooks on every render.)
   if (location.pathname.startsWith('/ride/')) {
     return (
@@ -63,17 +54,20 @@ export function App() {
       <header className="z-20 border-b border-cloud-200 bg-cloud pt-[env(safe-area-inset-top)]">
         <div className="flex h-14 items-stretch gap-10 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] lg:px-8">
           {/* The wordmark is set in Departure Mono, the departure-board font. */}
-          {/* Phones show just the plane, to leave room for Today, Help, Alerts and the profile. */}
-          <NavLink to="/" aria-label="Tailwind" className="flex items-center gap-2 font-mono text-xl uppercase">
+          <NavLink to="/" aria-label="Tailwind" className="hidden items-center gap-2 font-mono text-xl uppercase md:flex">
             <svg viewBox="0 0 24 24" className="size-6 rotate-45 fill-ink" aria-hidden>
               <path d={PLANE_PATH} />
             </svg>
-            <span className="hidden sm:inline">Tailwind</span>
+            Tailwind
           </NavLink>
+          {/* Phones: the plane is the menu. Tap it, it turns, and the pages drop down. */}
+          <div className="flex md:hidden">
+            <PageMenu />
+          </div>
 
           {/* Desktop: tabs after the wordmark, set like a terminal sign; a jade plane points at the current page */}
           <nav aria-label="Main" className="hidden items-stretch gap-7 md:flex">
-            {NAV.map(({ to, label, end }) => (
+            {PAGES.map(({ to, label, end }) => (
               <NavLink
                 key={to}
                 to={to}
@@ -87,16 +81,16 @@ export function App() {
                 {({ isActive }) => (
                   <>
                     <HereMark on={isActive} />
-                    {label === 'Leaders' ? 'Leaderboard' : label}
+                    {label}
                   </>
                 )}
               </NavLink>
             ))}
           </nav>
 
-          <div className="ml-auto flex items-center gap-2 sm:gap-3">
-            <TodayMenu />
-            <HelpMenu />
+          {/* Just the bell and your badge (simplified 2026-12-13): Today is on the Radar page, Help is
+              in your badge's menu. */}
+          <div className="ml-auto flex items-center gap-1 sm:gap-3">
             <div data-tour="header-alerts">
               <AlertBell />
             </div>
@@ -107,7 +101,7 @@ export function App() {
         </div>
       </header>
 
-      <main className="min-h-0 flex-1 pb-[calc(3.75rem+env(safe-area-inset-bottom))] md:pb-0">
+      <main className="min-h-0 flex-1">
         <Routes>
           <Route path="/" element={<NearbyPage />} />
           <Route path="/map" element={<MapPage />} />
@@ -119,33 +113,6 @@ export function App() {
           <Route path="/profile" element={<ProfileRedirect />} />
         </Routes>
       </main>
-
-      {/* Phones: a tab bar like an app's (redesigned 2026-12-13): an icon over each word, the current
-          one in ink with its icon in jade, a 60px row so thumbs can't miss, and a press you can see. */}
-      <nav
-        aria-label="Main"
-        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-cloud-200 bg-cloud/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden"
-      >
-        {NAV.map(({ to, label, icon: Icon, end }) => (
-          <NavLink
-            key={to}
-            to={to}
-            end={end}
-            className={({ isActive }) =>
-              `flex h-[3.75rem] select-none flex-col items-center justify-center gap-1 font-mono text-[11px] uppercase tracking-[0.05em] transition-transform duration-100 active:scale-95 ${
-                isActive ? 'text-ink' : 'text-ink-faint'
-              }`
-            }
-          >
-            {({ isActive }) => (
-              <>
-                <Icon size={22} strokeWidth={isActive ? 2.2 : 1.8} className={isActive ? 'text-jade' : ''} aria-hidden />
-                {label}
-              </>
-            )}
-          </NavLink>
-        ))}
-      </nav>
 
       {levelUp && <LevelUpScreen key={levelUp.to} from={levelUp.from} to={levelUp.to} onClose={dismissLevelUp} onPlaceZone={placeZone} />}
     </div>

@@ -685,7 +685,7 @@ export function MapPage() {
       </div>
 
       {/* Bottom right: zoom, back to you, and layers, as one column */}
-      <div className="absolute bottom-8 right-3 flex w-[4.5rem] flex-col overflow-hidden rounded-lg bg-white font-mono text-xs ring-1 ring-cloud-200">
+      <div className="absolute bottom-[calc(2rem+env(safe-area-inset-bottom))] right-3 flex w-[4.5rem] flex-col overflow-hidden rounded-lg bg-white font-mono text-xs ring-1 ring-cloud-200">
         <button type="button" aria-label="Zoom in" onClick={() => mapRef.current?.zoomIn()} className={CORNER_BTN}>
           <span className="font-sans text-xl leading-none">+</span>
         </button>

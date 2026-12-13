@@ -67,7 +67,7 @@ export function focusFirst(root: HTMLElement | null) {
  * screen. Wider screens: under its button, right-aligned. Add the sm: width.
  */
 export const HEADER_PANEL =
-  'fixed inset-x-3 top-14 z-40 max-h-[calc(100dvh-9rem)] overflow-y-auto overscroll-contain sm:absolute sm:inset-x-auto sm:right-0 sm:top-12 sm:max-h-none sm:overflow-visible';
+  'fixed inset-x-3 top-[calc(3.5rem+env(safe-area-inset-top))] z-40 max-h-[calc(100dvh-6rem-env(safe-area-inset-top))] overflow-y-auto overscroll-contain sm:absolute sm:inset-x-auto sm:right-0 sm:top-12 sm:max-h-none sm:overflow-visible';
 
 export const MENU_ITEM =
   'group/item flex w-full items-center gap-2 px-4 py-3 text-left font-mono text-[13px] uppercase tracking-[0.05em] text-ink-muted transition-colors hover:text-ink focus-visible:text-ink focus-visible:outline-none disabled:cursor-default disabled:opacity-50 disabled:hover:text-ink-muted';

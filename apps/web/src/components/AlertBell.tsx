@@ -1,5 +1,6 @@
 import { useGSAP } from '@gsap/react';
 import gsap from 'gsap';
+import { Bell, BellOff } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { markAlertsSeen, setAlertSettings, useAlertSettings, useIncoming, useSeenAlerts, type AlertSettings } from '../lib/alerts.tsx';
 import { RARITY_TIERS } from '@tw/shared';
@@ -20,7 +21,7 @@ const MIN_TIER_OPTIONS: { value: AlertSettings['minTier']; label: string }[] = [
 ];
 
 /**
- * Header "Alerts": count of incoming rare planes, and a panel shaped like the profile menu's boarding
+ * Header bell (it was the word "Alerts" until the header was simplified, 2026-12-13): count of incoming rare planes, and a panel shaped like the profile menu's boarding
  * pass: your alert settings and what's incoming as fields, then the rarity picker and the planes on
  * their way, and turning alerts on or off.
  */
@@ -63,12 +64,12 @@ export function AlertBell() {
     { scope: rootRef, dependencies: [open] },
   );
 
-  // Nudge the word when the count goes up.
+  // Ring the bell when the count goes up.
   const prev = useRef(count);
   useGSAP(
     () => {
       if (count > prev.current && !reduce) {
-        gsap.fromTo('[data-bell]', { x: 0 }, { keyframes: { x: [-3, 3, -2, 2, 0] }, duration: 0.5 });
+        gsap.fromTo('[data-bell]', { rotation: 0 }, { keyframes: { rotation: [-16, 14, -10, 8, 0] }, duration: 0.6, transformOrigin: '50% 10%' });
       }
       prev.current = count;
     },
@@ -85,12 +86,13 @@ export function AlertBell() {
         }}
         aria-expanded={open}
         aria-label={enabled ? `Rare plane alerts, ${count} incoming` : 'Rare plane alerts, off'}
-        className={`flex h-10 items-center gap-1.5 rounded-[3px] px-1.5 font-mono text-[13px] uppercase tracking-[0.05em] transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink ${open ? 'text-ink' : 'text-ink-muted'}`}
+        className={`flex h-11 min-w-11 items-center justify-center gap-1 rounded-[3px] px-1.5 transition-[color,transform] duration-100 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink active:scale-95 sm:h-10 sm:min-w-10 ${open ? 'text-ink' : 'text-ink-muted'}`}
       >
-        <span data-bell className="inline-block">
-          Alerts
+        <span data-bell className="inline-flex">
+          {enabled ? <Bell className="size-[22px]" strokeWidth={1.8} aria-hidden /> : <BellOff className="size-[22px] text-ink-faint" strokeWidth={1.8} aria-hidden />}
         </span>
-        {!enabled ? <span className="text-ink-faint">off</span> : count > 0 && <span className="tabular text-jade">{count}</span>}
+        {/* The count in jade beside it, in the departure-board font like the rest of the header */}
+        {enabled && count > 0 && <span className="tabular font-mono text-[13px] text-jade">{count}</span>}
       </button>
 
       {open && (
