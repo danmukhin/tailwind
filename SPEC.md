@@ -107,7 +107,7 @@ Badges in
 `apps/web/src/lib/badges.ts`. The Profile page (`/profile`) shows level, XP, every level's
 unlocks, badges, the aircraft type collection, stats and the logbook.
 
-### Daily challenge (the Today line on the Radar page)
+### Daily challenge (top of the profile menu)
 Decided 2026-12-12 (the user picked the header placement from an options page, and wanted it
 "random for each person playing"). One small goal a day per pilot (`packages/shared/src/challenge.ts`):
 11 goals like "Catch 2 Airbus planes", "Catch 3 different plane types", "Catch a widebody", worth
@@ -121,10 +121,10 @@ the challenge and the one-catch-per-plane-a-day rule turn over at their own midn
 `REGION_TZ` if unknown). Leaderboard XP for a
 period is its catches plus the challenge bonuses finished in it. The catch response carries the
 challenge, and the catch screen says "Today's challenge done +N XP" on the catch that finished it.
-- Radar page, under the heading (moved out of the header 2026-12-13, when the header was simplified):
-  "TODAY Catch 2 Airbus planes 1/3 +120 XP" as one sentence that wraps (a jade tick when done). It
-  opens a boarding pass: date and reward, the goal, a segmented progress bar, and "Ends in 6 h 42 m"
-  (a new one at local midnight). `GET /api/pilots/:id/challenge`.
+- The top of the profile menu, under the tear line (2026-12-13, the user: "put it in the menu under
+  your profile"; it was a header item, then briefly a line on the Radar page): "TODAY +120 XP" and
+  "ENDS IN 6 H 42 M", the goal, a segmented progress bar and 1/3 (a jade tick and DONE when
+  finished, then "NEXT IN …"). A new one at local midnight. `GET /api/pilots/:id/challenge`.
 
 ### Competition
 Leaderboard (`/leaderboard`, last 7 days or all time). DRAFT identity: the browser generates a
@@ -684,8 +684,8 @@ the current page. The right side is only the alerts icon and your pilot badge. T
 2026-12-13 from six custom options, no plane since the logo is one): a beacon with signal waves both
 ways; the beacon goes jade and pulses while rare planes are on their way, the count in jade beside
 it, and with alerts off it's grey waves with no beacon and "OFF". The rare-plane toasts use it too.
-The badge's menu holds Help. Today's
-challenge is a line on the Radar page. Phones have no tab bar: the top-left shows the plane and the
+The badge's menu holds Today's
+challenge and Help. Phones have no tab bar: the top-left shows the plane and the
 page you're on; tap it, the plane turns, and the four pages drop down as a menu in the same style as
 the others (big rows, the jade plane at the current one). Radar page:
 radar with sweep + pulsing in-range planes beside the target (photo,

@@ -8,6 +8,7 @@ import { PhoneLinkDialog } from './PhoneLinkDialog.tsx';
 import { nextUnlock } from './LevelLadder.tsx';
 import { focusFirst, HEADER_PANEL, MENU_ITEM, MenuItemLabel, useHeaderMenu } from './menu.tsx';
 import { RarityGuide } from './RarityGuide.tsx';
+import { TodayChallenge } from './TodayChallenge.tsx';
 import { PASS_BOTTOM, PASS_FOOT, PASS_TOP, PassField as Field, Perforation } from './Pass.tsx';
 import { ShoulderBoard } from './ShoulderBoard.tsx';
 
@@ -82,6 +83,7 @@ export function ProfileMenu() {
               </div>
             ) : (
               <>
+                <TodayChallenge />
                 {/* Three groups, most used first: playing, other people and devices, then the
                     once-in-a-while things (reordered 2026-12-13). */}
                 <ul className="py-1">

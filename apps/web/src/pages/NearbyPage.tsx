@@ -21,7 +21,6 @@ import { useNextIntoZones } from '../lib/alerts.tsx';
 import { useSpot, WAITING_HINT } from '../lib/spot.tsx';
 import { isActive, useZones } from '../lib/zones.ts';
 import { ZonesAway } from '../components/ZonesAway.tsx';
-import { TodayChallenge } from '../components/TodayChallenge.tsx';
 import { useMedia } from '../lib/useMedia.ts';
 
 /** The close-up scope range, and the distance the traffic list covers. */
@@ -210,7 +209,6 @@ export function NearbyPage() {
               </button>
             )}
           </div>
-          <TodayChallenge className="mt-2" />
           <ZonesAway className="mt-4 max-w-md" />
         </div>
 
