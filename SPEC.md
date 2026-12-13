@@ -155,7 +155,7 @@ server-side, so they match on every device.
 ahead (`predictApproach` in `packages/shared/src/geo.ts`, 15 s steps) and returns rare-enough
 planes whose closest approach is still ahead and inside the 15 km catch zone. The web app polls it
 every 10 s and shows a toast once per plane ("Show on map" deep-links to `/map?plane=hex`), the SOON
-rows with countdowns on the Radar page, the "Incoming" list under the header's bell, and the bell's panel with on/off + minimum
+rows with countdowns on the Radar page, the "Incoming" list under the header's alerts icon, and its panel with on/off + minimum
 rarity (stored per browser). No web push, so nothing is sent to browser push services.
 On phones (under 640 px) only the newest toast shows, compact, at the top, and a sideways swipe dismisses it; header menus (pages, alerts, profile) open
 full-width under the header and scroll inside if taller than the screen (2026-12-13, the user:
@@ -680,8 +680,11 @@ text as a button or link (decided 2026-12-02).
 Navigation (decided 2026-12-07, "wayfinding sign"; simplified 2026-12-13, the user picked "a bell and
 your badge" + "the plane in the corner" from an options page): Radar, Map, Hangar, Leaderboard set in
 Departure Mono caps like a terminal sign after the wordmark on desktop, a small jade plane pointing at
-the current page. The right side is only a bell (incoming rare planes, the count in jade beside it;
-a crossed-out bell when alerts are off) and your pilot badge, whose menu holds Help. Today's
+the current page. The right side is only the alerts icon and your pilot badge. The icon is "Calling in" (picked
+2026-12-13 from six custom options, no plane since the logo is one): a beacon with signal waves both
+ways; the beacon goes jade and pulses while rare planes are on their way, the count in jade beside
+it, and with alerts off it's grey waves with no beacon and "OFF". The rare-plane toasts use it too.
+The badge's menu holds Help. Today's
 challenge is a line on the Radar page. Phones have no tab bar: the top-left shows the plane and the
 page you're on; tap it, the plane turns, and the four pages drop down as a menu in the same style as
 the others (big rows, the jade plane at the current one). Radar page:

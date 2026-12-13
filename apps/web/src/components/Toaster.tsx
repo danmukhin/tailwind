@@ -1,6 +1,7 @@
 import { useGSAP } from '@gsap/react';
 import gsap from 'gsap';
-import { X, type LucideIcon } from 'lucide-react';
+import { X } from 'lucide-react';
+import type { ComponentType, CSSProperties } from 'react';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useLocation } from 'react-router';
 import { useReducedMotion } from '../lib/motion.ts';
@@ -13,7 +14,7 @@ export interface ToastInput {
   id: string;
   title: string;
   body?: ReactNode;
-  icon?: LucideIcon;
+  icon?: ComponentType<{ size?: number; strokeWidth?: number; className?: string; style?: CSSProperties }>;
   /** Accent color for the icon tile and countdown bar. */
   accent?: string;
   action?: { label: string; onClick: () => void };

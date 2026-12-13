@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import type { IncomingResponse, RarityTier } from '@tw/shared';
-import { BellRing } from 'lucide-react';
+import { IncomingIcon } from '../components/IncomingIcon.tsx';
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { useNavigate } from 'react-router';
 import { useToast } from '../components/Toaster.tsx';
@@ -108,7 +108,7 @@ export function useRareAlertToasts() {
       announced.current.add(a.hex);
       show({
         id: `incoming-${a.hex}`,
-        icon: BellRing,
+        icon: IncomingIcon,
         accent: TIER_HEX[a.tier],
         title: `${TIER_LABEL[a.tier]} plane incoming`,
         body: (
