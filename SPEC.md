@@ -70,7 +70,10 @@ Vibration (2026-12-13, the user: "add vibrations for the games and catching that
 whooshes don't), and the catch screen has a snap then one pulse per sonar ring, and a heavy
 "Caught!" thump with a flutter that's longer for rarer planes. Pulses closer than 35 ms are
 dropped so fast taps don't rattle. Android uses the Vibration API; iPhone Safari has none, so on
-iOS 18+ a hidden `switch` checkbox gives a light tick per pulse (only during a tap). While reeling in,
+iOS 18+ a hidden `switch` checkbox gives a light tick per pulse. iOS allows that only while handling
+a tap, and for touch that's when the finger lifts, while most games react on touch-down, so on
+iPhone a tick waits for the next pointerup/touchend/click (within 700 ms) and plays then (fixed
+2026-12-13: "the vibration doesnt work on my iphone"). Needs System Haptics on in iOS Settings. While reeling in,
 nothing shows under the scope; "Lost contact" leaves one retry line and Done.
 While playing, it's the plane, one how-to line under its name, the game, then the XP on offer
 and the misses on one row; the line under that is only for feedback (misses, locks, reeling).

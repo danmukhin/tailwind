@@ -6,9 +6,10 @@ import { useSyncExternalStore } from 'react';
  * for a tap, a firmer knock for a good move, a double knock for a miss, a little rising roll for a
  * win, and a heavy "Caught!" stamp that's longer for rarer planes.
  *
- * Android browsers have the Vibration API. iPhone Safari doesn't; on iOS 18+ a tap on a hidden
- * switch control gives a light system tick, so each pulse becomes one tick there (only while the
- * page is handling a tap, so the catch animation's later beats may be silent on iPhone).
+ * Android browsers have the Vibration API. iPhone browsers don't; on iOS 18+ a tap on a hidden
+ * switch control gives a light system tick, so each pulse becomes one tick there. iOS only allows
+ * that during a tap (see `pending` below), so the catch animation's later beats may be silent on
+ * iPhone, and nothing happens if System Haptics is off in iOS Settings > Sounds & Haptics.
  * Its own switch (Settings > Vibration), apart from Sounds.
  */
 
@@ -48,21 +49,55 @@ const isIOS = typeof navigator !== 'undefined' && /iP(hone|ad|od)/.test(navigato
 /** Whether this device can do any of it (the Settings switch says so when it can't). */
 export const hapticsSupported = canVibrate || isIOS;
 
-/** iOS 18+: toggling a `switch` checkbox through its label plays the system haptic. */
-let iosLabel: HTMLLabelElement | null = null;
+/**
+ * iOS 18+: toggling a `switch` checkbox through its label plays the system haptic. A fresh one each
+ * time, in <head>, never shown (the way the ios-haptics package does it).
+ */
 function iosTick() {
-  if (!iosLabel) {
-    iosLabel = document.createElement('label');
-    iosLabel.setAttribute('aria-hidden', 'true');
-    iosLabel.style.cssText = 'position:fixed;left:-9999px;top:0;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none';
-    const input = document.createElement('input');
-    input.type = 'checkbox';
-    input.setAttribute('switch', '');
-    input.tabIndex = -1;
-    iosLabel.appendChild(input);
-    document.body.appendChild(iosLabel);
-  }
-  iosLabel.click();
+  const label = document.createElement('label');
+  label.setAttribute('aria-hidden', 'true');
+  label.style.display = 'none';
+  const input = document.createElement('input');
+  input.type = 'checkbox';
+  input.setAttribute('switch', '');
+  label.appendChild(input);
+  document.head.appendChild(label);
+  label.click();
+  label.remove();
+}
+
+/** One tick per "on" step of a pattern, spaced like the pattern. */
+function iosPlay(steps: number[]) {
+  let t = 0;
+  steps.forEach((ms, i) => {
+    if (i % 2 === 0) (t === 0 ? iosTick() : window.setTimeout(iosTick, t));
+    t += ms;
+  });
+}
+
+/**
+ * iPhone only allows it while the page is handling a tap, and for a touch that starts when the finger
+ * lifts (pointerup / touchend / click), not when it lands. Most games react on touch-down, so a
+ * tick asked for then waits here and plays as the finger comes up, a moment later (2026-12-13:
+ * "the vibration doesnt work on my iphone"). Stale ones are dropped rather than played on a later tap.
+ */
+let pending: { at: number; steps: number[] } | null = null;
+const PENDING_MS = 700;
+if (isIOS && typeof window !== 'undefined') {
+  const flush = () => {
+    // Cleared first: the hidden switch's own click bubbles up here too.
+    const p = pending;
+    pending = null;
+    if (p && performance.now() - p.at < PENDING_MS) iosPlay(p.steps);
+  };
+  for (const type of ['pointerup', 'touchend', 'click']) window.addEventListener(type, flush, { capture: true, passive: true });
+}
+
+function iosBuzz(steps: number[]) {
+  // Without the UserActivation API (older Safari), just try now.
+  const active = (navigator as Navigator & { userActivation?: { isActive: boolean } }).userActivation?.isActive ?? true;
+  if (active) iosPlay(steps);
+  else pending = { at: performance.now(), steps };
 }
 
 /** Don't let a burst of events (a fast run of taps) turn into one long rattle. */
@@ -79,12 +114,7 @@ export function buzz(pattern: number | number[]) {
     if (canVibrate) {
       navigator.vibrate(pattern);
     } else if (isIOS) {
-      const steps = Array.isArray(pattern) ? pattern : [pattern];
-      let t = 0;
-      steps.forEach((ms, i) => {
-        if (i % 2 === 0) (t === 0 ? iosTick() : window.setTimeout(iosTick, t));
-        t += ms;
-      });
+      iosBuzz(Array.isArray(pattern) ? pattern : [pattern]);
     }
   } catch {
     // Some browsers throw when vibration is blocked: just stay still.
