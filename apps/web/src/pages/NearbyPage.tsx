@@ -1,5 +1,7 @@
 import { haversineKm, RARITY_TIERS, ZONE_RADIUS_KM, type NearbyAircraft } from '@tw/shared';
-import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { X } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { createPortal } from 'react-dom';
 import { Link } from 'react-router';
 import { Button, buttonClass } from '../components/Button.tsx';
 import { PilotNameForm } from '../components/PilotNameForm.tsx';
@@ -19,6 +21,7 @@ import { useNextIntoZones } from '../lib/alerts.tsx';
 import { useSpot, WAITING_HINT } from '../lib/spot.tsx';
 import { isActive, useZones } from '../lib/zones.ts';
 import { ZonesAway } from '../components/ZonesAway.tsx';
+import { useMedia } from '../lib/useMedia.ts';
 
 /** The close-up scope range, and the distance the traffic list covers. */
 const RADIUS_KM = 60;
@@ -58,7 +61,11 @@ export function NearbyPage() {
   const scopeRef = useRef<HTMLDivElement>(null);
   const targetColRef = useRef<HTMLDivElement>(null);
   const pairRef = useRef<HTMLDivElement>(null);
-  useCentreOn(scopeRef, targetColRef);
+  // Phones put the plane first: the radar shrinks to a corner thumbnail that opens full screen.
+  // Desktop and wide tablets keep the big scope beside the card.
+  const phone = !useMedia('(min-width: 768px)');
+  const [radarOpen, setRadarOpen] = useState(false);
+  useCentreOn(scopeRef, targetColRef, phone);
 
   const planes = live.data?.aircraft ?? [];
   useReleaseEscapes(planes);
@@ -139,6 +146,7 @@ export function NearbyPage() {
   const pick = (hex: string) => {
     setFlipDir(0);
     setTargetHex(hex);
+    setRadarOpen(false);
     document.getElementById('scope-top')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
@@ -182,27 +190,48 @@ export function NearbyPage() {
 
         {/* The heading sits above both columns, so the card centres on the radar itself. */}
         <div className="mt-1 sm:mt-8">
-          <h1 className="text-4xl leading-none lg:text-5xl">{spot.source === 'gps' ? 'Above you' : 'Above your home'}</h1>
-          <ZoneStatus active={zones.filter((z) => z.active).length} allowed={zoneState?.allowed ?? null} placed={zones.filter((z) => z.inCoverage).length} catchable={inRange.length} caught={zonePlanes.length - inRange.length} />
+          <div className="flex items-start gap-4">
+            <div className="min-w-0 flex-1">
+              <h1 className="text-[2rem] leading-none md:text-4xl lg:text-5xl">{spot.source === 'gps' ? 'Above you' : 'Above your home'}</h1>
+              <ZoneStatus active={zones.filter((z) => z.active).length} allowed={zoneState?.allowed ?? null} placed={zones.filter((z) => z.inCoverage).length} catchable={inRange.length} caught={zonePlanes.length - inRange.length} />
+            </div>
+            {phone && (
+              <button
+                type="button"
+                onClick={() => setRadarOpen(true)}
+                aria-label="Open the radar"
+                className="flex shrink-0 flex-col items-center gap-1 rounded-lg transition-transform duration-100 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-jade-dark"
+              >
+                <span className="block size-[76px]">
+                  <Radar compact planes={planes} center={spot} radiusKm={scopeKm} selected={target?.hex ?? watch?.hex} zones={zones} watch={target ? null : watch} />
+                </span>
+                <span className="font-mono text-[10px] uppercase tracking-wider text-jade-dark">Radar</span>
+              </button>
+            )}
+          </div>
           <ZonesAway className="mt-4 max-w-md" />
         </div>
 
         {/* The second row is 1fr so the target column (which spans both rows) never stretches the
             radar's row and pushes the range readout down. */}
-        <div ref={pairRef} className="relative mt-6 grid grid-cols-[minmax(0,1fr)] gap-x-14 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:grid-rows-[auto_1fr]">
-          {/* The scope */}
-          <section aria-label="Radar" className="lg:col-start-1 lg:row-start-1">
-            <div ref={scopeRef} data-tour="scope" data-link-hover className="aspect-square w-full max-w-[540px]">
-              <Radar planes={planes} center={spot} radiusKm={scopeKm} selected={target?.hex ?? watch?.hex} onSelect={pick} hovered={hoverHex} onHover={setHoverHex} zones={zones} watch={target ? null : watch} />
-            </div>
-          </section>
-          <div className="lg:col-start-1 lg:row-start-2">
-            <RangeReadout steps={RANGE_STEPS} allKm={allKm} value={scopeKm} onChange={(km) => setRange(km === allKm ? 'all' : km)} />
-          </div>
+        <div ref={pairRef} className="relative mt-2 grid md:mt-6 grid-cols-[minmax(0,1fr)] gap-x-14 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:grid-rows-[auto_1fr]">
+          {/* The scope (phones open it full screen from the corner thumbnail instead) */}
+          {!phone && (
+            <>
+              <section aria-label="Radar" className="lg:col-start-1 lg:row-start-1">
+                <div ref={scopeRef} data-tour="scope" data-link-hover className="aspect-square w-full max-w-[540px]">
+                  <Radar planes={planes} center={spot} radiusKm={scopeKm} selected={target?.hex ?? watch?.hex} onSelect={pick} hovered={hoverHex} onHover={setHoverHex} zones={zones} watch={target ? null : watch} />
+                </div>
+              </section>
+              <div className="lg:col-start-1 lg:row-start-2">
+                <RangeReadout steps={RANGE_STEPS} allKm={allKm} value={scopeKm} onChange={(km) => setRange(km === allKm ? 'all' : km)} />
+              </div>
+            </>
+          )}
 
           {/* Target: the big card's middle sits level with the radar's middle (useCentreOn), with
               the hand of cards above it and the catch button below, free to run past the radar. */}
-          <div ref={targetColRef} className="relative mt-8 min-w-0 sm:mt-12 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:mt-0 lg:self-start">
+          <div ref={targetColRef} className="relative min-w-0 md:mt-12 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:mt-0 lg:self-start">
             {target ? (
               <TargetCard
                 key={target.hex}
@@ -246,7 +275,45 @@ export function NearbyPage() {
           </div>
         </section>
       </div>
+
+      {phone && radarOpen && (
+        <RadarSheet onClose={() => setRadarOpen(false)}>
+          <div className="mx-auto aspect-square w-full max-w-[540px]">
+            <Radar planes={planes} center={spot} radiusKm={scopeKm} selected={target?.hex ?? watch?.hex} onSelect={pick} zones={zones} watch={target ? null : watch} />
+          </div>
+          <RangeReadout steps={RANGE_STEPS} allKm={allKm} value={scopeKm} onChange={(km) => setRange(km === allKm ? 'all' : km)} />
+        </RadarSheet>
+      )}
     </div>
+  );
+}
+
+/** Phones: the radar full screen, over everything. Tap a plane to pick it; × or Escape closes. */
+function RadarSheet({ onClose, children }: { onClose: () => void; children: ReactNode }) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+  return createPortal(
+    <div role="dialog" aria-modal="true" aria-label="Radar" className="fixed inset-0 z-50 flex animate-rise flex-col bg-cloud pt-[env(safe-area-inset-top)]">
+      <div className="flex h-14 shrink-0 items-center justify-between border-b border-cloud-200 pl-5 pr-2">
+        <h2 className="text-2xl leading-none">Radar</h2>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close the radar"
+          className="grid size-11 place-items-center rounded-full text-ink transition-transform duration-100 active:scale-95 active:bg-cloud-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-jade-dark"
+        >
+          <X className="size-6" aria-hidden />
+        </button>
+      </div>
+      <div className="flex-1 overflow-y-auto overscroll-contain px-3 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+        <p className="mt-4 text-center text-ink-muted">Tap a plane to see its card.</p>
+        <div className="mt-3">{children}</div>
+      </div>
+    </div>,
+    document.body,
   );
 }
 
@@ -361,7 +428,7 @@ function Notice({ live }: { live: ReturnType<typeof useLive> }) {
  * column) is centred on the radar. Re-measures whenever either one changes size, so the hand of
  * cards appearing above the card or the catch button below it never pulls it off centre.
  */
-function useCentreOn(scopeRef: RefObject<HTMLDivElement | null>, colRef: RefObject<HTMLDivElement | null>) {
+function useCentreOn(scopeRef: RefObject<HTMLDivElement | null>, colRef: RefObject<HTMLDivElement | null>, phone: boolean) {
   useEffect(() => {
     const scope = scopeRef.current;
     const col = colRef.current;
@@ -397,5 +464,5 @@ function useCentreOn(scopeRef: RefObject<HTMLDivElement | null>, colRef: RefObje
       wide.removeEventListener('change', place);
       col.style.marginTop = '';
     };
-  }, [scopeRef, colRef]);
+  }, [scopeRef, colRef, phone]);
 }

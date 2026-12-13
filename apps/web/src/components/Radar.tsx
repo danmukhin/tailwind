@@ -1,6 +1,6 @@
 import { bearingDeg, haversineKm, projectPosition, type NearbyAircraft } from '@tw/shared';
 import gsap from 'gsap';
-import { useEffect, useRef } from 'react';
+import { useEffect, useId, useRef } from 'react';
 import { JADE, INK, planePath, SCOPE_BG, SCOPE_LINE, SCOPE_TEXT, TIER_HEX, TIER_INK } from '../lib/format.ts';
 import { useCaughtToday } from '../lib/catches.ts';
 import { useGlide } from '../lib/glide.ts';
@@ -21,10 +21,16 @@ interface RadarProps {
   onHover?: (hex: string | null) => void;
   /** Your detection zones; settling ones are dashed. */
   zones?: { id: number; lat: number; lon: number; radiusKm: number; active: boolean; label?: string }[];
+  /** A thumbnail scope (the phone page's corner radar): no labels, bigger planes, not tappable. */
+  compact?: boolean;
 }
 
 /** Top-down scope around you. North is up; jade circles are your detection zones. */
-export function Radar({ planes: live, center, radiusKm, selected, onSelect, hovered, onHover, zones = [], watch }: RadarProps) {
+export function Radar({ planes: live, center, radiusKm, selected, onSelect, hovered, onHover, zones = [], watch, compact = false }: RadarProps) {
+  // Unique ids: a page can show two scopes (the phone's corner radar and the full-screen one).
+  const uid = useId().replace(/:/g, '');
+  const sweepId = `sweep-${uid}`;
+  const clipId = `clip-${uid}`;
   const reduceMotion = useReducedMotion();
   // Planes glide between updates; only the scope re-renders each second, not the whole page.
   const planes = useGlide(live);
@@ -38,7 +44,7 @@ export function Radar({ planes: live, center, radiusKm, selected, onSelect, hove
   };
   // Planes keep the same size relative to the zones: full size close up (60 km), smaller as the
   // scope zooms out to show far zones, with a floor so they stay visible and tappable.
-  const k = Math.min(1, Math.max(0.42, 60 / radiusKm));
+  const k = Math.min(1, Math.max(0.42, 60 / radiusKm)) * (compact ? 2.4 : 1);
   // Three evenly spaced rings, whatever the range (20/40/60 km close up, wider when zoomed out).
   const rings = [1, 2, 3].map((k) => Math.round((radiusKm / 3) * k));
 
@@ -62,29 +68,29 @@ export function Radar({ planes: live, center, radiusKm, selected, onSelect, hove
   });
 
   return (
-    <svg viewBox="-100 -100 200 200" className="size-full" role="img" aria-label={`${planes.filter((p) => haversineKm(center.lat, center.lon, p.lat, p.lon) <= radiusKm).length} airliners within ${radiusKm} km`}>
+    <svg viewBox="-100 -100 200 200" className={`size-full ${compact ? 'pointer-events-none' : ''}`} role="img" aria-label={`${planes.filter((p) => haversineKm(center.lat, center.lon, p.lat, p.lon) <= radiusKm).length} airliners within ${radiusKm} km`}>
       <defs>
-        <linearGradient id="sweep-fill" x1="1" y1="0" x2="0" y2="0.4">
+        <linearGradient id={sweepId} x1="1" y1="0" x2="0" y2="0.4">
           <stop offset="0%" stopColor={JADE} stopOpacity="0.42" />
           <stop offset="100%" stopColor={JADE} stopOpacity="0" />
         </linearGradient>
-        <clipPath id="scope-clip">
+        <clipPath id={clipId}>
           <circle r={R} />
         </clipPath>
       </defs>
 
-      <circle r={R} fill={SCOPE_BG} stroke={SCOPE_LINE} strokeWidth="0.8" />
+      <circle r={R} fill={SCOPE_BG} stroke={SCOPE_LINE} strokeWidth={compact ? 3 : 0.8} />
       {rings.map((km) => (
         <g key={km}>
-          <circle r={scale(km)} fill="none" stroke={SCOPE_LINE} strokeWidth="0.8" />
-          <text x={scale(km) * 0.7071 + 1.5} y={-scale(km) * 0.7071 - 1.5} fill={SCOPE_TEXT} fontSize="5" fontFamily="Barlow Semi Condensed">
+          <circle r={scale(km)} fill="none" stroke={SCOPE_LINE} strokeWidth={compact ? 2 : 0.8} />
+          {!compact && <text x={scale(km) * 0.7071 + 1.5} y={-scale(km) * 0.7071 - 1.5} fill={SCOPE_TEXT} fontSize="5" fontFamily="Barlow Semi Condensed">
             {km} km
-          </text>
+          </text>}
         </g>
       ))}
       <line x1={-R} y1="0" x2={R} y2="0" stroke={SCOPE_LINE} strokeWidth="0.5" />
       <line x1="0" y1={-R} x2="0" y2={R} stroke={SCOPE_LINE} strokeWidth="0.5" />
-      <g clipPath="url(#scope-clip)">
+      <g clipPath={`url(#${clipId})`}>
         {zones.map((z) => {
           const p = place(z.lat, z.lon);
           return (
@@ -96,7 +102,7 @@ export function Radar({ planes: live, center, radiusKm, selected, onSelect, hove
               fill={JADE}
               fillOpacity={z.active ? 0.12 : 0.05}
               stroke={JADE}
-              strokeWidth="1.2"
+              strokeWidth={compact ? 3.5 : 1.2}
               strokeDasharray={z.active ? undefined : '3 2'}
             />
           );
@@ -104,7 +110,7 @@ export function Radar({ planes: live, center, radiusKm, selected, onSelect, hove
       </g>
       {/* Zone numbers, matching the zones list */}
       {zones.map((z) => {
-        if (!z.label) return null;
+        if (!z.label || compact) return null;
         const p = place(z.lat, z.lon);
         const y = p.y - scale(z.radiusKm) - 2.5;
         if (Math.hypot(p.x, y) > R - 4) return null;
@@ -118,17 +124,17 @@ export function Radar({ planes: live, center, radiusKm, selected, onSelect, hove
       {/* Rotating sweep around the center (0,0). SVG-native rotation, so the pivot is exact;
           clipped to the scope; not rendered at all under prefers-reduced-motion. */}
       {!reduceMotion && (
-      <g className="pointer-events-none" clipPath="url(#scope-clip)" aria-hidden>
+      <g className="pointer-events-none" clipPath={`url(#${clipId})`} aria-hidden>
         <g>
         <animateTransform attributeName="transform" type="rotate" from="0 0 0" to="360 0 0" dur="5s" repeatCount="indefinite" />
-        <path d={`M0 0 L0 ${-R} A${R} ${R} 0 0 0 ${(-R * Math.sin(Math.PI / 4)).toFixed(2)} ${(-R * Math.cos(Math.PI / 4)).toFixed(2)} Z`} fill="url(#sweep-fill)" />
+        <path d={`M0 0 L0 ${-R} A${R} ${R} 0 0 0 ${(-R * Math.sin(Math.PI / 4)).toFixed(2)} ${(-R * Math.cos(Math.PI / 4)).toFixed(2)} Z`} fill={`url(#${sweepId})`} />
         <line x1="0" y1="0" x2="0" y2={-R} stroke={JADE} strokeOpacity="0.55" strokeWidth="0.8" />
         </g>
       </g>
       )}
-      <text x="0" y={-R + 9} textAnchor="middle" fill={SCOPE_TEXT} fontSize="6.5" fontWeight="600" fontFamily="Barlow Semi Condensed">
+      {!compact && <text x="0" y={-R + 9} textAnchor="middle" fill={SCOPE_TEXT} fontSize="6.5" fontWeight="600" fontFamily="Barlow Semi Condensed">
         N
-      </text>
+      </text>}
 
       {/* The countdown's plane: where it's headed, a dashed line to where it enters your zone */}
       {(() => {
@@ -139,7 +145,7 @@ export function Radar({ planes: live, center, radiusKm, selected, onSelect, hove
         const from = place(w.lat, w.lon);
         const to = place(at.lat, at.lon);
         return (
-          <g className="pointer-events-none" clipPath="url(#scope-clip)" aria-hidden>
+          <g className="pointer-events-none" clipPath={`url(#${clipId})`} aria-hidden>
             <line x1={from.x} y1={from.y} x2={to.x} y2={to.y} stroke={TIER_INK[w.tier]} strokeWidth="1" strokeDasharray="2.5 2" strokeLinecap="round" />
             <circle cx={to.x} cy={to.y} r="2.2" fill={SCOPE_BG} stroke={TIER_INK[w.tier]} strokeWidth="1" />
           </g>

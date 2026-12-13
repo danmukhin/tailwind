@@ -536,8 +536,11 @@ better and feel more snappier"; desktop unchanged):
   button dips on press); the app doesn't rubber-band as a whole.
 - No smooth-scroll library and no fade-ups on touch screens: content is simply there.
 - Toasts drop in at the top like the phone's own banners, leave sooner, swipe up or sideways.
-- Radar: tighter top, range buttons with 44px targets, and when the Catch ticket is scrolled out
-  of sight a copy floats above the tab bar.
+- Radar, "catch first" (picked 2026-12-13 from four layouts): under 768px the plane you can catch
+  (or the countdown) comes straight after the heading; the scope shrinks to a small live radar
+  beside the title that opens the full radar (with the range keys) over the page; tapping a plane
+  there closes it and shows that plane's card. When the Catch ticket is scrolled out of sight a
+  copy floats above the tab bar. Wider screens keep the big scope beside the card.
 - Catch screen: a full-width bottom sheet (grab handle, slides up) so the game is big and under
   your thumb, with the dark room above for the catch ripples; keyboard hints only where there's a
   keyboard.
