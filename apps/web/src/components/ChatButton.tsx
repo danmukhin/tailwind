@@ -39,24 +39,25 @@ const timeLeft = (at: number, now: number) => {
  * the first four ("add ego to upright position line").
  */
 const EGO = 'Please return your ego to the upright position.';
+// Sent with your own catch, so every line is you talking about the plane you just caught.
 const BANTER = [
-  'Nice catch. Suspiciously nice.',
-  'Pics or it didn’t land.',
-  'I was literally about to catch that.',
-  'Calm down, it’s a 737 with confidence.',
-  'Tower, they’re flexing again.',
-  'Mayday, I’m sinking on the leaderboard.',
-  'Delayed due to skill issue.',
-  'Brb, something loud is overhead.',
-  'Gate change: that plane is mine now.',
-  'Flaps down, ego up.',
-  'Cleared to land: one (1) L.',
-  'My hangar just filed a noise complaint.',
-  'I’d clap but I’m pointing my phone at the sky.',
-  'What did that plane ever do to you?',
-  'Seatbelt sign is on. Brace for my next catch.',
-  'Respectfully: show-off.',
-  'This is your captain speaking. I am not jealous. Over.',
+  'Caught it with one bar of signal and zero shame.',
+  'It flew over my house, so legally it’s mine now.',
+  'Pointed my phone at the sky like a lunatic. Worth it.',
+  'The pilot waved. I’m choosing to believe that.',
+  'Spotted it before I spotted my own car keys.',
+  'Ran outside in socks for this one.',
+  'Caught it mid-sentence. My friend is still waiting for me to finish.',
+  'Add it to the hangar. Rent is free.',
+  'It tried to hide behind a cloud. Rookie mistake.',
+  'This plane has been successfully collected. Fasten your envy.',
+  'Not to brag, but I looked up.',
+  'Stopped in the middle of the sidewalk for this. No regrets.',
+  'Another one for the hangar. My parking bill is fine, thanks.',
+  'I’d like to thank the wind for blowing it my way.',
+  'Caught it on the climb. It never stood a chance.',
+  'My neck hurts but my collection doesn’t.',
+  'Somewhere, another plane spotter just felt a disturbance.',
 ];
 
 const shuffled = <T,>(list: T[]) => {

@@ -852,8 +852,9 @@ rolling basis", share your latest catches "and like a fun little message", and n
   the photographer's credit, the rarity tag, airline and type. The server only shares your own catches.
 - Funny lines (2026-12-13, the user picked "Banter" from an options page, "make them really funny",
   then "only pop up when youre sending a plane"): after you tap a catch to share, four lines to pick
-  from ("Pics or it didn't land.", "Delayed due to skill issue."), always including "Please return your
-  ego to the upright position."; Shuffle deals four more, Back returns to the catches, and "Send
+  from, always including "Please return your ego to the upright position.". Since "make the chat
+  lines related to catching the planes", every line is the sharer talking about their own catch
+  ("It flew over my house, so legally it's mine now.", "Ran outside in socks for this one."); Shuffle deals four more, Back returns to the catches, and "Send
   without a line" (or "Send with my text") keeps the rarity brag or your own words.
 - Expiry: messages live only in Redis, in one sorted set scored by send time; each is dropped 6
   hours after it was sent, and the browser hides them on time too. Nothing goes to Postgres.
