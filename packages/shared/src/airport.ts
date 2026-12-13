@@ -1,13 +1,15 @@
 import { planeShapeFor } from './aircraftTypes.ts';
 import type { RarityTier } from './types.ts';
+import type { AirportSim } from './airportSim.ts';
 
 /**
  * My Airport (planned 2026-12-13, the user: "build your own airport with xp and you use your existing
  * planes to somehow expand the airport ... a permanent thing that you can keep on building").
  *
  * - A runway in the middle and eight plots around it. Pick what to build on a plot, then upgrade it.
- * - Building spends an **airport budget**: every XP you've earned, minus what you've built. Your total
- *   XP, level and leaderboard place never go down.
+ * - Building spends an **airport budget** in $: every XP you've earned ($1 each) plus the cash your
+ *   flights have earned, minus what you've built. Your total XP, level and leaderboard place never go
+ *   down. Planes at your gates fly and earn cash (see airportSim.ts).
  * - Gates and stands hold planes you've caught that fit them (a widebody stand takes a widebody).
  *   A parked plane stays there for good; planes are never used up. Each one parks in one spot.
  *
@@ -202,18 +204,18 @@ export function airportSpots(builds: AirportBuild[]): { spot: string; plot: stri
   });
 }
 
-/** The airport's class, from what's been built: it grows as you spend. */
+/** The airport's class, from how many passengers fly through it a day: it grows with its traffic. */
 export const AIRPORT_CLASSES = [
   { name: 'Airstrip', from: 0 },
-  { name: 'Regional airport', from: 300 },
-  { name: 'City airport', from: 2000 },
-  { name: 'Hub', from: 7000 },
-  { name: 'International airport', from: 18000 },
+  { name: 'Regional airport', from: 2000 },
+  { name: 'City airport', from: 15000 },
+  { name: 'Hub', from: 40000 },
+  { name: 'International airport', from: 80000 },
 ] as const;
 
-export function airportClass(spent: number) {
+export function airportClass(passengersPerDay: number) {
   let i = 0;
-  for (let k = 0; k < AIRPORT_CLASSES.length; k++) if (spent >= AIRPORT_CLASSES[k]!.from) i = k;
+  for (let k = 0; k < AIRPORT_CLASSES.length; k++) if (passengersPerDay >= AIRPORT_CLASSES[k]!.from) i = k;
   const next = AIRPORT_CLASSES[i + 1] ?? null;
   return { name: AIRPORT_CLASSES[i]!.name, index: i, next: next ? { name: next.name, at: next.from } : null };
 }
@@ -241,15 +243,26 @@ export interface AirportState {
   /** Every type + airline you've caught (the latest catch of each), for filling gates. */
   fleet: FleetPlane[];
   xp: number;
+  /** Cash collected from flights, all time. */
+  cashEarned: number;
   spent: number;
+  /** What you can build with: XP ($1 each) + cash collected − what's built. */
   budget: number;
+  /** What the airport does right now. */
+  sim: AirportSim;
+  /** Earned but not collected yet, and when that was worked out (it grows from there at sim.cashPerHour). */
+  pending: number;
+  pendingAt: string;
+  /** Uncollected cash stops growing here: `capHours` of flying (or what was already banked, if more). */
+  pendingCap: number;
+  capHours: number;
 }
 
 /**
- * Why a piece can't be built on a plot right now, or null if it can. `fleet` is the pilot's planes,
+ * Why a piece can't be built on a plot right now, or null if it can. `budget` is what's left to spend; `fleet` is the pilot's planes,
  * for the "needs a plane that can park here" rule (a gate you could never fill isn't worth building).
  */
-export function cantBuild(builds: AirportBuild[], plot: string, piece: PieceId, xp: number, fleet: { typeCode: string | null; airlineIcao: string }[]): string | null {
+export function cantBuild(builds: AirportBuild[], plot: string, piece: PieceId, budget: number, fleet: { typeCode: string | null; airlineIcao: string }[]): string | null {
   const info = PIECES[piece];
   const here = builds.find((b) => b.plot === plot);
   if (plot === RUNWAY_PLOT ? piece !== 'runway' : piece === 'runway' || !(PLOTS as readonly string[]).includes(plot)) return 'That can’t go here.';
@@ -260,7 +273,7 @@ export function cantBuild(builds: AirportBuild[], plot: string, piece: PieceId, 
   if (!here && info.single && builds.some((b) => b.piece === piece)) return `Your airport already has one.`;
   if (info.runway && runwayLevel(builds) < info.runway) return `Needs a ${PIECES.runway.levels[info.runway - 1]!.name.toLowerCase()} first.`;
   if (info.gateKind && !fleet.some((p) => gateFits(info.gateKind!, p))) return `Needs a catch that can park here: ${GATE_NEEDS[info.gateKind]}.`;
-  if (xp - airportSpent(builds) < step.cost) return `Needs ${step.cost.toLocaleString()} XP in your budget.`;
+  if (budget < step.cost) return `Needs $${step.cost.toLocaleString()} in your budget.`;
   return null;
 }
 

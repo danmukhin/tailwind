@@ -357,3 +357,18 @@ export const airportSpots = pgTable(
   },
   (t) => [primaryKey({ columns: [t.userId, t.spot] }), uniqueIndex('airport_spots_catch_idx').on(t.userId, t.catchId)],
 );
+
+/**
+ * My Airport's money (added 2026-12-13): cash collected from flights (it adds to the build budget, never
+ * to XP), plus what had piled up uncollected (`banked`) when the clock was last reset. Uncollected cash
+ * grows from `clock_at` at the airport's current $/hour; every build or park banks it first, so a
+ * change of rate only counts from then. One row per pilot, made the first time they open the airport.
+ */
+export const airportMeta = pgTable('airport_meta', {
+  userId: text('user_id')
+    .primaryKey()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  cashEarned: integer('cash_earned').notNull().default(0),
+  banked: integer('banked').notNull().default(0),
+  clockAt: timestamp('clock_at', { withTimezone: true }).notNull().defaultNow(),
+});

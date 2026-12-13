@@ -70,7 +70,7 @@ export function AirportPage() {
   }, [pick]);
 
   const gates = data ? airportSpots(data.builds).length : 0;
-  const cls = airportClass(data?.spent ?? 0);
+  const cls = airportClass(data?.sim.passengersPerDay ?? 0);
 
   const panel = data && (
     <Panel
@@ -181,7 +181,7 @@ function Panel(props: PanelProps) {
 }
 
 function Overview({ data }: PanelProps) {
-  const cls = airportClass(data.spent);
+  const cls = airportClass(data.sim.passengersPerDay);
   const from = AIRPORT_CLASSES[cls.index]!.from;
   const pct = cls.next ? Math.min(1, (data.spent - from) / (cls.next.at - from)) : 1;
   return (
@@ -286,7 +286,7 @@ function PlotPanel({ data, plot, setPick, onBuilt }: PanelProps & { plot: string
           <ul>
             {PLOT_PIECES.map((piece) => {
               const pi = PIECES[piece];
-              const why = cantBuild(data.builds, plot, piece, data.xp, data.fleet);
+              const why = cantBuild(data.builds, plot, piece, data.budget, data.fleet);
               const first = pi.levels[0]!;
               return (
                 <li key={piece} className="flex items-start gap-3 border-b border-cloud-100 px-4 py-3 last:border-b-0">
@@ -328,7 +328,7 @@ function UpgradeRow({
   const info = PIECES[piece];
   const next = info.levels[level];
   if (!next) return <p className="px-4 py-4 text-sm text-ink-muted">Top level. Nothing more to build here.</p>;
-  const why = cantBuild(data.builds, plot, piece, data.xp, data.fleet);
+  const why = cantBuild(data.builds, plot, piece, data.budget, data.fleet);
   const more = next.gates - (info.levels[level - 1]?.gates ?? 0);
   return (
     <div className="flex items-start gap-3 px-4 py-3">
