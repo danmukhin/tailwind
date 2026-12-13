@@ -850,6 +850,10 @@ rolling basis", share your latest catches "and like a fun little message", and n
   rarity, when); tap one to send it. It goes with what you typed, or a fun line by rarity from the
   server ("Rare one! A FedEx Boeing 767-300, and it's mine."). In the chat it shows the photo with
   the photographer's credit, the rarity tag, airline and type. The server only shares your own catches.
+- Banter (2026-12-13, the user picked "Banter" from an options page: "make them really funny"): a
+  row of one-tap lines above the text box, shuffled each time the chat opens, that you swipe or scroll
+  through ("Pics or it didn't land.", "Calm down, it's a 737 with confidence.", "Delayed due to skill
+  issue."). Each wraps to two lines with the next one peeking in. Hidden while picking a catch.
 - Expiry: messages live only in Redis, in one sorted set scored by send time; each is dropped 6
   hours after it was sent, and the browser hides them on time too. Nothing goes to Postgres.
 - One line of up to 280 characters; the server strips control characters and collapses spaces.

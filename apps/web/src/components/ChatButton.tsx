@@ -32,6 +32,40 @@ const timeLeft = (at: number, now: number) => {
   return h ? `${h} h ${mins % 60} m` : `${mins} m`;
 };
 
+/**
+ * One-tap banter above the text box (2026-12-13, the user picked "Banter" from an options page and
+ * asked to "make them really funny"). Shuffled each time the chat opens.
+ */
+const BANTER = [
+  'Nice catch. Suspiciously nice.',
+  'Pics or it didn’t land.',
+  'I was literally about to catch that.',
+  'Calm down, it’s a 737 with confidence.',
+  'Please return your ego to the upright position.',
+  'Tower, they’re flexing again.',
+  'Mayday, I’m sinking on the leaderboard.',
+  'Delayed due to skill issue.',
+  'Brb, something loud is overhead.',
+  'Gate change: that plane is mine now.',
+  'Flaps down, ego up.',
+  'Cleared to land: one (1) L.',
+  'My hangar just filed a noise complaint.',
+  'I’d clap but I’m pointing my phone at the sky.',
+  'What did that plane ever do to you?',
+  'Seatbelt sign is on. Brace for my next catch.',
+  'Respectfully: show-off.',
+  'This is your captain speaking. I am not jealous. Over.',
+];
+
+const shuffled = <T,>(list: T[]) => {
+  const a = [...list];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j]!, a[i]!];
+  }
+  return a;
+};
+
 const timeOf = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 
 /**
@@ -204,15 +238,17 @@ function ChatPanel({ data, failed, onSent }: { data: ChatResponse | undefined; f
     if (window.matchMedia('(pointer: fine)').matches) inputRef.current?.focus();
   }, []);
 
-  const send = async (catchId?: number) => {
-    const text = draft.trim();
+  const [banter] = useState(() => shuffled(BANTER));
+
+  const send = async (catchId?: number, quick?: string) => {
+    const text = quick ?? draft.trim();
     if ((!text && !catchId) || sending) return;
     setSending(true);
     const err = await sendChat(text, catchId);
     setSending(false);
     setError(err);
     if (!err) {
-      setDraft('');
+      if (!quick) setDraft('');
       setPicking(false);
       onSent();
     }
@@ -273,7 +309,24 @@ function ChatPanel({ data, failed, onSent }: { data: ChatResponse | undefined; f
           </ol>
         </div>
         <form onSubmit={submit} className="border-t border-cloud-200 px-3 py-3">
-          {picking && <CatchPicker onPick={(c) => void send(c.catchId)} busy={sending} now={now} />}
+          {picking ? (
+            <CatchPicker onPick={(c) => void send(c.catchId)} busy={sending} now={now} />
+          ) : (
+            // A row of banter you can swipe (or scroll) through; one tap sends it.
+            <div
+              className="-mx-3 mb-2.5 flex items-stretch gap-2 overflow-x-auto px-3 pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+              onWheel={(e) => {
+                if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) e.currentTarget.scrollLeft += e.deltaY;
+              }}
+              aria-label="Quick banter"
+            >
+              {banter.map((line) => (
+                <Button key={line} size="sm" variant="secondary" disabled={sending} onClick={() => void send(undefined, line)} className="!h-auto min-h-8 w-[min(220px,62vw)] shrink-0 !justify-start whitespace-normal py-1.5 text-left leading-snug">
+                  {line}
+                </Button>
+              ))}
+            </div>
+          )}
           <div className="flex gap-2">
             <Button
               variant={picking ? 'dark' : 'secondary'}
