@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import type { AircraftDetail, ChallengeState, LeaderboardResponse, LiveResponse, PilotHangarResponse, StatsResponse } from '@tw/shared';
+import type { AircraftDetail, ChallengeState, LeaderboardResponse, LiveResponse, PilotHangarResponse, StatsResponse, LeaderboardPeriod } from '@tw/shared';
 import { pilotId } from './pilot.ts';
 
 async function getJson<T>(path: string): Promise<T> {
@@ -44,7 +44,7 @@ export function usePilotHangar(pilotId: string | null) {
   });
 }
 
-export function useLeaderboard(period: 'week' | 'all', pilotId: string) {
+export function useLeaderboard(period: LeaderboardPeriod, pilotId: string) {
   return useQuery({
     queryKey: ['leaderboard', period, pilotId],
     queryFn: () => getJson<LeaderboardResponse>(`/api/leaderboard?period=${period}&pilotId=${pilotId}`),

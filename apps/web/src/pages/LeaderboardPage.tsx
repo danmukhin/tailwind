@@ -1,4 +1,4 @@
-import { RANKS, RARITY_TIERS, type LeaderboardEntry, type LeaderboardResponse, type RarityTier } from '@tw/shared';
+import { RANKS, RARITY_TIERS, type LeaderboardEntry, type LeaderboardPeriod, type LeaderboardResponse, type RarityTier } from '@tw/shared';
 import { X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -20,7 +20,7 @@ const title = (level: number) => RANKS[level - 1]?.title ?? '';
  * period's records as notices with three-letter codes.
  */
 export function LeaderboardPage() {
-  const [period, setPeriod] = useState<'week' | 'all'>('week');
+  const [period, setPeriod] = useState<LeaderboardPeriod>('week');
   const [inviting, setInviting] = useState(false);
   /** The pilot whose hangar is being peeked at. */
   const [peek, setPeek] = useState<string | null>(null);
@@ -47,6 +47,7 @@ export function LeaderboardPage() {
               value={period}
               onChange={setPeriod}
               options={[
+                { value: 'day', label: 'Today' },
                 { value: 'week', label: 'Last 7 days' },
                 { value: 'all', label: 'All time' },
               ]}
@@ -61,7 +62,7 @@ export function LeaderboardPage() {
 
           {data && entries.length === 0 && (
             <div className="mt-8 border-t border-cloud-200 pt-6">
-              <p className="text-ink-muted">No verified catches {period === 'week' ? 'in the last 7 days' : 'yet'}. Catch a plane to take first place.</p>
+              <p className="text-ink-muted">No verified catches {period === 'day' ? 'today' : period === 'week' ? 'in the last 7 days' : 'yet'}. Catch a plane to take first place.</p>
               <Link to="/" className={buttonClass('primary', 'md', 'mt-4 inline-flex')}>
                 Go to the radar
               </Link>
@@ -274,7 +275,7 @@ function PilotPeek({ pilotId: id, isYou, onClose }: { pilotId: string; isYou: bo
 function Standing({ data }: { data: LeaderboardResponse }) {
   const you = data.you;
   if (!you) {
-    return <p className="mt-6">You're not on the board {data.period === 'week' ? 'this week' : 'yet'}. One catch puts you on it.</p>;
+    return <p className="mt-6">You're not on the board {data.period === 'day' ? 'today' : data.period === 'week' ? 'this week' : 'yet'}. One catch puts you on it.</p>;
   }
   const second = data.entries[1];
   return (
@@ -440,7 +441,7 @@ const shortPlane = (s: string) => {
 
 /** The period's records in the departure-board font on hairlines, no panel: the rarest plane in its
  *  tier's colour, top XP in jade, and a jade YOU cell on your own records. */
-function Records({ records, period, me }: { records: LeaderboardResponse['records']; period: 'week' | 'all'; me: string }) {
+function Records({ records, period, me }: { records: LeaderboardResponse['records']; period: LeaderboardPeriod; me: string }) {
   const who = (r: { pilotId: string; displayName: string }) => (r.pilotId === me ? 'You' : r.displayName);
   const rarestTier = records.rarest && (RARITY_TIERS as readonly string[]).includes(records.rarest.detail) ? (records.rarest.detail as RarityTier) : null;
   const rows = [
@@ -463,7 +464,7 @@ function Records({ records, period, me }: { records: LeaderboardResponse['record
   ].filter((x) => x != null);
   return (
     <section className="font-mono uppercase tracking-[0.04em]">
-      <h2 className="border-b border-ink pb-2 font-mono text-[11px] font-normal tracking-[0.08em] text-ink-muted">Records · {period === 'week' ? 'this week' : 'all time'}</h2>
+      <h2 className="border-b border-ink pb-2 font-mono text-[11px] font-normal tracking-[0.08em] text-ink-muted">Records · {period === 'day' ? 'today' : period === 'week' ? 'this week' : 'all time'}</h2>
       <ul>
         {rows.map((r) => (
           <li

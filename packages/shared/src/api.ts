@@ -131,8 +131,11 @@ export interface PilotHangarResponse {
   }[];
 }
 
+/** Today (since midnight in the region), the last 7 days, or all time. */
+export type LeaderboardPeriod = 'day' | 'week' | 'all';
+
 export interface LeaderboardResponse {
-  period: 'week' | 'all';
+  period: LeaderboardPeriod;
   entries: LeaderboardEntry[];
   /** Your own row, even if you're outside the top list. */
   you: LeaderboardEntry | null;

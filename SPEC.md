@@ -127,7 +127,7 @@ challenge, and the catch screen says "Today's challenge done +N XP" on the catch
   finished, then "NEXT IN …"). A new one at local midnight. `GET /api/pilots/:id/challenge`.
 
 ### Competition
-Leaderboard (`/leaderboard`, last 7 days or all time). DRAFT identity: the browser generates a
+Leaderboard (`/leaderboard`, today, last 7 days or all time). DRAFT identity: the browser generates a
 pilot id and display name (`POST /api/pilots`). Every catch is also sent to `POST /api/catches`,
 which checks it against the live snapshot (plane live, airborne, within 15 km + 3 km slack of the
 claimed spot, not already caught today) and caps XP at the fair-catch value × 1.5. Week 3 swaps
@@ -727,7 +727,7 @@ plane to the new one and the selection pops in.
 | `/settings` | Photo (crop window: drag, zoom, round guide; saved as a 192 px JPEG; Crop reopens it on the original kept in this browser), name, home, alerts, sounds, other devices, tutorials |
 | `/link` | Sign this device in as a pilot from another device with a one-time code (full-screen, before the welcome) |
 | `/practice` | Play the catch minigames at any rarity, nothing saved |
-| `/leaderboard` | Weekly / all-time ranking, pilot name |
+| `/leaderboard` | Today / weekly / all-time ranking, pilot name |
 | `/report` | Daily Sky Report |
 | `/settings` | Home location, alert prefs, remote mode |
 
@@ -783,7 +783,8 @@ scripts/
   `backup/before-coolify` branch.
 
 ### Leaderboard
-Last 7 days or all time, set as an airport departures board (the user picked it from an options
+Today, last 7 days or all time (Today added 2026-12-13, the user: "add a daily leaderboard"; it
+starts at midnight in `REGION_TZ` so everyone shares one board; the page still opens on 7 days), set as an airport departures board (the user picked it from an options
 page, 2026-12-11, because the old page "looked very AI": generic icons, a podium with a crown).
 - A line on where you stand ("You're 2nd. 38 XP more passes Alex."), then the board: mono column
   heads (Pos, Pilot, Best catch, XP, Status) over an ink rule. Position and XP sit in split-flap

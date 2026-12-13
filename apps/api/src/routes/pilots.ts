@@ -21,6 +21,7 @@ import { and, count, countDistinct, desc, eq, gt, inArray, max, sql } from 'driz
 import type { FastifyPluginAsync } from 'fastify';
 import type { Redis } from 'ioredis';
 import { z } from 'zod';
+import { config } from '../config.ts';
 import { tierResolver } from '../localRarity.ts';
 import { caughtToday, challengeState, settleChallenge, timeZoneOf, validTimeZone } from '../challenge.ts';
 import { findLive } from '../snapshot.ts';
@@ -194,11 +195,19 @@ export const pilotRoutes: FastifyPluginAsync<{ db: Db; redis: Redis }> = async (
   app.get<{ Querystring: { period?: string; pilotId?: string } }>(
     '/leaderboard',
     async (req): Promise<LeaderboardResponse> => {
-      const period = req.query.period === 'all' ? 'all' : 'week';
-      const since = period === 'week' ? gt(catches.caughtAt, sql`now() - interval '7 days'`) : undefined;
+      const period = req.query.period === 'all' ? 'all' : req.query.period === 'day' ? 'day' : 'week';
+      // Today (added 2026-12-13, the user: "add a daily leaderboard"): since midnight in the region's
+      // time zone, so everyone on the board shares the same day.
+      const start =
+        period === 'day'
+          ? sql`(date_trunc('day', now() at time zone ${config.REGION_TZ}) at time zone ${config.REGION_TZ})`
+          : period === 'week'
+            ? sql`now() - interval '7 days'`
+            : null;
+      const since = start ? gt(catches.caughtAt, start) : undefined;
       // A period's XP is its catches plus the daily-challenge bonuses finished in it.
       const bonus = sql`coalesce((select sum(${challengeCompletions.xp}) from ${challengeCompletions} where ${challengeCompletions.userId} = ${users.id}${
-        period === 'week' ? sql` and ${challengeCompletions.completedAt} > now() - interval '7 days'` : sql``
+        start ? sql` and ${challengeCompletions.completedAt} > ${start}` : sql``
       }), 0)`;
       const periodXp = sql<number>`(coalesce(sum(${catches.xpEarned}), 0) + ${bonus})`;
 
