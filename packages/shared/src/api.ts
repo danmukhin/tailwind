@@ -285,18 +285,30 @@ export interface PilotCatch {
 }
 
 /**
- * Global chat (2026-12-13, the user: "a global chat for everyone to talk in but it clears every 6
- * hours"). It lives in Redis in fixed 6-hour windows (00, 06, 12, 18 UTC); a new window starts empty.
+ * Global chat (2026-12-13, the user: "a global chat for everyone to talk in"). Each message stays
+ * for 6 hours and then disappears on its own (rolling; it was fixed 6-hour windows at first). Pilots
+ * can share one of their latest catches, which comes with a fun line.
  */
 export const CHAT_MAX_LENGTH = 280;
-export const CHAT_WINDOW_MS = 6 * 60 * 60 * 1000;
+export const CHAT_TTL_MS = 6 * 60 * 60 * 1000;
+
+/** A catch shown in the chat: the plane, its rarity and photo. */
+export interface ChatPlane {
+  typeName: string;
+  airlineName: string | null;
+  callsign: string;
+  tier: RarityTier;
+  photo: { url: string; credit: string | null } | null;
+}
 
 export interface ChatMessage {
   id: number;
   /** Who wrote it: a key into `authors` (not the pilot id, which signs a pilot in). */
   author: string;
   text: string;
-  /** ISO time it was sent. */
+  /** A shared catch, if this message is one. */
+  plane: ChatPlane | null;
+  /** ISO time it was sent; it disappears CHAT_TTL_MS later. */
   at: string;
   /** Sent by the pilot asking. */
   mine: boolean;
@@ -310,13 +322,17 @@ export interface ChatAuthor {
 }
 
 export interface ChatResponse {
-  /** Oldest first, at most the last 150. */
+  /** Oldest first, at most the last 150 of the past 6 hours. */
   messages: ChatMessage[];
   authors: Record<string, ChatAuthor>;
-  /** When this window ends and the chat clears (ISO). */
-  clearsAt: string;
   /** The newest message id (0 if empty), to ask only for changes next time. */
   latest: number;
-  /** True when nothing changed since `since`; `messages` and `authors` are then empty. */
+  /** True when nothing new arrived since `since`; `messages` and `authors` are then empty. */
   unchanged?: boolean;
+}
+
+/** One of your latest catches, offered for sharing in the chat. */
+export interface ShareableCatch extends ChatPlane {
+  catchId: number;
+  caughtAt: string;
 }

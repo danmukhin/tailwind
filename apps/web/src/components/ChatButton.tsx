@@ -1,13 +1,15 @@
 import { useGSAP } from '@gsap/react';
 import gsap from 'gsap';
-import { CHAT_MAX_LENGTH, type ChatResponse } from '@tw/shared';
+import { CHAT_MAX_LENGTH, CHAT_TTL_MS, type ChatPlane, type ChatResponse, type ShareableCatch } from '@tw/shared';
+import { Plane } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
-import { markChatSeen, sendChat, useChat, useChatSeen } from '../lib/chat.ts';
+import { markChatSeen, sendChat, useChat, useChatSeen, useShareableCatches } from '../lib/chat.ts';
 import { useReducedMotion } from '../lib/motion.ts';
 import { Avatar } from './Avatar.tsx';
 import { Button } from './Button.tsx';
 import { HEADER_PANEL } from './menu.tsx';
 import { PASS_BOTTOM, PASS_FOOT, PASS_TOP, PassField, Perforation } from './Pass.tsx';
+import { TierTag } from './TierTag.tsx';
 
 gsap.registerPlugin(useGSAP);
 
@@ -23,8 +25,9 @@ export function ChatIcon({ size, className = '', style }: { size?: number; class
   );
 }
 
-const clearsIn = (iso: string, now: number) => {
-  const mins = Math.max(0, Math.ceil((Date.parse(iso) - now) / 60_000));
+/** "2 h 10 m" until a time. */
+const timeLeft = (at: number, now: number) => {
+  const mins = Math.max(1, Math.ceil((at - now) / 60_000));
   const h = Math.floor(mins / 60);
   return h ? `${h} h ${mins % 60} m` : `${mins} m`;
 };
@@ -33,9 +36,10 @@ const timeOf = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: 'nu
 
 /**
  * Header chat (2026-12-13, the user: "a global chat for everyone to talk in but it clears every 6
- * hours"). The bubble shows how many new messages there are in jade, like the alerts count. The
- * panel is a boarding pass like the others: channel, when it clears, who's talking above the tear
- * line, then the messages and a line to write in.
+ * hours"; each message lasts 6 hours since). The bubble shows how many new messages there are in
+ * jade, like the alerts count. The panel is a boarding pass like the others: channel, when the
+ * oldest message goes, who's talking above the tear line, then the messages, a line to write in, and
+ * a plane button to share one of your latest catches.
  */
 export function ChatButton() {
   const [open, setOpen] = useState(false);
@@ -99,6 +103,79 @@ export function ChatButton() {
   );
 }
 
+/** A shared catch's photo, with the photographer's credit on it (Planespotters asks for it). */
+function ChatPhoto({ photo, alt, className }: { photo: ChatPlane['photo']; alt: string; className: string }) {
+  const [state, setState] = useState<'loading' | 'loaded' | 'failed'>('loading');
+  return (
+    <div className={`relative shrink-0 overflow-hidden rounded-[3px] bg-cloud-100 ${className}`}>
+      {photo && state !== 'failed' && (
+        <img src={photo.url} alt={alt} loading="lazy" className="size-full object-cover" onLoad={() => setState('loaded')} onError={() => setState('failed')} />
+      )}
+      {photo?.credit && state === 'loaded' && (
+        <span className="card-words absolute inset-x-1 bottom-0.5 truncate text-[8px] text-white/90">© {photo.credit}</span>
+      )}
+    </div>
+  );
+}
+
+/** A catch in the chat: its photo, then rarity, airline and type. */
+function PlaneLine({ plane }: { plane: ChatPlane }) {
+  const name = `${plane.airlineName ?? plane.callsign} ${plane.typeName}`;
+  return (
+    <div className="mt-1.5 flex items-center gap-3">
+      <ChatPhoto photo={plane.photo} alt={name} className="aspect-[4/3] w-24" />
+      <div className="min-w-0">
+        <TierTag tier={plane.tier} />
+        <p className="mt-1 truncate text-sm font-semibold leading-tight">{plane.airlineName ?? plane.callsign}</p>
+        <p className="truncate text-sm text-ink-muted">{plane.typeName}</p>
+      </div>
+    </div>
+  );
+}
+
+const ago = (iso: string, now: number) => {
+  const mins = Math.max(0, Math.round((now - Date.parse(iso)) / 60_000));
+  if (mins < 1) return 'now';
+  if (mins < 60) return `${mins} m ago`;
+  const h = Math.round(mins / 60);
+  return h < 24 ? `${h} h ago` : `${Math.round(h / 24)} d ago`;
+};
+
+/** Your latest catches; tap one to share it (with what you've typed, or a fun line). */
+function CatchPicker({ onPick, busy, now }: { onPick: (c: ShareableCatch) => void; busy: boolean; now: number }) {
+  const q = useShareableCatches(true);
+  return (
+    <div className="mb-3">
+      <p className="font-mono text-[10px] uppercase tracking-[0.06em] text-ink-faint">Tap a catch to share it</p>
+      {q.isLoading && <p className="py-3 text-sm text-ink-muted">Opening your hangar…</p>}
+      {q.isError && <p className="py-3 text-sm text-ink-muted">Couldn't load your catches.</p>}
+      {q.data?.length === 0 && <p className="py-3 text-sm text-ink-muted">No catches yet. Catch a plane, then show it off here.</p>}
+      <ul className="mt-1">
+        {q.data?.map((c) => (
+          <li key={c.catchId}>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => onPick(c)}
+              className="group/item flex w-full items-center gap-3 border-b border-cloud-100 py-2 text-left transition-colors last:border-b-0 hover:bg-cloud focus-visible:bg-cloud focus-visible:outline-none disabled:opacity-50"
+            >
+              <ChatPhoto photo={c.photo} alt="" className="aspect-[4/3] w-14" />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-semibold leading-tight">{c.airlineName ?? c.callsign}</span>
+                <span className="block truncate text-sm text-ink-muted">{c.typeName}</span>
+              </span>
+              <span className="flex shrink-0 flex-col items-end gap-1">
+                <TierTag tier={c.tier} />
+                <span className="tabular font-mono text-[10px] uppercase text-ink-faint">{ago(c.caughtAt, now)}</span>
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 function ChatPanel({ data, failed, onSent }: { data: ChatResponse | undefined; failed: boolean; onSent: () => void }) {
   const messages = data?.messages ?? [];
   const pilots = new Set(messages.map((m) => m.author)).size;
@@ -108,6 +185,7 @@ function ChatPanel({ data, failed, onSent }: { data: ChatResponse | undefined; f
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [picking, setPicking] = useState(false);
 
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 30_000);
@@ -126,28 +204,35 @@ function ChatPanel({ data, failed, onSent }: { data: ChatResponse | undefined; f
     if (window.matchMedia('(pointer: fine)').matches) inputRef.current?.focus();
   }, []);
 
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
+  const send = async (catchId?: number) => {
     const text = draft.trim();
-    if (!text || sending) return;
+    if ((!text && !catchId) || sending) return;
     setSending(true);
-    const err = await sendChat(text);
+    const err = await sendChat(text, catchId);
     setSending(false);
     setError(err);
     if (!err) {
       setDraft('');
+      setPicking(false);
       onSent();
     }
-    inputRef.current?.focus();
+    if (window.matchMedia('(pointer: fine)').matches) inputRef.current?.focus();
+  };
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    void send();
   };
 
   const left = CHAT_MAX_LENGTH - draft.length;
+  // Each message lasts 6 hours, so the oldest one is the next to go.
+  const oldest = messages[0];
 
   return (
     <div data-panel role="dialog" aria-label="Chat with everyone" className={`${HEADER_PANEL} sm:w-[380px]`}>
       <dl className={PASS_TOP}>
         <PassField label="Channel">Everyone</PassField>
-        <PassField label="Clears in">{data ? clearsIn(data.clearsAt, now) : '—'}</PassField>
+        <PassField label="Next to go">{oldest ? `in ${timeLeft(Date.parse(oldest.at) + CHAT_TTL_MS, now)}` : '—'}</PassField>
         <PassField label="Pilots talking">{data ? pilots : '—'}</PassField>
         <PassField label="Messages">{data ? messages.length : '—'}</PassField>
       </dl>
@@ -164,7 +249,7 @@ function ChatPanel({ data, failed, onSent }: { data: ChatResponse | undefined; f
               // Several lines in a row from one pilot sit under one name.
               const same = before && before.author === m.author && Date.parse(m.at) - Date.parse(before.at) < 5 * 60_000;
               return (
-                <li key={m.id} className={same ? 'pt-0.5' : 'pt-3 first:pt-1'}>
+                <li key={m.id} className={same ? 'pt-1' : 'pt-3 first:pt-1'}>
                   {!same && (
                     <div className="flex items-center gap-2">
                       <Avatar src={who?.avatar} seed={m.author} size={22} />
@@ -178,14 +263,26 @@ function ChatPanel({ data, failed, onSent }: { data: ChatResponse | undefined; f
                       </time>
                     </div>
                   )}
-                  <p className="break-words pl-[30px] text-[15px] leading-snug">{m.text}</p>
+                  <div className="pl-[30px]">
+                    <p className="break-words text-[15px] leading-snug">{m.text}</p>
+                    {m.plane && <PlaneLine plane={m.plane} />}
+                  </div>
                 </li>
               );
             })}
           </ol>
         </div>
         <form onSubmit={submit} className="border-t border-cloud-200 px-3 py-3">
+          {picking && <CatchPicker onPick={(c) => void send(c.catchId)} busy={sending} now={now} />}
           <div className="flex gap-2">
+            <Button
+              variant={picking ? 'dark' : 'secondary'}
+              icon={Plane}
+              onClick={() => setPicking((v) => !v)}
+              aria-label="Share a catch"
+              aria-expanded={picking}
+              className="!px-2.5"
+            />
             <label htmlFor="chat-input" className="sr-only">
               Message everyone
             </label>
@@ -195,7 +292,7 @@ function ChatPanel({ data, failed, onSent }: { data: ChatResponse | undefined; f
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
               maxLength={CHAT_MAX_LENGTH}
-              placeholder="Message everyone"
+              placeholder={picking ? 'Add a line (optional)' : 'Message everyone'}
               autoComplete="off"
               enterKeyHint="send"
               className="h-10 min-w-0 flex-1 rounded-[3px] bg-white px-3 text-base outline-none ring-1 ring-inset ring-cloud-300 placeholder:text-ink-faint focus:ring-2 focus:ring-ink sm:text-[15px]"
@@ -211,7 +308,7 @@ function ChatPanel({ data, failed, onSent }: { data: ChatResponse | undefined; f
             </p>
           )}
         </form>
-        <p className={PASS_FOOT}>Public · clears every 6 hours</p>
+        <p className={PASS_FOOT}>Public · each message lasts 6 hours</p>
       </div>
     </div>
   );

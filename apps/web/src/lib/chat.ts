@@ -1,10 +1,10 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import type { ChatResponse } from '@tw/shared';
+import { CHAT_TTL_MS, type ChatResponse, type ShareableCatch } from '@tw/shared';
 import { useSyncExternalStore } from 'react';
 import { ensureRegistered, pilotId } from './pilot.ts';
 
 /**
- * The global chat (2026-12-13): everyone's messages for the current 6-hour window. It checks every
+ * The global chat (2026-12-13): everyone's messages from the past 6 hours. It checks every
  * 4 s while the panel is open and every 30 s otherwise (for the unread count); the server answers
  * "unchanged" when nothing is new, so a quiet chat costs almost nothing.
  */
@@ -18,7 +18,10 @@ export function useChat(open: boolean) {
       const res = await fetch(`/api/chat?pilotId=${encodeURIComponent(pilotId())}${since}`);
       if (!res.ok) throw new Error(`/api/chat → ${res.status}`);
       const data = (await res.json()) as ChatResponse;
-      return data.unchanged && prev ? { ...prev, clearsAt: data.clearsAt } : data;
+      const next = data.unchanged && prev ? prev : data;
+      // Each message lasts 6 hours; drop the ones that ran out since the last check.
+      const cutoff = Date.now() - CHAT_TTL_MS;
+      return { ...next, messages: next.messages.filter((m) => Date.parse(m.at) > cutoff) };
     },
     refetchInterval: open ? 4000 : 30_000,
     refetchIntervalInBackground: false,
@@ -26,14 +29,28 @@ export function useChat(open: boolean) {
   });
 }
 
-/** Send a message. Returns an error to show, or null when it went through. */
-export async function sendChat(text: string): Promise<string | null> {
+/** Your latest catches, to share one in the chat (loaded when the picker opens). */
+export function useShareableCatches(enabled: boolean) {
+  return useQuery({
+    queryKey: ['chat-catches', pilotId()],
+    queryFn: async () => {
+      const res = await fetch(`/api/chat/catches?pilotId=${encodeURIComponent(pilotId())}`);
+      if (!res.ok) throw new Error(`/api/chat/catches → ${res.status}`);
+      return ((await res.json()) as { catches: ShareableCatch[] }).catches;
+    },
+    enabled,
+    staleTime: 30_000,
+  });
+}
+
+/** Send a message, or share a catch (with your text, or a fun line). Returns an error, or null. */
+export async function sendChat(text: string, catchId?: number): Promise<string | null> {
   await ensureRegistered();
   try {
     const res = await fetch('/api/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ pilotId: pilotId(), text }),
+      body: JSON.stringify({ pilotId: pilotId(), text, catchId }),
     });
     if (res.ok) return null;
     const data = (await res.json().catch(() => ({}))) as { error?: string };

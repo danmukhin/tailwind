@@ -810,19 +810,24 @@ page, 2026-12-11, because the old page "looked very AI": generic icons, a podium
 
 ### Chat
 One global chat for every pilot (2026-12-13, the user: "a global chat for everyone to talk in but
-it clears every 6 hours").
+it clears every 6 hours"; the same day: "clear each message after its been there for 6 hours on a
+rolling basis", share your latest catches "and like a fun little message", and no cooldown).
 - A speech-bubble icon in the header between alerts and your badge, with the count of new messages
-  in jade. Its panel is a boarding pass like the others: Channel (Everyone), Clears in, Pilots
-  talking, Messages; under the tear line the messages (photo, name, level and time over each run of
-  lines from one pilot, newest at the bottom), a line to write in with Send, and "Public · clears
-  every 6 hours".
-- Clearing: messages live only in Redis, one key per fixed 6-hour window (00, 06, 12, 18 UTC); at a
-  boundary everyone reads a new, empty key and the old one expires. Nothing goes to Postgres.
+  in jade. Its panel is a boarding pass like the others: Channel (Everyone), Next to go (when the
+  oldest message disappears), Pilots talking, Messages; under the tear line the messages (photo,
+  name, level and time over each run of lines from one pilot, newest at the bottom), then a plane
+  button, a line to write in and Send, and "Public · each message lasts 6 hours".
+- Sharing a catch: the plane button lists your 5 latest catches (photo with credit, airline, type,
+  rarity, when); tap one to send it. It goes with what you typed, or a fun line by rarity from the
+  server ("Rare one! A FedEx Boeing 767-300, and it's mine."). In the chat it shows the photo with
+  the photographer's credit, the rarity tag, airline and type. The server only shares your own catches.
+- Expiry: messages live only in Redis, in one sorted set scored by send time; each is dropped 6
+  hours after it was sent, and the browser hides them on time too. Nothing goes to Postgres.
 - One line of up to 280 characters; the server strips control characters and collapses spaces.
-  At most one message every 1.5 s and 12 a minute per pilot. Keeps the last 150 of a window.
+  No cooldown; only a cap of 40 a minute against runaway scripts. Keeps the last 150.
 - Messages name their author by a hashed key, never the pilot id (which signs a pilot in).
 - The panel checks every 4 s while open, every 30 s otherwise; `since` makes a quiet check tiny.
-  `GET /api/chat?pilotId&since`, `POST /api/chat {pilotId, text}`.
+  `GET /api/chat?pilotId&since`, `GET /api/chat/catches?pilotId`, `POST /api/chat {pilotId, text, catchId?}`.
 
 ### Location
 "My location" (map, Radar) asks the device for a fresh position every time: a quick network fix,
@@ -885,7 +890,7 @@ doesn't route, Node's fetch hung 10 s on it and every photo failed.
 | POST | `/catches` | Catch a plane (server re-checks distance) |
 | POST | `/pilots/link-code`, `/pilots/link` | One-time code to play as you on another device |
 | GET | `/pilots/:id/catches` | Every catch the server has, to fill the hangar on any device |
-| GET, POST | `/chat` | Global chat for the current 6-hour window; send a line |
+| GET, POST | `/chat` | Global chat (each message lasts 6 h); send a line or share a catch |
 | GET | `/me/collection` | Dex progress, badges, XP |
 | GET | `/reports/:date` | Sky Report |
 | WS | `/ws` | Live snapshot pushes + alerts |
