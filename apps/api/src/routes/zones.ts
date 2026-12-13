@@ -6,6 +6,8 @@ import {
   DEFAULT_COVERAGE,
   haversineKm,
   HOME_CHANGE_COOLDOWN_MS,
+  KM_PER_NM,
+  projectPosition,
   rankFor,
   reachForLevel,
   untilText,
@@ -236,6 +238,50 @@ export const zoneRoutes: FastifyPluginAsync<{ db: Db; redis: Redis }> = async (a
         .returning({ id: zones.id });
       if (moved.length === 0) return reply.code(404).send({ error: 'No such zone' });
       return state(u);
+    });
+  });
+
+  /**
+   * Bring my zones home (2026-12-13, for friends going home for break): every zone left outside your
+   * coverage after a move goes to a spot around your new home, the first on home itself, the rest on
+   * a ring round it (30 km out, then 55 km), each passing the same checks as moving it by hand.
+   * They settle for the usual 5 minutes, like any move.
+   */
+  app.post('/zones/bring-home', async (req, reply) => {
+    const body = z.object({ pilotId }).safeParse(req.body);
+    if (!body.success) return reply.code(400).send({ error: 'Invalid request' });
+    return serialize(body.data.pilotId, async () => {
+      const u = await pilot(body.data.pilotId);
+      if (!u) return reply.code(404).send({ error: 'Unknown pilot' });
+      const start = await state(u);
+      if (!start.home) return reply.code(409).send({ error: 'Set your home location first.' });
+      const home = start.home;
+      const away = start.zones.filter((zz) => !zz.inCoverage);
+      // Spots to try, nearest first: home, then rings, staying within your reach.
+      const at = (km: number, deg: number) => (km === 0 ? { lat: home.lat, lon: home.lon } : projectPosition(home.lat, home.lon, deg, km / KM_PER_NM, 3600));
+      const spots = [
+        at(0, 0),
+        ...[0, 60, 120, 180, 240, 300].map((d) => at(30, d)),
+        ...[30, 90, 150, 210, 270, 330, 0, 60, 120, 180, 240, 300].map((d) => at(55, d)),
+      ].filter((p) => haversineKm(home.lat, home.lon, p.lat, p.lon) <= start.reachKm + 0.5);
+      let moved = 0;
+      for (const zone of away) {
+        for (const spot of spots) {
+          const lat = coarse(spot.lat);
+          const lon = coarse(spot.lon);
+          // check() reads the zones as they are now, so each move sees the ones already brought home.
+          const report = await check(u, lat, lon, zone.id);
+          if (!report.allowed) continue;
+          const { allowed: _a, problems: _p, ...fairness } = report;
+          await db
+            .update(zones)
+            .set({ lat, lon, fairness, multiplier: fairness.multiplier, activeAt: new Date(Date.now() + ZONE_SETTLE_MS) })
+            .where(and(eq(zones.id, zone.id), eq(zones.userId, u.id)));
+          moved++;
+          break;
+        }
+      }
+      return { ...(await state(u)), moved, left: away.length - moved };
     });
   });
 

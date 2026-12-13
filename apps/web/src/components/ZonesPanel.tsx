@@ -14,6 +14,7 @@ import { ChevronDown, Move, X } from 'lucide-react';
 import { useState } from 'react';
 import { DANGER } from '../lib/format.ts';
 import { isActive, useZoneStatus } from '../lib/zones.ts';
+import { ZonesAway } from './ZonesAway.tsx';
 import { Button } from './Button.tsx';
 import { nextUnlock } from './LevelLadder.tsx';
 import { StateTag } from './StateTag.tsx';
@@ -92,6 +93,7 @@ function ListView({ state, busy, error, layersOn, onLayers, onStart, onRemove }:
         </span>{' '}
         {state.allowed === 1 ? 'zone' : 'zones'} catching
       </p>
+      <ZonesAway className="mt-3" />
 
       {!state.home && (
         <div className="mt-4">

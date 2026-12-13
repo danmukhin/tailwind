@@ -6,7 +6,7 @@ import { Redis } from 'ioredis';
 import { fetchAirliners } from './adsb.ts';
 import { config } from './config.ts';
 import { Enricher } from './enrich.ts';
-import { backfillTraffic, publishSnapshot, pushTrails, recordTraffic, saveSightings } from './store.ts';
+import { backfillTraffic, publishSnapshot, pushTrails, recordAreaSightings, recordTraffic, saveSightings } from './store.ts';
 
 // Some image and data hosts publish an IPv6 address first; on networks where IPv6 doesn't route,
 // Node's fetch waits 10 s on it and fails. Try IPv4 first.
@@ -103,6 +103,7 @@ async function main() {
         publishSnapshot(redis, airliners, fetchedAt, homeRegion, areas.map(({ lat, lon, radiusKm }) => ({ lat, lon, radiusKm }))),
         pushTrails(redis, airliners),
         recordTraffic(db, airliners),
+        recordAreaSightings(db, config, areas, airliners),
       ]);
       enricher.enqueue(airliners);
 

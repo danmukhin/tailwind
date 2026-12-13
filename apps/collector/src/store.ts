@@ -1,6 +1,9 @@
-import { aircraft, counters, sightings, trafficCells, type Db } from '@tw/db';
+import { aircraft, areaSightings, counters, sightings, trafficCells, type Db } from '@tw/db';
 import {
+  areaFor,
+  areaKey,
   haversineKm,
+  LOCAL_WINDOW_DAYS,
   localDate,
   LOW_TRAFFIC_FT,
   REDIS_KEYS,
@@ -10,7 +13,7 @@ import {
   type LiveAircraft,
   type LiveSnapshot,
 } from '@tw/shared';
-import { sql } from 'drizzle-orm';
+import { lt, sql } from 'drizzle-orm';
 import type { Redis } from 'ioredis';
 import type { Config } from './config.ts';
 
@@ -170,4 +173,35 @@ export async function publishSnapshot(redis: Redis, planes: LiveAircraft[], gene
   // Expire so a dead collector doesn't leave stale planes on everyone's screen.
   await redis.set(REDIS_KEYS.liveSnapshot, json, 'EX', 60);
   await redis.publish(REDIS_KEYS.liveChannel, json);
+}
+
+/** Airframes already counted for each area today ("area|hex"), so each poll only writes new ones. */
+let counted = { day: '', keys: new Set<string>() };
+let lastPrune = 0;
+
+/**
+ * Local rarity's counts: which airframes each watched area saw today. A plane in two overlapping
+ * areas counts for the one whose center is nearest, the same rule the API uses to judge it.
+ */
+export async function recordAreaSightings(db: Db, cfg: Config, areas: Coverage[], planes: LiveAircraft[]): Promise<void> {
+  const day = localDate(Date.now(), cfg.REGION_TZ);
+  if (counted.day !== day) counted = { day, keys: new Set() };
+  const fresh = new Map<string, typeof areaSightings.$inferInsert>();
+  for (const p of planes) {
+    const area = areaFor(areas, p.lat, p.lon);
+    if (!area) continue;
+    const key = `${areaKey(area)}|${p.hex}`;
+    if (!counted.keys.has(key)) fresh.set(key, { area: areaKey(area), day, hex: p.hex, typeCode: p.typeCode, airlineIcao: p.airlineIcao });
+  }
+  for (const batch of chunks([...fresh.entries()], CHUNK)) {
+    await db.insert(areaSightings).values(batch.map(([, row]) => row)).onConflictDoNothing();
+    // Remembered only once written, so a failed write is tried again next poll.
+    for (const [key] of batch) counted.keys.add(key);
+  }
+  // Once an hour, drop counts older than the window.
+  if (Date.now() - lastPrune > 3600_000) {
+    lastPrune = Date.now();
+    const cutoff = localDate(Date.now() - LOCAL_WINDOW_DAYS * 86_400_000, cfg.REGION_TZ);
+    await db.delete(areaSightings).where(lt(areaSightings.day, cutoff));
+  }
 }

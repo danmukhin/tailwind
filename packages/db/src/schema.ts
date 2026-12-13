@@ -169,6 +169,11 @@ export const users = pgTable('users', {
   /** The live coverage area this pilot's home falls in (see coverageAreas). */
   areaId: integer('area_id'),
   xp: integer('xp').notNull().default(0),
+  /**
+   * The pilot's IANA time zone from their browser (added 2026-12-13), so "today" (one catch per plane
+   * a day, the daily challenge) turns over at their own midnight. Null: the region's (REGION_TZ).
+   */
+  timeZone: text('time_zone'),
   alertMinTier: rarityTier('alert_min_tier').notNull().default('epic'),
   alertsEnabled: boolean('alerts_enabled').notNull().default(true),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
@@ -299,4 +304,21 @@ export const challengeCompletions = pgTable(
     completedAt: timestamp('completed_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.userId, t.day] })],
+);
+
+/**
+ * Which airframes each watched area saw on each day (added 2026-12-13), for local rarity: how often
+ * a type + airline combo flies through a player's own skies. One row per area, day and airframe;
+ * the collector keeps the last 30 days. `area` is the area's center (see `areaKey` in @tw/shared).
+ */
+export const areaSightings = pgTable(
+  'area_sightings',
+  {
+    area: text('area').notNull(),
+    day: text('day').notNull(),
+    hex: text('hex').notNull(),
+    typeCode: text('type_code'),
+    airlineIcao: text('airline_icao').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.area, t.day, t.hex] })],
 );

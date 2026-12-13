@@ -2,7 +2,6 @@ import { aircraft, airlines, catches, challengeCompletions, users, type Db } fro
 import {
   aircraftTypeName,
   catchXp,
-  estimateTier,
   haversineKm,
   insideZone,
   MAX_LOCK_BONUS,
@@ -22,8 +21,8 @@ import { and, count, countDistinct, desc, eq, gt, inArray, max, sql } from 'driz
 import type { FastifyPluginAsync } from 'fastify';
 import type { Redis } from 'ioredis';
 import { z } from 'zod';
-import { challengeState, settleChallenge } from '../challenge.ts';
-import { config } from '../config.ts';
+import { tierResolver } from '../localRarity.ts';
+import { caughtToday, challengeState, settleChallenge, timeZoneOf, validTimeZone } from '../challenge.ts';
 import { findLive } from '../snapshot.ts';
 import { catchingZonesOf } from './zones.ts';
 
@@ -40,6 +39,8 @@ const pilotSchema = z.object({
     .min(2)
     .max(24)
     .regex(/^[\w .'-]+$/, 'Letters, numbers, spaces and . _ - only'),
+  /** The browser's time zone, e.g. "America/Denver". Anything unknown is ignored. */
+  timeZone: z.string().max(64).optional(),
 });
 
 const catchSchema = z.object({
@@ -59,10 +60,11 @@ export const pilotRoutes: FastifyPluginAsync<{ db: Db; redis: Redis }> = async (
     const parsed = pilotSchema.safeParse(req.body);
     if (!parsed.success) return reply.code(400).send({ error: parsed.error.issues[0]?.message ?? 'Invalid pilot' });
     const { id, displayName } = parsed.data;
+    const timeZone = validTimeZone(parsed.data.timeZone);
     await db
       .insert(users)
-      .values({ id, displayName })
-      .onConflictDoUpdate({ target: users.id, set: { displayName } });
+      .values({ id, displayName, timeZone })
+      .onConflictDoUpdate({ target: users.id, set: timeZone ? { displayName, timeZone } : { displayName } });
     return { id, displayName };
   });
 
@@ -86,7 +88,7 @@ export const pilotRoutes: FastifyPluginAsync<{ db: Db; redis: Redis }> = async (
     if (!zone) return reply.code(409).send({ ok: false, error: 'That plane is not inside one of your active zones' });
     const distanceKm = haversineKm(zone.lat, zone.lon, plane.lat, plane.lon);
 
-    const today = sql`(${catches.caughtAt} at time zone ${config.REGION_TZ})::date = (now() at time zone ${config.REGION_TZ})::date`;
+    const today = caughtToday(await timeZoneOf(db, c.pilotId));
     const [[already], [repeats]] = await Promise.all([
       db.select({ n: count() }).from(catches).where(and(eq(catches.userId, c.pilotId), eq(catches.hex, c.hex), today)),
       db
@@ -104,7 +106,7 @@ export const pilotRoutes: FastifyPluginAsync<{ db: Db; redis: Redis }> = async (
     if ((already?.n ?? 0) > 0) return reply.code(409).send({ ok: false, error: 'Already caught today' });
 
     // Same fair-catch rules as the client, then cap at the best possible lock bonus.
-    const tier = estimateTier(plane.typeCode, plane.airlineIcao);
+    const tier = (await tierResolver(db, redis))(plane);
     const maxXp = Math.round(catchXp({ ...plane, tier }, repeats?.n ?? 0, factorOf(zone)).xp * MAX_LOCK_BONUS);
     const xp = Math.min(c.xp, maxXp);
 

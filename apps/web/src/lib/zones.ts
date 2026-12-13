@@ -55,6 +55,12 @@ export function useZoneActions() {
     add: (lat: number, lon: number) => send('POST', '/api/zones', { pilotId: pilotId(), lat, lon }).then(apply),
     move: (id: number, lat: number, lon: number) => send('PATCH', `/api/zones/${id}`, { pilotId: pilotId(), lat, lon }).then(apply),
     remove: (id: number) => send('DELETE', `/api/zones/${id}?pilotId=${pilotId()}`).then(apply),
+    /** Move every zone left outside your coverage to spots around your new home. */
+    bringHome: () =>
+      send('POST', '/api/zones/bring-home', { pilotId: pilotId() }).then((r) => {
+        apply(r);
+        return r as ZonesResponse & { moved: number; left: number };
+      }),
   };
 }
 

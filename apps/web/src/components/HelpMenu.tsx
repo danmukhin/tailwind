@@ -70,7 +70,8 @@ export function HelpMenu() {
               <div>
                 <p className="px-4 pb-1 pt-3 text-sm leading-snug text-ink-muted">
                   Tailwind counts every airliner over your area. The less often a type and airline fly by, the rarer
-                  the plane, the more XP it's worth and the harder it is to catch.
+                  the plane, the more XP it's worth and the harder it is to catch. A plane that's rare elsewhere but
+                  flies over your area every day counts as more common there.
                 </p>
                 <table className="mx-4 my-2 w-[calc(100%-2rem)] text-sm">
                   <thead>

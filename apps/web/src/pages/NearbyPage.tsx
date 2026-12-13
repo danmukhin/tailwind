@@ -18,6 +18,7 @@ import { useCaughtToday } from '../lib/catches.ts';
 import { useNextIntoZones } from '../lib/alerts.tsx';
 import { useSpot, WAITING_HINT } from '../lib/spot.tsx';
 import { isActive, useZones } from '../lib/zones.ts';
+import { ZonesAway } from '../components/ZonesAway.tsx';
 
 /** The close-up scope range, and the distance the traffic list covers. */
 const RADIUS_KM = 60;
@@ -37,7 +38,8 @@ export function NearbyPage() {
   // Zones left outside your coverage after a move are drawn like settling ones: not catching.
   const zones = (zoneState?.zones ?? []).map((z, i) => ({ ...z, active: isActive(z) && z.inCoverage, label: String(i + 1) }));
   // The scope opens on every zone you've placed; the range readout under it zooms to 25/60/120 km.
-  const farthest = spot ? Math.max(0, ...zones.map((z) => haversineKm(spot.lat, spot.lon, z.lat, z.lon) + z.radiusKm)) : 0;
+  // (Zones left behind after a move don't count: they'd zoom the scope out to another city.)
+  const farthest = spot ? Math.max(0, ...zones.filter((z) => z.inCoverage).map((z) => haversineKm(spot.lat, spot.lon, z.lat, z.lon) + z.radiusKm)) : 0;
   const zonesRange = rangeFor(farthest * 1.05);
   const [range, setRange] = useState<number | 'all'>('all');
   const allKm = zonesRange > RANGE_STEPS[2] ? zonesRange : null;
@@ -181,7 +183,8 @@ export function NearbyPage() {
         {/* The heading sits above both columns, so the card centres on the radar itself. */}
         <div className="mt-8">
           <h1 className="text-4xl leading-none lg:text-5xl">{spot.source === 'gps' ? 'Above you' : 'Above your home'}</h1>
-          <ZoneStatus active={zones.filter((z) => z.active).length} allowed={zoneState?.allowed ?? null} placed={zones.length} catchable={inRange.length} caught={zonePlanes.length - inRange.length} />
+          <ZoneStatus active={zones.filter((z) => z.active).length} allowed={zoneState?.allowed ?? null} placed={zones.filter((z) => z.inCoverage).length} catchable={inRange.length} caught={zonePlanes.length - inRange.length} />
+          <ZonesAway className="mt-4 max-w-md" />
         </div>
 
         {/* The second row is 1fr so the target column (which spans both rows) never stretches the

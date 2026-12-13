@@ -3,7 +3,6 @@ import {
   aircraftTypeName,
   bearingDeg,
   CATCH_RADIUS_KM,
-  estimateTier,
   haversineKm,
   isRouteConsistent,
   insideZone,
@@ -20,6 +19,7 @@ import { coverageZonesOf, pilotCoverage } from './zones.ts';
 import { users } from '@tw/db';
 import { eq } from 'drizzle-orm';
 import type { FastifyPluginAsync } from 'fastify';
+import { tierResolver } from '../localRarity.ts';
 import type { Redis } from 'ioredis';
 import { z } from 'zod';
 
@@ -114,6 +114,7 @@ export const liveRoutes: FastifyPluginAsync<{ db: Db; redis: Redis }> = async (a
     const routeByCallsign = new Map(routeRows.map((r) => [r.callsign, r]));
     const airlineByCode = new Map(airlineRows.map((r) => [r.icao, r]));
 
+    const tierOf = await tierResolver(db, redis);
     const result: NearbyAircraft[] = near.map(({ p, distanceKm }) => {
       const ac = aircraftByHex.get(p.hex);
       const r = routeByCallsign.get(p.callsign);
@@ -128,7 +129,7 @@ export const liveRoutes: FastifyPluginAsync<{ db: Db; redis: Redis }> = async (a
           { lat: r.destinationLat, lon: r.destinationLon },
           p,
         );
-      const tier = estimateTier(p.typeCode, p.airlineIcao);
+      const tier = tierOf(p);
 
       return {
         ...p,

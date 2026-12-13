@@ -97,7 +97,10 @@ Decided 2026-12-12 (the user picked the header placement from an options page, a
 and reloading never rerolls it. Every goal is checked only against stored catch fields (type,
 airline, rarity), so the server verifies it: after each `POST /api/catches` it counts today's
 catches (`REGION_TZ` day) and, the moment the goal is met, records a `challenge_completions` row
-(one per pilot per day, so it pays once) and adds the bonus to `users.xp`. Leaderboard XP for a
+(one per pilot per day, so it pays once) and adds the bonus to `users.xp`. "Today" is the pilot's
+own day: the browser sends its time zone when it registers (`users.time_zone`, 2026-12-13), and
+the challenge and the one-catch-per-plane-a-day rule turn over at their own midnight (the region's
+`REGION_TZ` if unknown). Leaderboard XP for a
 period is its catches plus the challenge bonuses finished in it. The catch response carries the
 challenge, and the catch screen says "Today's challenge done +N XP" on the catch that finished it.
 - Header: "Today 1/3" (a jade tick when done) beside Help. It opens a boarding pass like Help's:
@@ -293,8 +296,15 @@ Forecast per zone with `etaIntoCircle`: the countdown is the time until the plan
 - The collector polls every area used in the last 7 days, ~1.1 s apart (adsb.fi's limit), and
   merges the planes. Sightings (and so rarity) only record the home region.
 - Zones must fit inside your coverage area. If you move and a zone ends up outside your new area,
-  it stops catching (and alerting) and is flagged "Outside your coverage, move it" until you move
-  it. Fairness airport data covers airline airports worldwide.
+  it stops catching (and alerting) and is flagged "Out of coverage" until you move it.
+- Bring my zones home (2026-12-13, for friends going home across the US for break): when any zone
+  is outside your coverage, the Radar page and the Zones panel say so ("2 of your zones are back
+  where you used to be") with one button, "Bring them home". `POST /api/zones/bring-home` moves
+  each one to the first free spot around your home (home itself, then a ring 30 km out, then
+  55 km), checked by the same rules as a manual move, settling for 5 minutes like any move. The
+  Radar's scope and its "settling" count ignore zones left behind. A pilot whose zones are all
+  settling or left behind gets no "in your zone" alerts (the 15 km circle round you is only for
+  pilots with no zones at all). Fairness airport data covers airline airports worldwide.
 
 ### Detection zones (catching rules)
 A plane is catchable only inside one of your **active** zones (15 km circles). The server checks
@@ -452,8 +462,15 @@ Help and Settings both have "Replay the welcome".
   Tailwind is open".
 
 ### Rarity
-Based on how often a **type + airline** combo (e.g. `B738 / SWA`) appears in the region over
-the last **30 days** of `sightings` (distinct aircraft-days).
+Every tier comes from the rules in `estimateTier` (below, "cold start"), judged against **your own
+skies** (2026-12-13, so players spread across the US are on an even footing): each watched area
+counts the airframes it sees each day by type + airline (`area_sightings`, last 30 days; a plane in
+two areas counts for the nearest center). A combo the rules call Rare or better that an area sees
+3+ times a day drops a tier there, 10+ a day two tiers, never below Uncommon (Legendary never below
+Rare). An area needs 3 days of counts first. `localTier` in `@tw/shared/rarity.ts`; the API caches
+counts per area for 15 min (`apps/api/src/localRarity.ts`) and every endpoint (live, alerts, plane
+details, the catch) uses the same function, so the card, the alert and the XP agree. The table
+below was the original plan for a data-driven engine:
 
 | Tier | Approx. share of combos (by frequency rank) | XP |
 |---|---|---|
@@ -764,7 +781,7 @@ doesn't route, Node's fetch hung 10 s on it and every photo failed.
 - **Collected:** `aircraft` (hex, reg, type, airline, photo), `sightings` (hex, local date,
   callsign, first/last seen, closest distance to region center, max altitude)
 - **Computed:** `rarity_stats` (type+airline → count, tier), `sky_reports`
-- **User:** `users` (Clerk id), `catches`, `user_badges`, alert prefs on `users`, `challenge_completions` (daily challenge bonuses paid)
+- **User:** `users` (Clerk id), `catches`, `user_badges`, alert prefs on `users`, `challenge_completions` (daily challenge bonuses paid), `area_sightings` (local rarity counts), `users.time_zone`
 
 ---
 

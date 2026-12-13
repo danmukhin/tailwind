@@ -54,7 +54,9 @@ async function postJson<T>(path: string, body: unknown): Promise<{ status: numbe
 
 /** Register (or rename) this pilot on the server. Returns an error message, or null on success. */
 export async function savePilotName(name: string): Promise<string | null> {
-  const { status, data } = await postJson<{ error?: string }>('/api/pilots', { id: pilotId(), displayName: name });
+  // The time zone lets the server end "today" at this player's own midnight.
+  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const { status, data } = await postJson<{ error?: string }>('/api/pilots', { id: pilotId(), displayName: name, timeZone });
   if (status !== 200) return data.error ?? 'Could not save that name.';
   safeSet(NAME_KEY, name.trim());
   listeners.forEach((l) => l());

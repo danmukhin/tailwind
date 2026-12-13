@@ -2,7 +2,6 @@ import { airlines, type Db } from '@tw/db';
 import {
   aircraftTypeName,
   CATCH_RADIUS_KM,
-  estimateTier,
   etaIntoCircle,
   haversineKm,
   predictApproach,
@@ -12,10 +11,11 @@ import {
 } from '@tw/shared';
 import { inArray } from 'drizzle-orm';
 import type { FastifyPluginAsync } from 'fastify';
+import { tierResolver } from '../localRarity.ts';
 import type { Redis } from 'ioredis';
 import { z } from 'zod';
 import { readSnapshot } from '../snapshot.ts';
-import { catchingZonesOf } from './zones.ts';
+import { catchingZonesOf, zonesOf } from './zones.ts';
 
 const querySchema = z.object({
   lat: z.coerce.number().min(-90).max(90),
@@ -34,8 +34,11 @@ export const alertRoutes: FastifyPluginAsync<{ db: Db; redis: Redis }> = async (
     const parsed = querySchema.safeParse(req.query);
     if (!parsed.success) return reply.code(400).send({ error: 'Invalid query' });
     const { lat, lon, minTier, pilotId } = parsed.data;
-    // Your zones if you have any (active or settling), else a 15 km circle around the point.
+    // Your catching zones, or (no zones yet) a 15 km circle around the point.
     const pilotZones = pilotId ? await catchingZonesOf(db, redis, pilotId) : [];
+    // Zones placed but none catching (settling, or left behind after a move): nothing is "in your
+    // zone", so no alerts. The circle round the point is only for pilots with no zones at all.
+    if (pilotId && pilotZones.length === 0 && (await zonesOf(db, pilotId)).length > 0) return { alerts: [] };
     const targets = pilotZones.length
       ? pilotZones.map((z) => ({ id: z.id as number | null, lat: z.lat, lon: z.lon, radiusKm: z.radiusKm }))
       : [{ id: null as number | null, lat, lon, radiusKm: CATCH_RADIUS_KM }];
@@ -44,11 +47,12 @@ export const alertRoutes: FastifyPluginAsync<{ db: Db; redis: Redis }> = async (
     const snap = await readSnapshot(redis);
     if (!snap) return { alerts: [] };
 
+    const tierOf = await tierResolver(db, redis);
     const found: Omit<IncomingAlert, 'airlineName'>[] = [];
     const airlineCodes = new Set<string>();
     for (const p of snap.aircraft) {
       if (!targets.some((t) => haversineKm(t.lat, t.lon, p.lat, p.lon) <= SEARCH_KM)) continue;
-      const tier = estimateTier(p.typeCode, p.airlineIcao);
+      const tier = tierOf(p);
       if (RARITY_TIERS.indexOf(tier) < minRank) continue;
       // The zone it reaches first: time until it crosses into it (0 = already inside).
       const best = targets

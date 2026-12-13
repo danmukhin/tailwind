@@ -3,21 +3,39 @@ import { challengeProgress, type ChallengeCatch, type ChallengeState, type Rarit
 import { and, eq, sql } from 'drizzle-orm';
 import { config } from './config.ts';
 
-/** Today's catches, by the region's local day. */
-export const caughtToday = sql`(${catches.caughtAt} at time zone ${config.REGION_TZ})::date = (now() at time zone ${config.REGION_TZ})::date`;
+/** A real IANA time zone name, or null. */
+export function validTimeZone(tz: string | undefined | null): string | null {
+  if (!tz) return null;
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: tz });
+    return tz;
+  } catch {
+    return null;
+  }
+}
+
+/** The zone a pilot's "today" runs on: their own (from their browser), else the region's. */
+export async function timeZoneOf(db: Db, pilotId: string): Promise<string> {
+  const [u] = await db.select({ tz: users.timeZone }).from(users).where(eq(users.id, pilotId));
+  return validTimeZone(u?.tz) ?? config.REGION_TZ;
+}
+
+/** Catches made today, by the given time zone's calendar day. */
+export const caughtToday = (tz: string) => sql`(${catches.caughtAt} at time zone ${tz})::date = (now() at time zone ${tz})::date`;
 
 /** Today's challenge for a pilot, with progress from today's catches. */
 export async function challengeState(db: Db, pilotId: string): Promise<ChallengeState> {
+  const tz = await timeZoneOf(db, pilotId);
   const [clock] = await db.execute<{ day: string; ends: string | Date }>(
-    sql`select to_char((now() at time zone ${config.REGION_TZ})::date, 'YYYY-MM-DD') as day,
-               (((now() at time zone ${config.REGION_TZ})::date + 1)::timestamp at time zone ${config.REGION_TZ}) as ends`,
+    sql`select to_char((now() at time zone ${tz})::date, 'YYYY-MM-DD') as day,
+               (((now() at time zone ${tz})::date + 1)::timestamp at time zone ${tz}) as ends`,
   );
   const day = clock!.day;
   const [rows, [done]] = await Promise.all([
     db
       .select({ typeCode: catches.typeCode, airlineIcao: catches.airlineIcao, tier: catches.tier })
       .from(catches)
-      .where(and(eq(catches.userId, pilotId), caughtToday)),
+      .where(and(eq(catches.userId, pilotId), caughtToday(tz))),
     db
       .select({ day: challengeCompletions.day })
       .from(challengeCompletions)

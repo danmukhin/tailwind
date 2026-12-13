@@ -1,7 +1,6 @@
 import { aircraft, airlines, registry, routes, sightings, type Db } from '@tw/db';
 import {
   aircraftTypeName,
-  estimateTier,
   isRouteConsistent,
   REDIS_KEYS,
   type AircraftDetail,
@@ -9,6 +8,7 @@ import {
 } from '@tw/shared';
 import { count, desc, eq, min } from 'drizzle-orm';
 import type { FastifyPluginAsync } from 'fastify';
+import { tierResolver } from '../localRarity.ts';
 import type { Redis } from 'ioredis';
 import { findLive } from '../snapshot.ts';
 
@@ -88,7 +88,7 @@ export const aircraftRoutes: FastifyPluginAsync<{ db: Db; redis: Redis }> = asyn
       photo: row.photoUrl
         ? { url: row.photoLargeUrl ?? row.photoUrl, credit: row.photoCredit, link: row.photoLink }
         : null,
-      live: live ? { ...live, tier: estimateTier(live.typeCode, live.airlineIcao) } : null,
+      live: live ? { ...live, tier: (await tierResolver(db, redis))(live) } : null,
       route,
       registry: reg
         ? {

@@ -1,5 +1,6 @@
 import { AIRCRAFT_TYPES } from './aircraftTypes.ts';
-import type { RarityTier } from './types.ts';
+import { haversineKm } from './geo.ts';
+import { RARITY_TIERS, type Coverage, type RarityTier } from './types.ts';
 
 /**
  * COLD-START rarity: simple rules used until the real rarity engine (week 3) has enough
@@ -46,3 +47,40 @@ export const TIER_XP: Record<RarityTier, number> = {
 
 /** Catch range from SPEC.md. */
 export const CATCH_RADIUS_KM = 15;
+
+/**
+ * Local rarity (decided 2026-12-13, when the players spread out across the US for break): the rules
+ * above were written for the Midwest, so near New York or LA a foreign widebody is an everyday sight.
+ * Each watched area counts how often every type + airline combo flies through it (distinct
+ * aircraft a day, `area_sightings`). A combo the rules call rare or better that this area sees
+ * often drops a tier (3+ a day) or two (10+ a day), never below Uncommon (Legendary: never below
+ * Rare). Until an area has `LOCAL_MIN_DAYS` days of counts, the rules stand as they are.
+ */
+export const LOCAL_MIN_DAYS = 3;
+export const LOCAL_WINDOW_DAYS = 30;
+
+/** A stable key for a watched area: its center, to 2 decimals. */
+export const areaKey = (a: { lat: number; lon: number }) => `${a.lat.toFixed(2)},${a.lon.toFixed(2)}`;
+
+/** The watched area a position belongs to: the nearest center among the areas that contain it. */
+export function areaFor<A extends Coverage>(areas: readonly A[], lat: number, lon: number): A | null {
+  let best: A | null = null;
+  let bestKm = Infinity;
+  for (const a of areas) {
+    const km = haversineKm(a.lat, a.lon, lat, lon);
+    if (km <= a.radiusKm && km < bestKm) {
+      best = a;
+      bestKm = km;
+    }
+  }
+  return best;
+}
+
+/** The rules' tier, adjusted for how often this area sees the combo (aircraft per day). */
+export function localTier(base: RarityTier, perDay: number | undefined): RarityTier {
+  const rank = RARITY_TIERS.indexOf(base);
+  if (rank < RARITY_TIERS.indexOf('rare') || !perDay) return base;
+  const drops = perDay >= 10 ? 2 : perDay >= 3 ? 1 : 0;
+  const floor = RARITY_TIERS.indexOf(base === 'legendary' ? 'rare' : 'uncommon');
+  return RARITY_TIERS[Math.max(floor, rank - drops)]!;
+}
