@@ -3,7 +3,7 @@ import { Check } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { useChallenge } from '../lib/api.ts';
-import { MENU_ITEM, MenuItemLabel, useHeaderMenu } from './menu.tsx';
+import { HEADER_PANEL, MENU_ITEM, MenuItemLabel, useHeaderMenu } from './menu.tsx';
 import { PASS_BOTTOM, PASS_FOOT, PASS_TOP, PassField, Perforation } from './Pass.tsx';
 
 const SIGN = 'font-mono text-[13px] uppercase tracking-[0.05em]';
@@ -70,7 +70,7 @@ export function TodayMenu() {
       </button>
 
       {open && (
-        <div {...menuProps} aria-label="Today's challenge" className="fixed inset-x-3 top-14 z-40 sm:absolute sm:inset-x-auto sm:right-0 sm:top-12 sm:w-[320px]">
+        <div {...menuProps} aria-label="Today's challenge" className={`${HEADER_PANEL} sm:w-[320px]`}>
           <dl className={PASS_TOP}>
             <PassField label="Challenge">{dayLabel(c.day)}</PassField>
             <PassField label="Reward">+{c.reward} XP</PassField>

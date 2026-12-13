@@ -7,7 +7,7 @@ import { TIER_LABEL } from '../lib/format.ts';
 import { useReducedMotion } from '../lib/motion.ts';
 import { Segmented } from './Button.tsx';
 import { IncomingList } from './IncomingList.tsx';
-import { MENU_ITEM, MenuItemLabel } from './menu.tsx';
+import { HEADER_PANEL, MENU_ITEM, MenuItemLabel } from './menu.tsx';
 import { PASS_BOTTOM, PASS_FOOT, PASS_TOP, PassField, Perforation } from './Pass.tsx';
 
 gsap.registerPlugin(useGSAP);
@@ -94,7 +94,7 @@ export function AlertBell() {
       </button>
 
       {open && (
-        <div data-panel role="dialog" aria-label="Rare plane alerts" className="absolute right-0 top-12 z-40 w-[min(92vw,360px)]">
+        <div data-panel role="dialog" aria-label="Rare plane alerts" className={`${HEADER_PANEL} sm:w-[360px]`}>
           <dl className={PASS_TOP}>
             <PassField label="Alerts">{enabled ? 'On' : 'Off'}</PassField>
             <PassField label="Alert me for">{enabled ? MIN_TIER_OPTIONS.find((o) => o.value === minTier)?.label : '—'}</PassField>

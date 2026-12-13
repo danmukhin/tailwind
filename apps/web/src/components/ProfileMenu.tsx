@@ -6,7 +6,7 @@ import { useZones } from '../lib/zones.ts';
 import { InviteDialog } from './InviteDialog.tsx';
 import { PhoneLinkDialog } from './PhoneLinkDialog.tsx';
 import { nextUnlock } from './LevelLadder.tsx';
-import { MENU_ITEM, MenuItemLabel, useHeaderMenu } from './menu.tsx';
+import { HEADER_PANEL, MENU_ITEM, MenuItemLabel, useHeaderMenu } from './menu.tsx';
 import { PASS_BOTTOM, PASS_FOOT, PASS_TOP, PassField as Field, Perforation } from './Pass.tsx';
 import { ShoulderBoard } from './ShoulderBoard.tsx';
 
@@ -48,7 +48,7 @@ export function ProfileMenu() {
         <div
           {...menuProps}
           aria-label="Your profile"
-          className="absolute right-0 top-12 z-40 w-[min(92vw,320px)]"
+          className={`${HEADER_PANEL} sm:w-[320px]`}
         >
           {/* Above the tear line: the parts of you the bar doesn't show */}
           <dl className={PASS_TOP}>

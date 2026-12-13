@@ -2,7 +2,7 @@ import { RARITY_TIERS, TIER_XP } from '@tw/shared';
 import { GAME_KINDS } from '../games/index.ts';
 import { useLayoutEffect, useState } from 'react';
 import { Link } from 'react-router';
-import { focusFirst, MENU_ITEM, MenuItemLabel, useHeaderMenu } from './menu.tsx';
+import { focusFirst, HEADER_PANEL, MENU_ITEM, MenuItemLabel, useHeaderMenu } from './menu.tsx';
 import { PASS_BOTTOM, PASS_FOOT, PASS_TOP, PassField, Perforation } from './Pass.tsx';
 import { RarityMark } from './RarityMark.tsx';
 
@@ -41,7 +41,7 @@ export function HelpMenu() {
       </button>
 
       {open && (
-        <div {...menuProps} aria-label="Help" className="absolute right-0 top-12 z-40 w-[min(92vw,320px)]">
+        <div {...menuProps} aria-label="Help" className={`${HEADER_PANEL} sm:w-[320px]`}>
           <dl className={PASS_TOP}>
             <PassField label="Guide">Welcome</PassField>
             <PassField label="Steps">4</PassField>

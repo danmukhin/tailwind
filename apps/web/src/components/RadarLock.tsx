@@ -1,7 +1,7 @@
 import { useGSAP } from '@gsap/react';
 import { Button } from './Button.tsx';
 import { Check, Crosshair, Volume2, VolumeX, X } from 'lucide-react';
-import { CATCH_RADIUS_KM, TYPE_SPECS, type CatchXp, type NearbyAircraft } from '@tw/shared';
+import { CATCH_RADIUS_KM, RARITY_TIERS, TYPE_SPECS, type CatchXp, type NearbyAircraft } from '@tw/shared';
 import { useToast } from './Toaster.tsx';
 import gsap from 'gsap';
 import { useEffect, useRef, useState } from 'react';
@@ -14,6 +14,7 @@ import { hasSeenGame, markGameSeen } from '../lib/gamesSeen.ts';
 import { pilotId, submitCatch } from '../lib/pilot.ts';
 import { markEscaped } from '../lib/escapes.ts';
 import { catchSounds, primeAudio, setSoundOn, useSoundOn } from '../lib/catchSound.ts';
+import { catchHaptics } from '../lib/haptics.ts';
 import {
   arcPath,
   CLEAN_BONUS,
@@ -398,10 +399,13 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
     const d = reduceMotion ? 0.01 : 1;
     // Sounds on each beat of the animation (just the "Caught!" chime when motion is reduced).
     const sfx = catchSounds(size, plane.tier);
-    if (reduceMotion) sfx?.stamp();
+    // …and vibrations on the same beats (on their own switch, so they work with sound off).
+    const hx = catchHaptics(size, RARITY_TIERS.indexOf(plane.tier));
+    if (reduceMotion) (sfx?.stamp(), hx.stamp());
     else {
       sfx?.snap();
       sfx?.pings(pingCount, 0.32);
+      hx.lock(pingCount, 0.32);
     }
     let whoosh: ReturnType<NonNullable<typeof sfx>['whoosh']> | undefined;
 
@@ -468,7 +472,7 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
       .fromTo(
         radarRef.current,
         { y: 0 },
-        { keyframes: { y: [2 + size * 5, -1.5 - size * 3, 1, 0] }, duration: (0.22 + size * 0.15) * d, ease: 'none', onStart: () => { if (!reduceMotion) sfx?.stamp(); } },
+        { keyframes: { y: [2 + size * 5, -1.5 - size * 3, 1, 0] }, duration: (0.22 + size * 0.15) * d, ease: 'none', onStart: () => { if (!reduceMotion) (sfx?.stamp(), hx.stamp()); } },
         '<0.25',
       );
   });

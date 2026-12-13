@@ -5,6 +5,7 @@ import { buttonClass } from '../components/Button.tsx';
 import { PilotNameForm } from '../components/PilotNameForm.tsx';
 import { HomeSettings, PhotoEditor } from '../components/PilotParts.tsx';
 import { setSoundOn, useSoundOn } from '../lib/catchSound.ts';
+import { hapticsSupported, setHapticsOn, useHapticsOn } from '../lib/haptics.ts';
 import { useProfile } from '../lib/profile.ts';
 import { useZones } from '../lib/zones.ts';
 
@@ -36,6 +37,7 @@ export function SettingsPage() {
             <AlertPreferences />
           </div>
           <SoundSettings />
+          <VibrationSettings />
           <DeviceSettings />
           <TutorialSettings />
         </div>
@@ -54,6 +56,24 @@ function SoundSettings() {
         <p className="text-sm text-ink-muted">Sound effects in the catch games, and pings, a whoosh and a chime when you catch a plane.</p>
       </div>
       <Switch checked={on} onChange={setSoundOn} label="Sounds" />
+    </div>
+  );
+}
+
+/** Vibration in the catch games and when you catch a plane (phones). */
+function VibrationSettings() {
+  const on = useHapticsOn();
+  return (
+    <div className="flex items-start justify-between gap-4">
+      <div>
+        <p className="font-display text-lg font-semibold">Vibration</p>
+        <p className="text-sm text-ink-muted">
+          {hapticsSupported
+            ? 'Little buzzes in the catch games, and a thump when you catch a plane. Works with sound off.'
+            : 'Little buzzes in the catch games and when you catch a plane, on phones. This device can’t vibrate.'}
+        </p>
+      </div>
+      <Switch checked={on} onChange={setHapticsOn} label="Vibration" />
     </div>
   );
 }

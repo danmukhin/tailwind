@@ -63,7 +63,14 @@ pump while you hold), and all share a low "bwomp" on a miss and three rising not
 time. Loops are silent at idle and only sound while you're doing something (holding, steering,
 a gust, a filling meter); the constant belt hums were dropped after the user heard "a continuous
 sound", and the engine is a soft rush of air over a low sine rather than a sawtooth ("the buzzing
-sound ... its not pleasant"); `stopAllLoops` runs when any game unmounts or the tab is hidden. While reeling in,
+sound ... its not pleasant"); `stopAllLoops` runs when any game unmounts or the tab is hidden.
+Vibration (2026-12-13, the user: "add vibrations for the games and catching that are satisfying";
+`lib/haptics.ts`, its own Settings switch, works with sound off): the game one-shots buzz with them
+(tap 8 ms, good move 14–24 ms, thud by weight, miss two dull knocks, win a rising roll; beeps and
+whooshes don't), and the catch screen has a snap then one pulse per sonar ring, and a heavy
+"Caught!" thump with a flutter that's longer for rarer planes. Pulses closer than 35 ms are
+dropped so fast taps don't rattle. Android uses the Vibration API; iPhone Safari has none, so on
+iOS 18+ a hidden `switch` checkbox gives a light tick per pulse (only during a tap). While reeling in,
 nothing shows under the scope; "Lost contact" leaves one retry line and Done.
 While playing, it's the plane, one how-to line under its name, the game, then the XP on offer
 and the misses on one row; the line under that is only for feedback (misses, locks, reeling).
@@ -139,6 +146,12 @@ planes whose closest approach is still ahead and inside the 15 km catch zone. Th
 every 10 s and shows a toast once per plane ("Show on map" deep-links to `/map?plane=hex`), the SOON
 rows with countdowns on the Radar page, the "Incoming" list under the header's Alerts, and the Alerts panel with on/off + minimum
 rarity (stored per browser). No web push, so nothing is sent to browser push services.
+On phones (under 640 px) only the newest toast shows, compact, above the tab bar and the home
+indicator, and a sideways swipe dismisses it; header menus (Today, Help, Alerts, profile) open
+full-width under the header and scroll inside if taller than the screen (2026-12-13, the user:
+"the notifications take up the entire screen"). Segmented tabs span the width on phones so every
+tab is in view ("i cant reach a lot of tabs"), and the Hangar's card row never shifts the front
+card off a narrow screen.
 The collector also drops business jets by operator and by type (`isBusinessJetType`).
 
 ### Aircraft age and background (FAA registry)

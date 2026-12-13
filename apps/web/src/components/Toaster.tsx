@@ -33,6 +33,19 @@ export function useToast() {
 }
 
 const MAX_VISIBLE = 3;
+/** Phones show only the newest toast, so they never stack up over the page (2026-12-13). */
+const WIDE = '(min-width: 640px)';
+
+function useWide() {
+  const [wide, setWide] = useState(() => window.matchMedia(WIDE).matches);
+  useEffect(() => {
+    const mq = window.matchMedia(WIDE);
+    const on = () => setWide(mq.matches);
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, []);
+  return wide;
+}
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
@@ -50,6 +63,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     setToasts((all) => (all.some((x) => x.id === t.id) ? all : [...all, { ...t, createdAt: Date.now() }].slice(-MAX_VISIBLE)));
   }, []);
   const value = useMemo(() => ({ show, dismiss }), [show, dismiss]);
+  const wide = useWide();
+  const visible = wide ? toasts : toasts.slice(-1);
 
   return (
     <ToastContext.Provider value={value}>
@@ -58,9 +73,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         role="region"
         aria-label="Notifications"
         data-toaster
-        className="pointer-events-none fixed inset-x-3 bottom-20 z-40 flex flex-col items-end gap-2 sm:inset-x-auto sm:bottom-5 sm:right-5 sm:w-[380px]"
+        className="pointer-events-none fixed inset-x-3 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-40 flex flex-col items-end gap-2 sm:inset-x-auto sm:bottom-5 sm:right-5 sm:w-[380px]"
       >
-        {toasts.map((t) => (
+        {visible.map((t) => (
           <ToastCard key={t.id} toast={t} onDismiss={() => dismiss(t.id)} />
         ))}
       </div>
@@ -76,6 +91,7 @@ function ToastCard({ toast, onDismiss }: { toast: Toast; onDismiss: () => void }
   const Icon = toast.icon;
   const accent = toast.accent ?? '#0F7A68';
   const duration = toast.durationMs ?? 12_000;
+  const touchX = useRef<number | null>(null);
 
   const { contextSafe } = useGSAP(
     () => {
@@ -105,17 +121,24 @@ function ToastCard({ toast, onDismiss }: { toast: Toast; onDismiss: () => void }
       onMouseLeave={() => timer.current?.resume()}
       onFocus={() => timer.current?.pause()}
       onBlur={() => timer.current?.resume()}
+      // Phones: swipe it sideways to dismiss.
+      onTouchStart={(e) => (touchX.current = e.touches[0]?.clientX ?? null)}
+      onTouchEnd={(e) => {
+        const dx = (e.changedTouches[0]?.clientX ?? 0) - (touchX.current ?? 0);
+        if (touchX.current != null && Math.abs(dx) > 60) close();
+        touchX.current = null;
+      }}
       className="pointer-events-auto relative w-full overflow-hidden rounded-card bg-white shadow-float"
     >
-      <div className="flex gap-3 p-4">
+      <div className="flex gap-2.5 px-3 py-2.5 sm:gap-3 sm:p-4">
         {Icon && <Icon size={20} strokeWidth={2} className="mt-0.5 shrink-0" style={{ color: accent }} aria-hidden />}
         <div className="min-w-0 flex-1">
-          <p className="font-display text-lg font-semibold leading-snug">{toast.title}</p>
-          {toast.body && <div className="mt-0.5 text-sm text-ink-muted">{toast.body}</div>}
+          <p className="font-display text-base font-semibold leading-snug sm:text-lg">{toast.title}</p>
+          {toast.body && <div className="mt-0.5 line-clamp-2 text-[13px] leading-snug text-ink-muted sm:line-clamp-none sm:leading-normal sm:text-sm">{toast.body}</div>}
           {toast.action && (
             <Button
               size="sm"
-              className="mt-3"
+              className="mt-2 !h-7 sm:mt-3 sm:!h-8"
               onClick={() => {
                 toast.action!.onClick();
                 close();

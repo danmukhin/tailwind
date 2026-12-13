@@ -108,7 +108,9 @@ export function Segmented<T extends string>({
   size?: 'sm' | 'md';
 }) {
   return (
-    <div role="radiogroup" aria-label={label} className="inline-flex max-w-full overflow-x-auto rounded-[3px] ring-1 ring-inset ring-ink no-scrollbar">
+    // Phones: the full width, tabs sharing it, so every one is in view (a hidden-scrollbar row cut
+    // the last tabs off, 2026-12-13). Wider screens: as wide as the labels.
+    <div role="radiogroup" aria-label={label} className="flex w-full max-w-full overflow-x-auto rounded-[3px] ring-1 ring-inset ring-ink no-scrollbar sm:inline-flex sm:w-auto">
       {options.map((o, i) => {
         const active = o.value === value;
         return (
@@ -118,8 +120,8 @@ export function Segmented<T extends string>({
             role="radio"
             aria-checked={active}
             onClick={() => onChange(o.value)}
-            className={`inline-flex shrink-0 select-none items-center whitespace-nowrap font-mono uppercase tracking-[0.04em] transition-colors duration-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-jade ${
-              size === 'sm' ? 'h-8 px-3 text-xs' : 'h-10 px-4 text-xs'
+            className={`inline-flex min-w-fit flex-1 select-none items-center justify-center whitespace-nowrap font-mono text-[11px] uppercase tracking-[0.02em] transition-colors duration-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-jade sm:flex-none sm:text-xs sm:tracking-[0.04em] ${
+              size === 'sm' ? 'h-8 px-1.5 sm:px-3' : 'h-10 px-2 sm:px-4'
             } ${i > 0 ? 'border-l border-ink' : ''} ${active ? 'bg-ink text-white' : 'bg-white text-ink hover:bg-cloud-100'}`}
           >
             {o.label}

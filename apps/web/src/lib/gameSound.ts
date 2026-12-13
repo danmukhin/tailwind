@@ -1,4 +1,5 @@
 import { audio, burst, envelope, tone } from './catchSound.ts';
+import { haptic } from './haptics.ts';
 
 /**
  * Minigame sounds (decided 2026-12-12, the user: "can the games also have sounds with their
@@ -8,7 +9,8 @@ import { audio, burst, envelope, tone } from './catchSound.ts';
  * One-shots (`gameSfx.hit()` and so on) are fire-and-forget and do nothing when sound is off.
  * `gameLoop()` is a sound that runs while something is held or moving (an engine, a pump, a spray):
  * call `set(level)` as it changes (cheap, fine every frame) and `stop()` when it ends or unmounts.
- * The host plays the miss and win sounds (`gameSfx.miss`, `gameSfx.win`), so games don't.
+ * Each one-shot also vibrates (lib/haptics.ts) except beeps and whooshes, which are too frequent or
+ * too soft to feel. The host plays the miss and win sounds (`gameSfx.miss`, `gameSfx.win`), so games don't.
  */
 
 const now = (ctx: AudioContext) => ctx.currentTime + 0.005;
@@ -19,6 +21,7 @@ const STEPS = [523.3, 587.3, 659.3, 784, 880, 1046.5, 1174.7, 1318.5, 1568, 1760
 export const gameSfx = {
   /** A light press: a button, a grab, a tap that isn't right or wrong yet. */
   tap(pitch = 1) {
+    haptic.tap(); // felt even with sound off
     const a = audio();
     if (!a) return;
     const t = now(a.ctx);
@@ -27,6 +30,7 @@ export const gameSfx = {
 
   /** A good move (a bird scattered, a bag caught, a waypoint hit). Rises with `step`. */
   hit(step = 0) {
+    haptic.hit(step); // felt even with sound off
     const a = audio();
     if (!a) return;
     const t = now(a.ctx);
@@ -37,6 +41,7 @@ export const gameSfx = {
 
   /** A bubbly pop: something bursting or scattering. */
   pop(pitch = 1) {
+    haptic.pop(); // felt even with sound off
     const a = audio();
     if (!a) return;
     const t = now(a.ctx);
@@ -54,6 +59,7 @@ export const gameSfx = {
 
   /** A clunk or a landing: `weight` 0 (a bag) to 1 (main gear on the runway). */
   thud(weight = 0.5) {
+    haptic.thud(weight); // felt even with sound off
     const a = audio();
     if (!a) return;
     const t = now(a.ctx);
@@ -83,6 +89,7 @@ export const gameSfx = {
 
   /** A mistake: a short low "bwomp" with a buzz. */
   miss() {
+    haptic.miss(); // felt even with sound off
     const a = audio();
     if (!a) return;
     const t = now(a.ctx);
@@ -93,6 +100,7 @@ export const gameSfx = {
 
   /** Locked on: three quick rising notes, before the reel-in. */
   win() {
+    haptic.win(); // felt even with sound off
     const a = audio();
     if (!a) return;
     const t = now(a.ctx);
