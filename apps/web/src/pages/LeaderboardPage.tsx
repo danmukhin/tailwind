@@ -179,12 +179,21 @@ function Podium({
   );
 }
 
-/** A photo in the hangar peek; a plain panel if it's missing or fails. */
-function PeekPhoto({ url, alt }: { url: string | null; alt: string }) {
+/**
+ * A photo in the hangar peek, with the photographer's credit on it once it loads (Planespotters asks
+ * for it wherever a photo is shown; on the photo since 2026-12-13, like the hangar cards); a plain
+ * panel if it's missing or fails.
+ */
+function PeekPhoto({ url, alt, credit }: { url: string | null; alt: string; credit: string | null }) {
   const [failed, setFailed] = useState<string | null>(null);
+  const [loaded, setLoaded] = useState<string | null>(null);
+  const showing = url && failed !== url;
   return (
-    <div className="aspect-[4/3] overflow-hidden rounded-[3px] bg-cloud-100">
-      {url && failed !== url && <img src={url} alt={alt} loading="lazy" className="size-full object-cover" onError={() => setFailed(url)} />}
+    <div className="relative aspect-[4/3] overflow-hidden rounded-[3px] bg-cloud-100">
+      {showing && <img src={url} alt={alt} loading="lazy" className="size-full object-cover" onLoad={() => setLoaded(url)} onError={() => setFailed(url)} />}
+      {showing && credit && loaded === url && (
+        <span className="card-words absolute inset-x-1.5 bottom-1 truncate text-[10px] text-white/90">© {credit}</span>
+      )}
     </div>
   );
 }
@@ -247,13 +256,12 @@ function PilotPeek({ pilotId: id, isYou, onClose }: { pilotId: string; isYou: bo
               <ul className="mt-3 grid grid-cols-2 gap-x-3 gap-y-4 sm:grid-cols-3">
                 {d.planes.map((pl) => (
                   <li key={pl.hex} className="min-w-0">
-                    <PeekPhoto url={pl.photo?.url ?? null} alt={`${pl.airlineName ?? ''} ${pl.typeName}`.trim()} />
+                    <PeekPhoto url={pl.photo?.url ?? null} credit={pl.photo?.credit ?? null} alt={`${pl.airlineName ?? ''} ${pl.typeName}`.trim()} />
                     <div className="mt-1.5">
                       <TierTag tier={pl.tier} />
                     </div>
                     <p className="mt-1 truncate text-sm font-semibold leading-tight">{pl.airlineName ?? pl.callsign}</p>
                     <p className="truncate text-sm text-ink-muted">{pl.typeName}</p>
-                    {pl.photo?.credit && <p className="truncate text-[10px] text-ink-faint">© {pl.photo.credit}</p>}
                   </li>
                 ))}
               </ul>

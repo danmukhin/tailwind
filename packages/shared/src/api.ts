@@ -283,3 +283,40 @@ export interface PilotCatch {
   /** Epoch ms. */
   caughtAt: number;
 }
+
+/**
+ * Global chat (2026-12-13, the user: "a global chat for everyone to talk in but it clears every 6
+ * hours"). It lives in Redis in fixed 6-hour windows (00, 06, 12, 18 UTC); a new window starts empty.
+ */
+export const CHAT_MAX_LENGTH = 280;
+export const CHAT_WINDOW_MS = 6 * 60 * 60 * 1000;
+
+export interface ChatMessage {
+  id: number;
+  /** Who wrote it: a key into `authors` (not the pilot id, which signs a pilot in). */
+  author: string;
+  text: string;
+  /** ISO time it was sent. */
+  at: string;
+  /** Sent by the pilot asking. */
+  mine: boolean;
+}
+
+export interface ChatAuthor {
+  name: string;
+  /** Small photo data URL, or null for the default avatar. */
+  avatar: string | null;
+  level: number;
+}
+
+export interface ChatResponse {
+  /** Oldest first, at most the last 150. */
+  messages: ChatMessage[];
+  authors: Record<string, ChatAuthor>;
+  /** When this window ends and the chat clears (ISO). */
+  clearsAt: string;
+  /** The newest message id (0 if empty), to ask only for changes next time. */
+  latest: number;
+  /** True when nothing changed since `since`; `messages` and `authors` are then empty. */
+  unchanged?: boolean;
+}

@@ -804,8 +804,25 @@ page, 2026-12-11, because the old page "looked very AI": generic icons, a podium
   place is a dashed step that invites a friend. The board lists 4th down.
 - Tap any pilot (podium or row) to peek at their hangar (the user, 2026-12-11): a dialog with
   their XP, catches and types, and their six best airframes (rarest, then newest) with photo,
-  rarity, airline and type. Read-only; `GET /api/pilots/:id/hangar`.
+  rarity, airline and type, the photographer's credit on the photo (2026-12-13, the user asked for
+  it there). Read-only; `GET /api/pilots/:id/hangar`.
 `GET /leaderboard` returns all of this (`above`, `records`).
+
+### Chat
+One global chat for every pilot (2026-12-13, the user: "a global chat for everyone to talk in but
+it clears every 6 hours").
+- A speech-bubble icon in the header between alerts and your badge, with the count of new messages
+  in jade. Its panel is a boarding pass like the others: Channel (Everyone), Clears in, Pilots
+  talking, Messages; under the tear line the messages (photo, name, level and time over each run of
+  lines from one pilot, newest at the bottom), a line to write in with Send, and "Public · clears
+  every 6 hours".
+- Clearing: messages live only in Redis, one key per fixed 6-hour window (00, 06, 12, 18 UTC); at a
+  boundary everyone reads a new, empty key and the old one expires. Nothing goes to Postgres.
+- One line of up to 280 characters; the server strips control characters and collapses spaces.
+  At most one message every 1.5 s and 12 a minute per pilot. Keeps the last 150 of a window.
+- Messages name their author by a hashed key, never the pilot id (which signs a pilot in).
+- The panel checks every 4 s while open, every 30 s otherwise; `since` makes a quiet check tiny.
+  `GET /api/chat?pilotId&since`, `POST /api/chat {pilotId, text}`.
 
 ### Location
 "My location" (map, Radar) asks the device for a fresh position every time: a quick network fix,
@@ -868,6 +885,7 @@ doesn't route, Node's fetch hung 10 s on it and every photo failed.
 | POST | `/catches` | Catch a plane (server re-checks distance) |
 | POST | `/pilots/link-code`, `/pilots/link` | One-time code to play as you on another device |
 | GET | `/pilots/:id/catches` | Every catch the server has, to fill the hangar on any device |
+| GET, POST | `/chat` | Global chat for the current 6-hour window; send a line |
 | GET | `/me/collection` | Dex progress, badges, XP |
 | GET | `/reports/:date` | Sky Report |
 | WS | `/ws` | Live snapshot pushes + alerts |

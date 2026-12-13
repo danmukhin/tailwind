@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router';
 import { AlertBell } from './components/AlertBell.tsx';
+import { ChatButton } from './components/ChatButton.tsx';
 import { PageMenu, PAGES } from './components/PageMenu.tsx';
 import { HereMark } from './components/HereMark.tsx';
 import { ProfileMenu } from './components/ProfileMenu.tsx';
@@ -88,12 +89,13 @@ export function App() {
             ))}
           </nav>
 
-          {/* Just the bell and your badge (simplified 2026-12-13): Today is on the Radar page, Help is
-              in your badge's menu. */}
+          {/* Alerts, chat and your badge (simplified 2026-12-13; chat added the same day): Today and
+              Help are in your badge's menu. */}
           <div className="ml-auto flex items-center gap-1 sm:gap-3">
             <div data-tour="header-alerts">
               <AlertBell />
             </div>
+            <ChatButton />
             <div data-tour="header-profile">
               <ProfileMenu />
             </div>
