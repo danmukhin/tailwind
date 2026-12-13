@@ -115,6 +115,23 @@ which checks it against the live snapshot (plane live, airborne, within 15 km + 
 claimed spot, not already caught today) and caps XP at the fair-catch value × 1.5. Week 3 swaps
 the random id for real accounts.
 
+**One pilot on several devices** (decided 2026-12-13: "i want to be able to play on my phone with
+the same stuff im playing on my computer"). Still no accounts or passwords. The profile menu's
+**Play on your phone** makes a one-time code (`POST /api/pilots/link-code`: six letters/digits
+without lookalikes, shown `K7P-4QX`, kept in Redis `link:CODE` for 10 minutes) and shows it with a
+QR of `<origin>/link?code=…`. The other device opens `/link` (from the QR, Settings > Other devices,
+or "I already play" on the welcome), and `POST /api/pilots/link` trades the code for the pilot id
+(GETDEL, so it works once; at most 30 wrong codes per 10 minutes server-wide). That device then
+*is* the pilot: it forgets its old player's local data (catches, home, alerts seen, last level),
+keeps device things (sound, tutorials, games seen), and reloads into the Hangar. It's needed once
+per device. The raw pilot id never goes into a link.
+
+Same hangar everywhere: on load and when you come back to the tab (at most once a minute), the app
+reads `GET /api/pilots/:id/catches` and adds the server's catches this browser doesn't have (same
+plane within 10 minutes = the same catch). Catches already in the browser stay as they are,
+including offline ones the server never counted. XP, zones, home and the leaderboard were already
+server-side, so they match on every device.
+
 ### Rare-plane alerts (in-app toasts)
 `GET /api/alerts/incoming?lat&lon&minTier` dead-reckons every plane within 320 km 20 minutes
 ahead (`predictApproach` in `packages/shared/src/geo.ts`, 15 s steps) and returns rare-enough
@@ -386,7 +403,7 @@ Old anchors (`#badges`, `#logbook`, …) just land on the cards. Settings (photo
 
 Header: your shoulder board, rank and XP to the next rank open a menu shaped like a boarding pass
 (keyboard: arrows, Escape; decided 2026-12-07): pilot name, level, total XP and catches as mono
-fields, a perforated tear line, then Settings and Invite friends, and the next unlock at the foot
+fields, a perforated tear line, then Settings, Invite friends and Play on your phone, and the next unlock at the foot
 ("Zone 2 in 100 XP"). No Hangar or zones links, since the top bar and the map already have them.
 
 ### States, help and feedback
@@ -653,7 +670,8 @@ plane to the new one and the selection pops in.
 | `/map` | Live map (MapLibre), planes colored by rarity tier |
 | `/aircraft/:hex` | Photo, type, airline, rarity, local frequency, your catches |
 | `/hangar` | Your cards on a carousel |
-| `/settings` | Photo (crop window: drag, zoom, round guide; saved as a 192 px JPEG; Crop reopens it on the original kept in this browser), name, home, alerts, sounds, tutorials |
+| `/settings` | Photo (crop window: drag, zoom, round guide; saved as a 192 px JPEG; Crop reopens it on the original kept in this browser), name, home, alerts, sounds, other devices, tutorials |
+| `/link` | Sign this device in as a pilot from another device with a one-time code (full-screen, before the welcome) |
 | `/practice` | Play the catch minigames at any rarity, nothing saved |
 | `/leaderboard` | Weekly / all-time ranking, pilot name |
 | `/report` | Daily Sky Report |
@@ -750,7 +768,8 @@ starts a Cloudflare quick tunnel to it, and stores the public link in Redis (`sh
 on exit); `GET /api/share` returns it. "Invite friends" (profile menu and Leaderboard) shows the
 link with Copy, Share and a QR code, or how to start sharing when it's off; opened through the
 tunnel, it shows that page's own address. Vite allows `.trycloudflare.com` hosts. A new pilot's
-first screen asks for a pilot name before location.
+first screen asks for a pilot name before location. To play as yourself on a second device, see
+"One pilot on several devices" under Competition.
 
 ### Plane photos
 Planespotters, looked up by the collector one at a time. Their required contact defaults to the
@@ -792,6 +811,8 @@ doesn't route, Node's fetch hung 10 s on it and every photo failed.
 | GET | `/live?lat&lon&radiusKm` | Live airliners near a point, with rarity |
 | GET | `/aircraft/:hex` | Aircraft detail |
 | POST | `/catches` | Catch a plane (server re-checks distance) |
+| POST | `/pilots/link-code`, `/pilots/link` | One-time code to play as you on another device |
+| GET | `/pilots/:id/catches` | Every catch the server has, to fill the hangar on any device |
 | GET | `/me/collection` | Dex progress, badges, XP |
 | GET | `/reports/:date` | Sky Report |
 | WS | `/ws` | Live snapshot pushes + alerts |

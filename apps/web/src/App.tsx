@@ -10,6 +10,8 @@ import { useMilestones } from './lib/milestones.tsx';
 import { LevelUpScreen } from './components/LevelUpScreen.tsx';
 import { PLANE_PATH } from './lib/format.ts';
 import { ensureRegistered } from './lib/pilot.ts';
+import { useCatchSync } from './lib/catches.ts';
+import { LinkPage } from './pages/LinkPage.tsx';
 import { LeaderboardPage } from './pages/LeaderboardPage.tsx';
 import { MapPage } from './pages/MapPage.tsx';
 import { NearbyPage } from './pages/NearbyPage.tsx';
@@ -38,6 +40,7 @@ export function App() {
   useEffect(() => {
     void ensureRegistered();
   }, []);
+  useCatchSync();
 
   // Ride Along takes over the whole screen: no header or tab bar.
   // (After all hooks: React needs the same hooks on every render.)
@@ -50,6 +53,8 @@ export function App() {
   }
   // The welcome is full-screen too. First visit anywhere else: see it once, then come back here.
   if (location.pathname === '/welcome') return <WelcomePage />;
+  // Signing this device in with a code from another one: full-screen, and before the welcome.
+  if (location.pathname === '/link') return <LinkPage />;
   if (!hasWelcomed()) return <Navigate to={`/welcome?next=${encodeURIComponent(location.pathname + location.search + location.hash)}`} replace />;
 
   return (

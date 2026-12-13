@@ -4,6 +4,7 @@ import { usePilot } from '../lib/catches.ts';
 import { usePilotName } from '../lib/pilot.ts';
 import { useZones } from '../lib/zones.ts';
 import { InviteDialog } from './InviteDialog.tsx';
+import { PhoneLinkDialog } from './PhoneLinkDialog.tsx';
 import { nextUnlock } from './LevelLadder.tsx';
 import { MENU_ITEM, MenuItemLabel, useHeaderMenu } from './menu.tsx';
 import { PASS_BOTTOM, PASS_FOOT, PASS_TOP, PassField as Field, Perforation } from './Pass.tsx';
@@ -19,6 +20,7 @@ export function ProfileMenu() {
   const name = usePilotName();
   const zones = useZones().data;
   const [inviting, setInviting] = useState(false);
+  const [linking, setLinking] = useState(false);
   const { open, setOpen, rootRef, buttonRef, menuProps } = useHeaderMenu();
   const next = zones ? nextUnlock(zones.verifiedXp) : null;
 
@@ -77,6 +79,19 @@ export function ProfileMenu() {
                   <MenuItemLabel>Invite friends</MenuItemLabel>
                 </button>
               </li>
+              <li className="border-t border-cloud-100">
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setOpen(false);
+                    setLinking(true);
+                  }}
+                  className={MENU_ITEM}
+                >
+                  <MenuItemLabel>Play on your phone</MenuItemLabel>
+                </button>
+              </li>
             </ul>
             {next && (
               <p className={PASS_FOOT}>
@@ -87,6 +102,7 @@ export function ProfileMenu() {
         </div>
       )}
       {inviting && <InviteDialog onClose={() => setInviting(false)} />}
+      {linking && <PhoneLinkDialog onClose={() => setLinking(false)} />}
     </div>
   );
 }

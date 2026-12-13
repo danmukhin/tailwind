@@ -1,7 +1,7 @@
 import { RARITY_TIERS, TIER_XP } from '@tw/shared';
 import { useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router';
-import { Button } from '../components/Button.tsx';
+import { Link, useNavigate, useSearchParams } from 'react-router';
+import { Button, buttonClass } from '../components/Button.tsx';
 import { RarityMark } from '../components/RarityMark.tsx';
 import { RadarGame } from '../games/RadarGame.tsx';
 import { GAME_INFO } from '../games/index.ts';
@@ -48,9 +48,14 @@ export function WelcomePage() {
           </svg>
           Tailwind
         </span>
-        <Button variant="ghost" size="sm" onClick={finish}>
-          Skip
-        </Button>
+        <span className="flex items-center gap-1">
+          <Link to="/link" className={buttonClass('ghost', 'sm')}>
+            I already play
+          </Link>
+          <Button variant="ghost" size="sm" onClick={finish}>
+            Skip
+          </Button>
+        </span>
       </header>
 
       <main className="mx-auto flex w-full max-w-[520px] flex-1 flex-col px-5 pb-10 pt-4">

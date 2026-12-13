@@ -1,5 +1,6 @@
-import { catchXp, rankFor, type NearbyAircraft, type RarityTier } from '@tw/shared';
-import { useMemo, useSyncExternalStore } from 'react';
+import { catchXp, rankFor, type NearbyAircraft, type PilotCatch, type RarityTier } from '@tw/shared';
+import { useEffect, useMemo, useSyncExternalStore } from 'react';
+import { pilotId } from './pilot.ts';
 import { useProfile } from './profile.ts';
 
 /**
@@ -119,4 +120,40 @@ export function catchPlane(plane: NearbyAircraft, isRemote: boolean, xp: number)
   };
   write([entry, ...current]);
   return entry;
+}
+
+// ─── Same hangar on every device ──────────────────────────────────────────────
+
+/** A local catch and a server catch of the same plane this close together are the same catch. */
+const SAME_CATCH_MS = 10 * 60_000;
+/** Look again when you come back to the tab, but not more often than this. */
+const SYNC_EVERY_MS = 60_000;
+let lastSync = 0;
+
+/**
+ * Add the catches the server has that this browser doesn't (made on another device you play on).
+ * Catches already here stay exactly as they are, and so do ones only this browser has.
+ */
+export async function syncCatches(): Promise<void> {
+  lastSync = Date.now();
+  const res = await fetch(`/api/pilots/${pilotId()}/catches`);
+  if (!res.ok) return;
+  const { catches: server } = (await res.json()) as { catches: PilotCatch[] };
+  const local = read();
+  const byHex = new Map<string, number[]>();
+  for (const c of local) byHex.set(c.hex, [...(byHex.get(c.hex) ?? []), c.caughtAt]);
+  const missing = server.filter((s) => !(byHex.get(s.hex) ?? []).some((t) => Math.abs(t - s.caughtAt) < SAME_CATCH_MS));
+  if (missing.length === 0) return;
+  write([...local, ...missing].sort((a, b) => b.caughtAt - a.caughtAt));
+}
+
+/** Keep the hangar in step with your other devices: on load, and when you come back to the tab. */
+export function useCatchSync() {
+  useEffect(() => {
+    const run = () => void syncCatches().catch(() => {});
+    run();
+    const onVisible = () => document.visibilityState === 'visible' && Date.now() - lastSync > SYNC_EVERY_MS && run();
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, []);
 }

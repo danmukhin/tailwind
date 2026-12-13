@@ -36,6 +36,7 @@ export function SettingsPage() {
             <AlertPreferences />
           </div>
           <SoundSettings />
+          <DeviceSettings />
           <TutorialSettings />
         </div>
       </div>
@@ -54,6 +55,21 @@ function SoundSettings() {
       </div>
       <Switch checked={on} onChange={setSoundOn} label="Sounds" />
     </div>
+  );
+}
+
+/** Playing on more than one device: same pilot, same catches. */
+function DeviceSettings() {
+  return (
+    <section>
+      <h2 className="text-2xl">Other devices</h2>
+      <p className="mt-1 text-ink-muted">
+        To play as you on your phone, choose Play on your phone in the profile menu and scan the code. Got a code from another device? Enter it here.
+      </p>
+      <Link to="/link" className={buttonClass('secondary', 'md', 'mt-3')}>
+        Enter a code
+      </Link>
+    </section>
   );
 }
 

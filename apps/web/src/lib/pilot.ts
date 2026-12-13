@@ -67,6 +67,42 @@ export async function savePilotName(name: string): Promise<string | null> {
 let registered: Promise<string | null> | null = null;
 export const ensureRegistered = () => (registered ??= savePilotName(readName()));
 
+/**
+ * What this browser remembers about whoever plays on it. Linking to another pilot clears these so
+ * nothing of the old player shows up (their catches, home, alerts, last level) before the new
+ * pilot's own come down from the server. Sound, tutorials and games seen belong to the device.
+ */
+const PILOT_KEYS = [
+  'tailwind.catches.v1',
+  'tailwind.lastLevel.v1',
+  'tailwind.home.v1',
+  'tailwind.escaped.v1',
+  'tailwind.escapeCount.v1',
+  'tailwind.alertsSeen.v1',
+  'tailwind.avatarSource.v1',
+];
+
+/** Play as another pilot on this device (after a code from "Play on another device"). Reload afterwards. */
+export function becomePilot(id: string, name: string | null) {
+  for (const k of PILOT_KEYS) {
+    try {
+      localStorage.removeItem(k);
+    } catch {
+      /* storage blocked */
+    }
+  }
+  memoryId = id;
+  safeSet(ID_KEY, id);
+  if (name) safeSet(NAME_KEY, name);
+  else {
+    try {
+      localStorage.removeItem(NAME_KEY);
+    } catch {
+      /* storage blocked */
+    }
+  }
+}
+
 /** Send a catch to the server for the leaderboard. */
 export async function submitCatch(req: Omit<CatchRequest, 'pilotId'>): Promise<CatchResponse & { unreachable?: boolean }> {
   try {

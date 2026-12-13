@@ -248,3 +248,35 @@ export interface ProfileResponse {
   verifiedCatches: number;
   joinedAt: string;
 }
+
+/** POST /api/pilots/link-code: a one-time code to sign another device in as you. */
+export interface LinkCodeResponse {
+  /** "K7P-4QX": six letters and digits, no lookalikes (0/O, 1/I/L). */
+  code: string;
+  expiresAt: string;
+}
+
+/** POST /api/pilots/link: the pilot a code belongs to (the code is used up). */
+export interface LinkResponse {
+  pilotId: string;
+  displayName: string | null;
+}
+
+/** GET /api/pilots/:id/catches: every catch the server has, for the hangar on any device. */
+export interface PilotCatch {
+  hex: string;
+  callsign: string;
+  typeCode: string | null;
+  typeName: string;
+  airlineIcao: string;
+  airlineName: string | null;
+  registration: string | null;
+  photoUrl: string | null;
+  photoCredit: string | null;
+  yearBuilt: number | null;
+  tier: RarityTier;
+  xp: number;
+  isRemote: boolean;
+  /** Epoch ms. */
+  caughtAt: number;
+}

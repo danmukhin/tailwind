@@ -6,7 +6,7 @@ import { createPortal } from 'react-dom';
 import { Button } from './Button.tsx';
 
 /** The link friends can use right now: this page's own address if it's already public, else the one `npm run share` published. */
-function useInviteLink() {
+export function useInviteLink() {
   const here = window.location.origin;
   const isPublic = !/^(https?:\/\/)(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(here);
   const shared = useQuery({
