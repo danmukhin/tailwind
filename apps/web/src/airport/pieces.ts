@@ -21,7 +21,7 @@ export const PLOT_POS: Record<string, { x: number; z: number; rot: number }> = O
 
 export const C = {
   grass: '#C4DDCB',
-  grassDark: '#BCD8C6',
+  grassDark: '#A6CBB3',
   board: '#1E2A4A',
   tarmac: '#4A5470',
   taxiway: '#6B7590',
