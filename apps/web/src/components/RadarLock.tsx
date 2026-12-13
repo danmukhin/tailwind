@@ -15,6 +15,7 @@ import { pilotId, submitCatch } from '../lib/pilot.ts';
 import { markEscaped } from '../lib/escapes.ts';
 import { catchSounds, primeAudio, setSoundOn, useSoundOn } from '../lib/catchSound.ts';
 import { catchHaptics } from '../lib/haptics.ts';
+import { HapticArea } from './HapticArea.tsx';
 import {
   arcPath,
   CLEAN_BONUS,
@@ -599,6 +600,7 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
             <Game tier={plane.tier} plane={{ callsign: plane.callsign, typeCode: plane.typeCode }} onMiss={gameMiss} onWin={win} />
           </div>
         )}
+        <HapticArea>
         <svg
           ref={radarRef}
           viewBox="-100 -100 200 200"
@@ -685,6 +687,7 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
           </g>
 
         </svg>
+        </HapticArea>
         </div>
 
         {phase === 'won' ? (

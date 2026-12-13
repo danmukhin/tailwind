@@ -7,9 +7,9 @@ import { useSyncExternalStore } from 'react';
  * win, and a heavy "Caught!" stamp that's longer for rarer planes.
  *
  * Android browsers have the Vibration API. iPhone browsers don't; on iOS 18+ a tap on a hidden
- * switch control gives a light system tick, so each pulse becomes one tick there. iOS only allows
- * that during a tap (see `pending` below), so the catch animation's later beats may be silent on
- * iPhone, and nothing happens if System Haptics is off in iOS Settings > Sounds & Haptics.
+ * switch control gives a light system tick: one tick per tap in a game, and only for a real finger
+ * tap there (see HapticArea below), so the catch animation's later beats are silent on iPhone, and
+ * nothing happens if System Haptics is off in iOS Settings > Sounds & Haptics.
  * Its own switch (Settings > Vibration), apart from Sounds.
  */
 
@@ -76,15 +76,24 @@ function iosPlay(steps: number[]) {
 }
 
 /**
- * iPhone only allows it while the page is handling a tap, and for a touch that starts when the finger
- * lifts (pointerup / touchend / click), not when it lands. Most games react on touch-down, so a
- * tick asked for then waits here and plays as the finger comes up, a moment later (2026-12-13:
- * "the vibration doesnt work on my iphone"). Stale ones are dropped rather than played on a later tap.
+ * iOS 26.5 blocked that trick from code: only a real tap on a label wired to a switch still ticks
+ * (2026-12-13, "Still nothing"). So the games' play areas sit inside such a label (HapticArea), and
+ * a tick asked for during a tap there waits for that tap's click: the label lets the click flip the
+ * switch (a tick) if one was asked for, and cancels it otherwise. One tick per tap; patterns can't
+ * play on iPhone. Outside a play area, older iOS still gets the programmatic tick, played when the
+ * finger lifts (iOS only allows it then, and most games react on touch-down).
  */
+export const HAPTIC_SWITCH_ID = 'tw-haptic-switch';
 let pending: { at: number; steps: number[] } | null = null;
+/** When the current tap started inside a HapticArea, so its click will decide. */
+let areaTapAt = 0;
 const PENDING_MS = 700;
+const inArea = (t: EventTarget | null) => t instanceof Element && t.closest('[data-haptic-area]') != null;
+
 if (isIOS && typeof window !== 'undefined') {
-  const flush = () => {
+  window.addEventListener('pointerdown', (e) => (areaTapAt = inArea(e.target) ? performance.now() : 0), { capture: true, passive: true });
+  const flush = (e: Event) => {
+    if (inArea(e.target)) return; // the play area's label handles it
     // Cleared first: the hidden switch's own click bubbles up here too.
     const p = pending;
     pending = null;
@@ -93,7 +102,35 @@ if (isIOS && typeof window !== 'undefined') {
   for (const type of ['pointerup', 'touchend', 'click']) window.addEventListener(type, flush, { capture: true, passive: true });
 }
 
+/** The switch the play areas' labels flip. Invisible and untouchable, but full size: a clipped one could lose the tick. */
+export function ensureHapticSwitch() {
+  if (!isIOS || document.getElementById(HAPTIC_SWITCH_ID)) return;
+  const input = document.createElement('input');
+  input.type = 'checkbox';
+  input.id = HAPTIC_SWITCH_ID;
+  input.setAttribute('switch', '');
+  input.setAttribute('aria-hidden', 'true');
+  input.tabIndex = -1;
+  input.style.cssText = 'position:fixed;top:0;left:0;opacity:0;pointer-events:none;z-index:-1';
+  document.body.appendChild(input);
+}
+
+/** For a play area's label click: whether this tap asked for a tick (and it's used up). */
+export function takeTapTick(): boolean {
+  const p = pending;
+  pending = null;
+  areaTapAt = 0;
+  return p != null && performance.now() - p.at < PENDING_MS && hapticsOn();
+}
+
+export const iosHaptics = isIOS;
+
 function iosBuzz(steps: number[]) {
+  // A tap in a play area: its click flips the switch.
+  if (areaTapAt && performance.now() - areaTapAt < PENDING_MS) {
+    pending = { at: performance.now(), steps };
+    return;
+  }
   // Without the UserActivation API (older Safari), just try now.
   const active = (navigator as Navigator & { userActivation?: { isActive: boolean } }).userActivation?.isActive ?? true;
   if (active) iosPlay(steps);

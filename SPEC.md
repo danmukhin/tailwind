@@ -73,7 +73,15 @@ dropped so fast taps don't rattle. Android uses the Vibration API; iPhone Safari
 iOS 18+ a hidden `switch` checkbox gives a light tick per pulse. iOS allows that only while handling
 a tap, and for touch that's when the finger lifts, while most games react on touch-down, so on
 iPhone a tick waits for the next pointerup/touchend/click (within 700 ms) and plays then (fixed
-2026-12-13: "the vibration doesnt work on my iphone"). Needs System Haptics on in iOS Settings. While reeling in,
+2026-12-13: "the vibration doesnt work on my iphone"). Needs System Haptics on in iOS Settings.
+iOS 26.5 then blocked the programmatic `label.click()` tick altogether ("Still nothing"); only a
+real tap on a label wired to a switch still ticks. So every game, and the catch radar, sits inside
+`HapticArea`: on iPhone a `display: contents` label for one hidden full-size switch
+(`#tw-haptic-switch`: fixed, opacity 0, no pointer events). A tick asked for during a tap there
+waits for that tap's click; the label lets the click flip the switch if one was asked for and
+cancels it otherwise. One light tick per tap, no patterns, nothing outside taps (the "Caught!"
+thump and the lock pulses are Android only, or older iOS). Taps on buttons inside a game don't
+reach the label. While reeling in,
 nothing shows under the scope; "Lost contact" leaves one retry line and Done.
 While playing, it's the plane, one how-to line under its name, the game, then the XP on offer
 and the misses on one row; the line under that is only for feedback (misses, locks, reeling).

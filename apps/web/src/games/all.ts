@@ -1,4 +1,5 @@
 import { createElement, useCallback, useEffect, useRef, type ComponentType } from 'react';
+import { HapticArea } from '../components/HapticArea.tsx';
 import { gameSfx, stopAllLoops } from '../lib/gameSound.ts';
 import { CrosswindGame } from './CrosswindGame.tsx';
 import { GlideGame } from './GlideGame.tsx';
@@ -61,7 +62,8 @@ function withSounds(Game: ComponentType<MiniGameProps>): ComponentType<MiniGameP
     }, []);
     // However the game ends or closes, nothing it started keeps playing.
     useEffect(() => stopAllLoops, []);
-    return createElement(Game, { ...props, onMiss, onWin });
+    // Taps on the game can vibrate an iPhone.
+    return createElement(HapticArea, null, createElement(Game, { ...props, onMiss, onWin }));
   }
   Sounded.displayName = `Sounded(${Game.displayName ?? Game.name})`;
   return Sounded;

@@ -5,7 +5,7 @@ import { buttonClass } from '../components/Button.tsx';
 import { PilotNameForm } from '../components/PilotNameForm.tsx';
 import { HomeSettings, PhotoEditor } from '../components/PilotParts.tsx';
 import { setSoundOn, useSoundOn } from '../lib/catchSound.ts';
-import { hapticsSupported, setHapticsOn, useHapticsOn } from '../lib/haptics.ts';
+import { hapticsSupported, iosHaptics, setHapticsOn, useHapticsOn } from '../lib/haptics.ts';
 import { useProfile } from '../lib/profile.ts';
 import { useZones } from '../lib/zones.ts';
 
@@ -68,7 +68,9 @@ function VibrationSettings() {
       <div>
         <p className="font-display text-lg font-semibold">Vibration</p>
         <p className="text-sm text-ink-muted">
-          {hapticsSupported
+          {iosHaptics
+            ? 'A light tick when you tap in the catch games (iPhone allows only that). Needs System Haptics on in iOS Settings > Sounds & Haptics.'
+            : hapticsSupported
             ? 'Little buzzes in the catch games, and a thump when you catch a plane. Works with sound off.'
             : 'Little buzzes in the catch games and when you catch a plane, on phones. This device can’t vibrate.'}
         </p>
