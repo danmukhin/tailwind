@@ -165,7 +165,8 @@ function Podium({
             <p className="w-full truncate text-sm text-ink-muted">
               Lvl {e.level} {title(e.level)}
             </p>
-            {st.text && <p className={`mt-0.5 w-full truncate font-mono text-[11px] uppercase tracking-[0.05em] ${STATUS_TONE[st.tone]}`}>{st.text}</p>}
+            {/* Two short lines rather than cut off: podium columns are narrow on a phone */}
+            {st.text && <p className={`mt-0.5 line-clamp-2 w-full break-words font-mono text-[11px] uppercase leading-tight tracking-[0.05em] ${STATUS_TONE[st.tone]}`}>{st.text}</p>}
             <span className={`mt-2 flex w-full flex-col items-center gap-2 rounded-t-[3px] bg-ink pt-3 transition-colors group-hover:bg-ink-hover ${STEP[col]}`}>
               <Flap text={String(idx + 1)} dim large label={`${ordinal(idx + 1)} place`} />
               <span className="tabular font-mono text-xs text-white/80">{e.xp.toLocaleString()} XP</span>

@@ -190,7 +190,8 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
         },
       });
       tl.from('[data-anim=backdrop]', { opacity: 0, duration: reduceMotion ? 0.01 : 0.4 })
-        .from('[data-anim=panel]', { y: 20, opacity: 0 }, '<0.05')
+        // Phones: the sheet slides up from the bottom edge; elsewhere the card rises a little.
+        .from('[data-anim=panel]', window.matchMedia('(max-width: 639px)').matches ? { yPercent: 35, opacity: 0, duration: reduceMotion ? 0.01 : 0.26, ease: 'power3.out' } : { y: 20, opacity: 0 }, '<0.05')
         .from('[data-anim=ring]', { scale: 0, svgOrigin: '0 0', stagger: 0.05 }, '-=0.1')
         .from('[data-anim=target]', { scale: 0, transformOrigin: '50% 50%', ease: 'back.out(3)' }, '-=0.1')
         .from(zoneRef.current, { opacity: 0 }, '<');
@@ -546,7 +547,9 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
   });
 
   return createPortal(
-    <div ref={rootRef} className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal aria-label={`Catch ${plane.callsign}`} onPointerDownCapture={primeAudio} onKeyDownCapture={primeAudio}>
+    // Phones (redesigned 2026-12-13): a bottom sheet the full width of the screen, so the game is as
+    // big as it can be and right under your thumb, with the dark room above it for the catch's ripples.
+    <div ref={rootRef} className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4" role="dialog" aria-modal aria-label={`Catch ${plane.callsign}`} onPointerDownCapture={primeAudio} onKeyDownCapture={primeAudio}>
       {/* The room goes dark while you play, so everything else falls away. When you catch the
           plane, pings in its rarity colour ripple out from the scope across the room. */}
       <div data-anim="backdrop" className="absolute inset-0 bg-ink/80 backdrop-blur-md" onClick={onClose} />
@@ -566,8 +569,10 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
         ))}
       </svg>
 
-      <div data-anim="panel" className="relative w-full max-w-[420px] overflow-hidden rounded-xl bg-white">
-        <div className="flex items-start justify-between gap-4 px-5 pt-5">
+      <div data-anim="panel" className="relative max-h-full w-full overflow-y-auto rounded-t-2xl bg-white pb-[env(safe-area-inset-bottom)] sm:max-w-[420px] sm:rounded-xl sm:pb-0">
+        {/* A grab handle, so it reads as a sheet on a phone */}
+        <div className="mx-auto mt-2 h-1 w-10 rounded-full bg-cloud-300 sm:hidden" aria-hidden />
+        <div className="flex items-start justify-between gap-4 px-5 pt-3 sm:pt-5">
           <div className="min-w-0">
             <RarityMark tier={plane.tier} />
             <h2 className="mt-1 truncate text-xl font-semibold">
@@ -593,10 +598,10 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
           </div>
         </div>
 
-        <div className="relative mx-auto mt-3 w-full max-w-[360px]">
+        <div className="relative mx-auto mt-3 w-full max-w-[420px] sm:max-w-[360px]">
         {/* Non-radar games play here, over the scope; the scope shows again for the reel-in */}
         {kind !== 'radar' && !gameOver && (phase === 'intro' || phase === 'playing') && (
-          <div className="absolute inset-0 z-10 mx-5 bg-white">
+          <div className="absolute inset-0 z-10 mx-3 bg-white sm:mx-5">
             <Game tier={plane.tier} plane={{ callsign: plane.callsign, typeCode: plane.typeCode }} onMiss={gameMiss} onWin={win} />
           </div>
         )}
@@ -604,7 +609,7 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
         <svg
           ref={radarRef}
           viewBox="-100 -100 200 200"
-          className="block w-full cursor-crosshair touch-manipulation select-none px-5"
+          className="block w-full cursor-crosshair touch-manipulation select-none px-3 sm:px-5"
           onPointerDown={(e) => {
             e.preventDefault();
             onTap();
@@ -739,7 +744,8 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
             {kind === 'radar' && (
               <Button size="lg" icon={Crosshair} onClick={onTap} disabled={phase !== 'playing'} block className="mt-3">
                 Lock on
-                <kbd className="ml-1 rounded-md bg-ink/10 px-1.5 py-0.5 font-sans text-xs font-medium">Space</kbd>
+                {/* Only where there's a keyboard to press it on */}
+                <kbd className="ml-1 hidden rounded-md bg-ink/10 px-1.5 py-0.5 font-sans text-xs font-medium [@media(hover:hover)_and_(pointer:fine)]:inline">Space</kbd>
               </Button>
             )}
           </div>

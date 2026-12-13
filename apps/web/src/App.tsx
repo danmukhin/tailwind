@@ -1,3 +1,4 @@
+import { GalleryHorizontalEnd, Map as MapIcon, Radar as RadarIcon, Trophy, type LucideIcon } from 'lucide-react';
 import { useEffect } from 'react';
 import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router';
 import { AlertBell } from './components/AlertBell.tsx';
@@ -22,11 +23,11 @@ import { RidePage } from './ride/RidePage.tsx';
 import { WelcomePage } from './pages/WelcomePage.tsx';
 import { hasWelcomed } from './lib/welcome.ts';
 
-const NAV: { to: string; label: string; end?: boolean }[] = [
-  { to: '/', label: 'Radar', end: true },
-  { to: '/map', label: 'Map' },
-  { to: '/hangar', label: 'Hangar' },
-  { to: '/leaderboard', label: 'Leaderboard' },
+const NAV: { to: string; label: string; icon: LucideIcon; end?: boolean }[] = [
+  { to: '/', label: 'Radar', icon: RadarIcon, end: true },
+  { to: '/map', label: 'Map', icon: MapIcon },
+  { to: '/hangar', label: 'Hangar', icon: GalleryHorizontalEnd },
+  { to: '/leaderboard', label: 'Leaders', icon: Trophy },
 ];
 
 /** Header text: the departure-board font, like a terminal sign. */
@@ -59,8 +60,8 @@ export function App() {
 
   return (
     <div className="flex h-full flex-col">
-      <header className="z-20 border-b border-cloud-200 bg-cloud">
-        <div className="flex h-14 items-stretch gap-10 px-4 lg:px-8">
+      <header className="z-20 border-b border-cloud-200 bg-cloud pt-[env(safe-area-inset-top)]">
+        <div className="flex h-14 items-stretch gap-10 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] lg:px-8">
           {/* The wordmark is set in Departure Mono, the departure-board font. */}
           {/* Phones show just the plane, to leave room for Today, Help, Alerts and the profile. */}
           <NavLink to="/" aria-label="Tailwind" className="flex items-center gap-2 font-mono text-xl uppercase">
@@ -86,7 +87,7 @@ export function App() {
                 {({ isActive }) => (
                   <>
                     <HereMark on={isActive} />
-                    {label}
+                    {label === 'Leaders' ? 'Leaderboard' : label}
                   </>
                 )}
               </NavLink>
@@ -106,7 +107,7 @@ export function App() {
         </div>
       </header>
 
-      <main className="min-h-0 flex-1 pb-16 md:pb-0">
+      <main className="min-h-0 flex-1 pb-[calc(3.75rem+env(safe-area-inset-bottom))] md:pb-0">
         <Routes>
           <Route path="/" element={<NearbyPage />} />
           <Route path="/map" element={<MapPage />} />
@@ -119,20 +120,26 @@ export function App() {
         </Routes>
       </main>
 
-      {/* Mobile: bottom tab bar, the same words with the jade plane over the current one */}
-      <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-cloud-200 bg-cloud pb-[env(safe-area-inset-bottom)] md:hidden">
-        {NAV.map(({ to, label, end }) => (
+      {/* Phones: a tab bar like an app's (redesigned 2026-12-13): an icon over each word, the current
+          one in ink with its icon in jade, a 60px row so thumbs can't miss, and a press you can see. */}
+      <nav
+        aria-label="Main"
+        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-cloud-200 bg-cloud/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden"
+      >
+        {NAV.map(({ to, label, icon: Icon, end }) => (
           <NavLink
             key={to}
             to={to}
             end={end}
             className={({ isActive }) =>
-              `flex h-16 flex-col items-center justify-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.05em] ${isActive ? 'text-ink' : 'text-ink-faint'}`
+              `flex h-[3.75rem] select-none flex-col items-center justify-center gap-1 font-mono text-[11px] uppercase tracking-[0.05em] transition-transform duration-100 active:scale-95 ${
+                isActive ? 'text-ink' : 'text-ink-faint'
+              }`
             }
           >
             {({ isActive }) => (
               <>
-                <HereMark on={isActive} up />
+                <Icon size={22} strokeWidth={isActive ? 2.2 : 1.8} className={isActive ? 'text-jade' : ''} aria-hidden />
                 {label}
               </>
             )}

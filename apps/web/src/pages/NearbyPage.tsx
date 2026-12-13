@@ -181,7 +181,7 @@ export function NearbyPage() {
         <Notice live={live} />
 
         {/* The heading sits above both columns, so the card centres on the radar itself. */}
-        <div className="mt-8">
+        <div className="mt-1 sm:mt-8">
           <h1 className="text-4xl leading-none lg:text-5xl">{spot.source === 'gps' ? 'Above you' : 'Above your home'}</h1>
           <ZoneStatus active={zones.filter((z) => z.active).length} allowed={zoneState?.allowed ?? null} placed={zones.filter((z) => z.inCoverage).length} catchable={inRange.length} caught={zonePlanes.length - inRange.length} />
           <ZonesAway className="mt-4 max-w-md" />
@@ -202,7 +202,7 @@ export function NearbyPage() {
 
           {/* Target: the big card's middle sits level with the radar's middle (useCentreOn), with
               the hand of cards above it and the catch button below, free to run past the radar. */}
-          <div ref={targetColRef} className="relative mt-12 min-w-0 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:mt-0 lg:self-start">
+          <div ref={targetColRef} className="relative mt-8 min-w-0 sm:mt-12 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:mt-0 lg:self-start">
             {target ? (
               <TargetCard
                 key={target.hex}
@@ -226,7 +226,7 @@ export function NearbyPage() {
         </div>
 
         {/* Everything around you as one list, in time order: now, soon, nearby */}
-        <section className="mt-16">
+        <section className="mt-12 sm:mt-16">
           {/* Same size as "Above you" at the top of the page */}
           <h2 data-reveal className="text-4xl leading-none lg:text-5xl">
             Around you
@@ -306,7 +306,7 @@ function RangeReadout({
 }) {
   const opts = [...steps.map((km) => ({ km, text: String(km) })), ...(allKm != null ? [{ km: allKm, text: 'ALL' }] : [])];
   return (
-    <div role="radiogroup" aria-label="Radar range" className="mt-3 flex max-w-[540px] items-baseline justify-center gap-2.5 font-mono text-sm">
+    <div role="radiogroup" aria-label="Radar range" className="mt-1 flex max-w-[540px] items-baseline justify-center gap-1 font-mono text-sm sm:mt-3 sm:gap-2.5">
       <span className="text-ink-faint" aria-hidden>
         RANGE
       </span>
@@ -325,7 +325,7 @@ function RangeReadout({
               aria-checked={on}
               aria-label={o.text === 'ALL' ? `All zones, ${o.km} km` : `${o.km} km`}
               onClick={() => onChange(o.km)}
-              className={`rounded-sm px-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-jade-dark ${on ? 'text-ink' : 'text-ink-faint hover:text-ink'}`}
+              className={`rounded-sm px-2 py-3 transition-colors active:bg-cloud-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-jade-dark sm:px-0.5 sm:py-0 ${on ? 'text-ink' : 'text-ink-faint hover:text-ink'}`}
             >
               {o.text}
               {on && o.text !== 'ALL' && ' KM'}

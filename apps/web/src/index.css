@@ -20,6 +20,18 @@ body,
   height: 100%;
 }
 
+/* Phones (2026-12-13, the user: "it needs to look a lot better and feel more snappier"): taps
+   act at once (no double-tap-zoom wait), no grey flash over whatever you tap (every control has its
+   own pressed state instead), and the app doesn't rubber-band as a whole, only its scrolling parts. */
+html {
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+  touch-action: manipulation;
+}
+body {
+  overscroll-behavior: none;
+}
+
 body {
   @apply bg-cloud font-sans text-body text-ink antialiased;
 }
@@ -33,7 +45,7 @@ h3 {
 @layer components {
   /* The one page container: every page sits in it, with the same width and padding. */
   .page {
-    @apply mx-auto w-full max-w-[1200px] px-4 pb-24 pt-8 lg:px-8;
+    @apply mx-auto w-full max-w-[1200px] px-4 pb-28 pt-5 sm:pt-8 md:pb-24 lg:px-8;
   }
 
 }

@@ -28,7 +28,8 @@ const ICON: Record<ButtonSize, number> = { sm: 16, md: 18, lg: 20 };
 export function buttonClass(variant: ButtonVariant = 'primary', size: ButtonSize = 'md', extra = '') {
   return [
     'inline-flex select-none items-center justify-center rounded-[3px] font-mono uppercase tracking-[0.04em]',
-    'transition-colors duration-100 ease-out',
+    // Pressed: a quick dip as well as the colour, so a tap reads instantly on a phone.
+    'transition-[color,background-color,box-shadow,transform] duration-100 ease-out active:scale-[0.97]',
     'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-cloud',
     'disabled:pointer-events-none disabled:opacity-50',
     VARIANTS[variant],

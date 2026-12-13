@@ -83,8 +83,9 @@ export function CardCarousel({
     // Centre what you can see, not just the front card: on the first card the ones trailing off to
     // the right pull the whole row left, a lone card sits in the middle, and it all shifts smoothly
     // as the row turns.
-    // On a narrow stage (phones) never by more than keeps the front card wholly in view.
-    const room = Math.max(0, ((stageRef.current?.clientWidth ?? w) - w) / 2 - 4);
+    // Phones: no shift at all, the front card dead centre with its neighbours peeking either side.
+    const stageW = stageRef.current?.clientWidth ?? w;
+    const room = stageW < 560 ? 0 : Math.max(0, (stageW - w) / 2 - 4);
     const shift = Math.max(-room, Math.min(room, (reach(pos.current, w) - reach(count - 1 - pos.current, w)) / 2));
     for (const [i, el] of slots.current) {
       const d = i - pos.current;

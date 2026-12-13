@@ -8,14 +8,20 @@ gsap.registerPlugin(ScrollTrigger);
 /**
  * Smooth, weighted scrolling for a page's scroll container (`ref`, whose first child is the
  * content), plus a soft fade-up for anything marked `data-reveal` as it comes into view.
- * Wheel and trackpad glide to a stop instead of stepping; touch scrolling stays native. Off
- * entirely under prefers-reduced-motion.
+ * Wheel and trackpad glide to a stop instead of stepping. Off entirely on touch screens and under
+ * prefers-reduced-motion.
  */
+/**
+ * Touch screens get neither: their own scrolling is already smooth, and content fading up as you
+ * reach it read as lag on a phone (2026-12-13, "feel more snappier"). It's simply there.
+ */
+const plain = () => window.matchMedia('(prefers-reduced-motion: reduce), (pointer: coarse)').matches;
+
 export function useSmoothScroll(ref: RefObject<HTMLElement | null>, active = true, deps: unknown[] = []) {
   useEffect(() => {
     const wrapper = ref.current;
     const content = wrapper?.firstElementChild as HTMLElement | null;
-    if (!active || !wrapper || !content || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (!active || !wrapper || !content || plain()) return;
 
     const lenis = new Lenis({ wrapper, content, lerp: 0.2, wheelMultiplier: 1.15, smoothWheel: true });
     lenis.on('scroll', ScrollTrigger.update);
@@ -32,7 +38,7 @@ export function useSmoothScroll(ref: RefObject<HTMLElement | null>, active = tru
   // Reveals: re-scanned when `deps` change (e.g. the list filled in).
   useEffect(() => {
     const wrapper = ref.current;
-    if (!active || !wrapper || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (!active || !wrapper || plain()) return;
     const fresh = [...wrapper.querySelectorAll<HTMLElement>('[data-reveal]:not([data-revealed])')];
     if (!fresh.length) return;
     fresh.forEach((el) => (el.dataset.revealed = '1'));

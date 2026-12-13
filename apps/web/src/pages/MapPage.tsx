@@ -70,6 +70,8 @@ export function MapPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [layersOn, setLayersOn] = useState(false);
+  /** Phones: the map key is folded away until you ask for it. */
+  const [keyOpen, setKeyOpen] = useState(false);
   const placingRef = useRef(placing);
   placingRef.current = placing;
   /** Once you pan or zoom yourself, home updates no longer move the map. */
@@ -653,7 +655,7 @@ export function MapPage() {
       {/* Top left, like the Radar page: one sentence on a white fade. The plane count opens the
           catchable list; the "My zones" key under it opens the zones panel. */}
       <div className="pointer-events-none absolute inset-x-0 top-0 bg-gradient-to-b from-white/95 from-55% to-white/0 px-4 pb-8 pt-3">
-        <p className="text-xl text-ink-muted">
+        <p className="text-lg leading-snug text-ink-muted sm:text-xl">
           <button
             type="button"
             data-tour="map-catchable"
@@ -683,7 +685,7 @@ export function MapPage() {
       </div>
 
       {/* Bottom right: zoom, back to you, and layers, as one column */}
-      <div className="absolute bottom-10 right-3 flex w-[4.5rem] flex-col overflow-hidden rounded-lg bg-white font-mono text-xs ring-1 ring-cloud-200">
+      <div className="absolute bottom-8 right-3 flex w-[4.5rem] flex-col overflow-hidden rounded-lg bg-white font-mono text-xs ring-1 ring-cloud-200">
         <button type="button" aria-label="Zoom in" onClick={() => mapRef.current?.zoomIn()} className={CORNER_BTN}>
           <span className="font-sans text-xl leading-none">+</span>
         </button>
@@ -697,6 +699,10 @@ export function MapPage() {
         )}
         <button type="button" data-tour="map-location" onClick={() => void goHome()} disabled={locating} className={CORNER_BTN}>
           {locating ? '…' : 'LOCATE'}
+        </button>
+        {/* Phones: the key folds away behind this, so the map gets the screen */}
+        <button type="button" onClick={() => setKeyOpen((v) => !v)} aria-pressed={keyOpen} aria-label="Map key" className={`${CORNER_BTN} sm:hidden ${keyOpen ? '!bg-ink text-white' : ''}`}>
+          KEY
         </button>
         <button
           type="button"
@@ -723,7 +729,7 @@ export function MapPage() {
       {spot && !showZones && !selected && !catchOpen && (
         <ul
           data-tour="map-legend"
-          className="pointer-events-none absolute bottom-0 left-0 right-24 flex flex-wrap gap-x-4 gap-y-1 bg-gradient-to-t from-white/95 from-45% to-white/0 px-4 pb-3 pt-6 text-sm text-ink-muted"
+          className={`pointer-events-none absolute bottom-0 left-0 right-24 flex-wrap gap-x-4 gap-y-1 bg-gradient-to-t from-white/95 from-45% to-white/0 px-4 pb-3 pt-6 text-sm text-ink-muted sm:flex ${keyOpen ? 'flex pb-8' : 'hidden'}`}
         >
           {RARITY_TIERS.map((t) => (
             <li key={t} className="flex items-center gap-1.5">
@@ -813,7 +819,7 @@ export function MapPage() {
 
 /** One square in the map's corner column. */
 const CORNER_BTN =
-  'flex h-9 items-center justify-center border-b border-cloud-200 last:border-b-0 transition-colors hover:bg-cloud-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ink disabled:text-ink-faint';
+  'flex h-11 items-center active:bg-cloud-200 sm:h-9 justify-center border-b border-cloud-200 last:border-b-0 transition-colors hover:bg-cloud-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ink disabled:text-ink-faint';
 
 /** Planes inside your active zones right now, rarest first. */
 function CatchableList({ planes, onSelect, onClose }: { planes: NearbyAircraft[]; onSelect: (hex: string) => void; onClose: () => void }) {

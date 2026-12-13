@@ -528,6 +528,23 @@ airlines start at Rare or higher.
 ---
 
 ### Visual design
+**Phones** (redesigned 2026-12-13 with the ui-ux-pro-max skill, the user: "it needs to look a lot
+better and feel more snappier"; desktop unchanged):
+- Shell: `viewport-fit=cover` with safe-area padding on the header and tab bar; the tab bar is
+  60px with an icon over each word (Radar, Map, Hangar, Leaders), the current one ink with a jade
+  icon, switching instantly; taps act at once (`touch-action: manipulation`, no tap flash, every
+  button dips on press); the app doesn't rubber-band as a whole.
+- No smooth-scroll library and no fade-ups on touch screens: content is simply there.
+- Toasts drop in at the top like the phone's own banners, leave sooner, swipe up or sideways.
+- Radar: tighter top, range buttons with 44px targets, and when the Catch ticket is scrolled out
+  of sight a copy floats above the tab bar.
+- Catch screen: a full-width bottom sheet (grab handle, slides up) so the game is big and under
+  your thumb, with the dark room above for the catch ripples; keyboard hints only where there's a
+  keyboard.
+- Practice: the game is on screen at once, with ‹ › to step through games and the rarity above it;
+  directions and misses under it.
+- Map: the key folds behind a Key button in the control column, whose buttons are 44px.
+- Hangar: the front card dead centre. Leaderboard: the podium status wraps instead of cutting off.
 Brand identity: **jade with the departure-board font** (decided 2026-12-02, after trying a yellow
 "Day terminal" look). The full kit, with a mock-up, is `docs/brand-kit.html`.
 - **Planes:** the "Classic" family (chosen 2026-12-02, replacing the Tail wind mark and the stock

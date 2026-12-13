@@ -146,7 +146,7 @@ export function RadarGame({ tier, onMiss, onWin }: MiniGameProps) {
         <circle r="2.4" fill={INK} />
       </svg>
       <p className="mt-1 text-center text-sm text-ink-muted">
-        Locks {locks} of {rules.locks}. Tap the scope or press Space.
+        Locks {locks} of {rules.locks}. Tap the scope<span className="hidden [@media(hover:hover)_and_(pointer:fine)]:inline"> or press Space</span>.
       </p>
     </div>
   );

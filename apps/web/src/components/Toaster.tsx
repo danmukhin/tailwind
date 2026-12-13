@@ -73,30 +73,33 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         role="region"
         aria-label="Notifications"
         data-toaster
-        className="pointer-events-none fixed inset-x-3 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-40 flex flex-col items-end gap-2 sm:inset-x-auto sm:bottom-5 sm:right-5 sm:w-[380px]"
+        className="pointer-events-none fixed inset-x-3 top-[calc(4rem+env(safe-area-inset-top))] z-40 flex flex-col items-end gap-2 sm:inset-x-auto sm:bottom-5 sm:right-5 sm:top-auto sm:w-[380px]"
       >
         {visible.map((t) => (
-          <ToastCard key={t.id} toast={t} onDismiss={() => dismiss(t.id)} />
+          <ToastCard key={t.id} toast={t} fromTop={!wide} onDismiss={() => dismiss(t.id)} />
         ))}
       </div>
     </ToastContext.Provider>
   );
 }
 
-function ToastCard({ toast, onDismiss }: { toast: Toast; onDismiss: () => void }) {
+/** Phones get toasts at the top, like the phone's own banners (2026-12-13), so they drop in from above. */
+function ToastCard({ toast, onDismiss, fromTop }: { toast: Toast; onDismiss: () => void; fromTop: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const barRef = useRef<HTMLDivElement>(null);
   const reduce = useReducedMotion();
   const timer = useRef<gsap.core.Tween | null>(null);
   const Icon = toast.icon;
   const accent = toast.accent ?? '#0F7A68';
-  const duration = toast.durationMs ?? 12_000;
+  // Phones: a top banner covers the page's heading, so it leaves sooner.
+  const duration = (toast.durationMs ?? 12_000) * (fromTop ? 0.7 : 1);
   const touchX = useRef<number | null>(null);
+  const touchY = useRef<number | null>(null);
 
   const { contextSafe } = useGSAP(
     () => {
       // Slide up from below with a little overshoot, then run the countdown bar.
-      if (!reduce) gsap.from(ref.current, { y: 40, opacity: 0, scale: 0.96, duration: 0.45, ease: 'back.out(1.6)' });
+      if (!reduce) gsap.from(ref.current, { y: fromTop ? -28 : 40, opacity: 0, scale: 0.96, duration: fromTop ? 0.32 : 0.45, ease: 'back.out(1.6)' });
       timer.current = gsap.fromTo(
         barRef.current,
         { scaleX: 1 },
@@ -109,7 +112,7 @@ function ToastCard({ toast, onDismiss }: { toast: Toast; onDismiss: () => void }
   const close = contextSafe(() => {
     timer.current?.kill();
     if (reduce) return onDismiss();
-    gsap.to(ref.current, { x: 40, opacity: 0, height: 0, marginTop: 0, duration: 0.3, ease: 'power2.in', onComplete: onDismiss });
+    gsap.to(ref.current, { ...(fromTop ? { y: -24 } : { x: 40 }), opacity: 0, height: 0, marginTop: 0, duration: 0.22, ease: 'power2.in', onComplete: onDismiss });
   });
 
   return (
@@ -121,11 +124,15 @@ function ToastCard({ toast, onDismiss }: { toast: Toast; onDismiss: () => void }
       onMouseLeave={() => timer.current?.resume()}
       onFocus={() => timer.current?.pause()}
       onBlur={() => timer.current?.resume()}
-      // Phones: swipe it sideways to dismiss.
-      onTouchStart={(e) => (touchX.current = e.touches[0]?.clientX ?? null)}
+      // Phones: swipe it sideways or up to dismiss.
+      onTouchStart={(e) => {
+        touchX.current = e.touches[0]?.clientX ?? null;
+        touchY.current = e.touches[0]?.clientY ?? null;
+      }}
       onTouchEnd={(e) => {
         const dx = (e.changedTouches[0]?.clientX ?? 0) - (touchX.current ?? 0);
-        if (touchX.current != null && Math.abs(dx) > 60) close();
+        const dy = (e.changedTouches[0]?.clientY ?? 0) - (touchY.current ?? 0);
+        if (touchX.current != null && (Math.abs(dx) > 60 || (fromTop && dy < -30))) close();
         touchX.current = null;
       }}
       className="pointer-events-auto relative w-full overflow-hidden rounded-card bg-white shadow-float"
