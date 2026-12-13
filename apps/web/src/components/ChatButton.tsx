@@ -9,6 +9,7 @@ import { Avatar } from './Avatar.tsx';
 import { Button } from './Button.tsx';
 import { HEADER_PANEL } from './menu.tsx';
 import { PASS_BOTTOM, PASS_FOOT, PASS_TOP, PassField, Perforation } from './Pass.tsx';
+import { HereMark } from './HereMark.tsx';
 import { TierTag } from './TierTag.tsx';
 
 gsap.registerPlugin(useGSAP);
@@ -33,15 +34,16 @@ const timeLeft = (at: number, now: number) => {
 };
 
 /**
- * One-tap banter above the text box (2026-12-13, the user picked "Banter" from an options page and
- * asked to "make them really funny"). Shuffled each time the chat opens.
+ * Funny lines to send with a shared plane (2026-12-13, the user picked "Banter" from an options page,
+ * "make them really funny"; then "only pop up when youre sending a plane"). The ego line is always in
+ * the first four ("add ego to upright position line").
  */
+const EGO = 'Please return your ego to the upright position.';
 const BANTER = [
   'Nice catch. Suspiciously nice.',
   'Pics or it didn’t land.',
   'I was literally about to catch that.',
   'Calm down, it’s a 737 with confidence.',
-  'Please return your ego to the upright position.',
   'Tower, they’re flexing again.',
   'Mayday, I’m sinking on the leaderboard.',
   'Delayed due to skill issue.',
@@ -64,6 +66,13 @@ const shuffled = <T,>(list: T[]) => {
     [a[i], a[j]] = [a[j]!, a[i]!];
   }
   return a;
+};
+
+/** A fresh deck of lines with the ego line somewhere in the first four. */
+const dealLines = () => {
+  const deck = shuffled(BANTER);
+  deck.splice(Math.floor(Math.random() * 4), 0, EGO);
+  return deck;
 };
 
 const timeOf = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
@@ -175,9 +184,69 @@ const ago = (iso: string, now: number) => {
   return h < 24 ? `${h} h ago` : `${Math.round(h / 24)} d ago`;
 };
 
-/** Your latest catches; tap one to share it (with what you've typed, or a fun line). */
-function CatchPicker({ onPick, busy, now }: { onPick: (c: ShareableCatch) => void; busy: boolean; now: number }) {
+/**
+ * Sharing a plane: your latest catches; tap one, then pick a funny line to go with it (Shuffle for
+ * more), or send it with what you typed, or with the server's rarity brag.
+ */
+function CatchPicker({ onSend, busy, now, draft }: { onSend: (c: ShareableCatch, line?: string) => void; busy: boolean; now: number; draft: string }) {
   const q = useShareableCatches(true);
+  const [chosen, setChosen] = useState<ShareableCatch | null>(null);
+  const [deck, setDeck] = useState(dealLines);
+  const [page, setPage] = useState(0);
+  const lines = deck.slice(page * 4, page * 4 + 4);
+
+  if (chosen) {
+    return (
+      <div className="mb-3">
+        <div className="flex items-center gap-3">
+          <ChatPhoto photo={chosen.photo} alt="" className="aspect-[4/3] w-14" />
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-sm font-semibold leading-tight">{chosen.airlineName ?? chosen.callsign}</span>
+            <span className="block truncate text-sm text-ink-muted">{chosen.typeName}</span>
+          </span>
+          <TierTag tier={chosen.tier} />
+        </div>
+        <p className="mt-3 font-mono text-[10px] uppercase tracking-[0.06em] text-ink-faint">Pick a line to send with it</p>
+        <ul className="mt-1">
+          {lines.map((line) => (
+            <li key={line}>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => onSend(chosen, line)}
+                className="group/item flex w-full items-baseline gap-2 border-b border-cloud-100 py-2.5 text-left text-[15px] leading-snug transition-colors last:border-b-0 hover:bg-cloud focus-visible:bg-cloud focus-visible:outline-none disabled:opacity-50"
+              >
+                <HereMark on={false} className="group-hover/item:visible group-focus-visible/item:visible" />
+                {line}
+              </button>
+            </li>
+          ))}
+        </ul>
+        <div className="mt-2 flex flex-wrap gap-2">
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => {
+              const next = page + 1;
+              if ((next + 1) * 4 > deck.length) {
+                setDeck(shuffled(deck));
+                setPage(0);
+              } else setPage(next);
+            }}
+          >
+            Shuffle
+          </Button>
+          <Button size="sm" variant="secondary" onClick={() => setChosen(null)}>
+            Back
+          </Button>
+          <Button size="sm" variant="ghost" disabled={busy} onClick={() => onSend(chosen)}>
+            {draft.trim() ? 'Send with my text' : 'Send without a line'}
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="mb-3">
       <p className="font-mono text-[10px] uppercase tracking-[0.06em] text-ink-faint">Tap a catch to share it</p>
@@ -190,7 +259,7 @@ function CatchPicker({ onPick, busy, now }: { onPick: (c: ShareableCatch) => voi
             <button
               type="button"
               disabled={busy}
-              onClick={() => onPick(c)}
+              onClick={() => setChosen(c)}
               className="group/item flex w-full items-center gap-3 border-b border-cloud-100 py-2 text-left transition-colors last:border-b-0 hover:bg-cloud focus-visible:bg-cloud focus-visible:outline-none disabled:opacity-50"
             >
               <ChatPhoto photo={c.photo} alt="" className="aspect-[4/3] w-14" />
@@ -237,8 +306,6 @@ function ChatPanel({ data, failed, onSent }: { data: ChatResponse | undefined; f
   useEffect(() => {
     if (window.matchMedia('(pointer: fine)').matches) inputRef.current?.focus();
   }, []);
-
-  const [banter] = useState(() => shuffled(BANTER));
 
   const send = async (catchId?: number, quick?: string) => {
     const text = quick ?? draft.trim();
@@ -309,24 +376,7 @@ function ChatPanel({ data, failed, onSent }: { data: ChatResponse | undefined; f
           </ol>
         </div>
         <form onSubmit={submit} className="border-t border-cloud-200 px-3 py-3">
-          {picking ? (
-            <CatchPicker onPick={(c) => void send(c.catchId)} busy={sending} now={now} />
-          ) : (
-            // A row of banter you can swipe (or scroll) through; one tap sends it.
-            <div
-              className="-mx-3 mb-2.5 flex items-stretch gap-2 overflow-x-auto px-3 pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-              onWheel={(e) => {
-                if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) e.currentTarget.scrollLeft += e.deltaY;
-              }}
-              aria-label="Quick banter"
-            >
-              {banter.map((line) => (
-                <Button key={line} size="sm" variant="secondary" disabled={sending} onClick={() => void send(undefined, line)} className="!h-auto min-h-8 w-[min(220px,62vw)] shrink-0 !justify-start whitespace-normal py-1.5 text-left leading-snug">
-                  {line}
-                </Button>
-              ))}
-            </div>
-          )}
+          {picking && <CatchPicker onSend={(c, line) => void send(c.catchId, line)} busy={sending} now={now} draft={draft} />}
           <div className="flex gap-2">
             <Button
               variant={picking ? 'dark' : 'secondary'}
