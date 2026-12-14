@@ -1,5 +1,5 @@
 import { PERK_NAME, PERK_OF, PERKS, RANKS, RARITY_TIERS, type RecordKey, type LeaderboardEntry, type LeaderboardPeriod, type LeaderboardResponse, type PerksResponse, type RarityTier, type TieBreak } from '@tw/shared';
-import { X } from 'lucide-react';
+import { Crosshair, Wind, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router';
@@ -10,7 +10,8 @@ import { InviteDialog } from '../components/InviteDialog.tsx';
 import { useLeaderboard, usePerks, usePilotHangar } from '../lib/api.ts';
 import { useQueryClient } from '@tanstack/react-query';
 import { TierTag } from '../components/TierTag.tsx';
-import { dareText, TIER_HEX, TIER_INK, TIER_LABEL } from '../lib/format.ts';
+import { useToast } from '../components/Toaster.tsx';
+import { dareText, INK, TIER_HEX, TIER_INK, TIER_LABEL } from '../lib/format.ts';
 import { useReducedMotion } from '../lib/motion.ts';
 import { pilotId, sendPerk, usePilotName } from '../lib/pilot.ts';
 import { listText } from '../lib/milestones.tsx';
@@ -548,18 +549,28 @@ function tally(names: string[]) {
 function Perks() {
   const perks = usePerks();
   const queryClient = useQueryClient();
+  const { show: toast } = useToast();
   const [picking, setPicking] = useState<FriendPerk | null>(null);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<{ perk: FriendPerk; text: string } | null>(null);
   const p = perks.data;
   if (!p) return null;
   const mine = (r: RecordKey) => p.records.includes(r);
-  const send = async (perk: FriendPerk, key: string) => {
+  const send = async (perk: FriendPerk, key: string, name: string) => {
     setSending(true);
     const err = await sendPerk(perk, key);
     setSending(false);
     setPicking(null);
     setError(err ? { perk, text: err } : null);
+    // A notification that it went out (the user: "anytime you chose someone for the call out").
+    if (!err) {
+      const t = {
+        callout: { title: `You called out ${name}`, body: `They have ${PERKS.calloutHours} h to catch ${aDare(p.calloutTier)}: +${PERKS.calloutWin} to them, or −${PERKS.calloutLoss} to them and +${PERKS.calloutHold} to you.`, icon: Crosshair },
+        snipe: { title: `You sniped ${name}`, body: `${pct(PERKS.snipeShare)} of their next catch's XP comes to you. They won't know until they catch it.`, icon: Crosshair },
+        wobble: { title: `You wobbled ${name}`, body: `Their next catch game runs ${pct(PERKS.wobblePace - 1)} faster.`, icon: Wind },
+      }[perk];
+      toast({ id: `perk-sent-${perk}-${Date.now()}`, title: t.title, body: t.body, icon: t.icon, accent: INK, durationMs: 7000 });
+    }
     void queryClient.invalidateQueries({ queryKey: ['perks'] });
   };
   /**
@@ -587,7 +598,7 @@ function Perks() {
     ) : (
       <span className="mt-2 flex flex-wrap gap-1.5">
         {p.friends.map((f) => (
-          <Button key={f.key} variant="secondary" size="sm" disabled={!!blockedFor(f, perk) || sending} title={blockedFor(f, perk)} onClick={() => void send(perk, f.key)}>
+          <Button key={f.key} variant="secondary" size="sm" disabled={!!blockedFor(f, perk) || sending} title={blockedFor(f, perk)} onClick={() => void send(perk, f.key, f.displayName)}>
             {f.displayName}
             {blockedFor(f, perk) && <span className="ml-1 text-ink-faint">· {blockedFor(f, perk)!.toLowerCase()}</span>}
           </Button>
@@ -693,15 +704,6 @@ function Perks() {
               ) : (
                 <span className="mt-0.5 block text-ink-faint">{r.what}</span>
               )}
-            </span>
-          </li>
-        ))}
-        {p.feed.map((f) => (
-          <li key={f.at} className={row}>
-            <span className={key}>{new Date(f.at).toLocaleDateString(undefined, { weekday: 'short' })}</span>
-            <span>
-              {f.text}{' '}
-              {f.xp < 0 ? <span className="tabular font-semibold text-ink-muted">&minus;{-f.xp} XP</span> : <span className="tabular font-semibold text-jade-dark">+{f.xp} XP</span>}
             </span>
           </li>
         ))}

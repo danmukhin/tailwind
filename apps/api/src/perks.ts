@@ -1,6 +1,6 @@
 import { bonusXp, counters, perkUses, users, type Db } from '@tw/db';
-import { PERK_NAME, PERKS, RARITY_TIERS, tipFor, type PerksResponse, type RarityTier } from '@tw/shared';
-import { and, desc, eq, gt, inArray, isNull, lt, sql } from 'drizzle-orm';
+import { PERK_NAME, PERKS, RARITY_TIERS, tipFor, type PerkNewsResponse, type PerksResponse, type RarityTier } from '@tw/shared';
+import { and, eq, gt, inArray, isNull, lt, or, sql } from 'drizzle-orm';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import { forgetWeekBoard, recordsOf, weekBoard } from './board.ts';
@@ -182,7 +182,7 @@ export const perkRoutes: FastifyPluginAsync<{ db: Db }> = async (app, { db }) =>
     await expireCallouts(db);
     const board = await weekBoard(db);
     const { tz, today, yesterday } = await localDays(db, me);
-    const [mine, waiting, callouts, news, tips] = await Promise.all([
+    const [mine, waiting, callouts, tips] = await Promise.all([
       db.select().from(perkUses).where(and(eq(perkUses.userId, me), sql`${perkUses.day} in (${today}, ${yesterday})`)),
       db
         .select({ by: users.displayName })
@@ -196,13 +196,6 @@ export const perkRoutes: FastifyPluginAsync<{ db: Db }> = async (app, { db }) =>
         .leftJoin(users, eq(users.id, perkUses.userId))
         .where(and(eq(perkUses.friendId, me), eq(perkUses.perk, 'callout'), isNull(perkUses.usedAt)))
         .orderBy(perkUses.createdAt),
-      db
-        .select({ reason: bonusXp.reason, xp: bonusXp.xp, at: bonusXp.createdAt, from: users.displayName })
-        .from(bonusXp)
-        .leftJoin(users, eq(users.id, bonusXp.fromUserId))
-        .where(and(eq(bonusXp.userId, me), sql`${bonusXp.reason} <> 'tip'`, gt(bonusXp.createdAt, sql`now() - interval '7 days'`)))
-        .orderBy(desc(bonusXp.createdAt))
-        .limit(8),
       tipsToday(db, me, tz),
     ]);
     const nameFor = (uid: string) => board.pilots.get(uid)?.displayName ?? 'a pilot';
@@ -212,15 +205,6 @@ export const perkRoutes: FastifyPluginAsync<{ db: Db }> = async (app, { db }) =>
     const usedToday = (names: string[]) => mine.filter((m) => m.day === today && names.includes(m.perk)).map((m) => nameFor(m.friendId));
     const records = recordsOf(board, me);
     const rarestTier = board.response.records.rarest?.detail;
-    const feedText: Record<string, (from: string) => string> = {
-      shrug: (f) => `Shrugged off ${f}'s wobble`,
-      landing_fee: (f) => `${f} landed in your sky`,
-      callout_won: (f) => `Matched ${f}'s call-out`,
-      callout_held: (f) => `${f} didn't match your call-out`,
-      callout_lost: (f) => `Missed ${f}'s call-out`,
-      snipe: (f) => `Sniped ${f}'s catch`,
-      sniped: (f) => `${f} sniped your catch`,
-    };
     return {
       records,
       tipsToday: tips,
@@ -237,7 +221,46 @@ export const perkRoutes: FastifyPluginAsync<{ db: Db }> = async (app, { db }) =>
         })),
       wobblesWaiting: waiting.map((w) => w.by ?? 'A pilot'),
       calledOut: callouts.map((c) => ({ by: c.by ?? 'A pilot', tier: (c.tier ?? 'legendary') as RarityTier, endsAt: new Date(c.at.getTime() + PERKS.calloutHours * 3_600_000).toISOString() })),
-      feed: news.map((n) => ({ text: (feedText[n.reason] ?? (() => 'Record perk'))(n.from ?? 'a pilot'), xp: n.xp, at: n.at.toISOString() })),
+    };
+  });
+
+  /**
+   * Perk events for the asker since `after`, for toasts (polled every few seconds). XP that came to
+   * you or went from someone else's doing, and friends who beat your wobble or call-out. Not your own
+   * catch's perks (shrug, call-out matched, sniped): the catch card already shows those.
+   */
+  const MINE = ['tip', 'snipe', 'callout_held', 'callout_lost'];
+  const ABOUT_ME = ['shrug', 'callout_won'];
+  app.get<{ Params: { id: string }; Querystring: { after?: string } }>('/pilots/:id/perk-news', async (req, reply): Promise<PerkNewsResponse | void> => {
+    const id = pilotId.safeParse(req.params.id);
+    const after = z.coerce.number().int().min(0).optional().safeParse(req.query.after);
+    if (!id.success || !after.success) return reply.code(400).send({ error: 'Invalid request' });
+    const me = id.data;
+    await expireCallouts(db); // an unmatched call-out pays out on time, not at the next catch
+    const [top] = await db.select({ id: sql<number>`coalesce(max(${bonusXp.id}), 0)`.mapWith(Number) }).from(bonusXp);
+    const latest = top?.id ?? 0;
+    if (after.data == null) return { latest, items: [] };
+    const rows = await db
+      .select({ id: bonusXp.id, reason: bonusXp.reason, xp: bonusXp.xp, userId: bonusXp.userId, fromUserId: bonusXp.fromUserId })
+      .from(bonusXp)
+      .where(
+        and(
+          gt(bonusXp.id, after.data),
+          or(and(eq(bonusXp.userId, me), inArray(bonusXp.reason, MINE)), and(eq(bonusXp.fromUserId, me), inArray(bonusXp.reason, ABOUT_ME))),
+        ),
+      )
+      .orderBy(bonusXp.id)
+      .limit(60);
+    const others = [...new Set(rows.map((r) => (r.userId === me ? r.fromUserId : r.userId)).filter((u): u is string => !!u))];
+    const names = new Map(others.length ? (await db.select({ id: users.id, n: users.displayName }).from(users).where(inArray(users.id, others))).map((u) => [u.id, u.n]) : []);
+    return {
+      latest: Math.max(latest, ...rows.map((r) => r.id)),
+      items: rows.map((r) => ({
+        id: r.id,
+        kind: r.reason as PerkNewsResponse['items'][number]['kind'],
+        who: names.get((r.userId === me ? r.fromUserId : r.userId) ?? '') ?? 'A pilot',
+        xp: r.xp,
+      })),
     };
   });
 

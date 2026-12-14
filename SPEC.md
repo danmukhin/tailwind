@@ -939,9 +939,18 @@ page, 2026-12-11, because the old page "looked very AI": generic icons, a podium
   going on underneath the catch button"). The perks panel lists the records in the same order as
   Records above it.
   The Leaderboard's "Record perks" panel lists all four, marks yours, and has the friend pickers
-  (with what's left today), dares and wobbles waiting on you, and the week's news. Code:
+  (with what's left today) and the dares and wobbles waiting on you. No list of what happened: that
+  comes as notifications instead (2026-12-14, the user: "you should get a notification when you get
+  xp from someone you sniped ... for the tip jar send a notification everytime you get xp from other
+  people ... dont add anything underneath leaderboard or record to keep track"). The app asks
+  `GET /pilots/:id/perk-news?after=` every 15 s (a `bonus_xp` id kept per pilot in the browser;
+  the first time it starts from now) and toasts each event: a tip, a snipe that hit, a call-out
+  that paid you or one you missed, a friend who beat your wobble or matched your call-out. Several
+  at once become one summary toast (the toaster keeps only a few, one on phones). Your own catch's
+  perks stay on its card, and calling out, sniping or wobbling someone shows a toast saying it went
+  out. Code:
   `apps/api/src/perks.ts`, with the board itself in `apps/api/src/board.ts` (cached 20 s for
-  perks). Routes: `GET /pilots/:id/perks`, `POST /perks/callout`, `POST /perks/wobble`,
+  perks). Routes: `GET /pilots/:id/perks`, `GET /pilots/:id/perk-news`, `POST /perks/callout`, `POST /perks/wobble`,
   `POST /perks/snipe`, `POST /perks/wobble/start`.
 `GET /leaderboard` returns all of this (`above` with its `tie`, `records` each with its `tie`).
 - **No pilot ids on the board** (fixed 2026-12-13). A pilot id works like a password: with it anyone

@@ -250,8 +250,26 @@ export interface PerksResponse {
   wobblesWaiting: string[];
   /** Call-outs on you, still open: who, the rarity to match, and when it runs out (ISO). */
   calledOut: { by: string; tier: RarityTier; endsAt: string }[];
-  /** The last week of perk news about you, newest first. */
-  feed: { text: string; xp: number; at: string }[];
+}
+
+/**
+ * GET /api/pilots/:id/perk-news?after=: record-perk events for you since `after` (a bonus_xp id), shown
+ * as toasts, never as a list (2026-12-14, the user: notifications, "dont add anything underneath
+ * leaderboard or record to keep track"). Without `after`: just `latest`, to start from now.
+ */
+export interface PerkNewsResponse {
+  latest: number;
+  items: {
+    id: number;
+    /**
+     * tip / snipe / callout_held / callout_lost: XP that came to you (or went) from someone else.
+     * shrug / callout_won: a friend beat your wobble or matched your call-out (XP to them).
+     */
+    kind: 'tip' | 'snipe' | 'callout_held' | 'callout_lost' | 'shrug' | 'callout_won';
+    /** The other pilot. */
+    who: string;
+    xp: number;
+  }[];
 }
 
 /** GET /api/pilots/:id/challenge: today's challenge for one pilot. */

@@ -6,6 +6,7 @@ import { PageMenu, PAGES } from './components/PageMenu.tsx';
 import { HereMark } from './components/HereMark.tsx';
 import { ProfileMenu } from './components/ProfileMenu.tsx';
 import { useCalloutToasts, useRareAlertToasts } from './lib/alerts.tsx';
+import { usePerkNewsToasts } from './lib/perkNews.tsx';
 import { useMilestones } from './lib/milestones.tsx';
 import { LevelUpScreen } from './components/LevelUpScreen.tsx';
 import { PLANE_PATH } from './lib/format.ts';
@@ -31,6 +32,7 @@ export function App() {
   const location = useLocation();
   useRareAlertToasts();
   useCalloutToasts();
+  usePerkNewsToasts();
   const { levelUp, dismissLevelUp, placeZone } = useMilestones();
   useEffect(() => {
     void ensureRegistered();
