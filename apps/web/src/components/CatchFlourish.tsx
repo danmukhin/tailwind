@@ -1,6 +1,6 @@
 import type { NearbyAircraft, RarityTier } from '@tw/shared';
 import gsap from 'gsap';
-import { planePath, TIER_HEX, TIER_INK } from '../lib/format.ts';
+import { planePath, TIER_HEX, TIER_INK, TIER_LABEL } from '../lib/format.ts';
 import { CARD_NAVY } from './PlaneCard.tsx';
 import { modelName, SmallCard } from './SmallCard.tsx';
 
@@ -42,6 +42,8 @@ const SMOKE: Record<RarityTier, string[]> = {
 };
 const SPARKLES = 44;
 const GOLD_FRAME = 'linear-gradient(135deg,#FFE39A,#C8901A 35%,#FFF1C2 55%,#B87F10 80%,#FFE39A)';
+/** The rarity's name over the card (the user, 2026-12-13: "i dont see the words common epic rare or legendary"): its height, phone / computer. */
+const TITLE_H = { phone: 30, desktop: 42 };
 
 /** Behind the dialog, across the dark room: the display team and its smoke, and sparkles. */
 export function FlourishSky({ tier }: { tier: RarityTier }) {
@@ -89,6 +91,21 @@ export function FlourishCard({ plane, xp }: { plane: NearbyAircraft; xp: number 
           }}
         />
       )}
+      {/* The rarity's name, stamped over the card once it has turned over. */}
+      <div
+        data-anim="fl-title"
+        className="absolute left-0 top-0 whitespace-nowrap text-center font-display font-bold uppercase leading-none opacity-0"
+        style={{
+          letterSpacing: '0.14em',
+          color: glow,
+          ...(o.gold
+            ? { backgroundImage: 'linear-gradient(180deg,#FFF4C9 10%,#FFC93C 55%,#E39A12 90%)', WebkitBackgroundClip: 'text', backgroundClip: 'text', color: 'transparent' }
+            : {}),
+          filter: o.glow ? `drop-shadow(0 0 10px ${glow})` : `drop-shadow(0 1px 6px rgba(0,0,0,.45))`,
+        }}
+      >
+        {TIER_LABEL[plane.tier]}
+      </div>
       <div data-anim="fl-card" className="absolute left-0 top-0 opacity-0" style={{ transformStyle: 'preserve-3d' }}>
         {/* Front: the card itself, framed by rarity */}
         <div
@@ -161,6 +178,8 @@ export function playFlourish(root: HTMLElement, panel: DOMRect, scope: DOMRect, 
 
   // ── The card: where it comes to rest, and how big.
   const card = q('[data-anim=fl-card]')[0] as HTMLElement | undefined;
+  const title = q('[data-anim=fl-title]')[0] as HTMLElement | undefined;
+  const th = phone ? TITLE_H.phone : TITLE_H.desktop;
   if (card) {
     let cw = phone ? 172 : 220;
     let x: number;
@@ -172,14 +191,20 @@ export function playFlourish(root: HTMLElement, panel: DOMRect, scope: DOMRect, 
       y = panel.top + panel.height / 2 - (cw * 7) / 5 / 2;
     } else {
       // Above it, shrunk if the room is short (and left out if there's hardly any room at all).
-      const room = panel.top - 28;
+      // The rarity's name takes a line over the card.
+      const room = panel.top - 28 - th;
       if (room < 120) card.style.display = 'none';
       cw = Math.max(90, Math.min(cw, (room * 5) / 7));
       x = W / 2 - cw / 2;
-      y = Math.max(10, panel.top - (cw * 7) / 5 - 18);
+      y = Math.max(10 + th, panel.top - (cw * 7) / 5 - 18);
+      if (room < 120) y = Math.max(10 + th, panel.top - 14);
     }
     const ch = (cw * 7) / 5;
     card.style.width = `${cw}px`;
+    if (title) {
+      const tw = Math.max(cw + 140, 300);
+      Object.assign(title.style, { width: `${tw}px`, left: `${x + cw / 2 - tw / 2}px`, top: `${y - th - (phone ? 4 : 8)}px`, fontSize: `${Math.round(th * 0.8)}px` });
+    }
     const halo = q('[data-anim=fl-halo]')[0] as HTMLElement | undefined;
     if (halo) {
       const hs = cw * 2.4;
@@ -188,6 +213,7 @@ export function playFlourish(root: HTMLElement, panel: DOMRect, scope: DOMRect, 
 
     if (reduceMotion) {
       gsap.set(card, { x, y, opacity: 1, rotationY: 0 });
+      if (title) gsap.set(title, { opacity: 1 });
       if (halo) gsap.set(halo, { opacity: 1 });
     } else {
       gsap.set(card, { x: cx - cw / 2, y: cy - ch / 2, scale: 0.3, rotationY: 180, opacity: 0, transformPerspective: 900, transformOrigin: '50% 50%' });
@@ -196,6 +222,13 @@ export function playFlourish(root: HTMLElement, panel: DOMRect, scope: DOMRect, 
         .to(card, { opacity: 1, duration: 0.15 })
         .to(card, { x, y, scale: 1, duration: 0.65, ease: 'power3.out' }, 0)
         .to(card, { rotationY: 0, duration: 0.75, ease: 'back.out(1.6)' }, 0.25);
+      // The rarity's name stamps on as the card turns face up; the rarer, the harder it lands.
+      if (title)
+        gsap.fromTo(
+          title,
+          { opacity: 0, scale: o.gold ? 2.4 : o.glow ? 1.9 : 1.5, letterSpacing: '0.5em' },
+          { opacity: 1, scale: 1, letterSpacing: '0.14em', duration: o.glow ? 0.55 : 0.4, delay: 0.85, ease: o.glow ? 'back.out(2.2)' : 'power3.out' },
+        );
       const sheen = q('[data-anim=fl-sheen]')[0];
       if (sheen) gsap.fromTo(sheen, { xPercent: -120 }, { xPercent: 120, duration: 1.1, delay: 1.2, ease: 'power2.inOut', repeat: o.sheen > 1 ? -1 : 0, repeatDelay: 1.6 });
       if (o.gold) {

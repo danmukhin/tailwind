@@ -345,7 +345,9 @@ Selecting a plane shows `GET /api/aircraft/:hex`: a ~30 min track (collector kee
   2 on uncommon, 3 on rare (card corners and a sheen), 5 on epic (glow, jets fan out), 7 on
   legendary (gold frame, holo, halo, sparkles, the jets loop). Every catch gets both (the user: "i
   dont see the animation on desktop", then "make sure its a combination of the card and airshow
-  thing"); reduced motion shows only the card.
+  thing"). The rarity's name ("LEGENDARY", gold on legendaries, glowing from epic) stamps on over the
+  card as it turns face up (the user: "i dont see the words common epic rare or legendary").
+  Reduced motion shows only the card and its name.
   The server no longer rolls anything
   (no `escaped:*` keys); escapes after three misses stay per browser (`lib/escapes.ts`).
 - While a catch is open, the Radar page pins that plane as the target so a rarer arrival can't
