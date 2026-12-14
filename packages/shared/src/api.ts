@@ -117,7 +117,15 @@ export interface LeaderboardRecord {
   displayName: string;
   value: string;
   detail: string;
+  /**
+   * Others with the same value, when it's a tie, and what gave it to the holder: fewer catches,
+   * then more XP, then getting there first (2026-12-14, the user: "fewer catches wins").
+   */
+  tie: { with: { displayName: string; mine: boolean }[]; by: TieBreak } | null;
 }
+
+/** What split two pilots level on XP (or on a record): fewer catches, more XP, or who got there first. */
+export type TieBreak = 'catches' | 'xp' | 'first';
 
 /** A look into another pilot's hangar from the leaderboard: who they are and their best planes. */
 export interface PilotHangarResponse {
@@ -148,7 +156,7 @@ export interface LeaderboardResponse {
   /** Your own row, even if you're outside the top list. */
   you: LeaderboardEntry | null;
   /** The pilot one place above you and the XP between you (null when you lead or aren't ranked). */
-  above: { displayName: string; gap: number } | null;
+  above: { displayName: string; gap: number; /** Set when you're level on XP: what puts them ahead. */ tie: TieBreak | null } | null;
   records: { rarest: LeaderboardRecord | null; mostCatches: LeaderboardRecord | null; mostTypes: LeaderboardRecord | null; biggest: LeaderboardRecord | null };
 }
 

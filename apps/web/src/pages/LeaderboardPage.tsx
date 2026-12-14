@@ -1,4 +1,4 @@
-import { RANKS, RARITY_TIERS, type LeaderboardEntry, type LeaderboardPeriod, type LeaderboardResponse, type RarityTier } from '@tw/shared';
+import { RANKS, RARITY_TIERS, type LeaderboardEntry, type LeaderboardPeriod, type LeaderboardResponse, type RarityTier, type TieBreak } from '@tw/shared';
 import { X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -118,6 +118,10 @@ export function LeaderboardPage() {
                     </>
                   )}
                 </ol>
+                {/* How ties are split (2026-12-14, the user: "fewer catches wins"), when there's one to explain. */}
+                {entries.some((e, i) => i > 0 && e.xp === entries[i - 1]!.xp) && (
+                  <p className="mt-3 text-sm text-ink-muted">Level on XP? Fewer catches goes higher: more XP for each plane.</p>
+                )}
               </div>
             </>
           )}
@@ -314,7 +318,12 @@ function Standing({ data }: { data: LeaderboardResponse }) {
   return (
     <p className="mt-6">
       You're <span className="font-semibold">{ordinal(you.rank)}</span>
-      {data.above ? (
+      {data.above?.tie ? (
+        <>
+          , level with {data.above.displayName} on XP, but {data.above.tie === 'catches' ? 'they did it in fewer catches' : 'they got there first'}.{' '}
+          <span className="tabular font-semibold">1 XP</span> more passes them.
+        </>
+      ) : data.above ? (
         <>
           . <span className="tabular font-semibold">{data.above.gap.toLocaleString()} XP</span> more passes {data.above.displayName}.
         </>
@@ -463,6 +472,9 @@ const shortPlane = (s: string) => {
 
 /** The period's records in the departure-board font on hairlines, no panel: the rarest plane in its
  *  tier's colour, top XP in jade, and a jade YOU cell on your own records. */
+/** Why a record went to its holder in a tie. */
+const TIE_BY: Record<TieBreak, string> = { catches: 'fewer catches', xp: 'more XP', first: 'got there first' };
+
 function Records({ records, period }: { records: LeaderboardResponse['records']; period: LeaderboardPeriod }) {
   const who = (r: { mine: boolean; displayName: string }) => (r.mine ? 'You' : r.displayName);
   const rarestTier = records.rarest && (RARITY_TIERS as readonly string[]).includes(records.rarest.detail) ? (records.rarest.detail as RarityTier) : null;
@@ -473,6 +485,7 @@ function Records({ records, period }: { records: LeaderboardResponse['records'];
       title: `Rarest catch: ${records.rarest.value}${rarestTier ? `, ${TIER_LABEL[rarestTier]}` : ''}`,
       tier: rarestTier,
       who: who(records.rarest),
+      tie: records.rarest.tie,
     },
     records.biggest && {
       key: 'Top XP',
@@ -480,9 +493,10 @@ function Records({ records, period }: { records: LeaderboardResponse['records'];
       title: `Biggest single catch${records.biggest.detail ? `: ${records.biggest.detail}` : ''}`,
       tier: null,
       who: who(records.biggest),
+      tie: records.biggest.tie,
     },
-    records.mostCatches && { key: 'Catches', value: records.mostCatches.value.replace(/\D+$/, ''), title: 'Most catches', tier: null, who: who(records.mostCatches) },
-    records.mostTypes && { key: 'Types', value: records.mostTypes.value.replace(/\D+$/, ''), title: 'Most aircraft types', tier: null, who: who(records.mostTypes) },
+    records.mostCatches && { key: 'Catches', value: records.mostCatches.value.replace(/\D+$/, ''), title: 'Most catches', tier: null, who: who(records.mostCatches), tie: records.mostCatches.tie },
+    records.mostTypes && { key: 'Types', value: records.mostTypes.value.replace(/\D+$/, ''), title: 'Most aircraft types', tier: null, who: who(records.mostTypes), tie: records.mostTypes.tie },
   ].filter((x) => x != null);
   return (
     <section className="font-mono uppercase tracking-[0.04em]">
@@ -503,6 +517,12 @@ function Records({ records, period }: { records: LeaderboardResponse['records'];
               <span className="rounded-[2px] bg-jade-soft px-1 text-[12px] text-jade-dark">You</span>
             ) : (
               <span className="max-w-[84px] truncate text-ink-muted">{r.who}</span>
+            )}
+            {/* A tie: who else has it, and what gave it to the holder (fewer catches first). */}
+            {r.tie && (
+              <span className="col-span-2 col-start-2 -mt-1 text-[10px] leading-snug tracking-[0.06em] text-ink-faint">
+                Tied with {r.tie.with.map(who).join(', ')} · {TIE_BY[r.tie.by]}
+              </span>
             )}
           </li>
         ))}

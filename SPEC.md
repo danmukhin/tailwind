@@ -876,7 +876,13 @@ page, 2026-12-11, because the old page "looked very AI": generic icons, a podium
   their XP, catches and types, and their six best airframes (rarest, then newest) with photo,
   rarity, airline and type, the photographer's credit on the photo (2026-12-13, the user asked for
   it there). Read-only; `GET /api/pilots/peek/:key/hangar`.
-`GET /leaderboard` returns all of this (`above`, `records`).
+- **Ties** (2026-12-14, the user picked "fewer catches wins" from an options page, for the records
+  too): level on XP, fewer catches ranks higher (more XP a catch), then whoever got there first
+  (earlier last catch). A note under the board says so when there's a tie, and your line says why
+  you're behind ("level with Jordan on XP, but they did it in fewer catches. 1 XP more passes
+  them."). A record tie goes to whoever has fewer catches, then more XP, then got there first, and
+  the record shows a faint "Tied with Alex · fewer catches" line.
+`GET /leaderboard` returns all of this (`above` with its `tie`, `records` each with its `tie`).
 - **No pilot ids on the board** (fixed 2026-12-13). A pilot id works like a password: with it anyone
   could make a sign-in code (`POST /api/pilots/link-code`) or build, park, chat and catch as that
   pilot, and the board used to send every pilot's id. Entries and records now carry an opaque
