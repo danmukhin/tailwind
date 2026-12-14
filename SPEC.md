@@ -925,12 +925,18 @@ page, 2026-12-11, because the old page "looked very AI": generic icons, a podium
     and a first zone sits on that friend's home ("the catch one isnt good cause it lets you see your
     friends zones"); it's gone from the API and the map.
   - **Types, Wobble**: 5 a day, on any friends (the same one more than once too); each makes one of
-    their catch games run 15% faster (every game reads `gamePace()` from
-    `apps/web/src/lib/gamePace.ts`), and the dialog wobbles, a bird flaps across the top and a red
-    "Wobbled by dan" label shows. Winning it anyway pays them +15 ("SHRUGGED OFF +15 XP" stamp).
+    their catch games run 30% faster (every game reads `gamePace()` from
+    `apps/web/src/lib/gamePace.ts`; 15% until the user's "the wobble isnt that hard, make it
+    harder"), and the dialog wobbles, a bird flaps across the top and a red "Wobbled by dan" label
+    shows. Winning it anyway pays them +15 ("SHRUGGED OFF +15 XP" stamp). Losing it (the plane gets
+    away, or they close the game) moves 15 from them to the wobbler (the user: "wobble should give
+    something to the person wobbled", picked "Loser pays the wobbler"): the game calls
+    `POST /perks/wobble/lost`, and a wobbled game that never ended (app closed) counts as lost 15
+    minutes after it started (`perk_uses.detail` 'lost'). Wobbled games lost before this rule are
+    marked 'before-stakes' once on deploy (`counters` key `perks:wobble-stakes`), never charged.
   Call-outs can't go to the same friend two days running. Friends are pilots on this week's board.
-  Perk XP is kept in `bonus_xp` (reason tip/shrug/callout_won/callout_held/callout_lost/snipe/sniped;
-  callout_lost and sniped are negative; landing_fee is from Borrow a sky) and counts on every board
+  Perk XP is kept in `bonus_xp` (reason tip/shrug/wobble_won/wobble_lost/callout_won/callout_held/
+  callout_lost/snipe/sniped; wobble_lost, callout_lost and sniped are negative; landing_fee is from Borrow a sky) and counts on every board
   like catch XP; `perk_uses` holds one row per pilot, perk and local day, so a perk used several
   times a day takes one name per use (`wobble` ... `wobble5`, `snipe` ... `snipe5`; `detail`: a
   call-out's rarity). The switch to one perk per record cleared every perk use once on deploy (the
@@ -940,19 +946,22 @@ page, 2026-12-11, because the old page "looked very AI": generic icons, a podium
   going on underneath the catch button"). The perks panel lists the records in the same order as
   Records above it.
   The Leaderboard's "Record perks" panel lists all four, marks yours, and has the friend pickers
-  (with what's left today) and the dares and wobbles waiting on you. No list of what happened: that
+  (with what's left today) and the call-outs on you. Wobbles and snipes on you are never listed: you
+  find out at your catch (the wobbled game's label, the snipe on the catch card; the user: "dont tell
+  the person when theyre wobbled or sniped till they catch"). No list of what happened: that
   comes as notifications instead (2026-12-14, the user: "you should get a notification when you get
   xp from someone you sniped ... for the tip jar send a notification everytime you get xp from other
   people ... dont add anything underneath leaderboard or record to keep track"). The app asks
   `GET /pilots/:id/perk-news?after=` every 15 s (a `bonus_xp` id kept per pilot in the browser;
   the first time it starts from now) and toasts each event: a tip, a snipe that hit, a call-out
-  that paid you or one you missed, a friend who beat your wobble or matched your call-out. Several
+  that paid you or one you missed, a wobble a friend lost (or one you lost), a friend who beat your
+  wobble or matched your call-out. Several
   at once become one summary toast (the toaster keeps only a few, one on phones). Your own catch's
   perks stay on its card, and calling out, sniping or wobbling someone shows a toast saying it went
   out. Code:
   `apps/api/src/perks.ts`, with the board itself in `apps/api/src/board.ts` (cached 20 s for
   perks). Routes: `GET /pilots/:id/perks`, `GET /pilots/:id/perk-news`, `POST /perks/callout`, `POST /perks/wobble`,
-  `POST /perks/snipe`, `POST /perks/wobble/start`.
+  `POST /perks/snipe`, `POST /perks/wobble/start`, `POST /perks/wobble/lost`.
 `GET /leaderboard` returns all of this (`above` with its `tie`, `records` each with its `tie`).
 - **No pilot ids on the board** (fixed 2026-12-13). A pilot id works like a password: with it anyone
   could make a sign-in code (`POST /api/pilots/link-code`) or build, park, chat and catch as that

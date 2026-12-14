@@ -17,8 +17,8 @@ import { timeZoneOf } from './challenge.ts';
  *   They do: +100 to them. They don't: they lose 50 and you get +50.
  * - Catches, Snipe: 5 a day; each takes half the XP of a friend's next catch (within 24 h). They
  *   aren't told until that catch.
- * - Types, Wobble: 5 a day; each makes a friend's next catch game run 15% faster. Winning it anyway
- *   pays them +15.
+ * - Types, Wobble: 5 a day; each makes a friend's next catch game run 30% faster. Winning it anyway
+ *   pays them +15; losing it (the plane gets away, or they walk away) moves 15 from them to you.
  * Call-outs can't go to the same friend two days running. Friends are pilots who played this week
  * (they're on the board), so nobody comes back to a pile of wobbles.
  */
@@ -45,7 +45,8 @@ async function localDays(db: Db, pilotId: string) {
 }
 
 /** Pay (or, negative, take) perk XP: a ledger row (counts on the boards) and the pilot's total, never below 0. */
-async function pay(db: Db, userId: string, xp: number, reason: 'tip' | 'shrug' | 'callout_won' | 'callout_held' | 'callout_lost' | 'snipe' | 'sniped', fromUserId: string) {
+type PayReason = 'tip' | 'shrug' | 'wobble_won' | 'wobble_lost' | 'callout_won' | 'callout_held' | 'callout_lost' | 'snipe' | 'sniped';
+async function pay(db: Db, userId: string, xp: number, reason: PayReason, fromUserId: string) {
   await db.insert(bonusXp).values({ userId, xp, reason, fromUserId });
   await db.update(users).set({ xp: sql`greatest(${users.xp} + ${xp}, 0)` }).where(eq(users.id, userId));
 }
@@ -88,6 +89,7 @@ export async function settleWobble(db: Db, pilotId: string): Promise<{ xp: numbe
         eq(perkUses.friendId, pilotId),
         inArray(perkUses.perk, WOBBLES),
         eq(perkUses.shrugged, false),
+        isNull(perkUses.detail),
         gt(perkUses.usedAt, new Date(Date.now() - WOBBLE_GAME_MS)),
         // Only the newest started one (a pilot plays one game at a time).
         sql`${perkUses.usedAt} = (select max(p2.used_at) from perk_uses p2 where p2.friend_id = ${pilotId} and p2.perk like 'wobble%')`,
@@ -97,6 +99,48 @@ export async function settleWobble(db: Db, pilotId: string): Promise<{ xp: numbe
   if (!w) return undefined;
   await pay(db, pilotId, PERKS.shrugXp, 'shrug', w.by);
   return { xp: PERKS.shrugXp, by: await nameOf(db, w.by) };
+}
+
+/** A wobbled game the pilot lost: they pay the wobbler. Marked with detail 'lost' so it settles once. */
+async function payLostWobbles(db: Db, lost: { by: string; friend: string }[]) {
+  for (const l of lost) {
+    await pay(db, l.friend, -PERKS.wobbleLoss, 'wobble_lost', l.by);
+    await pay(db, l.by, PERKS.wobbleLoss, 'wobble_won', l.friend);
+  }
+  if (lost.length) forgetWeekBoard();
+}
+
+/** The pilot's wobbled game just ended without a catch (the plane got away, or they closed it). */
+export async function loseWobble(db: Db, pilotId: string): Promise<{ xp: number; by: string } | undefined> {
+  const lost = await db
+    .update(perkUses)
+    .set({ detail: 'lost' })
+    .where(
+      and(
+        eq(perkUses.friendId, pilotId),
+        inArray(perkUses.perk, WOBBLES),
+        eq(perkUses.shrugged, false),
+        isNull(perkUses.detail),
+        gt(perkUses.usedAt, new Date(Date.now() - WOBBLE_GAME_MS)),
+        sql`${perkUses.usedAt} = (select max(p2.used_at) from perk_uses p2 where p2.friend_id = ${pilotId} and p2.perk like 'wobble%')`,
+      ),
+    )
+    .returning({ by: perkUses.userId, friend: perkUses.friendId });
+  await payLostWobbles(db, lost);
+  return lost[0] ? { xp: PERKS.wobbleLoss, by: await nameOf(db, lost[0].by) } : undefined;
+}
+
+/**
+ * Wobbled games that started over 15 minutes ago and never ended in a catch (the app was closed
+ * mid-game): lost. Safe to call often.
+ */
+export async function expireWobbles(db: Db) {
+  const lost = await db
+    .update(perkUses)
+    .set({ detail: 'lost' })
+    .where(and(inArray(perkUses.perk, WOBBLES), eq(perkUses.shrugged, false), isNull(perkUses.detail), lt(perkUses.usedAt, new Date(Date.now() - WOBBLE_GAME_MS))))
+    .returning({ by: perkUses.userId, friend: perkUses.friendId });
+  await payLostWobbles(db, lost);
 }
 
 /**
@@ -172,6 +216,20 @@ export async function resetPerksOnce(db: Db) {
   if (first.length) await db.delete(perkUses);
 }
 
+/**
+ * Losing a wobbled game started costing XP on 2026-12-14. Wobbled games lost before that are marked
+ * once (detail 'before-stakes') so expireWobbles doesn't charge for them.
+ */
+export async function markOldWobblesOnce(db: Db) {
+  const first = await db.insert(counters).values({ key: 'perks:wobble-stakes', value: 1 }).onConflictDoNothing().returning({ key: counters.key });
+  if (first.length) {
+    await db
+      .update(perkUses)
+      .set({ detail: 'before-stakes' })
+      .where(and(inArray(perkUses.perk, WOBBLES), eq(perkUses.shrugged, false), isNull(perkUses.detail), sql`${perkUses.usedAt} is not null`));
+  }
+}
+
 const pilotId = z.string().uuid();
 
 export const perkRoutes: FastifyPluginAsync<{ db: Db }> = async (app, { db }) => {
@@ -180,16 +238,13 @@ export const perkRoutes: FastifyPluginAsync<{ db: Db }> = async (app, { db }) =>
     if (!id.success) return reply.code(400).send({ error: 'Invalid pilot id' });
     const me = id.data;
     await expireCallouts(db);
+    await expireWobbles(db);
     const board = await weekBoard(db);
     const { tz, today, yesterday } = await localDays(db, me);
-    const [mine, waiting, callouts, tips] = await Promise.all([
+    // Wobbles and snipes on you stay secret until your catch (the user: "dont tell the person when
+    // theyre wobbled or sniped till they catch"), so neither is listed here.
+    const [mine, callouts, tips] = await Promise.all([
       db.select().from(perkUses).where(and(eq(perkUses.userId, me), sql`${perkUses.day} in (${today}, ${yesterday})`)),
-      db
-        .select({ by: users.displayName })
-        .from(perkUses)
-        .leftJoin(users, eq(users.id, perkUses.userId))
-        .where(and(eq(perkUses.friendId, me), inArray(perkUses.perk, WOBBLES), isNull(perkUses.usedAt)))
-        .orderBy(perkUses.createdAt),
       db
         .select({ by: users.displayName, tier: perkUses.detail, at: perkUses.createdAt })
         .from(perkUses)
@@ -219,7 +274,6 @@ export const perkRoutes: FastifyPluginAsync<{ db: Db }> = async (app, { db }) =>
           displayName: p.displayName,
           blocked: yesterdayOn('callout') === uid ? { callout: 'Called out yesterday' } : {},
         })),
-      wobblesWaiting: waiting.map((w) => w.by ?? 'A pilot'),
       calledOut: callouts.map((c) => ({ by: c.by ?? 'A pilot', tier: (c.tier ?? 'legendary') as RarityTier, endsAt: new Date(c.at.getTime() + PERKS.calloutHours * 3_600_000).toISOString() })),
     };
   });
@@ -229,14 +283,16 @@ export const perkRoutes: FastifyPluginAsync<{ db: Db }> = async (app, { db }) =>
    * you or went from someone else's doing, and friends who beat your wobble or call-out. Not your own
    * catch's perks (shrug, call-out matched, sniped): the catch card already shows those.
    */
-  const MINE = ['tip', 'snipe', 'callout_held', 'callout_lost'];
+  const MINE = ['tip', 'snipe', 'callout_held', 'callout_lost', 'wobble_won', 'wobble_lost'];
   const ABOUT_ME = ['shrug', 'callout_won'];
   app.get<{ Params: { id: string }; Querystring: { after?: string } }>('/pilots/:id/perk-news', async (req, reply): Promise<PerkNewsResponse | void> => {
     const id = pilotId.safeParse(req.params.id);
     const after = z.coerce.number().int().min(0).optional().safeParse(req.query.after);
     if (!id.success || !after.success) return reply.code(400).send({ error: 'Invalid request' });
     const me = id.data;
-    await expireCallouts(db); // an unmatched call-out pays out on time, not at the next catch
+    // An unmatched call-out or an abandoned wobbled game pays out on time, not at the next catch.
+    await expireCallouts(db);
+    await expireWobbles(db);
     const [top] = await db.select({ id: sql<number>`coalesce(max(${bonusXp.id}), 0)`.mapWith(Number) }).from(bonusXp);
     const latest = top?.id ?? 0;
     if (after.data == null) return { latest, items: [] };
@@ -328,5 +384,12 @@ export const perkRoutes: FastifyPluginAsync<{ db: Db }> = async (app, { db }) =>
       )
       .returning({ by: perkUses.userId });
     return { by: w ? await nameOf(db, w.by) : null };
+  });
+
+  /** The wobbled game just ended without a catch: the pilot pays the wobbler. */
+  app.post('/perks/wobble/lost', async (req, reply) => {
+    const body = z.object({ pilotId }).safeParse(req.body);
+    if (!body.success) return reply.code(400).send({ error: 'Invalid request' });
+    return { lost: (await loseWobble(db, body.data.pilotId)) ?? null };
   });
 };

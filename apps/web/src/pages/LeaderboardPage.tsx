@@ -567,7 +567,7 @@ function Perks() {
       const t = {
         callout: { title: `You called out ${name}`, body: `They have ${PERKS.calloutHours} h to catch ${aDare(p.calloutTier)}: +${PERKS.calloutWin} to them, or −${PERKS.calloutLoss} to them and +${PERKS.calloutHold} to you.`, icon: Crosshair },
         snipe: { title: `You sniped ${name}`, body: `${pct(PERKS.snipeShare)} of their next catch's XP comes to you. They won't know until they catch it.`, icon: Crosshair },
-        wobble: { title: `You wobbled ${name}`, body: `Their next catch game runs ${pct(PERKS.wobblePace - 1)} faster.`, icon: Wind },
+        wobble: { title: `You wobbled ${name}`, body: `Their next catch game runs ${pct(PERKS.wobblePace - 1)} faster, and they won't know until it starts. They lose it: +${PERKS.wobbleLoss} to you. They win anyway: +${PERKS.shrugXp} to them.`, icon: Wind },
       }[perk];
       toast({ id: `perk-sent-${perk}-${Date.now()}`, title: t.title, body: t.body, icon: t.icon, accent: INK, durationMs: 7000 });
     }
@@ -655,7 +655,7 @@ function Perks() {
     {
       record: 'mostTypes',
       label: 'Types',
-      what: `Speed up friends' catch games ${pct(PERKS.wobblePace - 1)}, ${PERKS.wobblesPerDay} a day; +${PERKS.shrugXp} to them if they win anyway.`,
+      what: `Speed up friends' catch games ${pct(PERKS.wobblePace - 1)}, ${PERKS.wobblesPerDay} a day. They lose: +${PERKS.wobbleLoss} to you. They win anyway: +${PERKS.shrugXp} to them.`,
       body: (
         <>
           {p.wobbledToday.length === 0 && (
@@ -682,14 +682,6 @@ function Perks() {
             </span>
           </li>
         ))}
-        {p.wobblesWaiting.length > 0 && (
-          <li className={row}>
-            <span className={key}>Heads up</span>
-            <span>
-              {tally(p.wobblesWaiting)} wobbled your next {p.wobblesWaiting.length > 1 ? `${p.wobblesWaiting.length} catch games` : 'catch game'}: {p.wobblesWaiting.length > 1 ? 'each runs' : 'it runs'} {pct(PERKS.wobblePace - 1)} faster. Win {p.wobblesWaiting.length > 1 ? 'each' : 'it'} anyway for +{PERKS.shrugXp} XP.
-            </span>
-          </li>
-        )}
         {rows.map((r) => (
           <li key={r.record} className={row}>
             <span className={key}>{r.label}</span>

@@ -16,7 +16,7 @@ import { deviceRoutes } from './routes/devices.ts';
 import { airportRoutes } from './routes/airport.ts';
 import { chatRoutes } from './routes/chat.ts';
 import { pilotRoutes } from './routes/pilots.ts';
-import { perkRoutes, resetPerksOnce } from './perks.ts';
+import { markOldWobblesOnce, perkRoutes, resetPerksOnce } from './perks.ts';
 import { statsRoutes } from './routes/stats.ts';
 import { zoneRoutes } from './routes/zones.ts';
 
@@ -40,6 +40,7 @@ await app.register(pilotRoutes, { prefix: '/api', db, redis });
 await app.register(perkRoutes, { prefix: '/api', db });
 // One perk per record (2026-12-14): clear the old perks' uses once, keeping the XP they paid.
 await resetPerksOnce(db).catch((err: unknown) => app.log.warn({ err }, 'perk reset failed'));
+await markOldWobblesOnce(db).catch((err: unknown) => app.log.warn({ err }, 'wobble stakes mark failed'));
 await app.register(deviceRoutes, { prefix: '/api', db, redis });
 await app.register(airportRoutes, { prefix: '/api', db });
 await app.register(chatRoutes, { prefix: '/api', db, redis });

@@ -202,9 +202,11 @@ export const PERKS = {
   tipCap: 50,
   /** Wobble (Types): this many a day; each makes a friend's next catch game run this much faster, */
   wobblesPerDay: 5,
-  wobblePace: 1.15,
-  /** and winning it anyway pays them this. */
+  wobblePace: 1.3,
+  /** winning it anyway pays them this, */
   shrugXp: 15,
+  /** and losing it (the plane gets away, or they walk away) moves this from them to the wobbler. */
+  wobbleLoss: 15,
   /** Snipe (Catches): this many a day; each takes this share of a friend's next catch XP. They aren't told until that catch. */
   snipesPerDay: 5,
   snipeShare: 0.5,
@@ -246,8 +248,6 @@ export interface PerksResponse {
   calloutTier: RarityTier | null;
   /** Friends you could use a perk on (everyone else who played this week), with why not, per perk. */
   friends: { key: string; displayName: string; blocked: { callout?: string } }[];
-  /** Wobbles waiting for your next catch game: who sent them. */
-  wobblesWaiting: string[];
   /** Call-outs on you, still open: who, the rarity to match, and when it runs out (ISO). */
   calledOut: { by: string; tier: RarityTier; endsAt: string }[];
 }
@@ -262,10 +262,11 @@ export interface PerkNewsResponse {
   items: {
     id: number;
     /**
-     * tip / snipe / callout_held / callout_lost: XP that came to you (or went) from someone else.
-     * shrug / callout_won: a friend beat your wobble or matched your call-out (XP to them).
+     * tip / snipe / callout_held / callout_lost / wobble_won / wobble_lost: XP that came to you (or
+     * went) from someone else. shrug / callout_won: a friend beat your wobble or matched your call-out
+     * (XP to them).
      */
-    kind: 'tip' | 'snipe' | 'callout_held' | 'callout_lost' | 'shrug' | 'callout_won';
+    kind: 'tip' | 'snipe' | 'callout_held' | 'callout_lost' | 'wobble_won' | 'wobble_lost' | 'shrug' | 'callout_won';
     /** The other pilot. */
     who: string;
     xp: number;

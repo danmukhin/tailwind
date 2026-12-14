@@ -17,7 +17,7 @@ import { pilotId } from './pilot.ts';
 const CURSOR_KEY = 'tailwind.perkNews.v1';
 type Item = PerkNewsResponse['items'][number];
 
-const ICON = { tip: Coins, snipe: Crosshair, callout_held: Crosshair, callout_lost: Crosshair, shrug: Wind, callout_won: Crosshair } as const;
+const ICON = { tip: Coins, snipe: Crosshair, callout_held: Crosshair, callout_lost: Crosshair, wobble_won: Wind, wobble_lost: Wind, shrug: Wind, callout_won: Crosshair } as const;
 
 /** One toast for one event. */
 function single(i: Item) {
@@ -30,6 +30,10 @@ function single(i: Item) {
       return { title: `Call-out paid +${i.xp} XP`, body: `${i.who} didn't match your call-out in time.`, accent: JADE };
     case 'callout_lost':
       return { title: `You missed ${i.who}'s call-out`, body: `Time ran out: −${-i.xp} XP.`, accent: DANGER };
+    case 'wobble_won':
+      return { title: `Wobble paid +${i.xp} XP`, body: `${i.who} lost the faster game.`, accent: JADE };
+    case 'wobble_lost':
+      return { title: `You lost ${i.who}'s wobble`, body: `The faster game got away: −${-i.xp} XP to you, +${-i.xp} to them.`, accent: DANGER };
     case 'shrug':
       return { title: `${i.who} beat your wobble`, body: `They won the faster game anyway: +${i.xp} XP to them.`, accent: INK };
     case 'callout_won':
@@ -48,6 +52,10 @@ function short(i: Item) {
       return `call-out +${i.xp} from ${i.who}`;
     case 'callout_lost':
       return `missed ${i.who}'s call-out −${-i.xp}`;
+    case 'wobble_won':
+      return `wobble +${i.xp} from ${i.who}`;
+    case 'wobble_lost':
+      return `lost ${i.who}'s wobble −${-i.xp}`;
     case 'shrug':
       return `${i.who} beat your wobble`;
     case 'callout_won':

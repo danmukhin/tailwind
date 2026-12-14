@@ -4,7 +4,7 @@ import { Crosshair, Volume2, VolumeX, X } from 'lucide-react';
 import { CATCH_RADIUS_KM, PERKS, RARITY_TIERS, TYPE_SPECS, type CatchXp, type NearbyAircraft } from '@tw/shared';
 import { useToast } from './Toaster.tsx';
 import gsap from 'gsap';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { catchPlane } from '../lib/catches.ts';
@@ -12,7 +12,7 @@ import { JADE, JADE_DARK, INK, DANGER, planePath, SKY_200, TIER_HEX, TIER_INK } 
 import { gameSfx } from '../lib/gameSound.ts';
 import { hasSeenGame, markGameSeen } from '../lib/gamesSeen.ts';
 import { gamePace, setGamePace } from '../lib/gamePace.ts';
-import { pilotId, startWobble, submitCatch } from '../lib/pilot.ts';
+import { loseWobble, pilotId, startWobble, submitCatch } from '../lib/pilot.ts';
 import { markEscaped } from '../lib/escapes.ts';
 import { catchSounds, primeAudio, setSoundOn, useSoundOn } from '../lib/catchSound.ts';
 import { catchHaptics } from '../lib/haptics.ts';
@@ -119,6 +119,8 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
   const [firstTime] = useState(() => !hasSeenGame(kind));
   useEffect(() => markGameSeen(kind), [kind]);
   const [phase, setPhase] = useState<Phase>('intro');
+  const phaseRef = useRef(phase);
+  phaseRef.current = phase;
   const [locks, setLocks] = useState(0);
   const [misses, setMisses] = useState(0);
   const [dir, setDir] = useState<1 | -1>(1);
@@ -251,6 +253,23 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
       setGamePace(1);
     };
   }, []);
+  // Lose a wobbled game (the plane gets away, or you close it mid-game) and you pay the wobbler
+  // (the user, 2026-12-14: "wobble should give something to the person wobbled").
+  const wobbleSettledRef = useRef(false);
+  const settleLostWobble = useCallback(() => {
+    if (!wobbledRef.current || wobbleSettledRef.current) return;
+    wobbleSettledRef.current = true;
+    void loseWobble().then(() => queryClient.invalidateQueries({ queryKey: ['profile'] }));
+  }, [queryClient]);
+  useEffect(() => {
+    if (phase === 'lost') settleLostWobble();
+  }, [phase, settleLostWobble]);
+  useEffect(
+    () => () => {
+      if (phaseRef.current === 'intro' || phaseRef.current === 'playing') settleLostWobble();
+    },
+    [settleLostWobble],
+  );
   useGSAP(
     () => {
       if (!wobbleBy || reduceMotion) return;
@@ -640,8 +659,6 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
   // Keyboard: Space/Enter to lock, Escape to close.
   const tapRef = useRef(onTap);
   tapRef.current = onTap;
-  const phaseRef = useRef(phase);
-  phaseRef.current = phase;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
@@ -715,7 +732,7 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
             {wobbleBy && (phase === 'intro' || phase === 'playing') && (
               <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-muted">
                 <span style={{ backgroundColor: DANGER }} className="rounded-[3px] px-1.5 py-1 font-display text-[11px] font-bold uppercase leading-none tracking-[0.08em] text-white">Wobbled by {wobbleBy}</span>
-                This game runs {Math.round((PERKS.wobblePace - 1) * 100)}% faster. Win anyway for +{PERKS.shrugXp} XP.
+                This game runs {Math.round((PERKS.wobblePace - 1) * 100)}% faster. Win for +{PERKS.shrugXp} XP; lose or close it and you pay {wobbleBy} {PERKS.wobbleLoss}.
               </p>
             )}
           </div>
@@ -875,6 +892,11 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
             <p className="text-sm text-ink-muted" aria-live="polite">
               {phase === 'lost' ? 'You can try again once it leaves your zones and comes back.' : message}
             </p>
+            {phase === 'lost' && wobbleBy && (
+              <p className="mt-1.5 text-sm" style={{ color: DANGER }}>
+                You lost {wobbleBy}&rsquo;s wobble: &minus;{PERKS.wobbleLoss} XP to you, +{PERKS.wobbleLoss} to them.
+              </p>
+            )}
             <Button variant="dark" size="lg" onClick={onClose} block className="mt-3">
               Done
             </Button>

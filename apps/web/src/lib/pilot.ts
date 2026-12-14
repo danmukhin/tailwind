@@ -127,6 +127,15 @@ export async function startWobble(): Promise<string | null> {
   }
 }
 
+/** Record perks: the wobbled game just ended without a catch, so the pilot pays the wobbler. Never throws. */
+export async function loseWobble(): Promise<void> {
+  try {
+    await postJson('/api/perks/wobble/lost', { pilotId: pilotId() });
+  } catch {
+    // Offline: the server settles it as lost after a while anyway.
+  }
+}
+
 /**
  * Record perks: wobble a friend's next catch game, or call them out. Returns an error message, or
  * null when it's sent.
