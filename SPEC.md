@@ -348,6 +348,11 @@ Selecting a plane shows `GET /api/aircraft/:hex`: a ~30 min track (collector kee
   thing"). The rarity's name ("LEGENDARY", gold on legendaries, glowing from epic) stamps on over the
   card as it turns face up (the user: "i dont see the words common epic rare or legendary").
   Reduced motion shows only the card and its name.
+  Suspense (the user: "keep them longer for suspense depending on the rarity"): the card rises face
+  down and hovers, trembling harder the rarer it is (0.35 s common up to 1.9 s legendary), then flips
+  as the jets arrive overhead; the whole flourish runs 15–40% slower the rarer the plane. The
+  catch dialog no longer shows the rarity above the plane's name (the user: "remove common and the
+  icon from here"); the catch reveals it.
   The server no longer rolls anything
   (no `escaped:*` keys); escapes after three misses stay per browser (`lib/escapes.ts`).
 - While a catch is open, the Radar page pins that plane as the target so a rarer arrival can't

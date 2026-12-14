@@ -1,4 +1,4 @@
-import type { NearbyAircraft, RarityTier } from '@tw/shared';
+import { RARITY_TIERS, type NearbyAircraft, type RarityTier } from '@tw/shared';
 import gsap from 'gsap';
 import { planePath, TIER_HEX, TIER_INK, TIER_LABEL } from '../lib/format.ts';
 import { CARD_NAVY } from './PlaneCard.tsx';
@@ -42,6 +42,14 @@ const SMOKE: Record<RarityTier, string[]> = {
 };
 const SPARKLES = 44;
 const GOLD_FRAME = 'linear-gradient(135deg,#FFE39A,#C8901A 35%,#FFF1C2 55%,#B87F10 80%,#FFE39A)';
+/**
+ * Suspense (the user, 2026-12-13: "make the animations slightly slower, or maybe keep them longer for
+ * suspense depending on the rarity"): the card rises face down and hovers, trembling harder the rarer
+ * it is, for this many seconds before it flips, and the airshow arrives as it turns over. SLOW
+ * stretches the rest of the flourish.
+ */
+const SUSPENSE: Record<RarityTier, number> = { common: 0.35, uncommon: 0.6, rare: 0.95, epic: 1.35, legendary: 1.9 };
+const SLOW: Record<RarityTier, number> = { common: 1.15, uncommon: 1.2, rare: 1.25, epic: 1.3, legendary: 1.4 };
 /** The rarity's name over the card (the user, 2026-12-13: "i dont see the words common epic rare or legendary"): its height, phone / computer. */
 const TITLE_H = { phone: 30, desktop: 42 };
 
@@ -169,6 +177,12 @@ export function FlourishCard({ plane, xp }: { plane: NearbyAircraft; xp: number 
 export function playFlourish(root: HTMLElement, panel: DOMRect, scope: DOMRect, tier: RarityTier, reduceMotion: boolean) {
   const o = ORNATE[tier];
   const q = gsap.utils.selector(root);
+  // Timing: k slows everything a little (more the rarer), suspense is the face-down hold, reveal is
+  // when the card starts to turn over, and shift moves the after-effects back to match.
+  const k = SLOW[tier];
+  const suspense = SUSPENSE[tier];
+  const reveal = 0.35 + 0.65 * k + suspense;
+  const shift = reveal - 0.6;
   const W = window.innerWidth;
   const H = window.innerHeight;
   // A phone shows the catch as a sheet along the bottom; anything wider, as a dialog in the middle.
@@ -217,27 +231,34 @@ export function playFlourish(root: HTMLElement, panel: DOMRect, scope: DOMRect, 
       if (halo) gsap.set(halo, { opacity: 1 });
     } else {
       gsap.set(card, { x: cx - cw / 2, y: cy - ch / 2, scale: 0.3, rotationY: 180, opacity: 0, transformPerspective: 900, transformOrigin: '50% 50%' });
+      // Up out of the scope face down, a held breath (trembling more, the rarer), then it turns over.
+      const amp = 1 + RARITY_TIERS.indexOf(tier);
       gsap
         .timeline({ delay: 0.35 })
         .to(card, { opacity: 1, duration: 0.15 })
-        .to(card, { x, y, scale: 1, duration: 0.65, ease: 'power3.out' }, 0)
-        .to(card, { rotationY: 0, duration: 0.75, ease: 'back.out(1.6)' }, 0.25);
+        .to(card, { x, y, scale: 1, duration: 0.65 * k, ease: 'power3.out' }, 0)
+        .to(card, {
+          keyframes: { rotationZ: [0, -amp, amp, -amp * 1.4, amp * 1.4, -amp * 1.8, amp * 1.8, 0], scale: [1, 1.02, 1, 1.03, 1, 1.05, 1.02, 1] },
+          duration: suspense,
+          ease: 'none',
+        })
+        .to(card, { rotationY: 0, duration: 0.75 * k, ease: 'back.out(1.6)' });
       // The rarity's name stamps on as the card turns face up; the rarer, the harder it lands.
       if (title)
         gsap.fromTo(
           title,
           { opacity: 0, scale: o.gold ? 2.4 : o.glow ? 1.9 : 1.5, letterSpacing: '0.5em' },
-          { opacity: 1, scale: 1, letterSpacing: '0.14em', duration: o.glow ? 0.55 : 0.4, delay: 0.85, ease: o.glow ? 'back.out(2.2)' : 'power3.out' },
+          { opacity: 1, scale: 1, letterSpacing: '0.14em', duration: (o.glow ? 0.55 : 0.4) * k, delay: reveal + 0.3 * k, ease: o.glow ? 'back.out(2.2)' : 'power3.out' },
         );
       const sheen = q('[data-anim=fl-sheen]')[0];
-      if (sheen) gsap.fromTo(sheen, { xPercent: -120 }, { xPercent: 120, duration: 1.1, delay: 1.2, ease: 'power2.inOut', repeat: o.sheen > 1 ? -1 : 0, repeatDelay: 1.6 });
+      if (sheen) gsap.fromTo(sheen, { xPercent: -120 }, { xPercent: 120, duration: 1.1 * k, delay: 1.2 + shift, ease: 'power2.inOut', repeat: o.sheen > 1 ? -1 : 0, repeatDelay: 1.6 });
       if (o.gold) {
         const holo = q('[data-anim=fl-holo]');
-        gsap.to(holo, { opacity: 1, duration: 0.6, delay: 1.2 });
+        gsap.to(holo, { opacity: 1, duration: 0.6, delay: 1.2 + shift });
         gsap.to(holo, { backgroundPosition: '300% 300%', duration: 5, ease: 'none', repeat: -1 });
-        gsap.to(card, { rotationY: 8, rotationX: -5, duration: 1.8, delay: 1.6, ease: 'sine.inOut', yoyo: true, repeat: -1 });
+        gsap.to(card, { rotationY: 8, rotationX: -5, duration: 1.8, delay: 1.6 + shift, ease: 'sine.inOut', yoyo: true, repeat: -1 });
         if (halo) {
-          gsap.to(halo, { opacity: 1, duration: 0.8, delay: 1 });
+          gsap.to(halo, { opacity: 1, duration: 0.8 + suspense * 0.5, delay: 1 + shift - suspense * 0.5 });
           gsap.to(halo, { rotation: 360, duration: 40, ease: 'none', repeat: -1 });
         }
       }
@@ -250,7 +271,7 @@ export function playFlourish(root: HTMLElement, panel: DOMRect, scope: DOMRect, 
         const sx = aroundCard ? x + cw / 2 + Math.cos(a) * d * 0.8 : Math.random() * W;
         const sy = aroundCard ? y + ch / 2 + Math.sin(a) * d : Math.random() * (phone ? panel.top : H * 0.8);
         gsap.set(s, { attr: { cx: sx, cy: sy, r: 1.2 + Math.random() * 1.8 }, opacity: 0 });
-        gsap.to(s, { opacity: 1, duration: 0.25 + Math.random() * 0.3, delay: 1.1 + Math.random() * 2.2, yoyo: true, repeat: 3 + Math.floor(Math.random() * 4), ease: 'sine.inOut' });
+        gsap.to(s, { opacity: 1, duration: 0.25 + Math.random() * 0.3, delay: 1.1 + shift + Math.random() * 2.2, yoyo: true, repeat: 3 + Math.floor(Math.random() * 4), ease: 'sine.inOut' });
       });
     }
   }
@@ -265,7 +286,9 @@ export function playFlourish(root: HTMLElement, panel: DOMRect, scope: DOMRect, 
       : `M-40 ${band - 20} C ${W * 0.3} ${band - 30}, ${W * 0.6} ${band * 0.55}, ${W + 50} ${band * 0.15}`;
   const gap = phone ? 14 : 20;
   const jetScale = phone ? 0.85 : 1.25;
-  const dur = (tier === 'legendary' ? 2.6 : 1.7) * (phone ? 1 : 1.15);
+  const dur = (tier === 'legendary' ? 2.6 : 1.7) * (phone ? 1 : 1.15) * k;
+  // The team arrives over the card just as it turns face up.
+  const arrive = Math.max(0, reveal - 0.5);
   q('[data-anim=fl-jet-grp]').forEach((grp, i) => {
     const smoke = grp.querySelector<SVGPathElement>('[data-anim=fl-smoke]');
     const jet = grp.querySelector<SVGGElement>('[data-anim=fl-jet]');
@@ -279,14 +302,15 @@ export function playFlourish(root: HTMLElement, panel: DOMRect, scope: DOMRect, 
     smoke.setAttribute('stroke-width', phone ? '7' : '11');
     const len = smoke.getTotalLength();
     gsap.set(smoke, { strokeDasharray: len, strokeDashoffset: len, opacity: 0.75 });
-    gsap.set(jet, { opacity: 1 });
     grp.setAttribute('transform', `translate(0 ${off})`);
     const prog = { p: 0 };
     gsap.to(prog, {
       p: 1,
       duration: dur,
-      delay: lag,
+      delay: arrive + lag,
       ease: 'power1.inOut',
+      // Hidden until it takes off, so it doesn't wait in a corner during the build-up.
+      onStart: () => void gsap.set(jet, { opacity: 1 }),
       onUpdate() {
         const at = smoke.getPointAtLength(prog.p * len);
         const ahead = smoke.getPointAtLength(Math.min(len, prog.p * len + 1));
@@ -297,6 +321,6 @@ export function playFlourish(root: HTMLElement, panel: DOMRect, scope: DOMRect, 
         if (fan) grp.setAttribute('transform', `translate(0 ${(off + fy * 0.5).toFixed(1)})`);
       },
     });
-    gsap.to(smoke, { opacity: 0, duration: 1.6, delay: lag + dur + 0.4, ease: 'power1.in' });
+    gsap.to(smoke, { opacity: 0, duration: 1.6 * k, delay: arrive + lag + dur + 0.4, ease: 'power1.in' });
   });
 }

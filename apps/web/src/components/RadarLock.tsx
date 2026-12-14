@@ -31,7 +31,6 @@ import {
 import { useSpot } from '../lib/spot.tsx';
 import { GAME_INFO, gameFor, type GameKind } from '../games/index.ts';
 import { GAME_COMPONENTS } from '../games/all.ts';
-import { RarityMark } from './RarityMark.tsx';
 import { FlourishCard, FlourishSky, GLOW, ORNATE, playFlourish } from './CatchFlourish.tsx';
 
 gsap.registerPlugin(useGSAP);
@@ -597,8 +596,8 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
         <div className="mx-auto mt-2 h-1 w-10 rounded-full bg-cloud-300 sm:hidden" aria-hidden />
         <div className="flex items-start justify-between gap-4 px-5 pt-3 sm:pt-5">
           <div className="min-w-0">
-            <RarityMark tier={plane.tier} />
-            <h2 className="mt-1 truncate text-xl font-semibold">
+            {/* No rarity line here (the user, 2026-12-13): the catch reveals it, stamped over the card. */}
+            <h2 className="truncate text-xl font-semibold">
               {plane.airlineName ?? plane.callsign} {plane.typeCode ? plane.typeName : ''}
             </h2>
             {(phase === 'intro' || phase === 'playing') && (
