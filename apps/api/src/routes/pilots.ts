@@ -27,7 +27,7 @@ import { computeBoard, pilotKey } from '../board.ts';
 import { tierResolver } from '../localRarity.ts';
 import { caughtToday, challengeState, settleChallenge, timeZoneOf, validTimeZone } from '../challenge.ts';
 import { findLive } from '../snapshot.ts';
-import { bestFriendZone, claimBorrow, expireCallouts, friendZonesFor, payLandingFee, payTips, settleCallouts, settleWobble } from '../perks.ts';
+import { bestFriendZone, borrowLocksOn, claimBorrow, expireCallouts, friendZonesFor, payLandingFee, payTip, settleCallouts, settleWobble } from '../perks.ts';
 import { loadLayouts } from './airport.ts';
 import { catchingZonesOf } from './zones.ts';
 
@@ -94,7 +94,10 @@ export const pilotRoutes: FastifyPluginAsync<{ db: Db; redis: Redis }> = async (
     const factorOf = (z: { fairness: unknown }) => planeZoneFactor(z.fairness as FairnessReport, plane.altitudeFt);
     const around = (await catchingZonesOf(db, redis, c.pilotId)).filter((z) => insideZone(z, plane.lat, plane.lon, ZONE_SLACK_KM));
     let zone = around.filter((z) => zoneReadyAt(z.activeAt, tier) <= now).sort((a, b) => factorOf(b) - factorOf(a))[0];
-    // Record perk "Borrow a sky": the Catches holder may catch one plane a day in a friend's zone.
+    // Record perk "Borrow a sky": the Catches holder may catch two planes a day in friends' zones, and
+    // a plane they borrowed from your sky is theirs for an hour.
+    const lock = (await borrowLocksOn(db, c.pilotId)).get(c.hex);
+    if (lock) return reply.code(409).send({ ok: false, error: `${lock.by} borrowed this one from your sky. You can catch it again ${untilText(lock.until)}.` });
     const borrow = zone ? null : bestFriendZone(await friendZonesFor(db, redis, c.pilotId), plane, tier, ZONE_SLACK_KM);
     if (borrow) zone = borrow.zone;
     if (!zone) {
@@ -122,8 +125,8 @@ export const pilotRoutes: FastifyPluginAsync<{ db: Db; redis: Redis }> = async (
         ),
     ]);
     if ((already?.n ?? 0) > 0) return reply.code(409).send({ ok: false, error: 'Already caught today' });
-    if (borrow && !(await claimBorrow(db, c.pilotId, borrow.friendId))) {
-      return reply.code(409).send({ ok: false, error: 'You’ve already borrowed a sky today' });
+    if (borrow && !(await claimBorrow(db, c.pilotId, borrow.friendId, c.hex))) {
+      return reply.code(409).send({ ok: false, error: 'You’ve used today’s borrows' });
     }
 
     // Same fair-catch rules as the client (including their airport's boost on this plane), then cap
@@ -161,8 +164,8 @@ export const pilotRoutes: FastifyPluginAsync<{ db: Db; redis: Redis }> = async (
       const shrug = c.wobbled ? await settleWobble(db, c.pilotId) : undefined;
       await expireCallouts(db);
       const callout = await settleCallouts(db, c.pilotId, tier);
-      const tips = await payTips(db, c.pilotId);
-      return { shrug, callout, tips: tips.length ? tips : undefined, borrowed: borrow ? { from: borrow.friendName, fee: PERKS.landingFee } : undefined };
+      const tip = await payTip(db, c.pilotId, total);
+      return { shrug, callout, tip, borrowed: borrow ? { from: borrow.friendName, fee: PERKS.landingFee } : undefined };
     };
     const extra = await perks().catch((err: unknown) => {
       req.log.warn({ err }, 'record perks failed');

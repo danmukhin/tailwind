@@ -11,6 +11,7 @@ import { catchPlane } from '../lib/catches.ts';
 import { JADE, JADE_DARK, INK, DANGER, planePath, SKY_200, TIER_HEX, TIER_INK } from '../lib/format.ts';
 import { gameSfx } from '../lib/gameSound.ts';
 import { hasSeenGame, markGameSeen } from '../lib/gamesSeen.ts';
+import { gamePace, setGamePace } from '../lib/gamePace.ts';
 import { pilotId, startWobble, submitCatch } from '../lib/pilot.ts';
 import { markEscaped } from '../lib/escapes.ts';
 import { catchSounds, primeAudio, setSoundOn, useSoundOn } from '../lib/catchSound.ts';
@@ -139,7 +140,7 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
    */
   const [wobbleBy, setWobbleBy] = useState<string | null>(null);
   const wobbledRef = useRef(false);
-  const [perkNews, setPerkNews] = useState<{ shrug?: { xp: number; by: string }; callout?: { xp: number; by: string }; borrowed?: { from: string; fee: number }; tips?: string[] }>({});
+  const [perkNews, setPerkNews] = useState<{ shrug?: { xp: number; by: string }; callout?: { xp: number; by: string }; borrowed?: { from: string; fee: number }; tip?: { to: string; xp: number } }>({});
   const birdRef = useRef<SVGSVGElement>(null);
   const { show: toast } = useToast();
   const soundIsOn = useSoundOn();
@@ -194,7 +195,6 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
   // The bonuses won with this catch, as stamps above the XP (bottom first, in the order they stamp on).
   // Jade: XP for you. Record perks: gold for the tip you gave a record holder (it isn't yours), ink
   // for the friend's sky you caught it in.
-  const tipNames = perkNews.tips ? (perkNews.tips.length > 2 ? `${perkNews.tips[0]} +${perkNews.tips.length - 1}` : perkNews.tips.join(' & ')) : '';
   const bonuses = [
     perfect && { id: 'perfect', text: `PERFECT ×${CLEAN_BONUS}`, color: JADE },
     reward.airportPct > 0 && { id: 'airport', text: `AIRPORT +${reward.airportPct}%`, color: JADE },
@@ -202,7 +202,7 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
     perkNews.shrug && { id: 'shrug', text: `SHRUGGED OFF +${perkNews.shrug.xp} XP`, color: JADE },
     perkNews.callout && { id: 'callout', text: `CALL-OUT MATCHED +${perkNews.callout.xp} XP`, color: JADE },
     perkNews.borrowed && { id: 'borrowed', text: `IN ${perkNews.borrowed.from.toUpperCase()}'S SKY`, color: INK },
-    perkNews.tips && { id: 'tip', text: `TIP +1 TO ${tipNames.toUpperCase()}`, color: TIER_INK.legendary },
+    perkNews.tip && { id: 'tip', text: `TIP +${perkNews.tip.xp} TO ${perkNews.tip.to.toUpperCase()}`, color: TIER_INK.legendary },
   ].filter((b) => !!b);
 
   const zoneCenter = () => plane.bearingDeg + game.current.drift.deg;
@@ -236,17 +236,19 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
     { scope: rootRef },
   );
 
-  // Record perk "Wobble": a friend who holds a record sent this game a twist. It's only for show: the
-  // dialog gives a little wobble and a bird flaps across the top, never over the game itself.
+  // Record perk "Wobble": a friend who holds a record sped this game up (PERKS.wobblePace). The dialog
+  // gives a little wobble and a bird flaps across the top, never over the game itself.
   useEffect(() => {
     let live = true;
     void startWobble().then((by) => {
       if (!live || !by) return;
       wobbledRef.current = true;
+      setGamePace(PERKS.wobblePace);
       setWobbleBy(by);
     });
     return () => {
       live = false;
+      setGamePace(1);
     };
   }, []);
   useGSAP(
@@ -270,7 +272,7 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
     g.sweepTween?.kill();
     g.sweepTween = gsap.to(g.sweep, {
       deg: `+=${360 * g.dir}`,
-      duration: g.seconds,
+      duration: g.seconds / gamePace(),
       ease: 'none',
       repeat: -1,
       onUpdate: () => {
@@ -290,7 +292,7 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
     g.driftTween = gsap.fromTo(
       g.drift,
       { deg: -rules.driftDeg },
-      { deg: rules.driftDeg, duration: DRIFT_SECONDS, ease: 'sine.inOut', yoyo: true, repeat: -1, onUpdate: placeZone },
+      { deg: rules.driftDeg, duration: DRIFT_SECONDS / gamePace(), ease: 'sine.inOut', yoyo: true, repeat: -1, onUpdate: placeZone },
     );
   });
 
@@ -358,7 +360,7 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
       flushSync(() => {
         setPerfect(misses === 0);
         if (r.ok && r.challenge?.justDone) setChallengeBonus({ text: r.challenge.text, xp: r.challenge.reward });
-        if (r.ok) setPerkNews({ shrug: r.shrug, callout: r.callout, borrowed: r.borrowed, tips: r.tips });
+        if (r.ok) setPerkNews({ shrug: r.shrug, callout: r.callout, borrowed: r.borrowed, tip: r.tip });
       });
       // Perks follow every catch: it may have won you a record (or the perk news above).
       if (r.ok) void queryClient.invalidateQueries({ queryKey: ['perks'] });
@@ -713,7 +715,7 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
             {wobbleBy && (phase === 'intro' || phase === 'playing') && (
               <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-muted">
                 <span style={{ backgroundColor: DANGER }} className="rounded-[3px] px-1.5 py-1 font-display text-[11px] font-bold uppercase leading-none tracking-[0.08em] text-white">Wobbled by {wobbleBy}</span>
-                Just for show. Win anyway for +{PERKS.shrugXp} XP.
+                This game runs {Math.round((PERKS.wobblePace - 1) * 100)}% faster. Win anyway for +{PERKS.shrugXp} XP.
               </p>
             )}
           </div>
@@ -856,7 +858,7 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
                 {perkNews.shrug && `You shrugged off ${perkNews.shrug.by}'s wobble, +${perkNews.shrug.xp} XP. `}
                 {perkNews.callout && `You matched ${perkNews.callout.by}'s call-out, +${perkNews.callout.xp} XP. `}
                 {perkNews.borrowed && `Caught in ${perkNews.borrowed.from}'s sky; they get a +${perkNews.borrowed.fee} XP landing fee. `}
-                {perkNews.tips && `${perkNews.tips.join(' and ')}, holding Top XP, got a +1 XP tip (you lose nothing).`}
+                {perkNews.tip && `${perkNews.tip.to}, holding Top XP, got a +${perkNews.tip.xp} XP tip (you lose nothing).`}
               </span>
             )}
             {phase === 'won' && (

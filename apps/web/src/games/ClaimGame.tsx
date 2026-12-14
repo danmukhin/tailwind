@@ -5,6 +5,7 @@ import { DANGER, INK, INK_FAINT, INK_MUTED, SKY_100, SKY_200 } from '../lib/form
 import { gameSfx } from '../lib/gameSound.ts';
 import { useReducedMotion } from '../lib/motion.ts';
 import type { MiniGameProps } from './index.ts';
+import { gamePace } from '../lib/gamePace.ts';
 
 /**
  * Baggage claim, by rarity. need: your bags to grab, bags: how many ride the carousel, speed:
@@ -224,7 +225,7 @@ export function ClaimGame({ tier, onMiss, onWin }: MiniGameProps) {
     /** Whole seconds left on the clock, for the last-three-seconds beeps. */
     let lastLeft = Math.ceil(p.seconds - g.elapsed);
     const tick = (_time: number, deltaMs: number) => {
-      const dt = Math.min(0.05, deltaMs / 1000);
+      const dt = Math.min(0.05, deltaMs / 1000) * gamePace();
       const slow = reducedRef.current ? 0.85 : 1;
       g.noteT += dt;
       if (!g.done) {

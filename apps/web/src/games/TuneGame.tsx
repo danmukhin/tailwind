@@ -2,6 +2,7 @@ import gsap from 'gsap';
 import { useEffect, useRef } from 'react';
 import { gameLoop, gameSfx } from '../lib/gameSound.ts';
 import { TUNE, TUNE_LIMIT_S, type MiniGameProps } from './index.ts';
+import { gamePace } from '../lib/gamePace.ts';
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 const POINTS = 64;
@@ -32,7 +33,7 @@ export function TuneGame({ tier, onMiss, onWin }: MiniGameProps) {
     const tick = (_time: number, deltaMs: number) => {
       const g = stateRef.current;
       if (g.done) return;
-      const dt = Math.min(0.05, deltaMs / 1000);
+      const dt = Math.min(0.05, deltaMs / 1000) * gamePace();
       g.t += dt;
       g.elapsed += dt;
       g.needle = clamp(g.needle + g.keys * 0.9 * dt, 0, 1);

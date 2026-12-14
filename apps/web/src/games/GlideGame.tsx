@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'react';
 import { INK, JADE, SKY_100 } from '../lib/format.ts';
 import { gameLoop, gameSfx } from '../lib/gameSound.ts';
 import type { MiniGameProps } from './index.ts';
+import { gamePace } from '../lib/gamePace.ts';
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
@@ -117,7 +118,7 @@ export function GlideGame({ tier, onMiss, onWin }: MiniGameProps) {
     const tick = (_time: number, deltaMs: number) => {
       const g = stateRef.current;
       if (g.done) return;
-      const dt = Math.min(0.05, deltaMs / 1000);
+      const dt = Math.min(0.05, deltaMs / 1000) * gamePace();
       g.t += dt * slow;
       g.elapsed += dt;
 

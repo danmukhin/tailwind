@@ -5,6 +5,7 @@ import { DANGER, INK, INK_FAINT, INK_MUTED, JADE, SKY_100, SKY_200 } from '../li
 import { gameSfx } from '../lib/gameSound.ts';
 import { useReducedMotion } from '../lib/motion.ts';
 import type { MiniGameProps } from './index.ts';
+import { gamePace } from '../lib/gamePace.ts';
 
 /**
  * TSA screening, by rarity. need: bags with something banned to stop, speed: how fast the belt
@@ -189,7 +190,7 @@ export function TsaGame({ tier, onMiss, onWin }: MiniGameProps) {
     };
 
     const tick = (_time: number, deltaMs: number) => {
-      const dt = Math.min(0.05, deltaMs / 1000);
+      const dt = Math.min(0.05, deltaMs / 1000) * gamePace();
       const slow = reducedRef.current ? 0.85 : 1;
       g.noteT += dt;
 

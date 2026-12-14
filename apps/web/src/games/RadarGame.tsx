@@ -4,6 +4,7 @@ import { gameSfx } from '../lib/gameSound.ts';
 import { JADE, INK, PLANE_PATH, SCOPE_BG, SCOPE_LINE, SKY_200 } from '../lib/format.ts';
 import { DRIFT_SECONDS, judgeTap, LOCK_RULES, polar, SPEEDUP, wedgePath } from '../lib/radarLock.ts';
 import type { MiniGameProps } from './index.ts';
+import { gamePace } from '../lib/gamePace.ts';
 
 const R = 92;
 const TRAIL_DEG = 36;
@@ -35,7 +36,7 @@ export function RadarGame({ tier, onMiss, onWin }: MiniGameProps) {
     tweens.current[0]?.kill();
     tweens.current[0] = gsap.to(s.sweep, {
       deg: `+=${360 * s.dir}`,
-      duration: s.seconds,
+      duration: s.seconds / gamePace(),
       ease: 'none',
       repeat: -1,
       onUpdate: () => {
@@ -59,7 +60,7 @@ export function RadarGame({ tier, onMiss, onWin }: MiniGameProps) {
         { deg: -rules.driftDeg },
         {
           deg: rules.driftDeg,
-          duration: DRIFT_SECONDS,
+          duration: DRIFT_SECONDS / gamePace(),
           ease: 'sine.inOut',
           yoyo: true,
           repeat: -1,

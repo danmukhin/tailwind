@@ -905,23 +905,28 @@ page, 2026-12-11, because the old page "looked very AI": generic icons, a podium
   the record shows a faint "Tied with Alex · fewer catches" line.
 - **Record perks** (2026-12-14; round 2's spicy ideas, toned down after the user said "i like the
   spicy ones but they cant be that intense", then one per record: "you should get different boosts
-  from the different records"). Each record on the **Last 7 days** board (whichever period you're
-  looking at) gives its holder one perk (`PERK_OF` in @tw/shared):
-  - **Top XP, Tip jar**: +1 XP whenever a friend catches a plane, up to 50 a day (was 20; the user raised it 2026-12-14). The friend loses
-    nothing; their catch card shows a gold "TIP +1 TO DAN" stamp.
+  from the different records", then "rework the records a little bit more spicy", where the user
+  picked the Medium set). Each record on the **Last 7 days** board (whichever period you're looking
+  at) gives its holder one perk (`PERK_OF` in @tw/shared; the numbers are `PERKS`):
+  - **Top XP, Tip jar**: 5% of every friend's catch XP (at least 1), up to 50 a day. The friend keeps
+    all of theirs; their catch card shows a gold "TIP +3 TO DAN" stamp.
   - **Rarest, Call-out**: once a day, dare one friend to catch a plane as rare as your rarest this
     week (a Legendary if that's yours) within 24 h. They do: +40 to them ("CALL-OUT MATCHED" stamp).
-    They don't: +15 to you. Settled at their catches; an unmatched one pays out the next time anyone catches or opens the perks.
-  - **Catches, Borrow a sky**: once a day, catch one plane inside a friend's zone. The map marks those
-    planes catchable ("In Sam's sky"); the friend gets +5 XP as a landing fee and can still catch it
-    themselves. The catch is saved at the plane's rough spot, never the friend's zone.
-  - **Types, Wobble**: once a day, pick a friend; their next catch game gets a twist that's only for
-    show (the dialog wobbles, a bird flaps across the top, a red "Wobbled by dan" label). Winning it
-    anyway pays them +10 ("SHRUGGED OFF +10 XP" stamp).
+    They don't: they lose 10 (never below 0 XP) and you get +20. Settled at their catches; an
+    unmatched one pays out the next time anyone catches or opens the perks.
+  - **Catches, Borrow a sky**: two catches a day inside friends' zones. The map marks those planes
+    catchable ("In Sam's sky"); the friend gets +5 XP as a landing fee, and the plane is yours: they
+    can't catch it for an hour (their map shows it as "Borrowed by dan"). The catch is saved at the
+    plane's rough spot, never the friend's zone.
+  - **Types, Wobble**: once a day, pick a friend; their next catch game runs 15% faster (every game
+    reads `gamePace()` from `apps/web/src/lib/gamePace.ts`), and the dialog wobbles, a bird flaps
+    across the top and a red "Wobbled by dan" label shows. Winning it anyway pays them +15
+    ("SHRUGGED OFF +15 XP" stamp).
   Call-outs and wobbles can't go to the same friend two days running. Friends are pilots on this
-  week's board. Perk XP is kept in `bonus_xp` (reason tip/shrug/landing_fee/callout_won/callout_held)
-  and counts on every board like catch XP; `perk_uses` holds one row per pilot, perk and local day
-  (`detail`: a call-out's rarity). The switch to one perk per record cleared every perk use once on
+  week's board. Perk XP is kept in `bonus_xp` (reason tip/shrug/landing_fee/callout_won/callout_held/callout_lost,
+  the last one negative) and counts on every board like catch XP; `perk_uses` holds one row per pilot,
+  perk and local day (`borrow` and `borrow2` for the two borrows; `detail`: a call-out's rarity or a
+  borrowed plane's hex). The switch to one perk per record cleared every perk use once on
   deploy (the user: "reset everyone's boosts", XP kept; `counters` key `perks:reset:per-record`).
   Holding a record is hard to miss (the user, 2026-12-14: "make it more obvious when you have the
   record for catches"): a toast the first time you hold each one, saying what its perk does; and with
@@ -929,7 +934,7 @@ page, 2026-12-11, because the old page "looked very AI": generic icons, a podium
   which opens the list), borrowable planes ringed in ink instead of jade, and their own "In friends'
   skies" group in the catchable list. The sentence above it counts only your own zones' planes.
   Under a plane's Catch button: the game and its first line only, and for a borrowable plane a
-  second line "Morgan's sky · today's borrow" (the user: "theres too much going on underneath the
+  second line "Morgan's sky · a borrow" (the user: "theres too much going on underneath the
   catch button"). The perks panel lists the records in the same order as Records above it.
   The Leaderboard's "Record perks" panel lists all four, marks yours, and has the friend pickers,
   dares and wobbles waiting on you, and the week's news. Code: `apps/api/src/perks.ts`, with the board

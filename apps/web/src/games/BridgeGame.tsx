@@ -5,6 +5,7 @@ import { DANGER, INK, INK_MUTED, JADE, SKY_100, SKY_200 } from '../lib/format.ts
 import { gameLoop, gameSfx } from '../lib/gameSound.ts';
 import { useReducedMotion } from '../lib/motion.ts';
 import type { MiniGameProps } from './index.ts';
+import { gamePace } from '../lib/gamePace.ts';
 
 /**
  * Jet bridge, by rarity. sweep: how fast the cab slides up and down beside the plane (viewBox
@@ -182,7 +183,7 @@ export function BridgeGame({ tier, onMiss, onWin }: MiniGameProps) {
 
     const tick = (_time: number, deltaMs: number) => {
       if (g.phase === 'done') return;
-      const dt = Math.min(0.05, deltaMs / 1000);
+      const dt = Math.min(0.05, deltaMs / 1000) * gamePace();
       const slow = reducedRef.current ? 0.85 : 1;
 
       if (g.phase === 'wait') {

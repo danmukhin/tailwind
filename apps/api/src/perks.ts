@@ -1,5 +1,5 @@
 import { bonusXp, counters, perkUses, users, type Db } from '@tw/db';
-import { insideZone, PERK_NAME, PERKS, planeZoneFactor, RARITY_TIERS, zoneReadyAt, type FairnessReport, type PerksResponse, type RarityTier } from '@tw/shared';
+import { insideZone, PERK_NAME, PERKS, planeZoneFactor, RARITY_TIERS, tipFor, zoneReadyAt, type FairnessReport, type PerksResponse, type RarityTier } from '@tw/shared';
 import { and, desc, eq, gt, inArray, isNull, lt, sql } from 'drizzle-orm';
 import type { FastifyPluginAsync } from 'fastify';
 import type { Redis } from 'ioredis';
@@ -9,16 +9,17 @@ import { timeZoneOf } from './challenge.ts';
 import { catchingZonesOf } from './routes/zones.ts';
 
 /**
- * Record perks (2026-12-14, the user picked the mild versions: "i like the spicy ones but they cant
- * be that intense", then "you should get different boosts from the different records"). Each record
- * on the Last 7 days board gives its holder one perk (PERK_OF in @tw/shared):
- * - Top XP, Tip jar: +1 XP whenever a friend catches a plane, up to 50 a day. They lose nothing.
+ * Record perks (2026-12-14: the user picked the mild versions, "i like the spicy ones but they cant
+ * be that intense", then "you should get different boosts from the different records", then "a little
+ * bit more spicy", the Medium set). Each record on the Last 7 days board gives its holder one perk
+ * (PERK_OF in @tw/shared; the numbers are PERKS):
+ * - Top XP, Tip jar: 5% of every friend's catch XP (at least 1), up to 50 a day. They keep all theirs.
  * - Rarest, Call-out: once a day, dare one friend to catch a plane as rare as your rarest within 24 h.
- *   They do: +40 to them. They don't: +15 to you.
- * - Catches, Borrow a sky: once a day, catch one plane inside a friend's zone. They get +5 as a
- *   landing fee and can still catch it themselves.
- * - Types, Wobble: once a day, give one friend's next catch game a cosmetic twist (never harder).
- *   Winning it anyway pays them +10.
+ *   They do: +40 to them. They don't: they lose 10 and you get +20.
+ * - Catches, Borrow a sky: two catches a day inside friends' zones. The friend gets +5 as a landing
+ *   fee, and can't catch that plane for an hour.
+ * - Types, Wobble: once a day, one friend's next catch game runs 15% faster. Winning it anyway pays
+ *   them +15.
  * Call-outs and wobbles can't go to the same friend two days running. Friends are pilots who played
  * this week (they're on the board), so nobody comes back to a pile of wobbles.
  */
@@ -37,9 +38,10 @@ async function localDays(db: Db, pilotId: string) {
 }
 
 /** Pay perk XP: a ledger row (counts on the boards) and the pilot's total. */
-async function pay(db: Db, userId: string, xp: number, reason: 'tip' | 'shrug' | 'landing_fee' | 'callout_won' | 'callout_held', fromUserId: string) {
+/** Pay (or, negative, take) perk XP: a ledger row (counts on the boards) and the pilot's total, never below 0. */
+async function pay(db: Db, userId: string, xp: number, reason: 'tip' | 'shrug' | 'landing_fee' | 'callout_won' | 'callout_held' | 'callout_lost', fromUserId: string) {
   await db.insert(bonusXp).values({ userId, xp, reason, fromUserId });
-  await db.update(users).set({ xp: sql`${users.xp} + ${xp}` }).where(eq(users.id, userId));
+  await db.update(users).set({ xp: sql`greatest(${users.xp} + ${xp}, 0)` }).where(eq(users.id, userId));
 }
 
 /** Tip XP a pilot has had today, in their own day. */
@@ -53,20 +55,21 @@ async function tipsToday(db: Db, pilotId: string, tz: string) {
 
 const nameOf = async (db: Db, id: string) => (await db.select({ n: users.displayName }).from(users).where(eq(users.id, id)))[0]?.n ?? 'A pilot';
 
-/** After a catch by `catcherId`: the Top XP holder (unless it's them) gets a tip, up to the daily cap. */
-export async function payTips(db: Db, catcherId: string): Promise<string[]> {
+/**
+ * After a catch worth `xp` by `catcherId`: the Top XP holder (unless it's them) gets 5% of it as a
+ * tip, up to the daily cap. The catcher keeps all of theirs.
+ */
+export async function payTip(db: Db, catcherId: string, xp: number): Promise<{ to: string; xp: number } | undefined> {
   forgetWeekBoard();
   const board = await weekBoard(db);
-  const holders = [board.holders.biggest].filter((h): h is string => h != null && h !== catcherId);
-  const tipped: string[] = [];
-  for (const h of holders) {
-    const { tz } = await localDays(db, h);
-    if ((await tipsToday(db, h, tz)) + PERKS.tipXp > PERKS.tipCap) continue;
-    await pay(db, h, PERKS.tipXp, 'tip', catcherId);
-    tipped.push(board.pilots.get(h)?.displayName ?? 'A pilot');
-  }
-  if (tipped.length) forgetWeekBoard();
-  return tipped;
+  const h = board.holders.biggest;
+  if (h == null || h === catcherId) return undefined;
+  const { tz } = await localDays(db, h);
+  const tip = Math.min(tipFor(xp), PERKS.tipCap - (await tipsToday(db, h, tz)));
+  if (tip <= 0) return undefined;
+  await pay(db, h, tip, 'tip', catcherId);
+  forgetWeekBoard();
+  return { to: board.pilots.get(h)?.displayName ?? 'A pilot', xp: tip };
 }
 
 /** After a catch: if its game was wobbled, the pilot shrugged it off, and gets paid for it. */
@@ -112,14 +115,18 @@ export async function settleCallouts(db: Db, pilotId: string, tier: RarityTier):
   return won[0] ? { xp: PERKS.calloutWin, by: await nameOf(db, won[0].by) } : undefined;
 }
 
-/** Call-outs nobody matched in time: the holder keeps them, and gets paid. Safe to call often. */
+/** Call-outs nobody matched in time: the holder gets paid and the friend loses a little. Safe to call often. */
 export async function expireCallouts(db: Db) {
   const kept = await db
     .update(perkUses)
     .set({ usedAt: new Date(), shrugged: false })
     .where(and(eq(perkUses.perk, 'callout'), isNull(perkUses.usedAt), lt(perkUses.createdAt, new Date(Date.now() - PERKS.calloutHours * 3_600_000))))
     .returning({ holder: perkUses.userId, friend: perkUses.friendId });
-  for (const k of kept) await pay(db, k.holder, PERKS.calloutHold, 'callout_held', k.friend);
+  for (const k of kept) {
+    await pay(db, k.holder, PERKS.calloutHold, 'callout_held', k.friend);
+    await pay(db, k.friend, -PERKS.calloutLoss, 'callout_lost', k.holder);
+  }
+  if (kept.length) forgetWeekBoard();
 }
 
 /**
@@ -139,15 +146,18 @@ export interface FriendZone {
   friendName: string;
 }
 
+/** Borrow a sky's perk_uses rows: one per borrowed catch a day ('borrow', 'borrow2'; the key is pilot, perk, day). */
+const BORROWS = Array.from({ length: PERKS.borrowsPerDay }, (_, i) => (i ? `borrow${i + 1}` : 'borrow'));
+
 /** Friends' catching zones a Catches holder could borrow right now (none if they can't today). */
 async function borrowableZones(db: Db, redis: Redis, pilotId: string, board: Board): Promise<FriendZone[]> {
   if (board.holders.mostCatches !== pilotId) return [];
   const { today } = await localDays(db, pilotId);
-  const [used] = await db
+  const used = await db
     .select({ day: perkUses.day })
     .from(perkUses)
-    .where(and(eq(perkUses.userId, pilotId), eq(perkUses.perk, 'borrow'), eq(perkUses.day, today)));
-  if (used) return [];
+    .where(and(eq(perkUses.userId, pilotId), inArray(perkUses.perk, BORROWS), eq(perkUses.day, today)));
+  if (used.length >= BORROWS.length) return [];
   const out: FriendZone[] = [];
   for (const [id, p] of board.pilots) {
     if (id === pilotId) continue;
@@ -180,16 +190,32 @@ export function bestFriendZone(zones: FriendZone[], plane: { lat: number; lon: n
 }
 
 /**
- * Use today's borrow for a catch in `friendId`'s sky. False if it was already used (two catches at
- * once). The friend's landing fee is paid by `payLandingFee` once the catch is saved.
+ * Use one of today's borrows for catching `hex` in `friendId`'s sky (it locks that plane for them).
+ * False if they're all used (two catches at once). The friend's landing fee is paid by
+ * `payLandingFee` once the catch is saved.
  */
-export async function claimBorrow(db: Db, pilotId: string, friendId: string) {
+export async function claimBorrow(db: Db, pilotId: string, friendId: string, hex: string) {
   const { today } = await localDays(db, pilotId);
-  const rows = await db.insert(perkUses).values({ userId: pilotId, perk: 'borrow', day: today, friendId }).onConflictDoNothing().returning({ day: perkUses.day });
   zoneCache.delete(pilotId);
-  return rows.length > 0;
+  for (const perk of BORROWS) {
+    const rows = await db.insert(perkUses).values({ userId: pilotId, perk, day: today, friendId, detail: hex }).onConflictDoNothing().returning({ day: perkUses.day });
+    if (rows.length) return true;
+  }
+  return false;
 }
 export const payLandingFee = (db: Db, pilotId: string, friendId: string) => pay(db, friendId, PERKS.landingFee, 'landing_fee', pilotId);
+
+/** Planes friends borrowed from your sky in the last hour: you can't catch them until `until`. */
+export async function borrowLocksOn(db: Db, pilotId: string): Promise<Map<string, { by: string; until: string }>> {
+  const rows = await db
+    .select({ hex: perkUses.detail, by: users.displayName, at: perkUses.createdAt })
+    .from(perkUses)
+    .leftJoin(users, eq(users.id, perkUses.userId))
+    .where(and(eq(perkUses.friendId, pilotId), inArray(perkUses.perk, BORROWS), gt(perkUses.createdAt, new Date(Date.now() - PERKS.borrowLockMin * 60_000))));
+  return new Map(
+    rows.filter((r) => r.hex).map((r) => [r.hex!, { by: r.by ?? 'A pilot', until: new Date(r.at.getTime() + PERKS.borrowLockMin * 60_000).toISOString() }]),
+  );
+}
 
 const pilotId = z.string().uuid();
 
@@ -229,7 +255,7 @@ export const perkRoutes: FastifyPluginAsync<{ db: Db; redis: Redis }> = async (a
     const yesterdayOn = (perk: string) => mine.find((m) => m.perk === perk && m.day === yesterday)?.friendId;
     const wobble = todayUse('wobble');
     const callout = todayUse('callout');
-    const borrow = todayUse('borrow');
+    const borrows = mine.filter((m) => m.day === today && BORROWS.includes(m.perk));
     const records = recordsOf(board, me);
     const rarestTier = board.response.records.rarest?.detail;
     const feedText: Record<string, (from: string) => string> = {
@@ -237,6 +263,7 @@ export const perkRoutes: FastifyPluginAsync<{ db: Db; redis: Redis }> = async (a
       landing_fee: (f) => `${f} landed in your sky`,
       callout_won: (f) => `Matched ${f}'s call-out`,
       callout_held: (f) => `${f} didn't match your call-out`,
+      callout_lost: (f) => `Missed ${f}'s call-out`,
     };
     return {
       records,
@@ -254,7 +281,7 @@ export const perkRoutes: FastifyPluginAsync<{ db: Db; redis: Redis }> = async (a
             ...(yesterdayOn('callout') === uid ? { callout: 'Called out yesterday' } : {}),
           },
         })),
-      borrowedToday: borrow ? nameFor(borrow.friendId) : null,
+      borrowedToday: borrows.map((b) => nameFor(b.friendId)),
       wobblesWaiting: waiting.map((w) => w.by ?? 'A pilot'),
       calledOut: callouts.map((c) => ({ by: c.by ?? 'A pilot', tier: (c.tier ?? 'legendary') as RarityTier, endsAt: new Date(c.at.getTime() + PERKS.calloutHours * 3_600_000).toISOString() })),
       feed: news.map((n) => ({ text: (feedText[n.reason] ?? (() => 'Record perk'))(n.from ?? 'a pilot'), xp: n.xp, at: n.at.toISOString() })),

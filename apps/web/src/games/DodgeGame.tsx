@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'react';
 import { DANGER, INK, SKY_100, planePath } from '../lib/format.ts';
 import { gameLoop, gameSfx } from '../lib/gameSound.ts';
 import type { MiniGameProps } from './index.ts';
+import { gamePace } from '../lib/gamePace.ts';
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
@@ -138,7 +139,7 @@ export function DodgeGame({ tier, plane, onMiss, onWin }: MiniGameProps) {
 
     const tick = (_time: number, deltaMs: number) => {
       if (g.done) return;
-      const dt = Math.min(0.05, deltaMs / 1000);
+      const dt = Math.min(0.05, deltaMs / 1000) * gamePace();
       t += dt;
 
       // Steer: arrow keys move the target; a held finger sets it. The plane eases towards it.

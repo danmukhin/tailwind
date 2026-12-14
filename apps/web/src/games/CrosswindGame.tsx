@@ -5,6 +5,7 @@ import { DANGER, INK, INK_MUTED, PLANE_PATH, SKY_100, SKY_200 } from '../lib/for
 import { gameLoop, gameSfx } from '../lib/gameSound.ts';
 import { useReducedMotion } from '../lib/motion.ts';
 import type { MiniGameProps } from './index.ts';
+import { gamePace } from '../lib/gamePace.ts';
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
@@ -152,7 +153,7 @@ export function CrosswindGame({ tier, onMiss, onWin }: MiniGameProps) {
     const tick = (_time: number, deltaMs: number) => {
       const g = stateRef.current;
       if (g.done) return;
-      const dt = Math.min(0.05, deltaMs / 1000);
+      const dt = Math.min(0.05, deltaMs / 1000) * gamePace();
       g.t += dt;
 
       // Wind: every so often pick a new strength, sometimes from the other side. The windsock and

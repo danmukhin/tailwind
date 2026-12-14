@@ -5,6 +5,7 @@ import { DANGER, INK, planePath } from '../lib/format.ts';
 import { gameSfx } from '../lib/gameSound.ts';
 import { useReducedMotion } from '../lib/motion.ts';
 import { WAYPOINTS, type MiniGameProps } from './index.ts';
+import { gamePace } from '../lib/gamePace.ts';
 
 interface Pt {
   x: number;
@@ -111,7 +112,7 @@ export function WaypointsGame({ tier, plane, onMiss, onWin }: MiniGameProps) {
   useEffect(() => {
     const tick = (_time: number, deltaMs: number) => {
       const g = state.current;
-      const dt = Math.min(0.05, deltaMs / 1000);
+      const dt = Math.min(0.05, deltaMs / 1000) * gamePace();
       // The little plane flies the newest leg (even after the last waypoint), easing in at the end.
       const L = leg.current;
       if (L.t < LEG_S) {

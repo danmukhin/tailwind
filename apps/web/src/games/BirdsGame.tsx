@@ -5,6 +5,7 @@ import { DANGER, INK, JADE, PLANE_PATHS, SKY_100 } from '../lib/format.ts';
 import { gameSfx } from '../lib/gameSound.ts';
 import { useReducedMotion } from '../lib/motion.ts';
 import type { MiniGameProps } from './index.ts';
+import { gamePace } from '../lib/gamePace.ts';
 
 /**
  * Bird strike, by rarity. count: birds to scatter, speed: how fast they fly in (units per second;
@@ -271,7 +272,7 @@ export function BirdsGame({ tier, plane, onMiss, onWin }: MiniGameProps) {
     };
 
     const tick = (_time: number, deltaMs: number) => {
-      const dt = Math.min(0.05, deltaMs / 1000);
+      const dt = Math.min(0.05, deltaMs / 1000) * gamePace();
       const reduce = reducedRef.current;
       const slow = reduce ? 0.85 : 1;
       g.missT += dt;

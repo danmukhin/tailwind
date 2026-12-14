@@ -5,6 +5,7 @@ import { DANGER, INK, JADE, SKY_100, SKY_200 } from '../lib/format.ts';
 import { gameSfx } from '../lib/gameSound.ts';
 import { useReducedMotion } from '../lib/motion.ts';
 import type { MiniGameProps } from './index.ts';
+import { gamePace } from '../lib/gamePace.ts';
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
@@ -224,7 +225,7 @@ export function BagsGame({ tier, onMiss, onWin }: MiniGameProps) {
     };
 
     const tick = (_time: number, deltaMs: number) => {
-      const dt = Math.min(0.05, deltaMs / 1000);
+      const dt = Math.min(0.05, deltaMs / 1000) * gamePace();
       const reduce = reducedRef.current;
       const fall = p.fall / (reduce ? 0.85 : 1);
       g.now += dt;

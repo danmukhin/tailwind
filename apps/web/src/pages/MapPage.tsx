@@ -70,6 +70,7 @@ export function MapPage() {
   const perks = usePerks().data;
   const holdsCatches = perks?.records.includes('mostCatches') ?? false;
   const borrowable = catchable.filter((p) => p.borrowFrom);
+  const borrowsLeft = Math.max(0, PERKS.borrowsPerDay - (perks?.borrowedToday.length ?? 0));
   const ownCatchable = catchable.length - borrowable.length;
   const [placing, setPlacing] = useState<Placing | null>(() => (params.get('home') === 'pick' ? { kind: 'home' } : null));
   const [proposal, setProposal] = useState<Proposal | null>(null);
@@ -679,8 +680,8 @@ export function MapPage() {
         {holdsCatches && (
           <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink-muted">
             <span className="rounded-[3px] bg-ink px-1.5 py-1 font-display text-[11px] font-bold uppercase leading-none tracking-[0.08em] text-white">Catches record</span>
-            {perks?.borrowedToday ? (
-              <span>Borrow a sky used today, in {perks.borrowedToday}&rsquo;s sky. Back tomorrow.</span>
+            {borrowsLeft === 0 ? (
+              <span>Both borrows used today. Back tomorrow.</span>
             ) : borrowable.length > 0 ? (
               <button
                 type="button"
@@ -690,8 +691,9 @@ export function MapPage() {
                 {borrowable.length} {borrowable.length === 1 ? 'plane' : 'planes'} in friends&rsquo; skies
               </button>
             ) : (
-              <span>Borrow a sky is on: planes in friends&rsquo; zones get a dark ring. One a day.</span>
+              <span>Borrow a sky is on: planes in friends&rsquo; zones get a dark ring.</span>
             )}
+            {borrowsLeft > 0 && <span>{borrowsLeft} left today</span>}
           </p>
         )}
         {/* Your zones, one tap away: a dark key that opens the zones panel (and flies to them), and
@@ -878,7 +880,9 @@ function CatchableList({ planes, onSelect, onClose }: { planes: NearbyAircraft[]
             <span className="rounded-[3px] bg-ink px-1.5 py-1 font-display text-[11px] font-bold leading-none tracking-[0.08em] text-white">Catches record</span>
             In friends&rsquo; skies · {borrow.length}
           </h3>
-          <p className="mt-2 text-sm text-ink-muted">You can catch one of these today. The friend whose zone it is gets +{PERKS.landingFee} XP and can still catch it too.</p>
+          <p className="mt-2 text-sm text-ink-muted">
+            You can catch {PERKS.borrowsPerDay} of these a day. Each one is yours: the friend whose zone it is gets +{PERKS.landingFee} XP and can&rsquo;t catch it for an hour.
+          </p>
           <div className="mt-1">
             {borrow.map((p) => (
               <PlaneRow key={p.hex} plane={p} onSelect={() => onSelect(p.hex)} />

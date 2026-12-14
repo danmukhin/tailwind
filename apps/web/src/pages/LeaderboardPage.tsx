@@ -576,19 +576,21 @@ function Perks() {
         </Button>
       </span>
     );
+  const pct = (x: number) => `${Math.round(x * 100)}%`;
   /** "a Rare or rarer"; nothing is rarer than legendary. */
   const dare = (t: RarityTier | null) => (t ? `${TIER_LABEL[t]}${t === 'legendary' ? '' : ' or rarer'}` : 'plane as rare as your rarest');
+  const aDare = (t: RarityTier | null) => `${t === 'epic' || t === 'uncommon' ? 'an' : 'a'} ${dare(t)}`;
   // Same order as the Records list above it: Rarest, Top XP, Catches, Types.
   const rows: { record: RecordKey; label: string; what: string; body: React.ReactNode }[] = [
     {
       record: 'rarest',
       label: 'Rarest',
-      what: `Dare a friend to catch a plane as rare as yours within ${PERKS.calloutHours} h: +${PERKS.calloutWin} to them if they do, +${PERKS.calloutHold} to you if not.`,
+      what: `Dare a friend to catch a plane as rare as yours within ${PERKS.calloutHours} h: +${PERKS.calloutWin} to them if they do; if not, they lose ${PERKS.calloutLoss} and you get +${PERKS.calloutHold}.`,
       body: (
         <>
           {!p.calloutToday && (
             <span className="mt-0.5 block text-ink-muted">
-              Dare a friend to catch a {dare(p.calloutTier)} in {PERKS.calloutHours} h. They do: +{PERKS.calloutWin} to them. They don&rsquo;t: +{PERKS.calloutHold} to you.
+              Dare a friend to catch {aDare(p.calloutTier)} in {PERKS.calloutHours} h. They do: +{PERKS.calloutWin} to them. They don&rsquo;t: &minus;{PERKS.calloutLoss} to them, +{PERKS.calloutHold} to you.
             </span>
           )}
           {onFriend('callout', p.calloutToday, 'Called out')}
@@ -598,32 +600,32 @@ function Perks() {
     {
       record: 'biggest',
       label: 'Top XP',
-      what: `+${PERKS.tipXp} XP whenever a friend catches a plane, up to ${PERKS.tipCap} a day.`,
+      what: `${pct(PERKS.tipShare)} of every friend's catch XP, up to ${PERKS.tipCap} a day. They keep all of theirs.`,
       body: (
         <span className="mt-0.5 block text-ink-muted">
-          <span className="tabular font-display text-base font-semibold text-ink">{p.tipsToday}</span>/{PERKS.tipCap} XP today. +{PERKS.tipXp} whenever a friend catches a plane.
+          <span className="tabular font-display text-base font-semibold text-ink">{p.tipsToday}</span>/{PERKS.tipCap} XP today. {pct(PERKS.tipShare)} of every friend&rsquo;s catch.
         </span>
       ),
     },
     {
       record: 'mostCatches',
       label: 'Catches',
-      what: `Catch one plane a day in a friend's zone; they get +${PERKS.landingFee} XP.`,
+      what: `Catch ${PERKS.borrowsPerDay} planes a day in friends' zones. Each is yours: they get +${PERKS.landingFee} XP and can't catch it for an hour.`,
       body: (
         <span className="mt-0.5 block text-ink-muted">
-          {p.borrowedToday
-            ? `Used in ${p.borrowedToday}'s sky today.`
-            : `Planes in a friend's zone show as catchable on your map. Catch one a day there; they get +${PERKS.landingFee} XP.`}
+          {p.borrowedToday.length >= PERKS.borrowsPerDay
+            ? `Both used today, in ${[...new Set(p.borrowedToday)].join(' and ')}'s ${new Set(p.borrowedToday).size > 1 ? 'skies' : 'sky'}. Back tomorrow.`
+            : `${p.borrowedToday.length ? `${PERKS.borrowsPerDay - p.borrowedToday.length} left today. ` : ''}Planes in a friend's zone show as catchable on your map. Catch ${PERKS.borrowsPerDay} a day there; each is yours for an hour, and they get +${PERKS.landingFee} XP.`}
         </span>
       ),
     },
     {
       record: 'mostTypes',
       label: 'Types',
-      what: `Give a friend's next catch game a twist, just for show; +${PERKS.shrugXp} to them if they win anyway.`,
+      what: `Speed up a friend's next catch game ${pct(PERKS.wobblePace - 1)}; +${PERKS.shrugXp} to them if they win anyway.`,
       body: (
         <>
-          {!p.wobbledToday && <span className="mt-0.5 block text-ink-muted">Give a friend&rsquo;s next catch game a twist, just for show. One a day.</span>}
+          {!p.wobbledToday && <span className="mt-0.5 block text-ink-muted">Make a friend&rsquo;s next catch game run {pct(PERKS.wobblePace - 1)} faster. One a day.</span>}
           {onFriend('wobble', p.wobbledToday, 'Wobbled')}
         </>
       ),
@@ -639,7 +641,7 @@ function Perks() {
           <li key={`${c.by}${c.endsAt}`} className={row}>
             <span className={key}>Dare</span>
             <span>
-              {c.by} called you out: catch a {dare(c.tier)} by {new Date(c.endsAt).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' })} for +{PERKS.calloutWin} XP.
+              {c.by} called you out: catch {aDare(c.tier)} by {new Date(c.endsAt).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' })} for +{PERKS.calloutWin} XP, or lose {PERKS.calloutLoss}.
             </span>
           </li>
         ))}
@@ -647,7 +649,7 @@ function Perks() {
           <li className={row}>
             <span className={key}>Heads up</span>
             <span>
-              {p.wobblesWaiting.join(' and ')} wobbled your next catch game. It&rsquo;s only for show: win it for +{PERKS.shrugXp} XP.
+              {p.wobblesWaiting.join(' and ')} wobbled your next catch game: it runs {pct(PERKS.wobblePace - 1)} faster. Win it anyway for +{PERKS.shrugXp} XP.
             </span>
           </li>
         )}
@@ -672,7 +674,8 @@ function Perks() {
           <li key={f.at} className={row}>
             <span className={key}>{new Date(f.at).toLocaleDateString(undefined, { weekday: 'short' })}</span>
             <span>
-              {f.text} <span className="tabular font-semibold text-jade-dark">+{f.xp} XP</span>
+              {f.text}{' '}
+              {f.xp < 0 ? <span className="tabular font-semibold text-ink-muted">&minus;{-f.xp} XP</span> : <span className="tabular font-semibold text-jade-dark">+{f.xp} XP</span>}
             </span>
           </li>
         ))}

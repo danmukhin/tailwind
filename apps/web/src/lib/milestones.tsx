@@ -14,10 +14,10 @@ const RECORDS_KEY = 'tailwind.records.v1';
 const RECORD_NAME: Record<RecordKey, string> = { rarest: 'Rarest', biggest: 'Top XP', mostCatches: 'Catches', mostTypes: 'Types' };
 /** What each record's perk does, in a line. */
 const PERK_LINE: Record<RecordKey, string> = {
-  biggest: `+${PERKS.tipXp} XP whenever a friend catches a plane, up to ${PERKS.tipCap} a day.`,
-  rarest: `Dare a friend to catch a plane as rare as your rarest, once a day.`,
-  mostCatches: `Planes in your friends' zones are catchable on your map. Catch one a day there.`,
-  mostTypes: `Give a friend's next catch game a twist, just for show, once a day.`,
+  biggest: `${Math.round(PERKS.tipShare * 100)}% of every friend's catch XP comes to you, up to ${PERKS.tipCap} a day.`,
+  rarest: `Dare a friend to catch a plane as rare as your rarest, once a day. Miss it and they lose ${PERKS.calloutLoss}.`,
+  mostCatches: `Planes in your friends' zones are catchable on your map. Catch ${PERKS.borrowsPerDay} a day there.`,
+  mostTypes: `Make a friend's next catch game run ${Math.round((PERKS.wobblePace - 1) * 100)}% faster, once a day.`,
 };
 const ordinal = (n: number) => `${n}${n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th'}`;
 

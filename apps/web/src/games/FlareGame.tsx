@@ -5,6 +5,7 @@ import { DANGER, INK, INK_FAINT, INK_MUTED, JADE, SKY_100, SKY_200 } from '../li
 import { gameLoop, gameSfx } from '../lib/gameSound.ts';
 import { useReducedMotion } from '../lib/motion.ts';
 import type { MiniGameProps } from './index.ts';
+import { gamePace } from '../lib/gamePace.ts';
 
 /**
  * Flare, by rarity. slope: how steep the approach is (height lost per unit flown), zone: length
@@ -192,7 +193,7 @@ export function FlareGame({ tier, onMiss, onWin }: MiniGameProps) {
 
     const tick = (_time: number, deltaMs: number) => {
       if (g.done) return;
-      const dt = Math.min(0.05, deltaMs / 1000) * (reducedRef.current ? 0.85 : 1);
+      const dt = Math.min(0.05, deltaMs / 1000) * (reducedRef.current ? 0.85 : 1) * gamePace();
       if (g.pause > 0) {
         g.pause -= dt;
         if (g.pause <= 0) restart();
