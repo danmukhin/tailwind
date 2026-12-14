@@ -47,10 +47,23 @@ const FX_S = 0.5;
 /** Gap between bags that come as a pair. */
 const PAIR_S = 0.35;
 const SLOTS = 6;
+/** Gravity (units/s²) for a bag bouncing off the cart's corner. */
+const BOUNCE_G = 260;
+/**
+ * The pile on the cart (the user, 2026-12-14: "bags pile up on the cart"): it holds this many
+ * bags; a new one lands on top and the bottom one goes into the hold. Each bag sits this much
+ * higher than the one under it (they overlap, so the pile stays low and never hides a falling bag).
+ */
+const PILE = 3;
+const STEP = 3.6;
+/** Seconds the bottom bag takes to fade out when the pile is full. */
+const PILE_FADE = 0.25;
+/** The most the pile leans (units sideways per bag up) as the cart slides. */
+const LEAN_MAX = 1.5;
 const TICK = 'M-2 0L-0.6 1.4L2.2 -1.4';
 
 interface Bag {
-  state: 'off' | 'hold' | 'fall' | 'caught' | 'lost';
+  state: 'off' | 'hold' | 'fall' | 'bounce' | 'caught' | 'lost';
   x: number;
   y: number;
   t: number;
@@ -60,8 +73,42 @@ interface Bag {
   tickT: number;
   tickX: number;
   tickY: number;
+  /** Bouncing off the cart: its speed (units/s), and how it tumbles (degrees, degrees/s). */
+  vx: number;
+  vy: number;
+  rot: number;
+  spin: number;
+  /** Where it's drawn on the way down: it can come to rest on top of the pile a moment before it counts as caught. */
+  dy: number;
+  /** It went past the top of the pile beside the cart, so it doesn't rest on it. */
+  beside: boolean;
 }
-const freshBag = (): Bag => ({ state: 'off', x: 50, y: Y_BELT, t: 0, fragile: false, off: 0, tickT: 99, tickX: 0, tickY: 0 });
+const freshBag = (): Bag => ({
+  state: 'off',
+  x: 50,
+  y: Y_BELT,
+  t: 0,
+  fragile: false,
+  off: 0,
+  tickT: 99,
+  tickX: 0,
+  tickY: 0,
+  vx: 0,
+  vy: 0,
+  rot: 0,
+  spin: 0,
+  dy: Y_BELT,
+  beside: false,
+});
+
+/** A bag in the pile: where it sits along the cart, its own tilt, its height and fall speed, and (going into the hold) how long it's been fading. */
+interface Piled {
+  off: number;
+  tilt: number;
+  y: number;
+  vy: number;
+  fade: number;
+}
 
 /** Where a bag is, u = time since it left the belt / fall time: a little gravity, same arrival. */
 const fallY = (u: number) => Y_BELT + (Y_CART - Y_BELT) * (0.6 * u + 0.4 * u * u);
@@ -91,8 +138,16 @@ export function BagsGame({ tier, onMiss, onWin }: MiniGameProps) {
   const stickerRefs = useRef<(SVGGElement | null)[]>([]);
   const markRefs = useRef<(SVGLineElement | null)[]>([]);
   const tickRefs = useRef<(SVGPathElement | null)[]>([]);
+  const pileRefs = useRef<(SVGGElement | null)[]>([]);
   const stateRef = useRef({
     bags: Array.from({ length: SLOTS }, freshBag),
+    /** The pile on the cart, bottom bag first. */
+    pile: [] as Piled[],
+    /** The cart's speed (smoothed), where it was last frame, and the pile's lean and how fast that's changing. */
+    vel: 0,
+    prevCx: 50,
+    lean: 0,
+    leanV: 0,
     cx: 50,
     keys: { left: false, right: false },
     /** While dragging: the cart's offset from the pointer, so it doesn't jump under the finger. */
@@ -125,6 +180,27 @@ export function BagsGame({ tier, onMiss, onWin }: MiniGameProps) {
       b.tickX = x;
       b.tickY = y;
     };
+    /** A bag hits the apron: a miss, unless it's fragile (that's the right call). False once the game's won. */
+    const ground = (b: Bag, why: string) => {
+      b.state = 'lost';
+      b.t = 0;
+      b.y = Y_GROUND;
+      if (g.done) {
+        // Still in the air when the hold filled: it just goes.
+        b.state = 'off';
+        return false;
+      }
+      // A heavier thump as it hits the apron.
+      gameSfx.thud(0.35);
+      if (b.fragile) {
+        g.note = { text: 'Good call', bad: false, at: g.now };
+        gameSfx.tap(1.4);
+        tickAt(b, b.x, Y_GROUND - 9);
+      } else {
+        miss(why);
+      }
+      return true;
+    };
 
     /** The next bag: somewhere the cart can reach in time from where the last one lands. */
     const spawn = (b: Bag, paired: boolean) => {
@@ -156,6 +232,21 @@ export function BagsGame({ tier, onMiss, onWin }: MiniGameProps) {
 
       const kx = (g.keys.right ? 1 : 0) - (g.keys.left ? 1 : 0);
       if (!g.done) g.cx = clamp(g.cx + kx * KEY_SPEED * dt, half, 100 - half);
+
+      // The pile lags behind as the cart slides and springs back (a bit past, then settles) when it stops.
+      if (reduce) {
+        g.lean = 0;
+        g.leanV = 0;
+      } else if (dt > 0) {
+        g.vel += ((g.cx - g.prevCx) / dt - g.vel) * Math.min(1, dt * 20);
+        const want = clamp(-g.vel * 0.018, -LEAN_MAX, LEAN_MAX);
+        g.leanV += ((want - g.lean) * 180 - g.leanV * 10) * dt;
+        g.lean += g.leanV * dt;
+      }
+      g.prevCx = g.cx;
+      // Bags resting in the pile, and the height a falling bag comes to rest at on top of them.
+      const resting = g.pile.filter((q) => q.fade < 0).length;
+      const pileTop = Y_CART - resting * STEP;
 
       if (!g.done) {
         g.nextIn -= dt;
@@ -201,10 +292,16 @@ export function BagsGame({ tier, onMiss, onWin }: MiniGameProps) {
             if (b.fragile) {
               miss('Fragile, let it fall');
             } else {
+              // It joins the pile, from where it's drawn (resting on top), with a slight tilt of its
+              // own. A full pile sends its bottom bag into the hold, and the rest settle down a step.
+              g.pile.push({ off: b.off, tilt: reduce ? 0 : (Math.random() - 0.5) * 8, y: b.dy, vy: 0, fade: -1 });
+              const bottom = g.pile.find((q) => q.fade < 0);
+              if (bottom && resting + 1 > PILE) bottom.fade = 0;
+              while (g.pile.length > PILE + 2) g.pile.shift();
               g.caught += 1;
               // A note that climbs with every bag loaded.
               gameSfx.hit(g.caught - 1);
-              tickAt(b, g.cx, Y_CART - 9);
+              tickAt(b, g.cx, b.dy - 9);
               g.note = null;
               if (meterRef.current) meterRef.current.style.transform = `scaleX(${Math.min(1, g.caught / p.need)})`;
               if (g.caught >= p.need) {
@@ -213,25 +310,42 @@ export function BagsGame({ tier, onMiss, onWin }: MiniGameProps) {
                 cb.current.onWin();
               }
             }
+          } else if (prevY < Y_CART && b.y >= Y_CART && !g.done && Math.abs(b.x - g.cx) <= half + BAG_W / 2 + 1) {
+            // Just missed: it clips the cart's corner and bounces off, away from the cart, tumbling
+            // (the user, 2026-12-14: "make the bags kinda bounce off the corner of the cart if you miss it").
+            const side = Math.sign(b.x - g.cx) || 1;
+            b.state = 'bounce';
+            b.y = Math.min(Y_CART, b.dy);
+            b.vx = side * (26 + Math.random() * 12);
+            b.vy = -(48 + Math.random() * 10);
+            b.rot = 0;
+            b.spin = reduce ? 0 : side * (360 + Math.random() * 240);
+            // A clank off the cart's frame.
+            gameSfx.tap(1.7);
+            gameSfx.thud(0.12);
           } else if (b.y >= Y_GROUND) {
-            b.state = 'lost';
-            b.t = 0;
-            b.y = Y_GROUND;
-            if (g.done) {
-              // Still in the air when the hold filled: it just goes.
-              b.state = 'off';
-              continue;
-            }
-            // A heavier thump as it hits the apron.
-            gameSfx.thud(0.35);
-            if (b.fragile) {
-              g.note = { text: 'Good call', bad: false, at: g.now };
-              gameSfx.tap(1.4);
-              tickAt(b, b.x, Y_GROUND - 9);
-            } else {
-              miss('Dropped one');
-            }
+            if (!ground(b, 'Dropped one')) continue;
           }
+          if (b.state === 'fall') {
+            // Over the cart, it comes to rest on top of the pile (it still only counts once it
+            // reaches the cart, as before). Slide away and it drops off the side; once it's gone
+            // past the pile beside the cart it just keeps falling.
+            const over = !g.done && Math.abs(b.x - g.cx) <= half + GRACE;
+            if (!over && b.y > pileTop) b.beside = true;
+            if (over && !b.beside) b.dy = Math.min(b.y, pileTop);
+            else b.dy = b.dy < b.y ? Math.min(b.y, b.dy + 120 * dt) : b.y;
+          }
+        } else if (b.state === 'bounce') {
+          b.vy += BOUNCE_G * dt;
+          b.x += b.vx * dt;
+          b.y += b.vy * dt;
+          b.rot += b.spin * dt;
+          // Off the panel's side walls, if it gets that far.
+          if (b.x < BAG_W / 2 || b.x > 100 - BAG_W / 2) {
+            b.x = clamp(b.x, BAG_W / 2, 100 - BAG_W / 2);
+            b.vx = -b.vx * 0.5;
+          }
+          if (b.y >= Y_GROUND && !ground(b, 'Bounced off the cart')) continue;
         } else if (b.state === 'caught') {
           b.x = g.cx + b.off;
           if (b.t > FX_S) b.state = 'off';
@@ -240,19 +354,54 @@ export function BagsGame({ tier, onMiss, onWin }: MiniGameProps) {
         }
       }
 
+      // The pile: each bag drops onto the one under it; the bottom one fades into the hold.
+      let layer = 0;
+      for (const q of g.pile) {
+        if (q.fade >= 0) {
+          q.fade += dt;
+          continue;
+        }
+        const target = Y_CART - layer * STEP;
+        layer += 1;
+        if (reduce) {
+          q.y = target;
+          q.vy = 0;
+        } else if (q.y < target) {
+          q.vy += 400 * dt;
+          q.y = Math.min(target, q.y + q.vy * dt);
+          if (q.y >= target) q.vy = 0;
+        } else {
+          q.y += (target - q.y) * Math.min(1, dt * 25);
+        }
+      }
+      g.pile = g.pile.filter((q) => q.fade < PILE_FADE);
+
       // Draw.
       beltRef.current?.setAttribute('stroke-dashoffset', (-g.belt).toFixed(2));
       cartRef.current?.setAttribute('transform', `translate(${g.cx.toFixed(2)} 0)`);
+      pileRefs.current.forEach((el, i) => {
+        if (!el) return;
+        const q = g.pile[i];
+        el.style.display = q ? '' : 'none';
+        if (!q) return;
+        // Higher bags lean further, and tip the way they lean.
+        const h = (Y_CART - q.y) / STEP;
+        el.setAttribute('transform', `translate(${(q.off + g.lean * h).toFixed(2)} ${q.y.toFixed(2)}) rotate(${(q.tilt + g.lean * 2.5).toFixed(1)})`);
+        el.style.opacity = q.fade >= 0 ? String(Math.max(0, 1 - q.fade / PILE_FADE)) : '1';
+      });
       g.bags.forEach((b, i) => {
         const el = bagRefs.current[i];
         if (el) {
-          const shown = b.state !== 'off';
+          // A caught bag is drawn in the pile now (unless it was fragile: that one flashes red and fades).
+          const shown = b.state !== 'off' && !(b.state === 'caught' && !b.fragile);
           el.style.display = shown ? '' : 'none';
           if (shown) {
             // Pops onto the belt, and tips over when it lands on the ground.
             const pop = b.state === 'hold' && !reduce ? 0.6 + 0.4 * clamp(b.t / 0.15, 0, 1) : 1;
-            const tilt = b.state === 'lost' && !b.fragile ? (b.x < 50 ? -12 : 12) : 0;
-            el.setAttribute('transform', `translate(${b.x.toFixed(2)} ${b.y.toFixed(2)}) rotate(${tilt}) scale(${pop.toFixed(3)})`);
+            // Tumbling off the cart; on the ground, tipped over (the way it was going, if it bounced).
+            const tilt = b.state === 'bounce' ? b.rot : b.state === 'lost' && !b.fragile ? (b.vx ? Math.sign(b.vx) * 14 : b.x < 50 ? -12 : 12) : 0;
+            const y = b.state === 'fall' ? b.dy : b.y;
+            el.setAttribute('transform', `translate(${b.x.toFixed(2)} ${y.toFixed(2)}) rotate(${tilt}) scale(${pop.toFixed(3)})`);
             el.style.opacity = b.state === 'caught' || b.state === 'lost' ? String(Math.max(0, 1 - b.t / FX_S)) : b.t < 0 ? '0' : '1';
           }
         }
@@ -374,6 +523,20 @@ export function BagsGame({ tier, onMiss, onWin }: MiniGameProps) {
           ))}
           {/* The cart: a flat bed between two posts (its catching width), on two wheels. */}
           <g ref={cartRef} transform="translate(50 0)">
+            {/* The pile of caught bags, bottom first, so each one sits in front of the one under it. */}
+            {Array.from({ length: PILE + 2 }, (_, i) => (
+              <g
+                key={`pile${i}`}
+                ref={(el) => {
+                  pileRefs.current[i] = el;
+                }}
+                style={{ display: 'none' }}
+              >
+                <path d="M-2.5 -4V-5.8H2.5V-4" fill="none" stroke={INK} strokeWidth="0.8" strokeLinejoin="round" />
+                <rect x={-BAG_W / 2} y={-BAG_H / 2} width={BAG_W} height={BAG_H} rx="1.5" fill="#FFFFFF" stroke={INK} strokeWidth="0.8" />
+                <line x1={-BAG_W / 2} y1="0.6" x2={BAG_W / 2} y2="0.6" stroke={INK} strokeOpacity="0.3" strokeWidth="0.6" />
+              </g>
+            ))}
             <rect x={-half} y={CART_TOP} width={p.cart} height="4" rx="0.8" fill={INK} />
             <path d={`M${-half + 0.4} ${CART_TOP}V${CART_TOP - 4}M${half - 0.4} ${CART_TOP}V${CART_TOP - 4}`} stroke={INK} strokeWidth="0.8" strokeLinecap="round" />
             <path d={`M${-half} ${CART_TOP + 2}h-3`} stroke={INK} strokeWidth="0.8" strokeLinecap="round" />

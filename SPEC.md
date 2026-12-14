@@ -288,7 +288,8 @@ Selecting a plane shows `GET /api/aircraft/:hex`: a ~30 min track (collector kee
     (hold to raise the nose, touch down softly), Park it (hold to roll, coast to a stop on the line),
     Taxi (steer the nose wheel along the yellow line to the hold-short bars; the view turns with the
     plane so its nose always points up), Bird strike (tap the birds before they reach the engines),
-    De-ice (rub the frost off the wings), Bag drop (slide the cart to catch bags), Refuel (hold to
+    De-ice (rub the frost off the wings), Bag drop (slide the cart to catch bags; a bag that just
+    misses clips the cart's corner and bounces off, tumbling to the ground, 2026-12-14), Refuel (hold to
     pump, stop in the green band), Jet bridge (two taps: stop the sliding cab level with the door,
     then stop it rolling out inside the green box; short or bumping the plane is a miss).
     Takeoff and Glider thermals were built too and cut the same day (the user: one too easy, the
@@ -331,6 +332,22 @@ Selecting a plane shows `GET /api/aircraft/:hex`: a ~30 min track (collector kee
     snows: every few seconds (4.5 s rare, 3 s legendary) one cleared spot gets a dashed ring closing
     on it ("Snow incoming!") and a small patch lands there, unless you're spraying it right then.
     Legendary is 9 patches in 12 s.
+  - Things in the games react to each other (the user, 2026-12-14: "add more interaction in the
+    minigames between elements"; 8 of 20 ideas picked). The hit and miss rules don't change:
+    - Bag drop: caught bags pile on the cart (up to 3, leaning with the cart). A new bag lands on
+      the pile a little sooner; fragile bags never join the pile.
+    - Baggage claim: three other bags come down a chute at the start and bump into the ones in
+      front of them. When you take a bag, the gap closes up behind it.
+    - Bird strike: a bird that flies close to a tapped one gets startled. It swerves sideways
+      (never toward the engine) and slows down, and it still counts.
+    - Dodge: balloons swing and drones shudder when your plane passes close.
+    - Waypoints: the newest leg draws itself out with a small plane flying along it.
+    - Jet bridge: when the cab touches the door, the plane rocks on its gear and the cab recoils
+      a little.
+    - Flare: a hard landing bounces once before it counts as a miss ("Too hard"), and every
+      touchdown puffs tyre smoke.
+    - Crosswind landing: the windsock and the rain show each gust 0.4 s before it hits the
+      plane.
   `gameFor` spreads planes over all 14; `games/all.ts` maps each to its component, so the catch
   dialog and `/practice` (all 14 at any rarity; nothing is saved) render whichever it is.
   The rule (the user, 2026-12-10): games you get at a glance, fun by feel, like Crosswind landing;

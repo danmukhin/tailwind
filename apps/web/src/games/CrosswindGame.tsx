@@ -3,6 +3,7 @@ import gsap from 'gsap';
 import { useEffect, useRef } from 'react';
 import { DANGER, INK, INK_MUTED, PLANE_PATH, SKY_100, SKY_200 } from '../lib/format.ts';
 import { gameLoop, gameSfx } from '../lib/gameSound.ts';
+import { useReducedMotion } from '../lib/motion.ts';
 import type { MiniGameProps } from './index.ts';
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
@@ -46,6 +47,25 @@ const FAR_HALF = halfAt(FAR_Y);
 /** Ground distance from the touchdown marks to the plane at the start of the approach. */
 const TD_RUN = 24;
 
+/**
+ * You can see the wind (the user, 2026-12-14: "a windsock by the runway and streaks of rain swing
+ * the moment a gust starts, a beat before it shoves the plane, so you can react"). Each new gust
+ * shows on the windsock and the rain this many seconds before its push reaches the plane. Shorter
+ * than the quickest wind change (0.68 s), so one warning never overlaps the next.
+ */
+const LEAD = 0.4;
+/** Wind that fills the windsock straight out and slants the rain the most. */
+const FULL_WIND = 1.13;
+/** The windsock's pole, beside the runway's right edge, well above the plane. */
+const SOCK_X = 78;
+const SOCK_TOP = 33;
+const SOCK_FOOT = 44;
+/** Rain streaks in the sky: length, falling speed (units per second), and their spread. */
+const RAIN_LEN = 4;
+const RAIN_FALL = 26;
+const RAIN_SPAN = HORIZON - 1 + RAIN_LEN;
+const RAIN = Array.from({ length: 9 }, (_, i) => ({ x: 5 + i * 11, u: (i * 0.618) % 1, speed: 0.85 + ((i * 7) % 5) * 0.06 }));
+
 /** A strip across the runway between ground distances d1 and d2, from lateral a to b (-1..1). */
 function strip(d1: number, d2: number, a: number, b: number): string {
   const y1 = yAt(d1);
@@ -61,7 +81,7 @@ function strip(d1: number, d2: number, a: number, b: number): string {
  * you steer back (arrow keys, or press and hold the left or right side of the panel; the further
  * from the middle, the harder it steers). Stay between the runway edges until touchdown. Drifting
  * past an edge is a miss and the approach starts again. Rarer planes get stronger, more frequent
- * gusts that switch sides.
+ * gusts that switch sides. A windsock and the rain show each gust a beat before it arrives.
  */
 export function CrosswindGame({ tier, onMiss, onWin }: MiniGameProps) {
   const p = CROSSWIND[tier];
@@ -72,11 +92,21 @@ export function CrosswindGame({ tier, onMiss, onWin }: MiniGameProps) {
   const planePathRef = useRef<SVGPathElement>(null);
   const windRef = useRef<SVGTextElement>(null);
   const meterRef = useRef<HTMLDivElement>(null);
+  const sockRef = useRef<SVGPolygonElement>(null);
+  const rainRef = useRef<SVGPathElement>(null);
+  const reduced = useReducedMotion();
   const stateRef = useRef({
     x: 0,
     v: 0,
     wind: 0,
     windTarget: 0,
+    /** The coming gust: shown on the windsock and rain now, pushing the plane LEAD seconds later. */
+    cueTarget: 0,
+    /** Seconds until cueTarget reaches the plane (0: nothing waiting). */
+    applyIn: 0,
+    /** What the windsock and rain show, easing quickly towards cueTarget. */
+    cue: 0,
+    rain: RAIN.map((r) => ({ ...r })),
     side: Math.random() < 0.5 ? -1 : 1,
     nextChange: 0,
     progress: 0,
@@ -94,7 +124,7 @@ export function CrosswindGame({ tier, onMiss, onWin }: MiniGameProps) {
   cb.current = { onMiss, onWin };
 
   useEffect(() => {
-    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const reduce = reduced;
     const slow = reduce ? 0.85 : 1;
     // Wind noise that swells with the gust.
     const windSound = gameLoop('hiss', 0.6);
@@ -108,7 +138,11 @@ export function CrosswindGame({ tier, onMiss, onWin }: MiniGameProps) {
       g.v = 0;
       g.wind = 0;
       g.side = Math.random() < 0.5 ? -1 : 1;
-      g.windTarget = g.side * p.gust * 0.6;
+      // The windsock goes limp, then the first gust shows on it before it reaches the plane.
+      g.windTarget = 0;
+      g.cue = 0;
+      g.cueTarget = g.side * p.gust * 0.6;
+      g.applyIn = LEAD;
       g.nextChange = p.every;
       g.progress = 0;
       g.edge = false;
@@ -121,17 +155,25 @@ export function CrosswindGame({ tier, onMiss, onWin }: MiniGameProps) {
       const dt = Math.min(0.05, deltaMs / 1000);
       g.t += dt;
 
-      // Wind: every so often pick a new strength, sometimes from the other side; ease into it.
+      // Wind: every so often pick a new strength, sometimes from the other side. The windsock and
+      // rain show it straight away; the plane feels it LEAD seconds later, then eases into it.
       g.nextChange -= dt;
       if (g.nextChange <= 0) {
         g.nextChange = p.every * (0.8 + Math.random() * 0.4);
         if (Math.random() < p.flip) {
           g.side = -g.side;
-          // The wind swings to the other side: a rush of air.
+          // The wind swings to the other side: a rush of air (with the windsock, so it warns too).
           gameSfx.whoosh(0.45, 0.12);
         }
-        g.windTarget = g.side * p.gust * (0.55 + Math.random() * 0.45);
+        g.cueTarget = g.side * p.gust * (0.55 + Math.random() * 0.45);
+        g.applyIn = LEAD;
       }
+      if (g.applyIn > 0) {
+        g.applyIn -= dt;
+        if (g.applyIn <= 0) g.windTarget = g.cueTarget;
+      }
+      // The windsock swings round fast (reduced motion: it just points).
+      g.cue = reduce ? g.cueTarget : g.cue + (g.cueTarget - g.cue) * Math.min(1, dt * 10);
       // Gusts build quickly (made harder 2026-12-11), but the strongest stays under full steering.
       g.wind += (g.windTarget - g.wind) * Math.min(1, dt * 4);
       const wind = (g.wind + 0.05 * Math.sin(g.t * 2.7)) * slow;
@@ -176,6 +218,35 @@ export function CrosswindGame({ tier, onMiss, onWin }: MiniGameProps) {
       g.edge = nearEdge;
       planePathRef.current?.setAttribute('fill', nearEdge ? DANGER : INK);
       if (meterRef.current) meterRef.current.style.transform = `scaleX(${g.progress})`;
+
+      // The windsock: hangs down when calm, swings towards the downwind side and fills out as the
+      // coming gust gets stronger, with a little flutter.
+      const cue = g.cue * slow;
+      const s = clamp(Math.abs(cue) / FULL_WIND, 0, 1);
+      if (sockRef.current) {
+        const flutter = reduce ? 0 : Math.sin(g.t * 11) * 4 * s;
+        const angle = 90 - (cue >= 0 ? 1 : -1) * (s * 80 + flutter);
+        const len = 6.5 + 2.5 * s;
+        const tail = 0.35 + 0.75 * s;
+        sockRef.current.setAttribute('points', `0,-1.3 ${len.toFixed(2)},${(-tail).toFixed(2)} ${len.toFixed(2)},${tail.toFixed(2)} 0,1.3`);
+        sockRef.current.setAttribute('transform', `translate(${SOCK_X} ${SOCK_TOP}) rotate(${angle.toFixed(1)})`);
+      }
+      // Rain in the sky, slanting with the coming gust (reduced motion: it slants but doesn't fall).
+      const slant = (cue / FULL_WIND) * 0.9;
+      let rain = '';
+      for (const r of g.rain) {
+        if (!reduce) {
+          r.u = (r.u + (dt * RAIN_FALL * r.speed) / RAIN_SPAN) % 1;
+          r.x = (((r.x + slant * RAIN_FALL * r.speed * dt) % 100) + 100) % 100;
+        }
+        // r.x is where the streak's lower end is; it falls from upwind.
+        const b = r.u * RAIN_SPAN;
+        const top = Math.max(0.5, b - RAIN_LEN);
+        const bottom = Math.min(HORIZON - 1, b);
+        if (bottom <= top) continue;
+        rain += `M${(r.x + slant * (top - b)).toFixed(2)} ${top.toFixed(2)}L${(r.x + slant * (bottom - b)).toFixed(2)} ${bottom.toFixed(2)}`;
+      }
+      rainRef.current?.setAttribute('d', rain);
       const kt = Math.round(Math.abs(wind) * KT);
       const text = kt === 0 ? 'Wind calm' : `Wind ${kt} kt ${wind > 0 ? '→' : '←'}`;
       if (text !== g.windText && windRef.current) {
@@ -188,7 +259,7 @@ export function CrosswindGame({ tier, onMiss, onWin }: MiniGameProps) {
       gsap.ticker.remove(tick);
       windSound.stop();
     };
-  }, [p]);
+  }, [p, reduced]);
 
   // Keyboard: hold ← → to steer.
   useEffect(() => {
@@ -237,6 +308,8 @@ export function CrosswindGame({ tier, onMiss, onWin }: MiniGameProps) {
       >
         <svg viewBox="0 0 100 100" className="absolute inset-0 size-full" aria-hidden>
           <rect x="0" y="0" width="100" height="100" rx="3" fill={SKY_100} />
+          {/* Rain in the sky, faint, slanting with the wind */}
+          <path ref={rainRef} fill="none" stroke={INK} strokeOpacity="0.22" strokeWidth="0.3" strokeLinecap="round" />
           <line x1="0" y1={HORIZON} x2="100" y2={HORIZON} stroke={INK} strokeOpacity="0.2" strokeWidth="0.5" />
           <polygon
             points={`${50 - HALF_W},${BOTTOM} ${50 + HALF_W},${BOTTOM} ${50 + FAR_HALF},${FAR_Y} ${50 - FAR_HALF},${FAR_Y}`}
@@ -247,6 +320,9 @@ export function CrosswindGame({ tier, onMiss, onWin }: MiniGameProps) {
           />
           <path ref={dashRef} fill={INK} fillOpacity="0.7" />
           <path ref={zoneRef} fill={INK} fillOpacity="0.45" />
+          {/* The windsock beside the runway: pole, and the sock pointing downwind */}
+          <line x1={SOCK_X} y1={SOCK_FOOT} x2={SOCK_X} y2={SOCK_TOP - 0.6} stroke={INK} strokeOpacity="0.4" strokeWidth="0.45" strokeLinecap="round" />
+          <polygon ref={sockRef} points="0,-1.3 6.5,-0.35 6.5,0.35 0,1.3" transform={`translate(${SOCK_X} ${SOCK_TOP}) rotate(90)`} fill={INK} fillOpacity="0.3" />
           {/* The wind, in the sky's top-left corner (inside the drawing, so it stays on the panel) */}
           <text ref={windRef} x="3" y="8" fontSize="4.2" fill={INK_MUTED} style={{ fontFamily: "'Departure Mono', monospace", fontVariantNumeric: 'tabular-nums' }} />
           <g ref={planeRef}>

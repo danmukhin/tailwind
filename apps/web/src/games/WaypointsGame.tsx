@@ -1,7 +1,7 @@
 import { CloudLightning } from 'lucide-react';
 import gsap from 'gsap';
-import { useEffect, useRef, useState } from 'react';
-import { DANGER } from '../lib/format.ts';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { DANGER, INK, planePath } from '../lib/format.ts';
 import { gameSfx } from '../lib/gameSound.ts';
 import { useReducedMotion } from '../lib/motion.ts';
 import { WAYPOINTS, type MiniGameProps } from './index.ts';
@@ -43,13 +43,20 @@ function place(from: Pt | null, storms: Storm[], move: number): Waypoint {
 }
 
 /**
+ * The route draws as you go (the user, 2026-12-14: "Your route draws as you go"): a little plane
+ * flies from the last waypoint to the one you just tapped, this many seconds, leaving the dashed
+ * line behind it. It sits under the storms and the waypoint and never takes a tap.
+ */
+const LEG_S = 0.35;
+
+/**
  * Waypoints (reworked 2026-12-13, the user: "waypoints is too easy give it something else"). One
  * waypoint at a time, with a ring closing in on it: tap it before the ring closes and the next one
  * pops up somewhere else. A ring that closes is a miss (the waypoint jumps somewhere new; you keep
  * the ones you've flown). From uncommon, storm cells sit on the chart and tapping one is a miss;
  * from rare, the waypoints slide around while their ring closes.
  */
-export function WaypointsGame({ tier, onMiss, onWin }: MiniGameProps) {
+export function WaypointsGame({ tier, plane, onMiss, onWin }: MiniGameProps) {
   const p = WAYPOINTS[tier];
   const reduced = useReducedMotion();
   const [storms] = useState(() => makeStorms(p.storms));
@@ -62,6 +69,11 @@ export function WaypointsGame({ tier, onMiss, onWin }: MiniGameProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const btnRef = useRef<HTMLButtonElement>(null);
   const ringRef = useRef<HTMLDivElement>(null);
+  const chartRef = useRef<HTMLDivElement>(null);
+  const legLineRef = useRef<SVGLineElement>(null);
+  const legPlaneRef = useRef<HTMLDivElement>(null);
+  /** The newest leg: where from and to, its heading on screen, and seconds into the flight. */
+  const leg = useRef({ from: { x: 0, y: 0 }, to: { x: 0, y: 0 }, heading: 0, t: 99 });
   const cb = useRef({ onMiss, onWin });
   cb.current = { onMiss, onWin };
   const slow = reduced ? 1.3 : 1;
@@ -74,11 +86,51 @@ export function WaypointsGame({ tier, onMiss, onWin }: MiniGameProps) {
     setWpKey((k) => k + 1);
   };
 
+  // A new leg starts as the route grows (before paint, so the old leg never blinks out).
+  useLayoutEffect(() => {
+    const a = route[route.length - 2];
+    const b = route[route.length - 1];
+    const line = legLineRef.current;
+    if (!a || !b || !line) return;
+    const L = leg.current;
+    L.from = a;
+    L.to = b;
+    const box = chartRef.current;
+    const w = box?.clientWidth || 1;
+    const h = box?.clientHeight || 1;
+    L.heading = (Math.atan2((b.y - a.y) * h, (b.x - a.x) * w) * 180) / Math.PI + 90;
+    line.setAttribute('x1', String(a.x * 100));
+    line.setAttribute('y1', String(a.y * 100));
+    // With reduced motion the line just appears.
+    L.t = reduced ? LEG_S : 0;
+    line.setAttribute('x2', String((reduced ? b.x : a.x) * 100));
+    line.setAttribute('y2', String((reduced ? b.y : a.y) * 100));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [route]);
+
   useEffect(() => {
     const tick = (_time: number, deltaMs: number) => {
       const g = state.current;
-      if (g.done) return;
       const dt = Math.min(0.05, deltaMs / 1000);
+      // The little plane flies the newest leg (even after the last waypoint), easing in at the end.
+      const L = leg.current;
+      if (L.t < LEG_S) {
+        L.t += dt;
+        const u = Math.min(1, L.t / LEG_S);
+        const e = 1 - (1 - u) * (1 - u);
+        const x = L.from.x + (L.to.x - L.from.x) * e;
+        const y = L.from.y + (L.to.y - L.from.y) * e;
+        legLineRef.current?.setAttribute('x2', String(x * 100));
+        legLineRef.current?.setAttribute('y2', String(y * 100));
+        const pl = legPlaneRef.current;
+        if (pl) {
+          pl.style.display = u < 1 ? '' : 'none';
+          pl.style.left = `${x * 100}%`;
+          pl.style.top = `${y * 100}%`;
+          pl.style.transform = `translate(-50%, -50%) rotate(${L.heading.toFixed(1)}deg)`;
+        }
+      }
+      if (g.done) return;
       g.age += dt;
       g.stormT += dt;
       // Moving waypoints bounce off the chart's edges.
@@ -142,16 +194,25 @@ export function WaypointsGame({ tier, onMiss, onWin }: MiniGameProps) {
   return (
     <div ref={rootRef} className="flex size-full flex-col p-4">
       <div
+        ref={chartRef}
         className="relative min-h-0 flex-1 touch-none select-none overflow-hidden rounded-md bg-cloud-100"
         style={{ backgroundImage: 'linear-gradient(#DCE3F5 1px, transparent 1px), linear-gradient(90deg, #DCE3F5 1px, transparent 1px)', backgroundSize: '12.5% 12.5%' }}
       >
         {/* The route flown so far */}
         <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="pointer-events-none absolute inset-0 size-full" aria-hidden>
-          <polyline points={route.map((q) => `${q.x * 100},${q.y * 100}`).join(' ')} fill="none" stroke="#1E2A4A" strokeWidth="0.8" strokeDasharray="2 1.5" vectorEffect="non-scaling-stroke" />
+          {/* Every leg but the newest; the newest is drawn by the game loop as the plane flies it. */}
+          <polyline points={route.slice(0, -1).map((q) => `${q.x * 100},${q.y * 100}`).join(' ')} fill="none" stroke="#1E2A4A" strokeWidth="0.8" strokeDasharray="2 1.5" vectorEffect="non-scaling-stroke" />
+          <line ref={legLineRef} stroke="#1E2A4A" strokeWidth="0.8" strokeDasharray="2 1.5" vectorEffect="non-scaling-stroke" />
           {route.map((q, i) => (
             <circle key={i} cx={q.x * 100} cy={q.y * 100} r="1" fill="#1E2A4A" vectorEffect="non-scaling-stroke" />
           ))}
         </svg>
+        {/* The little plane flying the newest leg, faint and under everything you tap */}
+        <div ref={legPlaneRef} aria-hidden className="pointer-events-none absolute size-5 opacity-50" style={{ display: 'none' }}>
+          <svg viewBox="0 0 24 24" className="size-full">
+            <path d={planePath(plane?.typeCode)} fill={INK} />
+          </svg>
+        </div>
 
         {/* Storm cells: tapping one is a miss */}
         {storms.map((s, i) => (

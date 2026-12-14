@@ -40,6 +40,13 @@ const BALLOON_R = 7;
 const DRONE_R = 4.2;
 
 const BALLOON_COLORS = ['#E5484D', '#E3B505', '#0F7A68', '#3E63DD'];
+/**
+ * Near misses (the user, 2026-12-14: "Your wake rocks things you pass close to"). Passing within
+ * NEAR of a hit rocks the thing in your wake: a balloon sways from its envelope like a pendulum, a
+ * drone wobbles fast. Only looks; nothing about the rules changes.
+ */
+const NEAR = 4.5;
+const SWAY_S = 0.9;
 
 interface Thing {
   on: boolean;
@@ -53,6 +60,9 @@ interface Thing {
   ph: number;
   /** Gone past the plane (or hit it), so its whoosh has played. */
   passed: boolean;
+  /** Seconds since your wake rocked it, and which way (1: tips right). */
+  swayT: number;
+  swayDir: number;
 }
 
 /**
@@ -86,7 +96,7 @@ export function DodgeGame({ tier, plane, onMiss, onWin }: MiniGameProps) {
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const g = stateRef.current;
     g.done = false;
-    const things: Thing[] = Array.from({ length: SLOTS }, () => ({ on: false, drone: false, x: 0, y: -20, r: 0, bx: 0, amp: 0, ph: 0, passed: false }));
+    const things: Thing[] = Array.from({ length: SLOTS }, () => ({ on: false, drone: false, x: 0, y: -20, r: 0, bx: 0, amp: 0, ph: 0, passed: false, swayT: 99, swayDir: 1 }));
     const clouds = [0, 1, 2].map((i) => ({ x: 15 + Math.random() * 70, y: i * 40 - 10 }));
     let t = 0;
     let nextAt = 0.8;
@@ -114,9 +124,12 @@ export function DodgeGame({ tier, plane, onMiss, onWin }: MiniGameProps) {
       s.amp = drone ? 6 + Math.random() * 6 : 0;
       s.ph = Math.random() * Math.PI * 2;
       s.passed = false;
+      s.swayT = 99;
       const el = slotRefs.current[things.indexOf(s)];
       if (el) {
         el.style.display = '';
+        el.children[0]?.removeAttribute('transform');
+        el.children[1]?.removeAttribute('transform');
         (el.children[0] as SVGGElement).style.display = drone ? 'none' : '';
         (el.children[1] as SVGGElement).style.display = drone ? '' : 'none';
         el.querySelector('[data-envelope]')?.setAttribute('fill', BALLOON_COLORS[Math.floor(Math.random() * BALLOON_COLORS.length)]!);
@@ -185,6 +198,24 @@ export function DodgeGame({ tier, plane, onMiss, onWin }: MiniGameProps) {
           k.passed = true;
           const d = Math.abs(k.x - g.x);
           if (d < 25) gameSfx.whoosh(k.drone ? 0.22 : 0.32, 0.03 + 0.12 * (1 - d / 25));
+          // A close shave: your wake rocks it, away from you.
+          if (!reduce && Math.hypot(k.x - g.x, k.y - PY) < k.r + HIT + NEAR) {
+            k.swayT = 0;
+            k.swayDir = k.x >= g.x ? 1 : -1;
+          }
+        }
+        if (k.swayT < SWAY_S) {
+          k.swayT += dt;
+          const part = el?.children[k.drone ? 1 : 0];
+          if (k.swayT >= SWAY_S) part?.removeAttribute('transform');
+          else {
+            // A balloon swings slow and wide about its envelope (the basket swings out); a drone
+            // shudders quick and small. Both die away.
+            const a = k.drone
+              ? Math.sin(k.swayT * 30) * 20 * Math.exp(-k.swayT * 6)
+              : Math.sin(k.swayT * 11) * 16 * Math.exp(-k.swayT * 3.2);
+            part?.setAttribute('transform', `rotate(${(a * k.swayDir).toFixed(1)})`);
+          }
         }
       });
 

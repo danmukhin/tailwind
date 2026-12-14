@@ -1,7 +1,7 @@
 import type { RarityTier } from '@tw/shared';
 import gsap from 'gsap';
 import { useEffect, useRef } from 'react';
-import { DANGER, INK, INK_MUTED, JADE, SKY_100, SKY_200 } from '../lib/format.ts';
+import { DANGER, INK, INK_FAINT, INK_MUTED, JADE, SKY_100, SKY_200 } from '../lib/format.ts';
 import { gameLoop, gameSfx } from '../lib/gameSound.ts';
 import { useReducedMotion } from '../lib/motion.ts';
 import type { MiniGameProps } from './index.ts';
@@ -50,6 +50,14 @@ const GUST_H = 14;
 const METER_MAX = 12;
 const PLANE_SCALE = 0.7;
 const PAUSE_S = 1;
+/** A too-hard touchdown bounces back up for this long before it counts as a miss. */
+const BOUNCE_S = 0.45;
+/** Tyre smoke puffs at the main wheels: where each starts, relative to the wheels. */
+const PUFFS = [
+  { dx: -0.4, dy: -0.5 },
+  { dx: 0.5, dy: -0.8 },
+  { dx: -1.3, dy: -0.4 },
+];
 
 /** A side-view airliner, nose right, main wheels at the origin. Separate parts, one fill. */
 const AIRLINER = [
@@ -87,6 +95,7 @@ export function FlareGame({ tier, onMiss, onWin }: MiniGameProps) {
   const markRef = useRef<HTMLParagraphElement>(null);
   const sinkRef = useRef<HTMLSpanElement>(null);
   const needleRef = useRef<HTMLDivElement>(null);
+  const smokeRef = useRef<SVGGElement>(null);
   const stateRef = useRef({
     x: START_X,
     h: startH,
@@ -95,6 +104,9 @@ export function FlareGame({ tier, onMiss, onWin }: MiniGameProps) {
     pitch: 1.5,
     gustT: 0,
     pause: 0,
+    /** Seconds into a hard-landing bounce, or -1; and how high this one goes. */
+    bounce: -1,
+    bounceH: 0,
     ptr: false,
     key: false,
     sinkText: '',
@@ -116,9 +128,31 @@ export function FlareGame({ tier, onMiss, onWin }: MiniGameProps) {
       g.pitch = 1.5;
       g.gustT = 0.4;
       g.pause = 0;
+      g.bounce = -1;
       planeRef.current?.setAttribute('fill', INK);
     };
     restart();
+
+    /**
+     * Main gear on the runway: a thud, firmer the harder it hit, and (the user, 2026-12-14) "tyres
+     * puff smoke on every touchdown": a few grey puffs at the wheels that grow and fade where they
+     * are, so they trail behind as the plane rolls on.
+     */
+    const touch = (vs: number) => {
+      gameSfx.thud(clamp(0.6 + (0.4 * vs) / p.hard, 0.6, 1));
+      if (reducedRef.current || !smokeRef.current) return;
+      const big = clamp(vs / p.hard, 0.6, 1.6);
+      Array.from(smokeRef.current.children).forEach((c, i) => {
+        const puff = PUFFS[i];
+        if (!puff) return;
+        const cx = g.x + puff.dx;
+        gsap.fromTo(
+          c,
+          { attr: { cx, cy: GROUND + puff.dy, r: 0.3 }, opacity: 0.55 },
+          { attr: { cx: cx - 1.2 - i * 0.4, cy: GROUND + puff.dy - 0.9, r: (1.1 + i * 0.25) * big }, opacity: 0, duration: 0.6, ease: 'power2.out' },
+        );
+      });
+    };
 
     const showMark = (text: string, color: string, stay = false) => {
       const el = markRef.current;
@@ -166,6 +200,27 @@ export function FlareGame({ tier, onMiss, onWin }: MiniGameProps) {
         draw();
         return;
       }
+      if (g.bounce >= 0) {
+        // A hard landing bounces (the user, 2026-12-14): the plane springs back up off the runway,
+        // nose up a little, rolling on, and comes down again before the miss. Nothing is judged
+        // in the air, and the second touchdown is only a thud and a puff.
+        g.bounce += dt;
+        const t = g.bounce / BOUNCE_S;
+        engine.set(0);
+        g.x += g.vx * 0.5 * dt;
+        if (t >= 1) {
+          g.bounce = -1;
+          g.h = 0;
+          g.pitch = 1.5;
+          touch(p.hard * 0.6);
+          miss('Too hard');
+        } else {
+          g.h = g.bounceH * 4 * t * (1 - t);
+          g.pitch = 1.5 + 3 * Math.sin(Math.PI * t);
+        }
+        draw();
+        return;
+      }
       const held = g.ptr || g.key;
       engine.set(held ? 0 : 0.2);
 
@@ -191,10 +246,15 @@ export function FlareGame({ tier, onMiss, onWin }: MiniGameProps) {
 
       if (g.h <= 0) {
         g.h = 0;
-        // Main gear on the runway: firmer the faster it was sinking.
-        gameSfx.thud(clamp(0.6 + (0.4 * g.vs) / p.hard, 0.6, 1));
-        if (g.vs > p.hard) miss('Too hard');
-        else if (g.x < zoneStart - 2) miss('Landed short');
+        touch(g.vs);
+        if (g.vs > p.hard) {
+          // Too hard: bounce first (the tick above), then the miss. Reduced motion skips the bounce.
+          if (reducedRef.current) miss('Too hard');
+          else {
+            g.bounce = 0;
+            g.bounceH = clamp(0.8 + (g.vs - p.hard) * 0.35, 0.8, 2.6);
+          }
+        } else if (g.x < zoneStart - 2) miss('Landed short');
         else if (g.x > zoneEnd + 2) miss('Landed long');
         else {
           g.done = true;
@@ -210,7 +270,8 @@ export function FlareGame({ tier, onMiss, onWin }: MiniGameProps) {
       draw();
     };
     gsap.ticker.add(tick);
-    const els = [markRef.current, zoneRef.current, rootRef.current].filter((el) => el !== null);
+    const puffs = smokeRef.current ? Array.from(smokeRef.current.children) : [];
+    const els = [markRef.current, zoneRef.current, rootRef.current, ...puffs].filter((el) => el !== null);
     return () => {
       gsap.ticker.remove(tick);
       gsap.killTweensOf(els);
@@ -287,6 +348,12 @@ export function FlareGame({ tier, onMiss, onWin }: MiniGameProps) {
           {/* Threshold and end bars */}
           <rect x={RWY_START} y={GROUND - 1.2} width="0.6" height="1.2" fill={INK} />
           <rect x={RWY_END - 0.6} y={GROUND - 1.2} width="0.6" height="1.2" fill={INK} />
+          {/* Tyre smoke, hidden until a touchdown puffs it */}
+          <g ref={smokeRef} fill={INK_FAINT}>
+            {PUFFS.map((_, i) => (
+              <circle key={i} cx="0" cy={GROUND} r="0" opacity="0" />
+            ))}
+          </g>
           <g ref={planeRef} fill={INK}>
             {AIRLINER.map((d) => (
               <path key={d} d={d} />

@@ -39,6 +39,23 @@ const LOOP = 2 * STRAIGHT + 2 * ARC;
 const ZONE_W = 19;
 const ZONE_L = 50 - ZONE_W / 2;
 
+/**
+ * The chute (the user, 2026-12-14: "bags knock into each other"): a few of the other bags come
+ * down it onto the top of the belt early on, and knock the bag in their way along. CHUTE_X: where
+ * it meets the belt, S_CHUTE: that spot as a distance along the loop, CHUTE_S: seconds to slide down.
+ */
+const CHUTE_X = 62;
+const CHUTE_W = 15;
+const S_CHUTE = STRAIGHT + ARC + (R - CHUTE_X);
+const CHUTE_S = 0.45;
+const CHUTE_N = 3;
+/** Seconds between bags coming down the chute (the first comes just after the start). */
+const CHUTE_GAP_S = 1.7;
+/** Bags closer than this (middle to middle) knock into each other. */
+const MIN_GAP = 13.5;
+/** Distance along the loop, wrapped into 0..LOOP. */
+const wrap = (s: number) => ((s % LOOP) + LOOP) % LOOP;
+
 /** A point on the loop at distance s (clockwise from the bottom-left corner, heading right). */
 function along(s: number): { x: number; y: number; a: number } {
   s = ((s % LOOP) + LOOP) % LOOP;
@@ -94,6 +111,23 @@ export function ClaimGame({ tier, onMiss, onWin }: MiniGameProps) {
     }
     return list;
   });
+  // Which bags start up the chute (some of the others, never one that would leave two of yours
+  // side by side on the belt), and where the rest start: spread round the belt, as before.
+  const [start] = useState(() => {
+    const chute: number[] = [];
+    if (!reduced) {
+      const others = looks.flatMap((b, i) => (b.mine ? [] : [i])).sort(() => Math.random() - 0.5);
+      for (const i of others) {
+        if (chute.length >= CHUTE_N) break;
+        const mine = looks.filter((_, j) => j !== i && !chute.includes(j)).map((b) => b.mine);
+        if (mine.every((m, k) => !m || !mine[(k + 1) % mine.length])) chute.push(i);
+      }
+    }
+    const belt = looks.flatMap((_, i) => (chute.includes(i) ? [] : [i]));
+    const s = looks.map(() => 0);
+    belt.forEach((i, k) => (s[i] = (k / belt.length) * LOOP + Math.random() * 4));
+    return { s, chute };
+  });
 
   const rootRef = useRef<HTMLDivElement>(null);
   const statusRef = useRef<HTMLParagraphElement>(null);
@@ -101,10 +135,17 @@ export function ClaimGame({ tier, onMiss, onWin }: MiniGameProps) {
   const timeRef = useRef<HTMLDivElement>(null);
   const bagRefs = useRef<(SVGGElement | null)[]>([]);
   const stateRef = useRef({
-    s: looks.map((_, i) => (i / looks.length) * LOOP + Math.random() * 4),
-    state: looks.map(() => 'ride' as 'ride' | 'grabbed' | 'gone'),
+    s: [...start.s],
+    /** chute: waiting up the chute (hidden), slide: coming down it. */
+    state: looks.map((_, i) => (start.chute.includes(i) ? 'chute' : 'ride') as 'chute' | 'slide' | 'ride' | 'grabbed' | 'gone'),
+    /** When each chute bag may come down (seconds from the start). */
+    dropAt: looks.map((_, i) => 0.6 + Math.max(0, start.chute.indexOf(i)) * CHUTE_GAP_S),
     t: looks.map(() => 0),
     wobble: looks.map(() => 99),
+    /** Extra speed along the belt from a knock (dies away), and distance still to close up after a grab. */
+    slip: looks.map(() => 0),
+    drift: looks.map(() => 0),
+    clock: 0,
     got: 0,
     elapsed: 0,
     note: '',
@@ -152,6 +193,19 @@ export function ClaimGame({ tier, onMiss, onWin }: MiniGameProps) {
     } else {
       g.state[i] = 'grabbed';
       g.t[i] = 0;
+      // The bags behind it nudge forward into the gap, the next one most. Never one of yours, so
+      // your next bag still comes round when you expect it.
+      if (!reducedRef.current) {
+        const behind = looks
+          .flatMap((_, j) => (g.state[j] === 'ride' ? [j] : []))
+          .sort((a, b) => wrap(g.s[i]! - g.s[a]!) - wrap(g.s[i]! - g.s[b]!));
+        const sp = LOOP / looks.length;
+        for (const [k, share] of [0.4, 0.15].entries()) {
+          const j = behind[k];
+          if (j === undefined || looks[j]!.mine) break;
+          g.drift[j]! += share * sp;
+        }
+      }
       g.got += 1;
       // Grabbed: a note that climbs with each of your bags.
       gameSfx.hit(g.got - 1);
@@ -188,19 +242,82 @@ export function ClaimGame({ tier, onMiss, onWin }: MiniGameProps) {
       }
       if (timeRef.current) timeRef.current.style.transform = `scaleX(${Math.max(0, 1 - g.elapsed / p.seconds)})`;
 
+      const reduce = reducedRef.current;
+      const v = p.speed * slow;
+      g.clock += dt;
+      // The next bag up the chute comes down when it's due, timed to land just behind a bag going
+      // past, so it knocks that one along (or anyway, if none comes by for a while). One at a time.
+      const next = looks.findIndex((_, i) => g.state[i] === 'chute');
+      if (next >= 0 && g.clock >= g.dropAt[next]! && !g.state.includes('slide')) {
+        const due = g.clock >= g.dropAt[next]! + 2;
+        const aimed = looks.some((_, j) => {
+          if (g.state[j] !== 'ride') return false;
+          const ahead = wrap(g.s[j]! + v * CHUTE_S - S_CHUTE);
+          return ahead >= 5 && ahead <= 9;
+        });
+        if (due || aimed) {
+          g.state[next] = 'slide';
+          g.t[next] = 0;
+          if (reduce) g.t[next] = CHUTE_S;
+        }
+      }
+
       looks.forEach((_, i) => {
         g.t[i]! += dt;
         g.wobble[i]! += dt;
-        const el = bagRefs.current[i];
-        if (g.state[i] === 'ride') g.s[i]! += p.speed * slow * dt;
+        if (g.state[i] === 'slide' && g.t[i]! >= CHUTE_S) {
+          // Onto the belt with a thump.
+          g.state[i] = 'ride';
+          g.s[i] = S_CHUTE;
+          if (!reduce) g.wobble[i] = 0.15;
+          gameSfx.thud(0.06);
+        }
+        if (g.state[i] === 'ride') {
+          const close = g.drift[i]! * Math.min(1, dt * 2.5);
+          g.drift[i]! -= close;
+          g.s[i]! += (v + g.slip[i]!) * dt + close;
+          g.slip[i]! *= Math.exp(-9 * dt);
+        }
         if (g.state[i] === 'grabbed' && g.t[i]! > 0.45) {
           g.state[i] = 'gone';
           // Set down beside you.
           gameSfx.thud(0.1);
         }
+      });
+
+      // Bags that end up too close knock the one in front along: a shove, a rock, and it slides
+      // on a little before the belt holds it again.
+      const ride = looks.flatMap((_, i) => (g.state[i] === 'ride' ? [i] : [])).sort((a, b) => wrap(g.s[a]!) - wrap(g.s[b]!));
+      if (ride.length > 1) {
+        ride.forEach((b, k) => {
+          const a = ride[(k + 1) % ride.length]!;
+          const short = MIN_GAP - wrap(g.s[a]! - g.s[b]!);
+          if (short <= 0) return;
+          if (reduce) {
+            g.s[a]! += short;
+            return;
+          }
+          // Never more than a little overlap; the rest is the slide.
+          if (short > 3) g.s[a]! += short - 3;
+          if (g.slip[a]! < 5) g.wobble[a] = Math.min(g.wobble[a]!, 0.12);
+          g.slip[a] = Math.max(g.slip[a]!, (Math.min(short, 3) + 2) * 9);
+        });
+      }
+
+      looks.forEach((_, i) => {
+        const el = bagRefs.current[i];
         if (!el) return;
-        if (g.state[i] === 'gone') {
+        if (g.state[i] === 'gone' || g.state[i] === 'chute') {
           el.style.display = 'none';
+          return;
+        }
+        el.style.display = '';
+        if (g.state[i] === 'slide') {
+          // Down the chute, faster as it goes.
+          const u = Math.min(1, g.t[i]! / CHUTE_S);
+          el.setAttribute('transform', `translate(${CHUTE_X} ${(-BAG_H + (TOP + BAG_H) * u * u).toFixed(2)})`);
+          el.style.opacity = '1';
+          el.style.pointerEvents = 'none';
           return;
         }
         const pos = along(g.s[i]!);
@@ -246,6 +363,11 @@ export function ClaimGame({ tier, onMiss, onWin }: MiniGameProps) {
             </text>
             <g transform="translate(34 7.4)">{bag({ color: mineColor, ribbon: RIBBON, mine: true })}</g>
           </g>
+          {/* The chute, coming down onto the far side of the belt */}
+          <g aria-hidden>
+            <rect x={CHUTE_X - CHUTE_W / 2} y={0} width={CHUTE_W} height={TOP} fill={SKY_200} />
+            <path d={`M${CHUTE_X - CHUTE_W / 2} 0V${TOP - 6.5}M${CHUTE_X + CHUTE_W / 2} 0V${TOP - 6.5}`} stroke={INK_FAINT} strokeWidth={0.5} />
+          </g>
           {/* The belt: a wide loop with the centre plate */}
           <path
             d={`M${L} ${BOT}H${R}A${RAD} ${RAD} 0 0 0 ${R} ${TOP}H${L}A${RAD} ${RAD} 0 0 0 ${L} ${BOT}Z`}
@@ -278,6 +400,7 @@ export function ClaimGame({ tier, onMiss, onWin }: MiniGameProps) {
               tabIndex={0}
               aria-label={look.mine ? 'Your bag' : 'Someone else’s bag'}
               className="cursor-pointer outline-none"
+              style={start.chute.includes(i) ? { display: 'none' } : undefined}
               onPointerDown={(e) => {
                 e.preventDefault();
                 tap(i);

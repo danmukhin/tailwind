@@ -42,6 +42,11 @@ const DOOR_SHIFT = 6;
 const SLACK = 1.5;
 /** Pulling back after a miss, units a second. */
 const BACK = 45;
+/** The plane's main gear, in its drawing (door at y 32): it rocks about this when bumped. */
+const GEAR_X = 79;
+const GEAR_Y = 84;
+/** How far the cab bounces back off the plane after a bump, before it pulls away. */
+const RECOIL = 1.6;
 
 type Phase = 'aim' | 'wait' | 'roll' | 'back' | 'done';
 
@@ -81,6 +86,8 @@ export function BridgeGame({ tier, onMiss, onWin }: MiniGameProps) {
     /** Seconds left in a 'wait', and what comes after it. */
     wait: 0,
     next: 'aim' as Phase,
+    /** Seconds since the cab bumped the plane (it's bouncing back off it), or -1. */
+    kick: -1,
   }));
   const tapRef = useRef(() => {});
   const cb = useRef({ onMiss, onWin });
@@ -118,6 +125,7 @@ export function BridgeGame({ tier, onMiss, onWin }: MiniGameProps) {
     /** Entering a phase: set the words and colours for it. */
     const begin = (ph: Phase) => {
       g.phase = ph;
+      g.kick = -1;
       if (ph === 'aim') {
         front(INK);
         step(1);
@@ -179,6 +187,12 @@ export function BridgeGame({ tier, onMiss, onWin }: MiniGameProps) {
 
       if (g.phase === 'wait') {
         g.wait -= dt;
+        if (g.kick >= 0) {
+          // After a bump the cab springs back off the fuselage, overshoots a touch and settles a
+          // little way off; the pull-back then starts from there.
+          g.kick += dt;
+          g.x = WALL - RECOIL * (1 - Math.exp(-g.kick * 14) * Math.cos(g.kick * 22));
+        }
         if (g.wait <= 0) begin(g.next);
       } else if (g.phase === 'aim') {
         g.y += g.dir * p.sweep * slow * dt;
@@ -194,10 +208,22 @@ export function BridgeGame({ tier, onMiss, onWin }: MiniGameProps) {
         if (g.x >= WALL) {
           g.x = WALL;
           draw();
-          if (!reducedRef.current) gsap.fromTo(thunkRef.current, { x: 1.2 }, { x: 0, duration: 0.35, ease: 'power2.out' });
+          if (!reducedRef.current) {
+            gsap.fromTo(thunkRef.current, { x: 1.2 }, { x: 0, duration: 0.35, ease: 'power2.out' });
+            // Bumping the plane rocks it (the user, 2026-12-14: "it rocks on its gear, and the cab
+            // bounces back before pulling away"): the nose swings away from the cab and back,
+            // pivoting on the main gear, smaller each time.
+            gsap.set(thunkRef.current, { svgOrigin: `${GEAR_X} ${(doorY - 32 + GEAR_Y).toFixed(2)}` });
+            gsap.fromTo(
+              thunkRef.current,
+              { rotation: 0 },
+              { keyframes: { rotation: [1.5, -1, 0.5, -0.2, 0], easeEach: 'sine.inOut' }, duration: 0.6, ease: 'none' },
+            );
+          }
           gameSfx.thud(0.75);
           miss('Bumped the plane');
           wait(0.6, 'back');
+          if (!reducedRef.current) g.kick = 0;
           return;
         }
       } else if (g.phase === 'back') {

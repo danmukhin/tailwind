@@ -79,6 +79,16 @@ const HAWK_COLOR = '#7A4B26';
 const FX_S = 0.55;
 /** Bird slots: enough for the most in the air plus a few still flying off. */
 const SLOTS = 8;
+/**
+ * Startled birds (the user, 2026-12-14: "Scattered birds startle the ones nearby"). A bird you
+ * scatter startles any bird it brushes past on its way out: that bird swerves away and hangs back
+ * for a moment, then carries on for its engine. It isn't scattered, so it still needs a tap.
+ * BRUSH_R: how close counts as brushing past. STARTLE_S: how long the swerve lasts. SWERVE: how
+ * hard it's pushed at first (units a second, fading to nothing), about 7 units in all.
+ */
+const BRUSH_R = 13;
+const STARTLE_S = 0.5;
+const SWERVE = 28;
 
 interface Bird {
   state: 'off' | 'fly' | 'flee' | 'struck';
@@ -99,11 +109,15 @@ interface Bird {
   /** A swallow: zigzags hard on the way in. */
   zig: boolean;
   hp: number;
+  /** Seconds since it was startled, and the push it got (away from the bird that startled it). */
+  startleT: number;
+  sx: number;
+  sy: number;
   tickT: number;
   tickX: number;
   tickY: number;
 }
-const freshBird = (): Bird => ({ state: 'off', x: 0, y: 0, dx: 0, dy: 0, tx: 0, ty: 0, vx: 0, vy: 0, speed: 0, t: 0, phase: 0, goose: false, zig: false, hp: 1, tickT: 99, tickX: 0, tickY: 0 });
+const freshBird = (): Bird => ({ state: 'off', x: 0, y: 0, dx: 0, dy: 0, tx: 0, ty: 0, vx: 0, vy: 0, speed: 0, t: 0, phase: 0, goose: false, zig: false, hp: 1, startleT: 99, sx: 0, sy: 0, tickT: 99, tickX: 0, tickY: 0 });
 
 const circle = (cx: number, cy: number, r: number) =>
   `M${(cx - r).toFixed(2)} ${cy.toFixed(2)}a${r.toFixed(2)} ${r.toFixed(2)} 0 1 0 ${(2 * r).toFixed(2)} 0a${r.toFixed(2)} ${r.toFixed(2)} 0 1 0 ${(-2 * r).toFixed(2)} 0Z`;
@@ -288,9 +302,43 @@ export function BirdsGame({ tier, plane, onMiss, onWin }: MiniGameProps) {
         }
       }
 
+      // A bird flying off startles the birds it brushes past: pushed away from it, never towards
+      // the engine, so the swerve always buys a little time.
+      for (const f of g.birds) {
+        if (f.state !== 'flee') continue;
+        for (const o of g.birds) {
+          if (o.state !== 'fly' || o.startleT < STARTLE_S) continue;
+          let ax = o.x - f.x;
+          let ay = o.y - f.y;
+          const l = Math.hypot(ax, ay);
+          if (l > BRUSH_R) continue;
+          const td = Math.hypot(o.tx - o.x, o.ty - o.y) || 1;
+          const ux = (o.tx - o.x) / td;
+          const uy = (o.ty - o.y) / td;
+          const towards = ax * ux + ay * uy;
+          if (towards > 0) {
+            ax -= towards * ux;
+            ay -= towards * uy;
+          }
+          let al = Math.hypot(ax, ay);
+          if (al < 0.01) {
+            // Dead ahead or behind: swerve to one side.
+            ax = -uy;
+            ay = ux;
+            al = 1;
+          }
+          o.startleT = 0;
+          o.sx = (ax / al) * SWERVE;
+          o.sy = (ay / al) * SWERVE;
+        }
+      }
+
       g.birds.forEach((b, i) => {
         b.t += dt;
         b.tickT += dt;
+        b.startleT += dt;
+        // 0 just startled, 1 back to normal.
+        const calm = Math.min(1, b.startleT / STARTLE_S);
         if (b.state === 'fly') {
           const ddx = b.tx - b.x;
           const ddy = b.ty - b.y;
@@ -302,9 +350,14 @@ export function BirdsGame({ tier, plane, onMiss, onWin }: MiniGameProps) {
             shake();
             cb.current.onMiss();
           } else {
-            const step = Math.min(d, b.speed * slow * dt);
+            // A startled bird hangs back, then picks up speed again.
+            const step = Math.min(d, b.speed * slow * calm * dt);
             b.x += (ddx / d) * step;
             b.y += (ddy / d) * step;
+            if (calm < 1) {
+              b.x += b.sx * (1 - calm) * dt;
+              b.y += b.sy * (1 - calm) * dt;
+            }
             // A gentle side-to-side wobble that settles as it closes in; swallows zigzag hard.
             const w = b.zig
               ? Math.sin(b.t * 5.2 + b.phase) * 6 * Math.min(1, d / 10)
@@ -328,12 +381,14 @@ export function BirdsGame({ tier, plane, onMiss, onWin }: MiniGameProps) {
           const shown = b.state === 'fly' || b.state === 'flee';
           el.style.display = shown ? '' : 'none';
           if (shown) {
-            el.setAttribute('transform', `translate(${b.dx.toFixed(2)} ${b.dy.toFixed(2)}) scale(${b.goose ? GOOSE_SCALE : BIRD_SCALE})`);
+            // A startled bird flinches: a quick tilt away that settles.
+            const flinch = b.state === 'fly' && calm < 1 && !reduce ? Math.sin(calm * Math.PI * 3) * (1 - calm) * 28 * (b.sx >= 0 ? 1 : -1) : 0;
+            el.setAttribute('transform', `translate(${b.dx.toFixed(2)} ${b.dy.toFixed(2)}) rotate(${flinch.toFixed(1)}) scale(${b.goose ? GOOSE_SCALE : BIRD_SCALE})`);
             el.style.opacity = b.state === 'flee' ? String(Math.max(0, 1 - b.t / FX_S)) : '1';
             el.style.pointerEvents = b.state === 'fly' ? '' : 'none';
           }
         }
-        const flaps = b.state === 'flee' ? 14 : reduce ? 3 : 6.5;
+        const flaps = b.state === 'flee' || (b.state === 'fly' && calm < 1 && !reduce) ? 14 : reduce ? 3 : 6.5;
         wingRefs.current[i]?.setAttribute('d', Math.floor(b.t * flaps + b.phase) % 2 ? WING_DOWN : WING_UP);
         const tk = tickRefs.current[i];
         if (tk) {
