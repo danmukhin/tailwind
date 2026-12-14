@@ -167,13 +167,15 @@ export function TargetCard({ plane, queue, hovered, onHover, onPick, direction, 
                 c.start();
               }}
             />
+            {/* Kept short under the button (the user, 2026-12-14: "theres too much going on underneath the
+                catch button"): the game and its first line only; the game itself gives the rest. */}
             <p className={`${note}mt-2 text-center font-mono text-xs uppercase tracking-wide text-ink-muted`}>
-              {GAME_INFO[gameFor(plane.hex)].name} · {gameSummary(gameFor(plane.hex), plane.tier)}
+              {GAME_INFO[gameFor(plane.hex)].name} · {gameSummary(gameFor(plane.hex), plane.tier).split(/(?<=\.)\s/)[0]}
             </p>
             {plane.borrowFrom && (
               // Record perk "Borrow a sky": you hold the Catches record, and this one's in a friend's zone.
-              <p className={`${note}mt-1 text-center text-sm text-ink-muted`}>
-                In {plane.borrowFrom}&rsquo;s sky. Catching it uses today&rsquo;s borrow; they get +{PERKS.landingFee} XP.
+              <p className={`${note}mt-0.5 text-center font-mono text-xs uppercase tracking-wide text-ink`} title={`Catching it uses today's borrow; ${plane.borrowFrom} gets +${PERKS.landingFee} XP.`}>
+                {plane.borrowFrom}&rsquo;s sky · today&rsquo;s borrow
               </p>
             )}
           </>

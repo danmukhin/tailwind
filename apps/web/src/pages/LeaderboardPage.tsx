@@ -578,17 +578,8 @@ function Perks() {
     );
   /** "a Rare or rarer"; nothing is rarer than legendary. */
   const dare = (t: RarityTier | null) => (t ? `${TIER_LABEL[t]}${t === 'legendary' ? '' : ' or rarer'}` : 'plane as rare as your rarest');
+  // Same order as the Records list above it: Rarest, Top XP, Catches, Types.
   const rows: { record: RecordKey; label: string; what: string; body: React.ReactNode }[] = [
-    {
-      record: 'biggest',
-      label: 'Top XP',
-      what: `+${PERKS.tipXp} XP whenever a friend catches a plane, up to ${PERKS.tipCap} a day.`,
-      body: (
-        <span className="mt-0.5 block text-ink-muted">
-          <span className="tabular font-display text-base font-semibold text-ink">{p.tipsToday}</span>/{PERKS.tipCap} XP today. +{PERKS.tipXp} whenever a friend catches a plane.
-        </span>
-      ),
-    },
     {
       record: 'rarest',
       label: 'Rarest',
@@ -602,6 +593,16 @@ function Perks() {
           )}
           {onFriend('callout', p.calloutToday, 'Called out')}
         </>
+      ),
+    },
+    {
+      record: 'biggest',
+      label: 'Top XP',
+      what: `+${PERKS.tipXp} XP whenever a friend catches a plane, up to ${PERKS.tipCap} a day.`,
+      body: (
+        <span className="mt-0.5 block text-ink-muted">
+          <span className="tabular font-display text-base font-semibold text-ink">{p.tipsToday}</span>/{PERKS.tipCap} XP today. +{PERKS.tipXp} whenever a friend catches a plane.
+        </span>
       ),
     },
     {

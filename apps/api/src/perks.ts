@@ -12,7 +12,7 @@ import { catchingZonesOf } from './routes/zones.ts';
  * Record perks (2026-12-14, the user picked the mild versions: "i like the spicy ones but they cant
  * be that intense", then "you should get different boosts from the different records"). Each record
  * on the Last 7 days board gives its holder one perk (PERK_OF in @tw/shared):
- * - Top XP, Tip jar: +1 XP whenever a friend catches a plane, up to 20 a day. They lose nothing.
+ * - Top XP, Tip jar: +1 XP whenever a friend catches a plane, up to 50 a day. They lose nothing.
  * - Rarest, Call-out: once a day, dare one friend to catch a plane as rare as your rarest within 24 h.
  *   They do: +40 to them. They don't: +15 to you.
  * - Catches, Borrow a sky: once a day, catch one plane inside a friend's zone. They get +5 as a

@@ -907,7 +907,7 @@ page, 2026-12-11, because the old page "looked very AI": generic icons, a podium
   spicy ones but they cant be that intense", then one per record: "you should get different boosts
   from the different records"). Each record on the **Last 7 days** board (whichever period you're
   looking at) gives its holder one perk (`PERK_OF` in @tw/shared):
-  - **Top XP, Tip jar**: +1 XP whenever a friend catches a plane, up to 20 a day. The friend loses
+  - **Top XP, Tip jar**: +1 XP whenever a friend catches a plane, up to 50 a day (was 20; the user raised it 2026-12-14). The friend loses
     nothing; their catch card shows a gold "TIP +1 TO DAN" stamp.
   - **Rarest, Call-out**: once a day, dare one friend to catch a plane as rare as your rarest this
     week (a Legendary if that's yours) within 24 h. They do: +40 to them ("CALL-OUT MATCHED" stamp).
@@ -928,6 +928,9 @@ page, 2026-12-11, because the old page "looked very AI": generic icons, a podium
   Catches, a dark "CATCHES RECORD" line on the map under your count ("2 planes in friends' skies",
   which opens the list), borrowable planes ringed in ink instead of jade, and their own "In friends'
   skies" group in the catchable list. The sentence above it counts only your own zones' planes.
+  Under a plane's Catch button: the game and its first line only, and for a borrowable plane a
+  second line "Morgan's sky · today's borrow" (the user: "theres too much going on underneath the
+  catch button"). The perks panel lists the records in the same order as Records above it.
   The Leaderboard's "Record perks" panel lists all four, marks yours, and has the friend pickers,
   dares and wobbles waiting on you, and the week's news. Code: `apps/api/src/perks.ts`, with the board
   itself in `apps/api/src/board.ts` (cached 20 s for perks). Routes: `GET /pilots/:id/perks`,

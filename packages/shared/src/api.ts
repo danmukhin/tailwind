@@ -203,7 +203,7 @@ export const PERKS = {
   /** Tip jar (Top XP): the holder gets this much when a friend catches a plane, */
   tipXp: 1,
   /** up to this much a day. */
-  tipCap: 20,
+  tipCap: 50,
   /** Wobble (Types): a wobbled friend who wins that game anyway gets this. */
   shrugXp: 10,
   /** Borrow a sky (Catches): the friend whose zone it was gets this. */
