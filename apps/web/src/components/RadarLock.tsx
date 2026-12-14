@@ -127,8 +127,6 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
   const [sync, setSync] = useState<'pending' | 'counted' | string>('pending');
   /** Set when this catch finished today's challenge. */
   const [challengeBonus, setChallengeBonus] = useState<{ text: string; xp: number } | null>(null);
-  /** Caught without a miss: the XP was multiplied by CLEAN_BONUS. */
-  const [perfect, setPerfect] = useState(false);
   const { show: toast } = useToast();
   const soundIsOn = useSoundOn();
 
@@ -402,7 +400,6 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
     // A perfect catch (no misses) shows its bonus on its own beat, so it's clear where the XP came from
     // (2026-12-13, the user: "when you get it perfect, its not clear you get a bonus").
     const isPerfect = game.current.misses === 0;
-    setPerfect(isPerfect);
     const baseXp = isPerfect ? Math.round(xp / CLEAN_BONUS) : xp;
     setMessage('Caught!');
     const xpText = xpFloatRef.current;
@@ -739,16 +736,6 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
                   <span className="font-semibold">Today’s challenge done</span>
                   <span className="tabular font-mono text-[13px] text-jade"> +{challengeBonus.xp} XP</span>
                   <span className="block text-ink-muted">{challengeBonus.text}</span>
-                </span>
-              </p>
-            )}
-            {perfect && (
-              <p className="mb-3 flex items-baseline gap-2 text-sm text-ink">
-                <Check className="size-4 shrink-0 translate-y-[3px] text-jade" strokeWidth={2.5} aria-hidden />
-                <span>
-                  <span className="font-semibold">Perfect catch</span>
-                  <span className="tabular font-mono text-[13px] text-jade"> ×{CLEAN_BONUS} XP</span>
-                  <span className="block text-ink-muted">No misses, so this catch pays half as much again.</span>
                 </span>
               </p>
             )}

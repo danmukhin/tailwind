@@ -333,8 +333,7 @@ Selecting a plane shows `GET /api/aircraft/:hex`: a ~30 min track (collector kee
   catch, then it pings, loops out on a contrail into the counting XP and a "Caught!" stamp.
   Perfect bonus shown (2026-12-13, the user: "not clear you get a bonus"): while playing, "No
   misses: ×1.5 XP" sits under the tallies and is struck through after a miss; on a clean win the XP
-  counts to the base amount, a "PERFECT ×1.5" stamp pops, and the XP climbs to the full amount; the
-  result row says "Perfect catch".
+  counts to the base amount, a "PERFECT ×1.5" stamp pops, and the XP climbs to the full amount.
   Rarer catches are more ornate (2026-12-13, the user picked airshow + card,
   `components/CatchFlourish.tsx`): the flash and pings take the rarity's colour, the caught card
   rises out of the scope and flips over (beside the dialog on a computer, above the sheet on a
