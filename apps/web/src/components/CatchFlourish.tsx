@@ -11,11 +11,13 @@ import { modelName, SmallCard } from './SmallCard.tsx';
  *  - an airshow team flies over the dark screen trailing coloured smoke, and
  *  - the plane's card rises out of the scope and flips over: above the sheet on a phone, beside the
  *    dialog on a computer.
- * Each rarity adds to both; commons keep the plain catch.
+ * Each rarity adds to both. Commons get both too, kept small (one jet, white smoke), so every catch
+ * shows the card and the airshow (the user, 2026-12-13: "i dont see the animation on desktop", after
+ * catching mostly commons, then "make sure its a combination of the card and airshow thing").
  */
 export const ORNATE: Record<RarityTier, { jets: number; corners: boolean; sheen: 0 | 1 | 2; glow: boolean; gold: boolean }> = {
-  common: { jets: 0, corners: false, sheen: 0, glow: false, gold: false },
-  uncommon: { jets: 1, corners: false, sheen: 0, glow: false, gold: false },
+  common: { jets: 1, corners: false, sheen: 0, glow: false, gold: false },
+  uncommon: { jets: 2, corners: false, sheen: 0, glow: false, gold: false },
   rare: { jets: 3, corners: true, sheen: 1, glow: false, gold: false },
   epic: { jets: 5, corners: true, sheen: 2, glow: true, gold: false },
   legendary: { jets: 7, corners: true, sheen: 2, glow: true, gold: true },
@@ -32,8 +34,8 @@ export const GLOW: Record<RarityTier, string> = {
 
 /** Smoke colours, one per jet in formation order (lead first). */
 const SMOKE: Record<RarityTier, string[]> = {
-  common: [],
-  uncommon: [GLOW.uncommon],
+  common: ['#FFFFFF'],
+  uncommon: [GLOW.uncommon, GLOW.uncommon],
   rare: [GLOW.rare, GLOW.rare, GLOW.rare],
   epic: [GLOW.epic, '#FFFFFF', '#FFFFFF', GLOW.epic, GLOW.epic],
   legendary: ['#FFC93C', '#FFFFFF', '#FFFFFF', '#FF8A3D', '#FF8A3D', '#FFC93C', '#FFC93C'],
@@ -71,7 +73,6 @@ export function FlourishSky({ tier }: { tier: RarityTier }) {
 /** Over everything: the plane's card, which flies out of the scope and flips over. */
 export function FlourishCard({ plane, xp }: { plane: NearbyAircraft; xp: number }) {
   const o = ORNATE[plane.tier];
-  if (!o.jets) return null;
   const glow = GLOW[plane.tier];
   const corner = o.gold ? '#B87F10' : '#FFFFFF';
   return (
@@ -150,7 +151,6 @@ export function FlourishCard({ plane, xp }: { plane: NearbyAircraft; xp: number 
  */
 export function playFlourish(root: HTMLElement, panel: DOMRect, scope: DOMRect, tier: RarityTier, reduceMotion: boolean) {
   const o = ORNATE[tier];
-  if (!o.jets) return;
   const q = gsap.utils.selector(root);
   const W = window.innerWidth;
   const H = window.innerHeight;

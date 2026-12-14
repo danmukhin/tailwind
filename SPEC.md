@@ -320,8 +320,12 @@ Selecting a plane shows `GET /api/aircraft/:hex`: a ~30 min track (collector kee
     Bag drop, Baggage claim more. Bird strike adds swallows that zigzag and, from uncommon, an
     airport hawk circling the middle that you must not tap. TSA shows banned things red only on
     commons; from uncommon you spot them by shape, with a "BANNED" key under the belt. De-ice gets a
-    smaller brush, more and bigger patches, and from rare cleared ice freezes over again after a
-    few seconds. All numbers are in each game's table.
+    smaller brush and grow-back on every plane. All numbers are in each game's table.
+  - De-ice snow (the user, 2026-12-13: legendary "is just impossible"): cleared patches each used to
+    refreeze on their own 3 s timer, faster than you could clear the rest. Now, from rare, it
+    snows: every few seconds (4.5 s rare, 3 s legendary) one cleared spot gets a dashed ring closing
+    on it ("Snow incoming!") and a small patch lands there, unless you're spraying it right then.
+    Legendary is 9 patches in 12 s.
   `gameFor` spreads planes over all 14; `games/all.ts` maps each to its component, so the catch
   dialog and `/practice` (all 14 at any rarity; nothing is saved) render whichever it is.
   The rule (the user, 2026-12-10): games you get at a glance, fun by feel, like Crosswind landing;
@@ -337,9 +341,11 @@ Selecting a plane shows `GET /api/aircraft/:hex`: a ~30 min track (collector kee
   Rarer catches are more ornate (2026-12-13, the user picked airshow + card,
   `components/CatchFlourish.tsx`): the flash and pings take the rarity's colour, the caught card
   rises out of the scope and flips over (beside the dialog on a computer, above the sheet on a
-  phone), and a V of jets trails coloured smoke across the screen: 1 jet on uncommon, 3 on rare
-  (card corners and a sheen), 5 on epic (glow, jets fan out), 7 on legendary (gold frame, holo,
-  halo, sparkles, the jets loop). Commons keep the plain catch; reduced motion shows only the card.
+  phone), and a V of jets trails coloured smoke across the screen: 1 jet with white smoke on common,
+  2 on uncommon, 3 on rare (card corners and a sheen), 5 on epic (glow, jets fan out), 7 on
+  legendary (gold frame, holo, halo, sparkles, the jets loop). Every catch gets both (the user: "i
+  dont see the animation on desktop", then "make sure its a combination of the card and airshow
+  thing"); reduced motion shows only the card.
   The server no longer rolls anything
   (no `escaped:*` keys); escapes after three misses stay per browser (`lib/escapes.ts`).
 - While a catch is open, the Radar page pins that plane as the target so a rarer arrival can't

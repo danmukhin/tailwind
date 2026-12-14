@@ -11,23 +11,32 @@ const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v
 /**
  * De-ice, by rarity. patches: frost patches on the plane, size: their radius (units; the panel
  * is 100), seconds: the departure clock, regrow: how fast frost you've left half-sprayed grows
- * back (units per second; 0 = it doesn't), refreeze: seconds before a patch you cleared freezes
- * over again (0 = it stays clear). Made much harder 2026-12-13 (the user: "de ice is basically
- * impossible to lose"): a smaller spray, a shorter clock, regrowth on every plane and, from rare,
- * cleared patches that freeze over again, so you have to keep moving.
+ * back (units per second; 0 = it doesn't), snow: from rare, seconds between snowfalls (0 = no
+ * snow). Made much harder 2026-12-13 (the user: "de ice is basically impossible to lose"), then
+ * fixed the same day (the user: legendary "is just impossible"): every cleared patch used to
+ * refreeze on its own timer, faster than you could clear the rest. Now it's snowing: one flake at a
+ * time lands on a spot you've cleared, with a shrinking ring showing where, and spraying the spot as
+ * it lands keeps it clear. The work stays bounded, so a quick, tidy sweep always wins.
  */
-export const DEICE: Record<RarityTier, { patches: number; size: number; seconds: number; regrow: number; refreeze: number }> = {
-  common: { patches: 6, size: 4.5, seconds: 9, regrow: 0.8, refreeze: 0 },
-  uncommon: { patches: 7, size: 5, seconds: 9, regrow: 1.2, refreeze: 0 },
-  rare: { patches: 8, size: 5.5, seconds: 9.5, regrow: 1.6, refreeze: 4.5 },
-  epic: { patches: 9, size: 6, seconds: 10, regrow: 2, refreeze: 3.8 },
-  legendary: { patches: 10, size: 6.5, seconds: 10.5, regrow: 2.4, refreeze: 3.2 },
+export const DEICE: Record<RarityTier, { patches: number; size: number; seconds: number; regrow: number; snow: number }> = {
+  common: { patches: 6, size: 4.5, seconds: 9, regrow: 0.8, snow: 0 },
+  uncommon: { patches: 7, size: 5, seconds: 9.5, regrow: 1.2, snow: 0 },
+  rare: { patches: 7, size: 5, seconds: 10.5, regrow: 1.4, snow: 4.5 },
+  epic: { patches: 8, size: 5.5, seconds: 11.5, regrow: 1.7, snow: 3.6 },
+  legendary: { patches: 9, size: 5.5, seconds: 12, regrow: 2, snow: 3 },
 };
 
 export function deiceSummary(tier: RarityTier): string {
   const p = DEICE[tier];
-  return `${p.patches} icy patches in ${p.seconds} s.${p.refreeze ? ' Cleared ice freezes over again.' : ' Ice you leave grows back.'}`;
+  return `${p.patches} icy patches in ${p.seconds} s.${p.snow ? ' It’s snowing: watch for flakes landing on cleared wing.' : ' Ice you leave grows back.'}`;
 }
+
+/** A snowfall is shown this long (a ring closing on the spot) before it lands. */
+const SNOW_WARN = 1;
+/** Snow lands as a patch this much of the original size. */
+const SNOW_SIZE = 0.6;
+/** Background flakes drifting down from rare up. */
+const FLAKES = 14;
 
 /** The plane is drawn this many times its 24-unit box, centred: it fills the panel. */
 const S = 4;
@@ -58,8 +67,6 @@ interface Patch {
   r0: number;
   r: number;
   tickT: number;
-  /** Seconds since it was cleared (for refreezing). */
-  goneT: number;
 }
 
 /** Frost along both wings (and a patch or two on the fuselage), roughly evenly spaced. */
@@ -69,7 +76,7 @@ function layout(shape: PlaneShape, n: number, size: number): Patch[] {
   const jit = (a: number) => (Math.random() * 2 - 1) * a;
   const add = (x: number, y: number) => {
     const r0 = size * (0.85 + Math.random() * 0.3);
-    out.push({ x, y, r0, r: r0, tickT: 99, goneT: 0 });
+    out.push({ x, y, r0, r: r0, tickT: 99 });
   };
   const body = Math.floor(n / 5);
   const wing = n - body;
@@ -103,8 +110,8 @@ function crystal(r: number): string {
  * De-ice. Frost patches sit on the wings; press and rub over them (or move the nozzle with the
  * arrow keys and hold Space) to spray de-icer, and they shrink away. Clear them all before the
  * departure clock runs out. Running out is a miss: the clock starts again and the frost comes
- * partly back (every patch at least half its size). From rare up, patches you leave half-sprayed
- * slowly grow back.
+ * partly back (every patch at least half its size). Patches you leave half-sprayed slowly grow
+ * back, and from rare it snows on spots you've cleared (see DEICE).
  */
 export function DeiceGame({ tier, plane, onMiss, onWin }: MiniGameProps) {
   const p = DEICE[tier];
@@ -124,6 +131,11 @@ export function DeiceGame({ tier, plane, onMiss, onWin }: MiniGameProps) {
   const nozzleRef = useRef<SVGGElement>(null);
   const ringRef = useRef<SVGCircleElement>(null);
   const sprayRef = useRef<SVGPathElement>(null);
+  const warnRef = useRef<SVGCircleElement>(null);
+  const flakesRef = useRef<SVGPathElement>(null);
+  const flakesState = useRef(
+    Array.from({ length: FLAKES }, () => ({ x: Math.random() * 100, y: Math.random() * 100, v: 6 + Math.random() * 6, ph: Math.random() * 6 })),
+  );
   const patchesRef = useRef<Patch[] | null>(null);
   if (!patchesRef.current) patchesRef.current = layout(shape, p.patches, p.size);
   const patches = patchesRef.current;
@@ -137,6 +149,11 @@ export function DeiceGame({ tier, plane, onMiss, onWin }: MiniGameProps) {
     left: p.seconds,
     missT: 99,
     done: false,
+    /** Seconds until the next snowfall picks a spot. */
+    snowT: p.snow,
+    /** The patch snow is about to land on (-1: none), and how long it's been coming. */
+    target: -1,
+    warnT: 0,
   });
   const cb = useRef({ onMiss, onWin });
   cb.current = { onMiss, onWin };
@@ -167,16 +184,37 @@ export function DeiceGame({ tier, plane, onMiss, onWin }: MiniGameProps) {
       let onFrost = false;
       let melted = false;
       let refroze = false;
-      for (const q of patches) {
-        q.tickT += dt;
-        // From rare up, a patch you cleared freezes over again after a while.
-        if (!g.done && q.r <= 0 && p.refreeze) {
-          q.goneT += dt;
-          if (q.goneT >= p.refreeze) {
-            q.r = q.r0 * 0.7;
-            refroze = true;
+      let saved = false;
+      // From rare up it snows: every few seconds one cleared spot is picked, a ring closes on it,
+      // and the flake lands as a small patch, unless you're spraying that spot right then.
+      if (p.snow && !g.done) {
+        if (g.target < 0) {
+          g.snowT -= dt;
+          if (g.snowT <= 0) {
+            const clear = patches.map((q, i) => (q.r <= 0 ? i : -1)).filter((i) => i >= 0);
+            if (clear.length) {
+              g.target = clear[Math.floor(Math.random() * clear.length)]!;
+              g.warnT = 0;
+            } else g.snowT = 0.4;
+          }
+        } else {
+          g.warnT += dt;
+          if (g.warnT >= SNOW_WARN) {
+            const q = patches[g.target]!;
+            if (q.r <= 0) {
+              if (spraying && Math.hypot(g.nx - q.x, g.ny - q.y) < BRUSH + q.r0 * 0.6) saved = true;
+              else {
+                q.r = q.r0 * SNOW_SIZE;
+                refroze = true;
+              }
+            }
+            g.target = -1;
+            g.snowT = p.snow;
           }
         }
+      }
+      for (const q of patches) {
+        q.tickT += dt;
         if (g.done || q.r <= 0) continue;
         if (spraying && Math.hypot(g.nx - q.x, g.ny - q.y) < BRUSH + q.r * 0.6) {
           onFrost = true;
@@ -184,7 +222,6 @@ export function DeiceGame({ tier, plane, onMiss, onWin }: MiniGameProps) {
           if (q.r < GONE) {
             q.r = 0;
             q.tickT = 0;
-            q.goneT = 0;
             melted = true;
             continue;
           }
@@ -197,6 +234,7 @@ export function DeiceGame({ tier, plane, onMiss, onWin }: MiniGameProps) {
       // A rising note for each patch cleared; a low crackle when one freezes over again.
       if (melted) gameSfx.hit(patches.length - left - 1);
       if (refroze) gameSfx.beep(220, 0.08, 0.05);
+      if (saved) gameSfx.beep(880, 0.05, 0.04);
 
       if (!g.done) {
         const before = g.left;
@@ -212,10 +250,9 @@ export function DeiceGame({ tier, plane, onMiss, onWin }: MiniGameProps) {
           // Out of time: the clock starts again and the frost creeps partly back.
           g.left = p.seconds;
           g.missT = 0;
-          for (const q of patches) {
-            q.r = Math.max(q.r, q.r0 * 0.5);
-            q.goneT = 0;
-          }
+          for (const q of patches) q.r = Math.max(q.r, q.r0 * 0.5);
+          g.target = -1;
+          g.snowT = p.snow;
           left = patches.length;
           shake();
           cb.current.onMiss();
@@ -240,6 +277,36 @@ export function DeiceGame({ tier, plane, onMiss, onWin }: MiniGameProps) {
           }
         }
       });
+      // The incoming snowfall: a dashed ring closing on the spot.
+      const wr = warnRef.current;
+      if (wr) {
+        const on = g.target >= 0 && !g.done;
+        wr.style.display = on ? '' : 'none';
+        if (on) {
+          const q = patches[g.target]!;
+          const k = clamp(g.warnT / SNOW_WARN, 0, 1);
+          wr.setAttribute('cx', q.x.toFixed(2));
+          wr.setAttribute('cy', q.y.toFixed(2));
+          wr.setAttribute('r', (q.r0 * (2.6 - (2.6 - SNOW_SIZE) * k)).toFixed(2));
+        }
+      }
+      // Snow drifting down the panel (from rare; still with reduced motion).
+      if (flakesRef.current) {
+        let d = '';
+        if (p.snow && !reduce) {
+          for (const f of flakesState.current) {
+            f.y += f.v * dt;
+            f.ph += dt * 1.5;
+            if (f.y > 102) {
+              f.y = -2;
+              f.x = Math.random() * 100;
+            }
+            const x = f.x + Math.sin(f.ph) * 1.5;
+            d += `M${(x - 0.45).toFixed(2)} ${f.y.toFixed(2)}a0.45 0.45 0 1 0 0.9 0a0.45 0.45 0 1 0 -0.9 0Z`;
+          }
+        }
+        flakesRef.current.setAttribute('d', d);
+      }
       const nz = nozzleRef.current;
       if (nz) {
         nz.style.display = g.shown && !g.done ? '' : 'none';
@@ -265,7 +332,13 @@ export function DeiceGame({ tier, plane, onMiss, onWin }: MiniGameProps) {
       const st = statusRef.current;
       if (st) {
         const missed = !g.done && g.missT < 1.3;
-        const text = g.done ? 'All clear' : missed ? 'Frost’s back' : `${left} ${left === 1 ? 'patch' : 'patches'} left`;
+        const text = g.done
+          ? 'All clear'
+          : missed
+            ? 'Frost’s back'
+            : g.target >= 0
+              ? 'Snow incoming!'
+              : `${left} ${left === 1 ? 'patch' : 'patches'} left`;
         if (st.textContent !== text) st.textContent = text;
         st.style.color = missed ? DANGER : '';
       }
@@ -378,6 +451,16 @@ export function DeiceGame({ tier, plane, onMiss, onWin }: MiniGameProps) {
               />
             </g>
           ))}
+          <circle
+            ref={warnRef}
+            fill="none"
+            stroke={INK}
+            strokeOpacity="0.55"
+            strokeWidth="0.5"
+            strokeDasharray="1.2 1"
+            style={{ display: 'none' }}
+          />
+          <path ref={flakesRef} fill="#FFFFFF" fillOpacity="0.9" stroke={INK} strokeOpacity="0.15" strokeWidth="0.15" pointerEvents="none" />
           {patches.map((_, i) => (
             <path
               key={`tick${i}`}
