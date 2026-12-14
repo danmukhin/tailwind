@@ -4,6 +4,7 @@ import gsap from 'gsap';
 import { Crosshair, Expand, X } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { levelUpSounds } from '../lib/catchSound.ts';
 import { unlocksAt } from '../lib/milestones.tsx';
 import { Button } from './Button.tsx';
 import { ShoulderBoard } from './ShoulderBoard.tsx';
@@ -29,6 +30,7 @@ export function LevelUpScreen({ from, to, onClose, onPlaceZone }: { from: number
   const { contextSafe } = useGSAP(
     () => {
       gsap.set('[data-anim=new]', { yPercent: 110 });
+      levelUpSounds(to, RANKS.length)?.appear();
       const tl = gsap.timeline({ defaults: { ease: 'power3.out' } });
       tl.fromTo('[data-anim=backdrop]', { opacity: 0 }, { opacity: 1, duration: 0.2 })
         .fromTo('[data-anim=panel]', { y: 40, scale: 0.94 }, { y: 0, scale: 1, duration: 0.45, ease: 'back.out(1.6)' }, '<')
@@ -42,6 +44,7 @@ export function LevelUpScreen({ from, to, onClose, onPlaceZone }: { from: number
   const pin = contextSafe(() => {
     if (pinned) return;
     setPinned(true);
+    levelUpSounds(to, RANKS.length)?.pin(unlocked.length);
     // The board is re-rendered with the new insignia on the next frame; punch it in.
     requestAnimationFrame(() => {
       gsap.killTweensOf('[data-anim=board]');

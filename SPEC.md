@@ -103,6 +103,11 @@ closed, then shows your old shoulder board; you tap "Pin it on" and the new one 
 burst and a shake, the level number rolls over, and the rank and what it unlocked drop in, with
 "Place a zone" when a zone was unlocked. The last level seen stays in `tailwind.lastLevel.v1`, so
 nobody gets a stale one after a deploy. In dev, `?levelup=1-2` shows it.
+Level-up sounds (2026-12-13, the user: "add sound animations for reaching a new level",
+`levelUpSounds` in `lib/catchSound.ts`): a two-note call as the screen appears; pinning the stripe on
+plays a thump and metal clink, confetti crackle, ticks as the number rolls and a bell as it lands, a
+brass ta-da with the title, and a rising pluck per unlock. Higher levels add sparkle, then drums and a
+cymbal; the top rank adds a choir.
 Badges in
 `apps/web/src/lib/badges.ts`. The Profile page (`/profile`) shows level, XP, every level's
 unlocks, badges, the aircraft type collection, stats and the logbook.

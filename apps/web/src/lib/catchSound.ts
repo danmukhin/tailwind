@@ -416,3 +416,49 @@ export function catchSounds(size: number, tier: RarityTier) {
     },
   };
 }
+
+/**
+ * Reaching a new level (2026-12-13, the user: "add sound animations for reaching a new level"), timed
+ * to LevelUpScreen's beats. `appear`: a two-note call as the panel drops in. `pin`, when you tap the
+ * new stripe on: a thump and a metal clink, confetti crackle with the burst, ticks as the number rolls
+ * over and a bell as the new one lands, a brass "ta-da" with the title, and a rising pluck for each
+ * thing unlocked. Higher levels get more sparkle, then drums and a cymbal, and the top rank a choir.
+ */
+export function levelUpSounds(level: number, topLevel: number) {
+  const a = audio();
+  if (!a) return null;
+  const now = () => a.ctx.currentTime + 0.01;
+  const ins = instruments(a);
+  const grand = level / topLevel;
+  return {
+    appear() {
+      const t = now();
+      ins.chime(note('G', 5), t + 0.08, 0.16);
+      ins.chime(note('D', 6), t + 0.24, 0.16);
+    },
+    pin(unlocks: number) {
+      const t = now();
+      // The stripe punches on: a thump and a metal clink.
+      tone(a, 'sine', 160, t, 0.7, 0.25, a.out, 45);
+      burst(a, t, 'lowpass', 1200, 0.3, 0.08);
+      for (const [m, g, d] of [[1, 1, 0.5], [2.4, 0.5, 0.35], [3.9, 0.35, 0.25], [5.6, 0.2, 0.18]] as const) voice(a, 'sine', 1250 * m, t + 0.01, 0.09 * g, 0.002, d);
+      // Confetti flying out.
+      for (let i = 0; i < 18; i++) tone(a, 'sine', 2400 + Math.random() * 2600, t + 0.04 + Math.random() * 0.7, 0.03, 0.08, a.out);
+      // The level number rolls over, and the new one lands.
+      for (let i = 0; i < 6; i++) tone(a, 'triangle', 600 * 2 ** (i / 6), t + 0.05 + i * 0.05, 0.08, 0.04, a.out);
+      ins.bell(note('C', 6), t + 0.45, 0.14);
+      // The title: ta-da.
+      ins.brass(note('G', 4), t + 0.55, 0.14, 0.1);
+      for (const [n, o] of [['C', 4], ['E', 4], ['G', 4], ['C', 5]] as const) ins.brass(note(n, o), t + 0.72, 0.9, 0.08);
+      if (grand >= 0.5) {
+        for (let i = 0; i < 4; i++) ins.timp(t + 0.55 + i * 0.05, 98, 0.15 + i * 0.06);
+        hiss(a, t + 0.72, 1.4, 0.1, 0.004);
+      }
+      if (level >= topLevel) ins.pad([note('C', 4), note('E', 4), note('G', 4), note('C', 5)], t + 0.7, 2.2, 0.035, true);
+      ins.sparkle(t + 0.85, 3 + Math.round(grand * 9), 0.05);
+      // Each unlock drops in with a rising pluck.
+      const steps = [note('E', 5), note('G', 5), note('A', 5), note('C', 6), note('D', 6), note('E', 6)];
+      for (let i = 0; i < Math.min(unlocks, steps.length); i++) ins.pluck(steps[i]!, t + 0.78 + i * 0.12, 0.16);
+    },
+  };
+}
