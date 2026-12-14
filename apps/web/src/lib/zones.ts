@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import type { PlacementReport, Zone, ZonesResponse } from '@tw/shared';
+import { zoneReadyAt, type PlacementReport, type RarityTier, type Zone, type ZonesResponse } from '@tw/shared';
 import { useCallback, useEffect, useState } from 'react';
 import { ensureRegistered, pilotId } from './pilot.ts';
 
@@ -65,6 +65,34 @@ export function useZoneActions() {
 }
 
 export const isActive = (z: Zone, now = Date.now()) => new Date(z.activeAt).getTime() <= now;
+
+/** A wait as "12 min", "2 h 20 min" or "11 h". */
+export function waitText(ms: number) {
+  const min = Math.max(1, Math.ceil(ms / 60_000));
+  if (min < 60) return `${min} min`;
+  const h = Math.floor(min / 60);
+  const m = min % 60;
+  return m ? `${h} h ${m} min` : `${h} h`;
+}
+
+const ROOTING: readonly RarityTier[] = ['rare', 'epic', 'legendary'];
+
+/**
+ * Zones take root by rarity: after a move, rare planes need 1 h, epic 3 h, legendary 12 h.
+ * "Taking root: rare in 20 min · epic in 2 h 20 min · legendary in 11 h 20 min", or null once fully rooted.
+ * Ticks every 30 s while something is still waiting.
+ */
+export function useRooting(z: Zone) {
+  const [now, setNow] = useState(() => Date.now());
+  const waiting = ROOTING.filter((t) => zoneReadyAt(z.activeAt, t) > now);
+  useEffect(() => {
+    if (waiting.length === 0) return;
+    const id = setInterval(() => setNow(Date.now()), 30_000);
+    return () => clearInterval(id);
+  }, [waiting.length]);
+  if (waiting.length === 0) return null;
+  return `Taking root: ${waiting.map((t) => `${t} in ${waitText(zoneReadyAt(z.activeAt, t) - now)}`).join(' · ')}`;
+}
 
 /** "Active" or "Starts in 7 min", ticking every 15 s. */
 export function useZoneStatus(z: Zone) {

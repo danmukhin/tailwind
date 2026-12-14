@@ -5,6 +5,7 @@ import { useOpenCatch } from './catchHost.tsx';
 import { caughtToday, useCatches, xpFor } from './catches.ts';
 import { useEscapes } from './escapes.ts';
 import { LOCK_RULES } from './radarLock.ts';
+import { waitText } from './zones.ts';
 
 /**
  * Everything a "Catch" button needs: what it's worth, whether it's allowed, and the radar
@@ -35,9 +36,10 @@ export function useCatch(plane: NearbyAircraft) {
               : 'out-of-range'
           : 'ready';
 
-  // Minutes until the zone it's in starts catching (new and moved zones settle first).
-  const startsIn = plane.zoneStartsAt ? Math.max(1, Math.ceil((new Date(plane.zoneStartsAt).getTime() - Date.now()) / 60_000)) : 0;
-  const label = status === 'settling' ? `Zone starts in ${startsIn} min` : status in statusLabel ? statusLabel[status as keyof typeof statusLabel] : '';
+  // How long until the zone it's in can catch it: new and moved zones settle for 5 minutes, and take
+  // root for rarer planes (rare 1 h, epic 3 h, legendary 12 h).
+  const startsIn = plane.zoneStartsAt ? waitText(new Date(plane.zoneStartsAt).getTime() - Date.now()) : '';
+  const label = status === 'settling' ? `Zone ready in ${startsIn}` : status in statusLabel ? statusLabel[status as keyof typeof statusLabel] : '';
 
   return {
     status,

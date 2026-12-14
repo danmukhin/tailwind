@@ -1,4 +1,4 @@
-import { ZONE_SETTLE_MS, type NearbyAircraft } from '@tw/shared';
+import { ZONE_ROOT_MS, ZONE_SETTLE_MS, type NearbyAircraft } from '@tw/shared';
 import { GAME_INFO, gameFor, gameSummary } from '../games/index.ts';
 import { useGSAP } from '@gsap/react';
 import gsap from 'gsap';
@@ -201,7 +201,9 @@ export function TargetCard({ plane, queue, hovered, onHover, onPick, direction, 
         ) : (
           <p className={`${note}text-center text-sm text-ink-muted`}>
             {c.status === 'settling'
-                ? `It's in one of your zones, but that zone was just placed or moved. It starts catching in ${c.startsIn} min (zones settle for ${ZONE_SETTLE_MS / 60_000} minutes so they can't chase planes).`
+                ? ZONE_ROOT_MS[plane.tier] > ZONE_SETTLE_MS
+                  ? `It's in one of your zones, but that zone was placed or moved recently. It can catch ${plane.tier} planes in ${c.startsIn}. Moved zones catch rare planes after 1 hour, epic after 3 and legendary after 12, so zones can't chase planes.`
+                  : `It's in one of your zones, but that zone was just placed or moved. It starts catching in ${c.startsIn} (zones settle for ${ZONE_SETTLE_MS / 60_000} minutes so they can't chase planes).`
                 : c.status === 'escaped'
                   ? 'Got away. Try again after it leaves your zone and comes back.'
                   : c.label}
@@ -226,10 +228,10 @@ export function TargetCard({ plane, queue, hovered, onHover, onPick, direction, 
 }
 
 /** One short line for why this plane can't be caught right now (under the "back" button). */
-function shortStatus(status: string, startsIn: number | null | undefined, label: string) {
+function shortStatus(status: string, startsIn: string | null | undefined, label: string) {
   if (status === 'out-of-range') return 'This one is outside your zones';
   if (status === 'caught') return "You've caught this one today";
   if (status === 'escaped') return 'This one got away';
-  if (status === 'settling') return `Its zone starts catching in ${startsIn} min`;
+  if (status === 'settling') return `Its zone can catch it in ${startsIn}`;
   return label;
 }

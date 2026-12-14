@@ -1,5 +1,6 @@
 import { haversineKm } from './geo.ts';
 import { CATCH_RADIUS_KM } from './rarity.ts';
+import type { RarityTier } from './types.ts';
 
 // ─── Detection zones ────────────────────────────────────────────────────────
 //
@@ -35,6 +36,29 @@ export const REACH_BY_LEVEL_KM = [30, 60, 100, 150, 200, 275, 350, 380, 410, 440
 
 /** A new or moved zone starts catching after this long, so zones can't chase planes. */
 export const ZONE_SETTLE_MS = 5 * 60 * 1000;
+
+/**
+ * Zones take root by rarity (2026-12-13, so you can't drop a zone in front of a legendary you can
+ * see coming): how long after it's placed or moved a zone catches each rarity. Common planes only
+ * need the 5-minute settle; no flight lasts long enough to wait out the legendary one.
+ */
+export const ZONE_ROOT_MS: Record<RarityTier, number> = {
+  common: ZONE_SETTLE_MS,
+  uncommon: ZONE_SETTLE_MS,
+  rare: 60 * 60 * 1000,
+  epic: 3 * 3600 * 1000,
+  legendary: 12 * 3600 * 1000,
+};
+
+/** When a zone (activeAt = end of its 5-minute settle) starts catching planes of this rarity, ms. */
+export const zoneReadyAt = (activeAt: number | string | Date, tier: RarityTier) =>
+  new Date(activeAt).getTime() - ZONE_SETTLE_MS + ZONE_ROOT_MS[tier];
+
+/** activeAt for a zone that counts as fully rooted from now (a brand-new pilot's first zone at home). */
+export const rootedActiveAt = (now = Date.now()) => new Date(now - ZONE_ROOT_MS.legendary + ZONE_SETTLE_MS);
+
+/** A new pilot's first zone is rooted at once; after this age, a lone new zone settles like any other. */
+export const NEW_PILOT_MS = 24 * 3600 * 1000;
 
 /** Above this share of its area overlapping your other zones, a placement is refused. */
 export const MAX_ZONE_OVERLAP = 0.4;

@@ -9,10 +9,12 @@ import {
   planeZoneFactor,
   REDIS_KEYS,
   TIER_XP,
+  zoneReadyAt,
   type LiveResponse,
   type LiveSnapshot,
   type FairnessReport,
   type NearbyAircraft,
+  type RarityTier,
 } from '@tw/shared';
 import { and, inArray, isNotNull, sql } from 'drizzle-orm';
 import { coverageZonesOf, pilotCoverage } from './zones.ts';
@@ -36,14 +38,14 @@ export const liveRoutes: FastifyPluginAsync<{ db: Db; redis: Redis }> = async (a
     const parsed = querySchema.safeParse(req.query);
     if (!parsed.success) return reply.code(400).send({ error: parsed.error.flatten() });
     const { lat, lon, radiusKm, pilotId } = parsed.data;
-    // Settled zones inside your current coverage area (zones left behind after a move don't catch).
+    // Zones inside your current coverage area (zones left behind after a move don't catch). A zone
+    // catches a plane once it has settled and, for rarer planes, taken root (`zoneReadyAt`).
     const now = Date.now();
     const inCoverage = pilotId ? await coverageZonesOf(db, redis, pilotId) : [];
-    const active = inCoverage.filter((z) => z.activeAt.getTime() <= now);
-    const settling = inCoverage.filter((z) => z.activeAt.getTime() > now);
-    /** If the plane is only in zones that are still settling, when the first one starts. */
-    const startsAt = (p: { lat: number; lon: number }) => {
-      const t = settling.filter((z) => insideZone(z, p.lat, p.lon)).map((z) => z.activeAt.getTime());
+    const ready = (tier: RarityTier) => inCoverage.filter((z) => zoneReadyAt(z.activeAt, tier) <= now);
+    /** If the plane is only in zones not yet ready for its rarity, when the first one will be. */
+    const startsAt = (p: { lat: number; lon: number }, tier: RarityTier) => {
+      const t = inCoverage.filter((z) => insideZone(z, p.lat, p.lon)).map((z) => zoneReadyAt(z.activeAt, tier));
       return t.length ? new Date(Math.min(...t)).toISOString() : null;
     };
     const yourCoverage = async () => {
@@ -53,11 +55,12 @@ export const liveRoutes: FastifyPluginAsync<{ db: Db; redis: Redis }> = async (a
       const { lat: cLat, lon: cLon, radiusKm: r } = await pilotCoverage(db, redis, u);
       return { lat: cLat, lon: cLon, radiusKm: r };
     };
-    // Best factor among your active zones containing the plane (null if none).
-    const zoneFor = (p: { lat: number; lon: number; altitudeFt: number }) => {
-      const factors = active.filter((z) => insideZone(z, p.lat, p.lon)).map((z) => planeZoneFactor(z.fairness as FairnessReport, p.altitudeFt));
+    // Best factor among your zones ready for this plane's rarity that contain it (null if none).
+    const zoneFor = (p: { lat: number; lon: number; altitudeFt: number }, tier: RarityTier) => {
+      const factors = ready(tier).filter((z) => insideZone(z, p.lat, p.lon)).map((z) => planeZoneFactor(z.fairness as FairnessReport, p.altitudeFt));
       return factors.length ? Math.max(...factors) : null;
     };
+    const inAnyZone = (p: { lat: number; lon: number }) => inCoverage.some((z) => insideZone(z, p.lat, p.lon));
 
     const raw = await redis.get(REDIS_KEYS.liveSnapshot);
     if (!raw) {
@@ -67,7 +70,7 @@ export const liveRoutes: FastifyPluginAsync<{ db: Db; redis: Redis }> = async (a
 
     const near = snapshot.aircraft
       .map((p) => ({ p, distanceKm: haversineKm(lat, lon, p.lat, p.lon) }))
-      .filter((x) => x.distanceKm <= radiusKm || zoneFor(x.p) != null)
+      .filter((x) => x.distanceKm <= radiusKm || inAnyZone(x.p))
       .sort((a, b) => a.distanceKm - b.distanceKm);
 
     // Batch-load enrichment for just these planes (3 queries total, not 3 per plane).
@@ -130,6 +133,7 @@ export const liveRoutes: FastifyPluginAsync<{ db: Db; redis: Redis }> = async (a
           p,
         );
       const tier = tierOf(p);
+      const factor = pilotId && !p.onGround ? zoneFor(p, tier) : null;
 
       return {
         ...p,
@@ -153,9 +157,9 @@ export const liveRoutes: FastifyPluginAsync<{ db: Db; redis: Redis }> = async (a
         xp: TIER_XP[tier],
         // Parked and taxiing planes don't count: you can't "spot" them in the sky.
         // With a pilot, only planes inside one of their active zones; without, the old 15 km rule.
-        catchable: !p.onGround && (pilotId ? zoneFor(p) != null : distanceKm <= CATCH_RADIUS_KM),
-        zoneFactor: pilotId && !p.onGround ? zoneFor(p) : null,
-        zoneStartsAt: pilotId && !p.onGround && zoneFor(p) == null ? startsAt(p) : null,
+        catchable: !p.onGround && (pilotId ? factor != null : distanceKm <= CATCH_RADIUS_KM),
+        zoneFactor: factor,
+        zoneStartsAt: pilotId && !p.onGround && factor == null ? startsAt(p, tier) : null,
         yearBuilt: yearByHex.get(p.hex) ?? null,
       };
     });

@@ -18,6 +18,8 @@ import {
   type RarityTier,
   RARITY_TIERS,
   rankFor,
+  untilText,
+  zoneReadyAt,
 } from '@tw/shared';
 import { and, count, countDistinct, desc, eq, gt, inArray, max, sql } from 'drizzle-orm';
 import type { FastifyPluginAsync } from 'fastify';
@@ -91,12 +93,20 @@ export const pilotRoutes: FastifyPluginAsync<{ db: Db; redis: Redis }> = async (
     const plane = await findLive(redis, c.hex);
     if (!plane) return reply.code(409).send({ ok: false, error: 'That plane is no longer in live data' });
     if (plane.onGround) return reply.code(409).send({ ok: false, error: 'Planes on the ground can’t be caught' });
-    // It has to be inside one of your zones that has finished settling; the best one counts.
+    // It has to be inside one of your zones that has settled and, for rarer planes, taken root
+    // (moved zones catch rare planes after 1 h, epic 3 h, legendary 12 h); the best one counts.
+    const tier = (await tierResolver(db, redis))(plane);
+    const now = Date.now();
     const factorOf = (z: { fairness: unknown }) => planeZoneFactor(z.fairness as FairnessReport, plane.altitudeFt);
-    const zone = (await catchingZonesOf(db, redis, c.pilotId))
-      .filter((z) => insideZone(z, plane.lat, plane.lon, ZONE_SLACK_KM))
-      .sort((a, b) => factorOf(b) - factorOf(a))[0];
-    if (!zone) return reply.code(409).send({ ok: false, error: 'That plane is not inside one of your active zones' });
+    const around = (await catchingZonesOf(db, redis, c.pilotId)).filter((z) => insideZone(z, plane.lat, plane.lon, ZONE_SLACK_KM));
+    const zone = around.filter((z) => zoneReadyAt(z.activeAt, tier) <= now).sort((a, b) => factorOf(b) - factorOf(a))[0];
+    if (!zone) {
+      const soonest = Math.min(...around.map((z) => zoneReadyAt(z.activeAt, tier)));
+      const error = around.length
+        ? `That zone was moved too recently to catch a ${tier} plane. It can catch it ${untilText(new Date(soonest).toISOString())}.`
+        : 'That plane is not inside one of your active zones';
+      return reply.code(409).send({ ok: false, error });
+    }
     const distanceKm = haversineKm(zone.lat, zone.lon, plane.lat, plane.lon);
 
     const today = caughtToday(await timeZoneOf(db, c.pilotId));
@@ -118,7 +128,6 @@ export const pilotRoutes: FastifyPluginAsync<{ db: Db; redis: Redis }> = async (
 
     // Same fair-catch rules as the client (including their airport's boost on this plane), then cap
     // at the best possible lock bonus.
-    const tier = (await tierResolver(db, redis))(plane);
     const [layout] = await loadLayouts(db, c.pilotId);
     const boost = layout ? airportBoost(layout.builds, layout.parked, { typeCode: plane.typeCode, airlineIcao: plane.airlineIcao, tier }).pct : 0;
     const maxXp = Math.round(catchXp({ ...plane, tier }, repeats?.n ?? 0, factorOf(zone), boost).xp * MAX_LOCK_BONUS);

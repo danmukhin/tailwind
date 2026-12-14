@@ -13,7 +13,7 @@ import {
 import { ChevronDown, Move, X } from 'lucide-react';
 import { useState } from 'react';
 import { DANGER } from '../lib/format.ts';
-import { isActive, useZoneStatus } from '../lib/zones.ts';
+import { isActive, useRooting, useZoneStatus } from '../lib/zones.ts';
 import { ZonesAway } from './ZonesAway.tsx';
 import { Button } from './Button.tsx';
 import { nextUnlock } from './LevelLadder.tsx';
@@ -167,6 +167,7 @@ function NextReach({ xp }: { xp: number }) {
 
 function ZoneRow({ zone, n, busy, onMove, onRemove }: { zone: Zone; n: number; busy: boolean; onMove: () => void; onRemove: () => void }) {
   const status = useZoneStatus(zone);
+  const rooting = useRooting(zone);
   const [open, setOpen] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const pending = status !== 'Active';
@@ -204,10 +205,16 @@ function ZoneRow({ zone, n, busy, onMove, onRemove }: { zone: Zone; n: number; b
           className={`!px-2 [&_svg]:transition-transform ${open ? '[&_svg]:rotate-180' : ''}`}
         />
       </div>
+      {/* Taking root: after a move, rarer planes need the zone to have been there longer. */}
+      {zone.inCoverage && rooting && <p className="mt-1 text-sm text-ink-muted">{rooting}</p>}
 
       {open && (
         <div className="mt-2">
-          {pending && zone.inCoverage && <p className="mb-2 text-sm text-ink-muted">New and moved zones wait {ZONE_SETTLE_MS / 60_000} minutes before catching.</p>}
+          {(pending || rooting) && zone.inCoverage && (
+            <p className="mb-2 text-sm text-ink-muted">
+              New and moved zones catch common planes after {ZONE_SETTLE_MS / 60_000} minutes, rare after 1 hour, epic after 3 and legendary after 12, so zones can't chase planes.
+            </p>
+          )}
           {!zone.inCoverage && <p className="mb-2 text-sm text-ink-muted">It's outside live coverage. Move it to use it again.</p>}
           <Factors f={f} />
           <div className="mt-2 flex flex-wrap items-center justify-end gap-1">
@@ -385,7 +392,9 @@ function ZonePlacing({ state, placing, proposal, busy, error, onConfirm, onCance
             </div>
           )}
           {report.allowed && (state?.zones.length ?? 0) > 0 && (
-            <p className="mt-2 text-sm text-ink-faint">It starts catching {ZONE_SETTLE_MS / 60_000} minutes after you place it.</p>
+            <p className="mt-2 text-sm text-ink-faint">
+              It catches common planes {ZONE_SETTLE_MS / 60_000} minutes after you place it, rare after 1 hour, epic after 3 and legendary after 12.
+            </p>
           )}
         </div>
       )}

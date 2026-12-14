@@ -354,6 +354,17 @@ this on every catch (`POST /api/catches`), so a client can't fake a location.
   level up to 11 adds a zone or reach; no XP total gets less than the original 8 levels gave. Levels for zones use server-verified XP.
 - The first zone is placed on your home when it's first set and is active at once. New or moved
   zones activate after 5 minutes (`ZONE_SETTLE_MS`), so zones can't chase planes.
+- Zones take root by rarity (2026-12-13; the user: "you can move your zone in front of a legendary
+  plane", then picked this from an options page): a new or moved zone catches common and uncommon
+  planes after the 5-minute settle, rare after 1 hour, epic after 3 hours and legendary after 12
+  (`ZONE_ROOT_MS`, `zoneReadyAt`), counted from when it was placed or moved. No flight lasts long
+  enough to wait out a legendary, so you can't chase one. The server applies it to catches, the
+  live list (`catchable`, `zoneStartsAt` = when a zone can catch that plane) and alerts (a zone
+  counts only if it's ready by the time the plane arrives). The Zones panel shows "Taking root:
+  epic in 2 h 20 min · legendary in 11 h 20 min" under a zone until it's done. A pilot's first zone
+  is rooted at once only if they joined in the last day (`NEW_PILOT_MS`); placing a lone zone
+  after removing them all settles and takes root like any other (this used to skip the settle).
+  "Bring my zones home" moves zones, so they take root again.
 - Overlap with your own zones: XP × (1 − overlap share); more than 40% is refused. A plane in
   several zones counts once, at the best zone's factor.
 - Edit on the map (Zones panel): place, move, remove; settling zones are dashed, overlaps stack

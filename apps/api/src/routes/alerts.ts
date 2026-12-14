@@ -6,6 +6,7 @@ import {
   haversineKm,
   predictApproach,
   RARITY_TIERS,
+  zoneReadyAt,
   type IncomingAlert,
   type IncomingResponse,
 } from '@tw/shared';
@@ -40,8 +41,9 @@ export const alertRoutes: FastifyPluginAsync<{ db: Db; redis: Redis }> = async (
     // zone", so no alerts. The circle round the point is only for pilots with no zones at all.
     if (pilotId && pilotZones.length === 0 && (await zonesOf(db, pilotId)).length > 0) return { alerts: [] };
     const targets = pilotZones.length
-      ? pilotZones.map((z) => ({ id: z.id as number | null, lat: z.lat, lon: z.lon, radiusKm: z.radiusKm }))
-      : [{ id: null as number | null, lat, lon, radiusKm: CATCH_RADIUS_KM }];
+      ? pilotZones.map((z) => ({ id: z.id as number | null, lat: z.lat, lon: z.lon, radiusKm: z.radiusKm, activeAt: z.activeAt as Date | null }))
+      : [{ id: null as number | null, lat, lon, radiusKm: CATCH_RADIUS_KM, activeAt: null as Date | null }];
+    const now = Date.now();
     const minRank = RARITY_TIERS.indexOf(minTier);
 
     const snap = await readSnapshot(redis);
@@ -57,7 +59,8 @@ export const alertRoutes: FastifyPluginAsync<{ db: Db; redis: Redis }> = async (
       // The zone it reaches first: time until it crosses into it (0 = already inside).
       const best = targets
         .map((t) => ({ t, eta: etaIntoCircle(p, t, HORIZON_S) }))
-        .filter((x) => x.eta != null)
+        // Zones that haven't taken root for its rarity by the time it gets there don't count.
+        .filter((x) => x.eta != null && (!x.t.activeAt || zoneReadyAt(x.t.activeAt, tier) <= now + x.eta * 1000))
         .sort((x, y) => x.eta! - y.eta!)[0];
       if (!best) continue;
       const a = { etaS: best.eta!, minKm: predictApproach(p, best.t, HORIZON_S)?.minKm ?? 0, nowKm: haversineKm(best.t.lat, best.t.lon, p.lat, p.lon) };

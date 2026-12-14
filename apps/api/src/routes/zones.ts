@@ -7,9 +7,11 @@ import {
   haversineKm,
   HOME_CHANGE_COOLDOWN_MS,
   KM_PER_NM,
+  NEW_PILOT_MS,
   projectPosition,
   rankFor,
   reachForLevel,
+  rootedActiveAt,
   untilText,
   ZONE_RADIUS_KM,
   ZONE_SETTLE_MS,
@@ -55,6 +57,9 @@ export async function pilotCoverage(db: Db, redis: Redis, u: Pick<User, 'areaId'
   return { id: null, ...(await coverageOf(redis)), ready: true };
 }
 
+/** Pilots who joined in the last day: their first zone (on their home) is rooted at once. */
+const isNewPilot = (u: { createdAt: Date }) => Date.now() - u.createdAt.getTime() < NEW_PILOT_MS;
+
 /** A pilot's zones, as stored rows. */
 export async function zonesOf(db: Db, id: string) {
   return db.select().from(zones).where(eq(zones.userId, id)).orderBy(zones.id);
@@ -63,6 +68,7 @@ export async function zonesOf(db: Db, id: string) {
 /**
  * Zones that can catch right now: settled, and inside the pilot's current coverage area.
  * (After you move, zones left outside your new area stop catching until you move them.)
+ * Rarer planes also need the zone to have taken root (`zoneReadyAt`); callers check that.
  */
 export async function catchingZonesOf(db: Db, redis: Redis, id: string) {
   const now = Date.now();
@@ -203,8 +209,9 @@ export const zoneRoutes: FastifyPluginAsync<{ db: Db; redis: Redis }> = async (a
       const lon = coarse(body.data.lon);
       const report = await check(u, lat, lon);
       if (!report.allowed) return reply.code(409).send({ error: report.problems[0], report });
-      // Your very first zone starts right away; any later one has to settle first.
-      const first = (await zonesOf(db, u.id)).length === 0;
+      // A brand-new pilot's first zone starts right away, rooted for every rarity; any later one
+      // (including a lone zone placed after removing them all) settles and takes root.
+      const first = (await zonesOf(db, u.id)).length === 0 && isNewPilot(u);
       const { allowed: _a, problems: _p, ...fairness } = report;
       await db.insert(zones).values({
         userId: u.id,
@@ -213,7 +220,7 @@ export const zoneRoutes: FastifyPluginAsync<{ db: Db; redis: Redis }> = async (a
         radiusKm: ZONE_RADIUS_KM,
         fairness,
         multiplier: fairness.multiplier,
-        activeAt: new Date(Date.now() + (first ? 0 : ZONE_SETTLE_MS)),
+        activeAt: first ? rootedActiveAt() : new Date(Date.now() + ZONE_SETTLE_MS),
       });
       return state(u);
     });
@@ -333,7 +340,7 @@ export const zoneRoutes: FastifyPluginAsync<{ db: Db; redis: Redis }> = async (a
         const report = await check(updated, lat, lon);
         if (report.allowed) {
           const { allowed: _a, problems: _p, ...fairness } = report;
-          await db.insert(zones).values({ userId: u.id, lat, lon, radiusKm: ZONE_RADIUS_KM, fairness, multiplier: fairness.multiplier, activeAt: new Date() });
+          await db.insert(zones).values({ userId: u.id, lat, lon, radiusKm: ZONE_RADIUS_KM, fairness, multiplier: fairness.multiplier, activeAt: isNewPilot(u) ? rootedActiveAt() : new Date(Date.now() + ZONE_SETTLE_MS) });
         }
       }
       return state(updated);
