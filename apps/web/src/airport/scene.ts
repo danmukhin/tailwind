@@ -7,11 +7,13 @@ import { brandFor, liveryFor } from '../ride/liveries.ts';
 import { buildPlane, sizeForType, type PlaneModel } from '../ride/planeModel.ts';
 import { box, buildPiece, C, disposeGroup, disposeMaterials, emptyPlot, mat, mergeByMaterial, PLANE_SCALE, PLOT_D, PLOT_POS, PLOT_W, spotLocal } from './pieces.ts';
 import { Surroundings } from './surroundings.ts';
+import { Traffic } from './traffic.ts';
 
 /**
  * My Airport's 3D diorama (2026-12-13): a board with grass, the runway across the middle, eight
  * plots around it, and your caught planes at the gates in their airline's paint. Spin, tilt and zoom
- * with OrbitControls; tap a plot, the runway or a gate. It only draws when something moves.
+ * with OrbitControls; tap a plot, the runway or a gate. It only draws when something moves. Parked
+ * planes take turns flying a round trip from their gate (traffic.ts).
  */
 
 export type AirportPick = { kind: 'plot'; plot: string } | { kind: 'spot'; spot: string };
@@ -27,6 +29,9 @@ interface PlaneEntry {
   catchId: number;
   holder: THREE.Group;
   model: PlaneModel;
+  /** Its gate in the world, and the middle of its plot (for traffic). */
+  gate: { x: number; z: number; rot: number };
+  plotX: number;
 }
 
 export class AirportScene {
@@ -50,6 +55,8 @@ export class AirportScene {
   private static: THREE.Object3D[] = [];
   private hitMat = new THREE.MeshBasicMaterial({ visible: false });
   private surroundings: Surroundings;
+  private traffic: Traffic | null = null;
+  private runwayLevelNow = 0;
 
   constructor(
     private canvas: HTMLCanvasElement,
@@ -125,6 +132,16 @@ export class AirportScene {
       t.y = 0;
       this.dirty = true;
     });
+
+    if (!opts.reduceMotion) {
+      this.traffic = new Traffic({
+        // The entries themselves, so a gate that moves mid-flight is where the plane comes home to.
+        planes: () => [...this.planes.values()].filter((e) => !gsap.isTweening(e.holder.position)),
+        runwayLevel: () => this.runwayLevelNow,
+        invalidate: this.invalidate,
+        y: APRON_Y,
+      });
+    }
 
     this.bindPointer();
     this.ro = new ResizeObserver(() => this.resize());
@@ -256,6 +273,7 @@ export class AirportScene {
 
     // The runway.
     const rl = runwayLevel(state.builds);
+    this.runwayLevelNow = rl;
     if (this.runway?.key !== String(rl)) {
       if (this.runway) {
         this.scene.remove(this.runway.group);
@@ -314,19 +332,28 @@ export class AirportScene {
     // Planes.
     for (const [spot, entry] of this.planes) {
       if (parkedAt.get(spot)?.catchId === entry.catchId) continue;
+      this.traffic?.release(entry.holder);
       gsap.killTweensOf([entry.holder.position, entry.holder.rotation]);
       this.planeLayer.remove(entry.holder);
       entry.model.dispose();
       this.planes.delete(spot);
     }
     for (const p of state.parked) {
-      if (this.planes.has(p.spot)) continue;
       const [plot, idx] = p.spot.split(':');
       const b = state.builds.find((x) => x.plot === plot);
       if (!b || !plot) continue;
       const n = airportSpots(state.builds).filter((x) => x.plot === plot).length;
       const w = this.spotWorld(plot, b.piece, Number(idx), n);
-      const entry = makePlane(p);
+      const have = this.planes.get(p.spot);
+      if (have) {
+        // An upgrade can move its gate: follow it (a plane out flying comes home to the new spot).
+        if (have.gate.x !== w.x || have.gate.z !== w.z) {
+          have.gate = w;
+          if (!this.traffic?.busy(have.holder) && !gsap.isTweening(have.holder.position)) have.holder.position.set(w.x, APRON_Y, w.z);
+        }
+        continue;
+      }
+      const entry = makePlane(p, w, PLOT_POS[plot]!.x);
       entry.holder.position.set(w.x, APRON_Y, w.z);
       entry.holder.rotation.y = w.rot;
       this.planeLayer.add(entry.holder);
@@ -399,6 +426,7 @@ export class AirportScene {
 
   dispose() {
     cancelAnimationFrame(this.raf);
+    this.traffic?.dispose();
     this.ro.disconnect();
     this.controls.dispose();
     for (const e of this.planes.values()) {
@@ -429,7 +457,7 @@ function rise(group: THREE.Group, onUpdate: () => void, duration: number) {
 }
 
 /** A caught plane in its airline's paint, shrunk to diorama size, wheels on the ground. */
-function makePlane(p: ParkedPlane): PlaneEntry {
+function makePlane(p: ParkedPlane, gate: PlaneEntry['gate'], plotX: number): PlaneEntry {
   const shape = planeShapeFor(p.typeCode);
   const model = buildPlane(sizeForType(p.typeCode, shape === 'widebody' || shape === 'jumbo'), liveryFor(p.airlineIcao, p.tier), brandFor(p.airlineName, p.callsign));
   model.update(0, false);
@@ -442,7 +470,7 @@ function makePlane(p: ParkedPlane): PlaneEntry {
   const holder = new THREE.Group();
   holder.add(model.group);
   holder.scale.setScalar(PLANE_SCALE);
-  return { catchId: p.catchId, holder, model };
+  return { catchId: p.catchId, holder, model, gate, plotX };
 }
 
 /** The runway at its level: 0 a grass strip, 1 paved with taxiways, 2 longer, 3 lit. */

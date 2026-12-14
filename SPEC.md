@@ -861,6 +861,12 @@ set plots). Rules in `packages/shared/src/airport.ts`, checked by the server.
   clouds drifting over with soft shadows that fade when they'd block the view. The ambient motion
   ticks at 30 fps only while the tab is visible, and not at all with reduced motion; shadows are
   redrawn only when the scene marks itself dirty.
+- **Live traffic** (`apps/web/src/airport/traffic.ts`, the user picked "Live traffic"): every few
+  seconds one parked plane flies a round trip: it pushes back tail-first onto the apron lane, taxis
+  out to the taxiway and the end of the runway, takes off (pitching up as it lifts) and climbs off
+  the board; a few seconds later it comes back down the glide path from the same end, rolls out,
+  and taxis nose-in to its own gate (about 40 seconds in all). One plane flies at a time. Gates, tap
+  targets and the selection stay put while a plane is away. Nothing moves with reduced motion.
 - **Panel**: a boarding pass beside the airport on wide screens, a sheet over its bottom on phones.
   With nothing picked: class, budget, how many boosts and the biggest, then every boost the airport
   gives ("+15% Single-aisle catches · Big terminal"); tap one to select where it comes from. Every
