@@ -503,24 +503,20 @@ function Records({ records, period }: { records: LeaderboardResponse['records'];
       <h2 className="border-b border-ink pb-2 font-mono text-[11px] font-normal tracking-[0.08em] text-ink-muted">Records · {period === 'day' ? 'today' : period === 'week' ? 'this week' : 'all time'}</h2>
       <ul>
         {rows.map((r) => (
-          <li
-            key={r.key}
-            title={r.title}
-            className="grid grid-cols-[58px_minmax(0,1fr)_auto] items-baseline gap-2 border-b border-cloud-200 py-2.5 text-[13px]"
-          >
+          // Two lines, so nothing is cut off in the narrow column (the user, 2026-12-14: "why is it
+          // cutoff"): the record across the top, its holder (and any tie) under it.
+          <li key={r.key} title={r.title} className="grid grid-cols-[58px_minmax(0,1fr)] items-baseline gap-x-2 border-b border-cloud-200 py-2.5 text-[13px]">
             <span className="text-[11px] text-ink-faint">{r.key}</span>
             <span className="flex min-w-0 items-baseline gap-1.5" style={{ color: r.tier ? TIER_INK[r.tier] : r.key === 'Top XP' ? '#0C6354' : undefined }}>
               {r.tier && <span aria-hidden className="size-2 shrink-0 translate-y-[-1px] rounded-[1px]" style={{ backgroundColor: TIER_HEX[r.tier] }} />}
-              <span className="min-w-0 truncate whitespace-nowrap">{r.value}</span>
+              <span className="min-w-0 break-words">{r.value}</span>
             </span>
-            {r.who === 'You' ? (
-              <span className="rounded-[2px] bg-jade-soft px-1 text-[12px] text-jade-dark">You</span>
-            ) : (
-              <span className="max-w-[84px] truncate text-ink-muted">{r.who}</span>
-            )}
+            <span className="col-start-2 mt-1 min-w-0 break-words text-[12px]">
+              {r.who === 'You' ? <span className="rounded-[2px] bg-jade-soft px-1 text-jade-dark">You</span> : <span className="text-ink-muted">{r.who}</span>}
+            </span>
             {/* A tie: who else has it, and what gave it to the holder (fewer catches first). */}
             {r.tie && (
-              <span className="col-span-2 col-start-2 -mt-1 text-[10px] leading-snug tracking-[0.06em] text-ink-faint">
+              <span className="col-start-2 mt-0.5 text-[10px] leading-snug tracking-[0.06em] text-ink-faint">
                 Tied with {r.tie.with.map(who).join(', ')} · {TIE_BY[r.tie.by]}
               </span>
             )}
