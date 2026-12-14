@@ -175,6 +175,8 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
   // Bigger planes, grander catch: more and brighter pings, a wider loop, a thicker contrail, bigger XP.
   const size = planeSize(plane.typeCode);
   const pingCount = 2 + Math.round(size * (MAX_PINGS - 2));
+  /** The caught XP's font size: bigger planes, bigger number. */
+  const xpFont = Math.round(21 + size * 9);
 
   const zoneCenter = () => plane.bearingDeg + game.current.drift.deg;
   const placeZone = () => zoneRef.current?.setAttribute('transform', `rotate(${zoneCenter().toFixed(2)})`);
@@ -699,11 +701,12 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
             </g>
           </g>
 
-          <text ref={xpFloatRef} y="8" textAnchor="middle" fill={INK} fontSize={Math.round(21 + size * 9)} fontWeight="700" fontFamily="Barlow Semi Condensed" opacity="0" pointerEvents="none">
+          <text ref={xpFloatRef} y="8" textAnchor="middle" fill={INK} fontSize={xpFont} fontWeight="700" fontFamily="Barlow Semi Condensed" opacity="0" pointerEvents="none">
             +XP
           </text>
 
-          <g ref={perfectRef} opacity="0" pointerEvents="none" transform="translate(0 -22)">
+          {/* Sits a clear gap above the XP's digits, however big the XP is drawn (the user: "the spacing is off" on an A380). */}
+          <g ref={perfectRef} opacity="0" pointerEvents="none" transform={`translate(0 ${(8 - xpFont * 0.74 - 7 - 8).toFixed(1)})`}>
             <rect x="-34" y="-8" width="68" height="16" rx="3" fill={JADE} />
             <text y="4" textAnchor="middle" fill="#FFFFFF" fontSize="10" fontWeight="700" fontFamily="Barlow Semi Condensed" letterSpacing="0.8">
               PERFECT ×{CLEAN_BONUS}
