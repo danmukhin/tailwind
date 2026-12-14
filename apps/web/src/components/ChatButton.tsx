@@ -1,9 +1,10 @@
 import { useGSAP } from '@gsap/react';
 import gsap from 'gsap';
-import { CHAT_MAX_LENGTH, CHAT_TTL_MS, type ChatPlane, type ChatResponse, type ShareableCatch } from '@tw/shared';
-import { Plane } from 'lucide-react';
+import { useQueryClient } from '@tanstack/react-query';
+import { CHAT_MAX_LENGTH, CHAT_REACTIONS, CHAT_TTL_MS, type ChatMessage, type ChatPlane, type ChatReactionEmoji, type ChatResponse, type ShareableCatch } from '@tw/shared';
+import { Plane, SmilePlus } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
-import { markChatSeen, sendChat, useChat, useChatSeen, useShareableCatches } from '../lib/chat.ts';
+import { markChatSeen, reactChat, sendChat, useChat, useChatSeen, useShareableCatches } from '../lib/chat.ts';
 import { useReducedMotion } from '../lib/motion.ts';
 import { Avatar } from './Avatar.tsx';
 import { Button } from './Button.tsx';
@@ -290,6 +291,13 @@ function ChatPanel({ data, failed, onSent }: { data: ChatResponse | undefined; f
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
+  /** The message whose reaction picker is open. */
+  const [reacting, setReacting] = useState<number | null>(null);
+  const qc = useQueryClient();
+  const react = async (id: number, emoji: ChatReactionEmoji) => {
+    setReacting(null);
+    setError(await reactChat(qc, id, emoji));
+  };
 
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 30_000);
@@ -370,6 +378,7 @@ function ChatPanel({ data, failed, onSent }: { data: ChatResponse | undefined; f
                   <div className="pl-[30px]">
                     <p className="break-words text-[15px] leading-snug">{m.text}</p>
                     {m.plane && <PlaneLine plane={m.plane} />}
+                    <Reactions message={m} open={reacting === m.id} onOpen={(o) => setReacting(o ? m.id : null)} onReact={(e) => void react(m.id, e)} />
                   </div>
                 </li>
               );
@@ -414,6 +423,65 @@ function ChatPanel({ data, failed, onSent }: { data: ChatResponse | undefined; f
         </form>
         <p className={PASS_FOOT}>Public · each message lasts 6 hours</p>
       </div>
+    </div>
+  );
+}
+
+/**
+ * Reactions under a message (2026-12-13, the user: "add reactions in the chat, like emojis to other
+ * peoples chats"): the ones used, with counts (yours outlined in jade; tap to take it back), and on
+ * someone else's message a faint smiley that opens the six to pick from. Your own messages show
+ * their reactions but can't be reacted to.
+ */
+function Reactions({ message: m, open, onOpen, onReact }: { message: ChatMessage; open: boolean; onOpen: (open: boolean) => void; onReact: (e: ChatReactionEmoji) => void }) {
+  const reactions = m.reactions ?? [];
+  if (m.mine && reactions.length === 0) return null;
+  return (
+    <div className="mt-1">
+      <div className="flex flex-wrap items-center gap-1">
+        {reactions.map((r) => (
+          <button
+            key={r.emoji}
+            type="button"
+            disabled={m.mine}
+            onClick={() => onReact(r.emoji)}
+            aria-pressed={r.mine}
+            aria-label={`${r.emoji} ${r.count}${r.mine ? ', yours. Tap to take it back' : ''}`}
+            className={`flex h-8 min-w-[44px] items-center justify-center gap-1 rounded-[3px] px-1.5 text-sm ring-1 ring-inset transition-colors disabled:cursor-default ${
+              r.mine ? 'bg-jade/10 ring-jade' : 'bg-white ring-cloud-300 enabled:hover:ring-ink'
+            }`}
+          >
+            <span aria-hidden>{r.emoji}</span>
+            <span className="tabular font-mono text-[11px] text-ink-muted">{r.count}</span>
+          </button>
+        ))}
+        {!m.mine && (
+          <button
+            type="button"
+            onClick={() => onOpen(!open)}
+            aria-label="React"
+            aria-expanded={open}
+            className={`flex size-8 items-center justify-center rounded-[3px] transition-colors ${open ? 'text-ink ring-1 ring-inset ring-ink' : 'text-ink-faint hover:text-ink'}`}
+          >
+            <SmilePlus size={16} aria-hidden />
+          </button>
+        )}
+      </div>
+      {open && (
+        <div role="group" aria-label="Pick a reaction" className="mt-1 flex w-fit gap-0.5 rounded-[3px] bg-white p-0.5 ring-1 ring-inset ring-cloud-300">
+          {CHAT_REACTIONS.map((e) => (
+            <button
+              key={e}
+              type="button"
+              onClick={() => onReact(e)}
+              aria-label={`React ${e}`}
+              className="flex size-9 items-center justify-center rounded-[3px] text-lg transition-transform hover:bg-cloud-100 active:scale-90"
+            >
+              {e}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

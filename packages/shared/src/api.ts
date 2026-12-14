@@ -320,6 +320,19 @@ export interface ChatMessage {
   at: string;
   /** Sent by the pilot asking. */
   mine: boolean;
+  /** Emoji reactions, in CHAT_REACTIONS order (only ones someone used). */
+  reactions: ChatReaction[];
+}
+
+/** Reactions anyone can put on someone else's message (added 2026-12-13, the user: "add reactions in the chat, like emojis to other peoples chats"). */
+export const CHAT_REACTIONS = ['👍', '❤️', '😂', '🔥', '😮', '✈️'] as const;
+export type ChatReactionEmoji = (typeof CHAT_REACTIONS)[number];
+
+export interface ChatReaction {
+  emoji: ChatReactionEmoji;
+  count: number;
+  /** Whether the pilot asking is one of them. */
+  mine: boolean;
 }
 
 export interface ChatAuthor {
@@ -333,9 +346,11 @@ export interface ChatResponse {
   /** Oldest first, at most the last 150 of the past 6 hours. */
   messages: ChatMessage[];
   authors: Record<string, ChatAuthor>;
-  /** The newest message id (0 if empty), to ask only for changes next time. */
+  /** The newest message id (0 if empty). */
   latest: number;
-  /** True when nothing new arrived since `since`; `messages` and `authors` are then empty. */
+  /** Goes up with every message and reaction: send it back as `since` to ask only for changes. */
+  rev: number;
+  /** True when nothing changed since `since`; `messages` and `authors` are then empty. */
   unchanged?: boolean;
 }
 

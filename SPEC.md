@@ -907,9 +907,16 @@ rolling basis", share your latest catches "and like a fun little message", and n
   hours after it was sent, and the browser hides them on time too. Nothing goes to Postgres.
 - One line of up to 280 characters; the server strips control characters and collapses spaces.
   No cooldown; only a cap of 40 a minute against runaway scripts. Keeps the last 150.
+- Reactions (2026-12-13, the user: "add reactions in the chat, like emojis to other peoples chats"):
+  under other pilots' messages a smiley button opens six emoji (👍 ❤️ 😂 🔥 😮 ✈️); tap one to add
+  it, tap your chip again to take it back. Chips show the count and are outlined in jade when one
+  is yours. You can't react to your own messages. Reactions live in Redis next to the message
+  (`chat:react:<id>`, a hash keyed by emoji and author key) and expire with it; a revision counter
+  (`chat:rev`) makes the `since` check see reaction changes too. Cap of 120 a minute.
 - Messages name their author by a hashed key, never the pilot id (which signs a pilot in).
 - The panel checks every 4 s while open, every 30 s otherwise; `since` makes a quiet check tiny.
-  `GET /api/chat?pilotId&since`, `GET /api/chat/catches?pilotId`, `POST /api/chat {pilotId, text, catchId?}`.
+  `GET /api/chat?pilotId&since`, `GET /api/chat/catches?pilotId`, `POST /api/chat {pilotId, text, catchId?}`,
+  `POST /api/chat/react {pilotId, id, emoji}`.
 
 ### Location
 "My location" (map, Radar) asks the device for a fresh position every time: a quick network fix,
@@ -974,6 +981,7 @@ doesn't route, Node's fetch hung 10 s on it and every photo failed.
 | GET | `/pilots/:id/catches` | Every catch the server has, to fill the hangar on any device |
 | GET | `/leaderboard?period&pilotId`, `/pilots/peek/:key/hangar` | Board (opaque keys, never ids) and a read-only hangar peek |
 | GET, POST | `/chat` | Global chat (each message lasts 6 h); send a line or share a catch |
+| POST | `/chat/react` | Add or take back an emoji reaction on another pilot's message |
 | GET, POST | `/pilots/:id/airport`, `/airport/build`, `/airport/park` | My Airport: state, build or upgrade, park a plane |
 | GET | `/me/collection` | Dex progress, badges, XP |
 | GET | `/reports/:date` | Sky Report |

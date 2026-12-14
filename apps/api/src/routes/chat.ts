@@ -3,11 +3,13 @@ import { aircraft, airlines, catches, users, type Db } from '@tw/db';
 import {
   aircraftTypeName,
   CHAT_MAX_LENGTH,
+  CHAT_REACTIONS,
   CHAT_TTL_MS,
   rankFor,
   type ChatAuthor,
   type ChatMessage,
   type ChatPlane,
+  type ChatReaction,
   type ChatResponse,
   type RarityTier,
   type ShareableCatch,
@@ -22,8 +24,14 @@ import { z } from 'zod';
  * one is dropped 6 hours after it was sent (rolling), and the set itself expires 6 hours after the
  * last message. Nothing is kept in Postgres. A message can carry one of the sender's catches, checked
  * here against their own catches, with a fun line if they didn't write one.
+ *
+ * Reactions (2026-12-13): one hash per message, `chat:react:<id>`, a field per reaction and reactor
+ * (`<emoji index>:<author key>`), set to expire with its message. `chat:rev` goes up with every
+ * message and reaction, so a poll can be answered "unchanged" when nothing at all has changed.
  */
 const LOG = 'chat:log';
+const REV = 'chat:rev';
+const reactKey = (id: number) => `chat:react:${id}`;
 const KEEP = 150;
 
 interface Stored {
@@ -110,10 +118,14 @@ export const chatRoutes: FastifyPluginAsync<{ db: Db; redis: Redis }> = async (a
       }
     });
     const latest = stored.at(-1)?.id ?? 0;
-    // The browser drops messages past 6 hours itself, so only new ones matter here.
-    if (req.query.since !== undefined && Number(req.query.since) === latest) {
-      return { messages: [], authors: {}, latest, unchanged: true };
+    const rev = Number(await redis.get(REV)) || 0;
+    // The browser drops messages past 6 hours itself, so only changes matter here.
+    if (req.query.since !== undefined && Number(req.query.since) === rev) {
+      return { messages: [], authors: {}, latest, rev, unchanged: true };
     }
+    const reactRows = stored.length
+      ? ((await stored.reduce((p, m) => p.hgetall(reactKey(m.id)), redis.pipeline()).exec()) ?? [])
+      : [];
 
     const uids = [...new Set(stored.map((m) => m.uid))];
     const people = uids.length
@@ -124,15 +136,16 @@ export const chatRoutes: FastifyPluginAsync<{ db: Db; redis: Redis }> = async (a
       authors[authorKey(p.id)] = { name: p.name ?? `Pilot ${p.id.slice(0, 4).toUpperCase()}`, avatar: p.avatar, level: rankFor(p.xp).level };
     }
     const me = req.query.pilotId;
-    const messages: ChatMessage[] = stored.map((m) => ({
-      id: m.id,
-      author: authorKey(m.uid),
-      text: m.text,
-      plane: m.plane ?? null,
-      at: m.at,
-      mine: m.uid === me,
-    }));
-    return { messages, authors, latest };
+    const meKey = me ? authorKey(me) : null;
+    const messages: ChatMessage[] = stored.map((m, i) => {
+      const fields = Object.keys((reactRows[i]?.[1] as Record<string, string> | null) ?? {});
+      const reactions: ChatReaction[] = CHAT_REACTIONS.flatMap((emoji, k) => {
+        const who = fields.filter((f) => f.startsWith(`${k}:`));
+        return who.length ? [{ emoji, count: who.length, mine: meKey != null && who.includes(`${k}:${meKey}`) }] : [];
+      });
+      return { id: m.id, author: authorKey(m.uid), text: m.text, plane: m.plane ?? null, at: m.at, mine: m.uid === me, reactions };
+    });
+    return { messages, authors, latest, rev };
   });
 
   /** Your latest catches, to pick one to share. */
@@ -177,7 +190,42 @@ export const chatRoutes: FastifyPluginAsync<{ db: Db; redis: Redis }> = async (a
       .zremrangebyscore(LOG, '-inf', now - CHAT_TTL_MS)
       .zremrangebyrank(LOG, 0, -(KEEP + 1))
       .pexpire(LOG, CHAT_TTL_MS)
+      .incr(REV)
       .exec();
     return { ok: true, id };
+  });
+
+  /** Put a reaction on someone else's message, or take yours back (a toggle). */
+  app.post('/chat/react', async (req, reply) => {
+    const parsed = z
+      .object({ pilotId: z.string().uuid(), id: z.number().int().positive(), emoji: z.enum(CHAT_REACTIONS) })
+      .safeParse(req.body);
+    if (!parsed.success) return reply.code(400).send({ error: 'That reaction didn\'t work.' });
+    const { pilotId, id, emoji } = parsed.data;
+    const [pilot] = await db.select({ id: users.id }).from(users).where(eq(users.id, pilotId));
+    if (!pilot) return reply.code(403).send({ error: 'Pick a pilot name first.' });
+
+    const minuteKey = `chat:rmin:${pilotId}:${Math.floor(Date.now() / 60_000)}`;
+    const inMinute = await redis.incr(minuteKey);
+    if (inMinute === 1) await redis.expire(minuteKey, 70);
+    if (inMinute > 120) return reply.code(429).send({ error: 'Easy on the reactions. Give it a minute.' });
+
+    const message = (await redis.zrange(LOG, 0, -1)).flatMap((r) => {
+      try {
+        const m = JSON.parse(r) as Stored;
+        return m.id === id ? [m] : [];
+      } catch {
+        return [];
+      }
+    })[0];
+    if (!message) return reply.code(404).send({ error: 'That message is gone.' });
+    if (message.uid === pilotId) return reply.code(409).send({ error: 'React to other pilots\' messages.' });
+
+    const key = reactKey(id);
+    const field = `${CHAT_REACTIONS.indexOf(emoji)}:${authorKey(pilotId)}`;
+    const added = await redis.hsetnx(key, field, '1');
+    if (!added) await redis.hdel(key, field);
+    await redis.multi().pexpireat(key, Date.parse(message.at) + CHAT_TTL_MS).incr(REV).exec();
+    return { ok: true, on: added === 1 };
   });
 };
