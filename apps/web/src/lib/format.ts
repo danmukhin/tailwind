@@ -109,3 +109,7 @@ export const PLANE_PATHS: Record<PlaneShape, string> = {
 /** The generic plane (narrowbody), for the logo and anywhere without a real aircraft. */
 export const PLANE_PATH = PLANE_PATHS.narrowbody;
 export const planePath = (typeCode: string | null | undefined) => PLANE_PATHS[planeShapeFor(typeCode)];
+
+/** A call-out's dare: "an Epic or rarer", "a Legendary" (nothing is rarer than legendary). */
+export const dareText = (t: RarityTier | null) =>
+  t ? `${t === 'epic' || t === 'uncommon' ? 'an' : 'a'} ${TIER_LABEL[t]}${t === 'legendary' ? '' : ' or rarer'}` : 'a plane as rare as their rarest';

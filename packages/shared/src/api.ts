@@ -20,16 +20,6 @@ export interface NearbyAircraft extends LiveAircraft {
   zoneFactor: number | null;
   /** When the plane is only inside zones that are still settling: when the first one starts (ISO). */
   zoneStartsAt: string | null;
-  /**
-   * Record perk "Borrow a sky": the plane is in this friend's zone, not yours, and you can catch it
-   * there (once a day, while you hold the Catches record). Absent otherwise.
-   */
-  borrowFrom?: string;
-  /**
-   * Record perk "Borrow a sky": a friend borrowed this plane from your sky, so it's theirs for a
-   * while and you can't catch it until `until` (ISO). Absent otherwise.
-   */
-  borrowedBy?: { by: string; until: string };
   /** From the FAA registry; null for planes registered outside the US. */
   yearBuilt: number | null;
 }
@@ -191,8 +181,8 @@ export interface CatchResponse {
   challenge?: ChallengeState & { justDone: boolean };
   /** Record perks: you won a wobbled game anyway (XP paid on top). */
   shrug?: { xp: number; by: string };
-  /** Record perks: you caught it in a friend's sky; they got a landing fee. */
-  borrowed?: { from: string; fee: number };
+  /** Record perks: the Catches holder had sniped your next catch and took this much of its XP. */
+  sniped?: { by: string; xp: number };
   /** Record perks: the Top XP holder got a tip from this catch (you lose nothing). */
   tip?: { to: string; xp: number };
   /** Record perks: this catch beat a Rarest holder's call-out (XP paid on top). */
@@ -201,43 +191,44 @@ export interface CatchResponse {
 
 /**
  * Record perks (2026-12-14, the user: spicy "but they cant be that intense", then "you should get
- * different boosts from the different records", then "a little bit more spicy", the Medium set).
- * Each record on the Last 7 days board gives its holder one way to tease friends.
+ * different boosts from the different records", then "a little bit more spicy" (the Medium set), then
+ * 5 wobbles a day, higher call-out stakes and Snipe instead of Borrow a sky, which could give away
+ * where friends' zones are). Each record on the Last 7 days board gives its holder one perk.
  */
 export const PERKS = {
   /** Tip jar (Top XP): the holder gets this share of a friend's catch XP (at least 1; the friend keeps all of theirs), */
   tipShare: 0.05,
   /** up to this much a day. */
   tipCap: 50,
-  /** Wobble (Types): the friend's next catch game runs this much faster, */
+  /** Wobble (Types): this many a day; each makes a friend's next catch game run this much faster, */
+  wobblesPerDay: 5,
   wobblePace: 1.15,
   /** and winning it anyway pays them this. */
   shrugXp: 15,
-  /** Borrow a sky (Catches): this many catches a day in friends' zones; */
-  borrowsPerDay: 2,
-  /** the friend whose zone it was gets this, */
-  landingFee: 5,
-  /** and can't catch that plane for this long (minutes). */
-  borrowLockMin: 60,
+  /** Snipe (Catches): this many a day; each takes this share of a friend's next catch XP. They aren't told until that catch. */
+  snipesPerDay: 5,
+  snipeShare: 0.5,
+  /** A snipe their catch hasn't hit within this long runs out (hours). */
+  snipeHours: 24,
   /** Call-out (Rarest): the friend has this long to catch a plane as rare as the holder's rarest, */
   calloutHours: 24,
   /** for this much; */
-  calloutWin: 40,
+  calloutWin: 100,
   /** if they don't, the holder gets this, */
-  calloutHold: 20,
+  calloutHold: 50,
   /** and they lose this. */
-  calloutLoss: 10,
+  calloutLoss: 50,
 } as const;
 
 /** A Tip jar tip on a catch worth `xp`, before the daily cap. */
 export const tipFor = (xp: number) => Math.max(1, Math.round(xp * PERKS.tipShare));
 
 export type RecordKey = 'rarest' | 'mostCatches' | 'mostTypes' | 'biggest';
-export type PerkKind = 'tip' | 'callout' | 'borrow' | 'wobble';
+export type PerkKind = 'tip' | 'callout' | 'snipe' | 'wobble';
 
 /** Which perk each record gives (2026-12-14, the user picked this split). */
-export const PERK_OF: Record<RecordKey, PerkKind> = { biggest: 'tip', rarest: 'callout', mostCatches: 'borrow', mostTypes: 'wobble' };
-export const PERK_NAME: Record<PerkKind, string> = { tip: 'Tip jar', callout: 'Call-out', borrow: 'Borrow a sky', wobble: 'Wobble' };
+export const PERK_OF: Record<RecordKey, PerkKind> = { biggest: 'tip', rarest: 'callout', mostCatches: 'snipe', mostTypes: 'wobble' };
+export const PERK_NAME: Record<PerkKind, string> = { tip: 'Tip jar', callout: 'Call-out', snipe: 'Snipe', wobble: 'Wobble' };
 
 /** GET /api/pilots/:id/perks: your record perks and what's happened to you. */
 export interface PerksResponse {
@@ -245,16 +236,16 @@ export interface PerksResponse {
   records: RecordKey[];
   /** Tip jar XP you've had today. */
   tipsToday: number;
-  /** Wobble: who you used it on today (null: still free, if you hold Types). */
-  wobbledToday: string | null;
+  /** Wobble: who you used it on today, one name per wobble (up to PERKS.wobblesPerDay). */
+  wobbledToday: string[];
+  /** Snipe: who you sniped today, one name per snipe (up to PERKS.snipesPerDay). */
+  snipedToday: string[];
   /** Call-out: who you called out today (null: still free, if you hold Rarest). */
   calloutToday: string | null;
   /** Your rarest catch's tier this week: what a call-out dares a friend to match. */
   calloutTier: RarityTier | null;
   /** Friends you could use a perk on (everyone else who played this week), with why not, per perk. */
-  friends: { key: string; displayName: string; blocked: { wobble?: string; callout?: string } }[];
-  /** Borrow a sky (Catches holders): whose skies you used today, one per borrowed catch (up to PERKS.borrowsPerDay). */
-  borrowedToday: string[];
+  friends: { key: string; displayName: string; blocked: { callout?: string } }[];
   /** Wobbles waiting for your next catch game: who sent them. */
   wobblesWaiting: string[];
   /** Call-outs on you, still open: who, the rarity to match, and when it runs out (ISO). */

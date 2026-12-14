@@ -22,7 +22,6 @@ import { users } from '@tw/db';
 import { eq } from 'drizzle-orm';
 import type { FastifyPluginAsync } from 'fastify';
 import { tierResolver } from '../localRarity.ts';
-import { bestFriendZone, borrowLocksOn, friendZonesFor } from '../perks.ts';
 import type { Redis } from 'ioredis';
 import { z } from 'zod';
 
@@ -61,12 +60,7 @@ export const liveRoutes: FastifyPluginAsync<{ db: Db; redis: Redis }> = async (a
       const factors = ready(tier).filter((z) => insideZone(z, p.lat, p.lon)).map((z) => planeZoneFactor(z.fairness as FairnessReport, p.altitudeFt));
       return factors.length ? Math.max(...factors) : null;
     };
-    // Record perk "Borrow a sky": friends' zones the Catches holder can catch in today (else none).
-    const friendZones = pilotId ? await friendZonesFor(db, redis, pilotId) : [];
-    // ...and planes a friend borrowed from your sky: theirs for an hour.
-    const locks = pilotId ? await borrowLocksOn(db, pilotId) : new Map<string, { by: string; until: string }>();
-    const inAnyZone = (p: { lat: number; lon: number }) =>
-      inCoverage.some((z) => insideZone(z, p.lat, p.lon)) || friendZones.some((f) => insideZone(f.zone, p.lat, p.lon));
+    const inAnyZone = (p: { lat: number; lon: number }) => inCoverage.some((z) => insideZone(z, p.lat, p.lon));
 
     const raw = await redis.get(REDIS_KEYS.liveSnapshot);
     if (!raw) {
@@ -139,10 +133,7 @@ export const liveRoutes: FastifyPluginAsync<{ db: Db; redis: Redis }> = async (a
           p,
         );
       const tier = tierOf(p);
-      const own = pilotId && !p.onGround ? zoneFor(p, tier) : null;
-      const borrow = own == null && !p.onGround && friendZones.length ? bestFriendZone(friendZones, p, tier) : null;
-      const lock = locks.get(p.hex);
-      const factor = lock ? null : (own ?? borrow?.factor ?? null);
+      const factor = pilotId && !p.onGround ? zoneFor(p, tier) : null;
 
       return {
         ...p,
@@ -168,9 +159,7 @@ export const liveRoutes: FastifyPluginAsync<{ db: Db; redis: Redis }> = async (a
         // With a pilot, only planes inside one of their active zones; without, the old 15 km rule.
         catchable: !p.onGround && (pilotId ? factor != null : distanceKm <= CATCH_RADIUS_KM),
         zoneFactor: factor,
-        zoneStartsAt: pilotId && !p.onGround && factor == null && !lock ? startsAt(p, tier) : null,
-        ...(borrow && !lock ? { borrowFrom: borrow.friendName } : {}),
-        ...(lock && own != null ? { borrowedBy: lock } : {}),
+        zoneStartsAt: pilotId && !p.onGround && factor == null ? startsAt(p, tier) : null,
         yearBuilt: yearByHex.get(p.hex) ?? null,
       };
     });

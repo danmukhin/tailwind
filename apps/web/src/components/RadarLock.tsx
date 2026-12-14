@@ -135,12 +135,12 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
   /** Caught with no misses: the "Perfect" stamp shows. */
   const [perfect, setPerfect] = useState(false);
   /**
-   * Record perks: who wobbled this game (a twist that's only for show), and what the catch did for
-   * perks: shrugged the wobble off, borrowed a friend's sky, tipped the record holders.
+   * Record perks: who wobbled this game (it runs faster), and what the catch did for perks: shrugged
+   * the wobble off, matched a call-out, lost half to a snipe, tipped the Top XP holder.
    */
   const [wobbleBy, setWobbleBy] = useState<string | null>(null);
   const wobbledRef = useRef(false);
-  const [perkNews, setPerkNews] = useState<{ shrug?: { xp: number; by: string }; callout?: { xp: number; by: string }; borrowed?: { from: string; fee: number }; tip?: { to: string; xp: number } }>({});
+  const [perkNews, setPerkNews] = useState<{ shrug?: { xp: number; by: string }; callout?: { xp: number; by: string }; sniped?: { xp: number; by: string }; tip?: { to: string; xp: number } }>({});
   const birdRef = useRef<SVGSVGElement>(null);
   const { show: toast } = useToast();
   const soundIsOn = useSoundOn();
@@ -193,15 +193,15 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
   /** The caught XP's font size: bigger planes, bigger number. */
   const xpFont = Math.round(21 + size * 9);
   // The bonuses won with this catch, as stamps above the XP (bottom first, in the order they stamp on).
-  // Jade: XP for you. Record perks: gold for the tip you gave a record holder (it isn't yours), ink
-  // for the friend's sky you caught it in.
+  // Jade: XP for you. Record perks: red for the XP a snipe took, gold for the tip you gave a record
+  // holder (it isn't yours).
   const bonuses = [
     perfect && { id: 'perfect', text: `PERFECT ×${CLEAN_BONUS}`, color: JADE },
     reward.airportPct > 0 && { id: 'airport', text: `AIRPORT +${reward.airportPct}%`, color: JADE },
     challengeBonus && { id: 'daily', text: `DAILY +${challengeBonus.xp} XP`, color: JADE },
     perkNews.shrug && { id: 'shrug', text: `SHRUGGED OFF +${perkNews.shrug.xp} XP`, color: JADE },
     perkNews.callout && { id: 'callout', text: `CALL-OUT MATCHED +${perkNews.callout.xp} XP`, color: JADE },
-    perkNews.borrowed && { id: 'borrowed', text: `IN ${perkNews.borrowed.from.toUpperCase()}'S SKY`, color: INK },
+    perkNews.sniped && { id: 'sniped', text: `SNIPED BY ${perkNews.sniped.by.toUpperCase()} −${perkNews.sniped.xp} XP`, color: DANGER },
     perkNews.tip && { id: 'tip', text: `TIP +${perkNews.tip.xp} TO ${perkNews.tip.to.toUpperCase()}`, color: TIER_INK.legendary },
   ].filter((b) => !!b);
 
@@ -360,7 +360,7 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
       flushSync(() => {
         setPerfect(misses === 0);
         if (r.ok && r.challenge?.justDone) setChallengeBonus({ text: r.challenge.text, xp: r.challenge.reward });
-        if (r.ok) setPerkNews({ shrug: r.shrug, callout: r.callout, borrowed: r.borrowed, tip: r.tip });
+        if (r.ok) setPerkNews({ shrug: r.shrug, callout: r.callout, sniped: r.sniped, tip: r.tip });
       });
       // Perks follow every catch: it may have won you a record (or the perk news above).
       if (r.ok) void queryClient.invalidateQueries({ queryKey: ['perks'] });
@@ -857,7 +857,7 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
                 {challengeBonus && `Today's challenge done: ${challengeBonus.text}, +${challengeBonus.xp} XP. `}
                 {perkNews.shrug && `You shrugged off ${perkNews.shrug.by}'s wobble, +${perkNews.shrug.xp} XP. `}
                 {perkNews.callout && `You matched ${perkNews.callout.by}'s call-out, +${perkNews.callout.xp} XP. `}
-                {perkNews.borrowed && `Caught in ${perkNews.borrowed.from}'s sky; they get a +${perkNews.borrowed.fee} XP landing fee. `}
+                {perkNews.sniped && `${perkNews.sniped.by}, holding the Catches record, had sniped this catch and took ${perkNews.sniped.xp} XP of it. `}
                 {perkNews.tip && `${perkNews.tip.to}, holding Top XP, got a +${perkNews.tip.xp} XP tip (you lose nothing).`}
               </span>
             )}

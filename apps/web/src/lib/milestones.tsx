@@ -16,8 +16,8 @@ const RECORD_NAME: Record<RecordKey, string> = { rarest: 'Rarest', biggest: 'Top
 const PERK_LINE: Record<RecordKey, string> = {
   biggest: `${Math.round(PERKS.tipShare * 100)}% of every friend's catch XP comes to you, up to ${PERKS.tipCap} a day.`,
   rarest: `Dare a friend to catch a plane as rare as your rarest, once a day. Miss it and they lose ${PERKS.calloutLoss}.`,
-  mostCatches: `Planes in your friends' zones are catchable on your map. Catch ${PERKS.borrowsPerDay} a day there.`,
-  mostTypes: `Make a friend's next catch game run ${Math.round((PERKS.wobblePace - 1) * 100)}% faster, once a day.`,
+  mostCatches: `Snipe friends ${PERKS.snipesPerDay} times a day: half of their next catch's XP comes to you.`,
+  mostTypes: `Make friends' catch games run ${Math.round((PERKS.wobblePace - 1) * 100)}% faster, ${PERKS.wobblesPerDay} a day.`,
 };
 const ordinal = (n: number) => `${n}${n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th'}`;
 
@@ -108,7 +108,7 @@ export function useMilestones(): { levelUp: LevelUp | null; dismissLevelUp: () =
         accent: '#0F7A68',
         title: `You hold the ${RECORD_NAME[r]} record: ${PERK_NAME[PERK_OF[r]]} is yours`,
         body: PERK_LINE[r],
-        action: r === 'mostCatches' ? { label: 'Show on map', onClick: () => navigate('/map?catch=1') } : { label: 'See perks', onClick: () => navigate('/leaderboard') },
+        action: { label: 'See perks', onClick: () => navigate('/leaderboard') },
         durationMs: 9000,
       });
     }

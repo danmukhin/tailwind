@@ -1,4 +1,4 @@
-import { PERKS, untilText, ZONE_ROOT_MS, ZONE_SETTLE_MS, type NearbyAircraft } from '@tw/shared';
+import { ZONE_ROOT_MS, ZONE_SETTLE_MS, type NearbyAircraft } from '@tw/shared';
 import { GAME_INFO, gameFor, gameSummary } from '../games/index.ts';
 import { useGSAP } from '@gsap/react';
 import gsap from 'gsap';
@@ -172,12 +172,6 @@ export function TargetCard({ plane, queue, hovered, onHover, onPick, direction, 
             <p className={`${note}mt-2 text-center font-mono text-xs uppercase tracking-wide text-ink-muted`}>
               {GAME_INFO[gameFor(plane.hex)].name} · {gameSummary(gameFor(plane.hex), plane.tier).split(/(?<=\.)\s/)[0]}
             </p>
-            {plane.borrowFrom && (
-              // Record perk "Borrow a sky": you hold the Catches record, and this one's in a friend's zone.
-              <p className={`${note}mt-0.5 text-center font-mono text-xs uppercase tracking-wide text-ink`} title={`Catching it uses one of today's ${PERKS.borrowsPerDay} borrows. It's yours: ${plane.borrowFrom} gets +${PERKS.landingFee} XP and can't catch it for an hour.`}>
-                {plane.borrowFrom}&rsquo;s sky · a borrow
-              </p>
-            )}
           </>
         ) : backToZones ? (
           // Can't catch this one, but others are waiting: going back is the main action here.
@@ -214,9 +208,7 @@ export function TargetCard({ plane, queue, hovered, onHover, onPick, direction, 
                   : `It's in one of your zones, but that zone was just placed or moved. It starts catching in ${c.startsIn} (zones settle for ${ZONE_SETTLE_MS / 60_000} minutes so they can't chase planes).`
                 : c.status === 'escaped'
                   ? 'Got away. Try again after it leaves your zone and comes back.'
-                  : c.status === 'borrowed' && plane.borrowedBy
-                    ? `${plane.borrowedBy.by} holds the Catches record and borrowed this one from your sky. You can catch it again ${untilText(plane.borrowedBy.until)}.`
-                    : c.label}
+                  : c.label}
           </p>
         )}
         {/* Your zones are empty: from any plane you open, the way back to the countdown. */}

@@ -1,4 +1,4 @@
-import { PERK_NAME, PERK_OF, PERKS, RANKS, RARITY_TIERS, type RecordKey, type LeaderboardEntry, type LeaderboardPeriod, type LeaderboardResponse, type RarityTier, type TieBreak } from '@tw/shared';
+import { PERK_NAME, PERK_OF, PERKS, RANKS, RARITY_TIERS, type RecordKey, type LeaderboardEntry, type LeaderboardPeriod, type LeaderboardResponse, type PerksResponse, type RarityTier, type TieBreak } from '@tw/shared';
 import { X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -10,9 +10,10 @@ import { InviteDialog } from '../components/InviteDialog.tsx';
 import { useLeaderboard, usePerks, usePilotHangar } from '../lib/api.ts';
 import { useQueryClient } from '@tanstack/react-query';
 import { TierTag } from '../components/TierTag.tsx';
-import { TIER_HEX, TIER_INK, TIER_LABEL } from '../lib/format.ts';
+import { dareText, TIER_HEX, TIER_INK, TIER_LABEL } from '../lib/format.ts';
 import { useReducedMotion } from '../lib/motion.ts';
 import { pilotId, sendPerk, usePilotName } from '../lib/pilot.ts';
+import { listText } from '../lib/milestones.tsx';
 
 const ordinal = (n: number) => `${n}${n % 10 === 1 && n % 100 !== 11 ? 'st' : n % 10 === 2 && n % 100 !== 12 ? 'nd' : n % 10 === 3 && n % 100 !== 13 ? 'rd' : 'th'}`;
 const title = (level: number) => RANKS[level - 1]?.title ?? '';
@@ -534,16 +535,26 @@ function Records({ records, period }: { records: LeaderboardResponse['records'];
  * friends (the user: "you should get different boosts from the different records"). All four show,
  * so everyone sees what each record is worth; yours are the ones you can use.
  */
+type FriendPerk = 'wobble' | 'callout' | 'snipe';
+/** Why a friend can't get this perk today (only call-outs have a rule: not the same friend two days running). */
+const blockedFor = (f: PerksResponse['friends'][number], perk: FriendPerk) => (perk === 'callout' ? f.blocked.callout : undefined);
+/** "dandan ×2 and Sam": names, one per use, counted. */
+function tally(names: string[]) {
+  const counts = new Map<string, number>();
+  for (const n of names) counts.set(n, (counts.get(n) ?? 0) + 1);
+  return listText([...counts].map(([n, c]) => (c > 1 ? `${n} ×${c}` : n)));
+}
+
 function Perks() {
   const perks = usePerks();
   const queryClient = useQueryClient();
-  const [picking, setPicking] = useState<'wobble' | 'callout' | null>(null);
+  const [picking, setPicking] = useState<FriendPerk | null>(null);
   const [sending, setSending] = useState(false);
-  const [error, setError] = useState<{ perk: 'wobble' | 'callout'; text: string } | null>(null);
+  const [error, setError] = useState<{ perk: FriendPerk; text: string } | null>(null);
   const p = perks.data;
   if (!p) return null;
   const mine = (r: RecordKey) => p.records.includes(r);
-  const send = async (perk: 'wobble' | 'callout', key: string) => {
+  const send = async (perk: FriendPerk, key: string) => {
     setSending(true);
     const err = await sendPerk(perk, key);
     setSending(false);
@@ -551,24 +562,34 @@ function Perks() {
     setError(err ? { perk, text: err } : null);
     void queryClient.invalidateQueries({ queryKey: ['perks'] });
   };
-  /** Pick a friend for a once-a-day perk, or what you did with it today. */
-  const onFriend = (perk: 'wobble' | 'callout', usedOn: string | null, verb: string) =>
-    usedOn ? (
+  /**
+   * Pick a friend for a perk, or what you did with it today. `used`: one name per use today; `perDay`:
+   * how many a day (call-outs 1, wobbles and snipes 5, the same friend more than once too).
+   */
+  const onFriend = (perk: FriendPerk, used: string[], perDay: number, verb: string) =>
+    used.length >= perDay ? (
       <span className="mt-0.5 block text-ink-muted">
-        {verb} {usedOn} today. One a day.
+        {verb} {tally(used)} today. {perDay === 1 ? 'One a day.' : `All ${perDay} used; back tomorrow.`}
       </span>
     ) : p.friends.length === 0 ? (
       <span className="mt-0.5 block text-ink-muted">Nobody else has played this week.</span>
     ) : picking !== perk ? (
-      <Button variant="secondary" size="sm" className="mt-2" onClick={() => (setPicking(perk), setError(null))}>
-        Pick a friend
-      </Button>
+      <>
+        {used.length > 0 && (
+          <span className="mt-0.5 block text-ink-muted">
+            {verb} {tally(used)} today. {perDay - used.length} left.
+          </span>
+        )}
+        <Button variant="secondary" size="sm" className="mt-2" onClick={() => (setPicking(perk), setError(null))}>
+          Pick a friend
+        </Button>
+      </>
     ) : (
       <span className="mt-2 flex flex-wrap gap-1.5">
         {p.friends.map((f) => (
-          <Button key={f.key} variant="secondary" size="sm" disabled={!!f.blocked[perk] || sending} title={f.blocked[perk]} onClick={() => void send(perk, f.key)}>
+          <Button key={f.key} variant="secondary" size="sm" disabled={!!blockedFor(f, perk) || sending} title={blockedFor(f, perk)} onClick={() => void send(perk, f.key)}>
             {f.displayName}
-            {f.blocked[perk] && <span className="ml-1 text-ink-faint">· {f.blocked[perk]!.toLowerCase()}</span>}
+            {blockedFor(f, perk) && <span className="ml-1 text-ink-faint">· {blockedFor(f, perk)!.toLowerCase()}</span>}
           </Button>
         ))}
         <Button variant="ghost" size="sm" onClick={() => setPicking(null)}>
@@ -577,9 +598,7 @@ function Perks() {
       </span>
     );
   const pct = (x: number) => `${Math.round(x * 100)}%`;
-  /** "a Rare or rarer"; nothing is rarer than legendary. */
-  const dare = (t: RarityTier | null) => (t ? `${TIER_LABEL[t]}${t === 'legendary' ? '' : ' or rarer'}` : 'plane as rare as your rarest');
-  const aDare = (t: RarityTier | null) => `${t === 'epic' || t === 'uncommon' ? 'an' : 'a'} ${dare(t)}`;
+  const aDare = (t: RarityTier | null) => (t ? dareText(t) : 'a plane as rare as your rarest');
   // Same order as the Records list above it: Rarest, Top XP, Catches, Types.
   const rows: { record: RecordKey; label: string; what: string; body: React.ReactNode }[] = [
     {
@@ -593,7 +612,7 @@ function Perks() {
               Dare a friend to catch {aDare(p.calloutTier)} in {PERKS.calloutHours} h. They do: +{PERKS.calloutWin} to them. They don&rsquo;t: &minus;{PERKS.calloutLoss} to them, +{PERKS.calloutHold} to you.
             </span>
           )}
-          {onFriend('callout', p.calloutToday, 'Called out')}
+          {onFriend('callout', p.calloutToday ? [p.calloutToday] : [], 1, 'Called out')}
         </>
       ),
     },
@@ -610,23 +629,30 @@ function Perks() {
     {
       record: 'mostCatches',
       label: 'Catches',
-      what: `Catch ${PERKS.borrowsPerDay} planes a day in friends' zones. Each is yours: they get +${PERKS.landingFee} XP and can't catch it for an hour.`,
+      what: `${PERKS.snipesPerDay} a day: half of a friend's next catch XP comes to you. They only find out when they catch it.`,
       body: (
-        <span className="mt-0.5 block text-ink-muted">
-          {p.borrowedToday.length >= PERKS.borrowsPerDay
-            ? `Both used today, in ${[...new Set(p.borrowedToday)].join(' and ')}'s ${new Set(p.borrowedToday).size > 1 ? 'skies' : 'sky'}. Back tomorrow.`
-            : `${p.borrowedToday.length ? `${PERKS.borrowsPerDay - p.borrowedToday.length} left today. ` : ''}Planes in a friend's zone show as catchable on your map. Catch ${PERKS.borrowsPerDay} a day there; each is yours for an hour, and they get +${PERKS.landingFee} XP.`}
-        </span>
+        <>
+          {p.snipedToday.length === 0 && (
+            <span className="mt-0.5 block text-ink-muted">
+              Pick a friend: {pct(PERKS.snipeShare)} of their next catch&rsquo;s XP comes to you. They only find out when they catch it. {PERKS.snipesPerDay} a day.
+            </span>
+          )}
+          {onFriend('snipe', p.snipedToday, PERKS.snipesPerDay, 'Sniped')}
+        </>
       ),
     },
     {
       record: 'mostTypes',
       label: 'Types',
-      what: `Speed up a friend's next catch game ${pct(PERKS.wobblePace - 1)}; +${PERKS.shrugXp} to them if they win anyway.`,
+      what: `Speed up friends' catch games ${pct(PERKS.wobblePace - 1)}, ${PERKS.wobblesPerDay} a day; +${PERKS.shrugXp} to them if they win anyway.`,
       body: (
         <>
-          {!p.wobbledToday && <span className="mt-0.5 block text-ink-muted">Make a friend&rsquo;s next catch game run {pct(PERKS.wobblePace - 1)} faster. One a day.</span>}
-          {onFriend('wobble', p.wobbledToday, 'Wobbled')}
+          {p.wobbledToday.length === 0 && (
+            <span className="mt-0.5 block text-ink-muted">
+              Make a friend&rsquo;s next catch game run {pct(PERKS.wobblePace - 1)} faster. {PERKS.wobblesPerDay} a day, on anyone.
+            </span>
+          )}
+          {onFriend('wobble', p.wobbledToday, PERKS.wobblesPerDay, 'Wobbled')}
         </>
       ),
     },
@@ -649,7 +675,7 @@ function Perks() {
           <li className={row}>
             <span className={key}>Heads up</span>
             <span>
-              {p.wobblesWaiting.join(' and ')} wobbled your next catch game: it runs {pct(PERKS.wobblePace - 1)} faster. Win it anyway for +{PERKS.shrugXp} XP.
+              {tally(p.wobblesWaiting)} wobbled your next {p.wobblesWaiting.length > 1 ? `${p.wobblesWaiting.length} catch games` : 'catch game'}: {p.wobblesWaiting.length > 1 ? 'each runs' : 'it runs'} {pct(PERKS.wobblePace - 1)} faster. Win {p.wobblesWaiting.length > 1 ? 'each' : 'it'} anyway for +{PERKS.shrugXp} XP.
             </span>
           </li>
         )}

@@ -1,7 +1,7 @@
 import { useGSAP } from '@gsap/react';
 import gsap from 'gsap';
 import { useEffect, useRef, useState } from 'react';
-import { markAlertsSeen, setAlertSettings, useAlertSettings, useIncoming, useSeenAlerts, type AlertSettings } from '../lib/alerts.tsx';
+import { calloutText, markAlertsSeen, setAlertSettings, useAlertSettings, useCallouts, useIncoming, useSeenAlerts, type AlertSettings } from '../lib/alerts.tsx';
 import { RARITY_TIERS } from '@tw/shared';
 import { TIER_LABEL } from '../lib/format.ts';
 import { IncomingIcon } from './IncomingIcon.tsx';
@@ -31,8 +31,11 @@ export function AlertBell() {
   const incoming = useIncoming();
   const seen = useSeenAlerts();
   const alerts = incoming.data?.alerts ?? [];
+  // Call-outs on you (record perks) are alerts too, even with rare-plane alerts off.
+  const callouts = useCallouts();
   // The badge counts alerts you haven't looked at yet; opening the panel clears it.
-  const count = enabled ? alerts.filter((a) => !(a.hex in seen)).length : 0;
+  const count = (enabled ? alerts.filter((a) => !(a.hex in seen)).length : 0) + callouts.filter((c) => !(c.key in seen)).length;
+  const seenKeys = () => [...alerts.map((a) => a.hex), ...callouts.map((c) => c.key)];
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const reduce = useReducedMotion();
@@ -40,9 +43,9 @@ export function AlertBell() {
   const rarest = [...RARITY_TIERS].reverse().find((t) => alerts.some((a) => a.tier === t));
 
   // While the panel is open, anything new in it counts as seen too.
-  const alertKey = alerts.map((a) => a.hex).join();
+  const alertKey = seenKeys().join('|');
   useEffect(() => {
-    if (open && alertKey) markAlertsSeen(alertKey.split(','));
+    if (open && alertKey) markAlertsSeen(alertKey.split('|'));
   }, [open, alertKey]);
 
   // Close on outside click or Escape.
@@ -82,19 +85,19 @@ export function AlertBell() {
       <button
         type="button"
         onClick={() => {
-          if (!open) markAlertsSeen(alerts.map((a) => a.hex));
+          if (!open) markAlertsSeen(seenKeys());
           setOpen((v) => !v);
         }}
         aria-expanded={open}
-        aria-label={enabled ? `Rare plane alerts, ${count} incoming` : 'Rare plane alerts, off'}
+        aria-label={enabled || count > 0 ? `Alerts, ${count} new` : 'Rare plane alerts, off'}
         className={`flex h-11 min-w-11 items-center justify-center gap-1 rounded-[3px] px-1.5 transition-[color,transform] duration-100 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink active:scale-95 sm:h-10 sm:min-w-10 ${open ? 'text-ink' : 'text-ink-muted'}`}
       >
         <IncomingIcon enabled={enabled} live={count > 0} className={`size-[22px] ${enabled ? '' : 'text-ink-faint'}`} />
         {/* The count in jade beside it (or OFF), in the departure-board font like the rest of the header */}
-        {!enabled ? (
-          <span className="font-mono text-[11px] uppercase tracking-[0.05em] text-ink-faint">off</span>
+        {count > 0 ? (
+          <span className="tabular font-mono text-[13px] text-jade">{count}</span>
         ) : (
-          count > 0 && <span className="tabular font-mono text-[13px] text-jade">{count}</span>
+          !enabled && <span className="font-mono text-[11px] uppercase tracking-[0.05em] text-ink-faint">off</span>
         )}
       </button>
 
@@ -108,6 +111,17 @@ export function AlertBell() {
           </dl>
           <Perforation />
           <div className={PASS_BOTTOM}>
+            {/* Call-outs on you: a friend holding the Rarest record dared you (record perks). */}
+            {callouts.length > 0 && (
+              <ul className="border-b border-cloud-100 px-4 pb-3 pt-2 text-sm">
+                {callouts.map((c) => (
+                  <li key={c.key} className="py-1.5">
+                    <span className="block font-mono text-[11px] uppercase tracking-[0.05em] text-ink-muted">Call-out · {c.by}</span>
+                    {calloutText(c)}
+                  </li>
+                ))}
+              </ul>
+            )}
             {enabled && (
               <div className="px-4 pb-3 pt-2">
                 <MinTierPicker />

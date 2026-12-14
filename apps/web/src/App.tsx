@@ -5,7 +5,7 @@ import { ChatButton } from './components/ChatButton.tsx';
 import { PageMenu, PAGES } from './components/PageMenu.tsx';
 import { HereMark } from './components/HereMark.tsx';
 import { ProfileMenu } from './components/ProfileMenu.tsx';
-import { useRareAlertToasts } from './lib/alerts.tsx';
+import { useCalloutToasts, useRareAlertToasts } from './lib/alerts.tsx';
 import { useMilestones } from './lib/milestones.tsx';
 import { LevelUpScreen } from './components/LevelUpScreen.tsx';
 import { PLANE_PATH } from './lib/format.ts';
@@ -30,6 +30,7 @@ const SIGN = 'font-mono text-[13px] uppercase tracking-[0.05em]';
 export function App() {
   const location = useLocation();
   useRareAlertToasts();
+  useCalloutToasts();
   const { levelUp, dismissLevelUp, placeZone } = useMilestones();
   useEffect(() => {
     void ensureRegistered();

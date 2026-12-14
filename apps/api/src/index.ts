@@ -37,7 +37,7 @@ await app.register(liveRoutes, { prefix: '/api', db, redis });
 await app.register(statsRoutes, { prefix: '/api', db });
 await app.register(aircraftRoutes, { prefix: '/api', db, redis });
 await app.register(pilotRoutes, { prefix: '/api', db, redis });
-await app.register(perkRoutes, { prefix: '/api', db, redis });
+await app.register(perkRoutes, { prefix: '/api', db });
 // One perk per record (2026-12-14): clear the old perks' uses once, keeping the XP they paid.
 await resetPerksOnce(db).catch((err: unknown) => app.log.warn({ err }, 'perk reset failed'));
 await app.register(deviceRoutes, { prefix: '/api', db, redis });

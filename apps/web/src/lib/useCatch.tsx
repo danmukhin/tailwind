@@ -21,7 +21,7 @@ export function useCatch(plane: NearbyAircraft) {
   const [justCaught, setJustCaught] = useState<number | null>(null);
   const openCatch = useOpenCatch();
 
-  const status: 'just-caught' | 'caught' | 'escaped' | 'grounded' | 'borrowed' | 'settling' | 'out-of-range' | 'ready' =
+  const status: 'just-caught' | 'caught' | 'escaped' | 'grounded' | 'settling' | 'out-of-range' | 'ready' =
     justCaught != null
       ? 'just-caught'
       : caught
@@ -31,8 +31,6 @@ export function useCatch(plane: NearbyAircraft) {
         : !plane.catchable
           ? plane.onGround
             ? 'grounded'
-            : plane.borrowedBy
-              ? 'borrowed'
             : plane.zoneStartsAt
               ? 'settling'
               : 'out-of-range'
@@ -41,14 +39,7 @@ export function useCatch(plane: NearbyAircraft) {
   // How long until the zone it's in can catch it: new and moved zones settle for 5 minutes, and take
   // root for rarer planes (rare 1 h, epic 3 h, legendary 12 h).
   const startsIn = plane.zoneStartsAt ? waitText(new Date(plane.zoneStartsAt).getTime() - Date.now()) : '';
-  const label =
-    status === 'settling'
-      ? `Zone ready in ${startsIn}`
-      : status === 'borrowed'
-        ? `Borrowed by ${plane.borrowedBy!.by}`
-        : status in statusLabel
-          ? statusLabel[status as keyof typeof statusLabel]
-          : '';
+  const label = status === 'settling' ? `Zone ready in ${startsIn}` : status in statusLabel ? statusLabel[status as keyof typeof statusLabel] : '';
 
   return {
     status,

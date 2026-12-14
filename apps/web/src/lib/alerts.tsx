@@ -4,7 +4,10 @@ import { IncomingIcon } from '../components/IncomingIcon.tsx';
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { useNavigate } from 'react-router';
 import { useToast } from '../components/Toaster.tsx';
-import { TIER_HEX, TIER_LABEL } from './format.ts';
+import { Crosshair } from 'lucide-react';
+import { PERKS } from '@tw/shared';
+import { usePerks } from './api.ts';
+import { dareText, TIER_HEX, TIER_LABEL } from './format.ts';
 import { pilotId } from './pilot.ts';
 import { useSpot } from './spot.tsx';
 
@@ -125,6 +128,59 @@ export function useRareAlertToasts() {
   }, [incoming.data, enabled, show, navigate]);
 }
 
+// ─── Call-outs on you (record perks) ───────────────────────────────────────────
+
+/**
+ * Open call-outs on you, for the header alerts (2026-12-14, the user: "when you call someone out have
+ * it show up in their alerts"). `key` goes in the seen list like a plane's hex.
+ */
+export function useCallouts() {
+  return (usePerks().data?.calledOut ?? []).map((c) => ({ ...c, key: `callout:${c.by}:${c.endsAt}` }));
+}
+
+/** "catch an Epic or rarer by Mon 6:02 PM: +100 XP, or lose 50" */
+export const calloutText = (c: { tier: RarityTier; endsAt: string }) =>
+  `Catch ${dareText(c.tier)} by ${new Date(c.endsAt).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' })} for +${PERKS.calloutWin} XP, or lose ${PERKS.calloutLoss}.`;
+
+const TOASTED_KEY = 'tailwind.calloutsToasted.v1';
+
+/** Mount once (in App): a toast the first time you see each call-out on you (once per browser). */
+export function useCalloutToasts() {
+  const callouts = useCallouts();
+  const { show } = useToast();
+  const navigate = useNavigate();
+  const keys = callouts.map((c) => c.key).join('|');
+  useEffect(() => {
+    if (!keys) return;
+    let toasted: string[] = [];
+    try {
+      toasted = JSON.parse(localStorage.getItem(TOASTED_KEY) ?? '[]') as string[];
+    } catch {
+      // Unreadable: start over.
+    }
+    const fresh = callouts.filter((c) => !toasted.includes(c.key));
+    for (const c of fresh) {
+      show({
+        id: c.key,
+        icon: Crosshair,
+        accent: TIER_HEX[c.tier],
+        title: `${c.by} called you out`,
+        body: calloutText(c),
+        action: { label: 'See perks', onClick: () => navigate('/leaderboard') },
+        durationMs: 12000,
+      });
+    }
+    if (fresh.length) {
+      try {
+        localStorage.setItem(TOASTED_KEY, JSON.stringify([...toasted, ...fresh.map((c) => c.key)].slice(-30)));
+      } catch {
+        // Storage blocked: it may toast again next visit.
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [keys, show, navigate]);
+}
+
 // ─── Seen alerts (so the bell's badge only counts new ones) ─────────────────
 
 const SEEN_KEY = 'tailwind.alertsSeen.v1';
@@ -145,7 +201,8 @@ function readSeen(): Record<string, number> {
 export function markAlertsSeen(hexes: string[]) {
   const now = Date.now();
   const next: Record<string, number> = {};
-  for (const [hex, at] of Object.entries(readSeen())) if (now - at < 3 * 3600_000) next[hex] = at;
+  // Planes pass in minutes; a call-out lasts a day, so it stays seen a little longer than that.
+  for (const [hex, at] of Object.entries(readSeen())) if (now - at < (hex.startsWith('callout:') ? (PERKS.calloutHours + 1) : 3) * 3600_000) next[hex] = at;
   for (const hex of hexes) next[hex] = now;
   seenCache = next;
   try {
