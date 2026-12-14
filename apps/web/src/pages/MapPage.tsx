@@ -1,4 +1,4 @@
-import { DEFAULT_COVERAGE, planeShapeFor, RARITY_TIERS, type Coverage, type NearbyAircraft, type PlaneShape, type RarityTier } from '@tw/shared';
+import { DEFAULT_COVERAGE, PERKS, planeShapeFor, RARITY_TIERS, type Coverage, type NearbyAircraft, type PlaneShape, type RarityTier } from '@tw/shared';
 import type { Feature, FeatureCollection, Polygon } from 'geojson';
 import { ChevronRight, Crosshair, LocateFixed, Plus, X } from 'lucide-react';
 import maplibregl, { type GeoJSONSource, type Map as MlMap } from 'maplibre-gl';
@@ -12,7 +12,7 @@ import { PlaneRow } from '../components/PlaneRow.tsx';
 import { TargetCard } from '../components/TargetCard.tsx';
 import { FlightData } from '../components/FlightData.tsx';
 import { ZonesPanel, type Placing, type Proposal } from '../components/ZonesPanel.tsx';
-import { useAircraft, useLive } from '../lib/api.ts';
+import { useAircraft, useLive, usePerks } from '../lib/api.ts';
 import { useReleaseEscapes } from '../lib/escapes.ts';
 import { JADE, INK, DANGER, PLANE_PATH, PLANE_PATHS, TIER_HEX, TIER_LABEL, TIER_RANK } from '../lib/format.ts';
 import { useCaughtToday } from '../lib/catches.ts';
@@ -65,6 +65,12 @@ export function MapPage() {
   const { show: toast } = useToast();
   const caughtSet = useCaughtToday();
   const catchable = planes.filter((p) => p.catchable && !caughtSet.has(p.hex)).sort((a, b) => TIER_RANK[b.tier] - TIER_RANK[a.tier] || a.distanceKm - b.distanceKm);
+  // Record perk "Borrow a sky" (2026-12-14, the user: "make it more obvious when you have the record
+  // for catches"): planes in friends' zones are catchable too; they're counted and drawn apart.
+  const perks = usePerks().data;
+  const holdsCatches = perks?.records.includes('mostCatches') ?? false;
+  const borrowable = catchable.filter((p) => p.borrowFrom);
+  const ownCatchable = catchable.length - borrowable.length;
   const [placing, setPlacing] = useState<Placing | null>(() => (params.get('home') === 'pick' ? { kind: 'home' } : null));
   const [proposal, setProposal] = useState<Proposal | null>(null);
   const [busy, setBusy] = useState(false);
@@ -245,9 +251,10 @@ export function MapPage() {
         filter: ['get', 'catchable'],
         paint: {
           'circle-radius': ['interpolate', ['linear'], ['zoom'], 5, 7, 9, 14],
-          'circle-color': JADE,
+          // Jade in your own zones; ink for a friend's sky you can borrow (the Catches record).
+          'circle-color': ['case', ['get', 'borrow'], INK, JADE],
           'circle-opacity': 0.18,
-          'circle-stroke-color': JADE,
+          'circle-stroke-color': ['case', ['get', 'borrow'], INK, JADE],
           'circle-stroke-width': 2,
         },
       });
@@ -663,11 +670,30 @@ export function MapPage() {
             aria-pressed={catchOpen && !showZones && !selected}
             className="pointer-events-auto rounded-sm font-semibold text-jade hover:text-jade-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-jade-dark"
           >
-            {catchable.length === 0 ? 'Nothing' : `${catchable.length} ${catchable.length === 1 ? 'plane' : 'planes'}`}
+            {ownCatchable === 0 ? 'Nothing' : `${ownCatchable} ${ownCatchable === 1 ? 'plane' : 'planes'}`}
           </button>{' '}
           to catch in your {activeZones} {activeZones === 1 ? 'zone' : 'zones'}
-          {catchable.length === 0 && ' right now'}
+          {ownCatchable === 0 && ' right now'}
         </p>
+        {/* You hold the Catches record: say so, and what it gets you on this map. */}
+        {holdsCatches && (
+          <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink-muted">
+            <span className="rounded-[3px] bg-ink px-1.5 py-1 font-display text-[11px] font-bold uppercase leading-none tracking-[0.08em] text-white">Catches record</span>
+            {perks?.borrowedToday ? (
+              <span>Borrow a sky used today, in {perks.borrowedToday}&rsquo;s sky. Back tomorrow.</span>
+            ) : borrowable.length > 0 ? (
+              <button
+                type="button"
+                onClick={toggleCatch}
+                className="pointer-events-auto rounded-sm font-semibold text-ink hover:text-ink-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
+              >
+                {borrowable.length} {borrowable.length === 1 ? 'plane' : 'planes'} in friends&rsquo; skies
+              </button>
+            ) : (
+              <span>Borrow a sky is on: planes in friends&rsquo; zones get a dark ring. One a day.</span>
+            )}
+          </p>
+        )}
         {/* Your zones, one tap away: a dark key that opens the zones panel (and flies to them), and
             "Back to my zones" whenever the map isn't framed on them (panned away or zoomed out). */}
         {spot && !placing && (
@@ -823,6 +849,8 @@ const CORNER_BTN =
 
 /** Planes inside your active zones right now, rarest first. */
 function CatchableList({ planes, onSelect, onClose }: { planes: NearbyAircraft[]; onSelect: (hex: string) => void; onClose: () => void }) {
+  const own = planes.filter((p) => !p.borrowFrom);
+  const borrow = planes.filter((p) => p.borrowFrom);
   return (
     <div>
       <div className="mb-2 flex items-start justify-between gap-3">
@@ -831,17 +859,32 @@ function CatchableList({ planes, onSelect, onClose }: { planes: NearbyAircraft[]
         </h2>
         <Button variant="ghost" icon={X} onClick={onClose} aria-label="Close" className="!px-2.5" />
       </div>
-      {planes.length === 0 ? (
+      {own.length === 0 ? (
         <p className="text-ink-muted">Nothing is inside your active zones right now. Planes show up here, and get a green ring on the map, as they fly in.</p>
       ) : (
         <>
           <p className="text-ink-muted">Inside your active zones, rarest first. Tap one for details.</p>
           <div className="mt-2 border-t border-cloud-200">
-            {planes.map((p) => (
+            {own.map((p) => (
               <PlaneRow key={p.hex} plane={p} onSelect={() => onSelect(p.hex)} />
             ))}
           </div>
         </>
+      )}
+      {/* The Catches record's Borrow a sky: planes in friends' zones, one catch a day. */}
+      {borrow.length > 0 && (
+        <div className="mt-6">
+          <h3 className="flex items-center gap-2 border-b border-ink pb-2 font-mono text-[11px] font-normal uppercase tracking-[0.08em] text-ink-muted">
+            <span className="rounded-[3px] bg-ink px-1.5 py-1 font-display text-[11px] font-bold leading-none tracking-[0.08em] text-white">Catches record</span>
+            In friends&rsquo; skies · {borrow.length}
+          </h3>
+          <p className="mt-2 text-sm text-ink-muted">You can catch one of these today. The friend whose zone it is gets +{PERKS.landingFee} XP and can still catch it too.</p>
+          <div className="mt-1">
+            {borrow.map((p) => (
+              <PlaneRow key={p.hex} plane={p} onSelect={() => onSelect(p.hex)} />
+            ))}
+          </div>
+        </div>
       )}
     </div>
   );
@@ -861,6 +904,7 @@ function toGeoJson(planes: NearbyAircraft[], caught: Set<string> = new Set()): F
         track: p.trackDeg ?? 0,
         rank: TIER_RANK[p.tier],
         catchable: p.catchable && !caught.has(p.hex),
+        borrow: Boolean(p.borrowFrom),
         caught: caught.has(p.hex),
       },
     })),

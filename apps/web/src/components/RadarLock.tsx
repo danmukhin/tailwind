@@ -360,7 +360,8 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
         if (r.ok && r.challenge?.justDone) setChallengeBonus({ text: r.challenge.text, xp: r.challenge.reward });
         if (r.ok) setPerkNews({ shrug: r.shrug, callout: r.callout, borrowed: r.borrowed, tips: r.tips });
       });
-      if (r.ok && (r.shrug || r.callout || r.borrowed || r.tips)) void queryClient.invalidateQueries({ queryKey: ['perks'] });
+      // Perks follow every catch: it may have won you a record (or the perk news above).
+      if (r.ok) void queryClient.invalidateQueries({ queryKey: ['perks'] });
       // No server: keep the catch in this browser only.
       if (r.unreachable) return land(() => caught(claim, r.error ?? 'Saved in this browser only.'));
       if (r.ok) {

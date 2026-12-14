@@ -923,6 +923,11 @@ page, 2026-12-11, because the old page "looked very AI": generic icons, a podium
   and counts on every board like catch XP; `perk_uses` holds one row per pilot, perk and local day
   (`detail`: a call-out's rarity). The switch to one perk per record cleared every perk use once on
   deploy (the user: "reset everyone's boosts", XP kept; `counters` key `perks:reset:per-record`).
+  Holding a record is hard to miss (the user, 2026-12-14: "make it more obvious when you have the
+  record for catches"): a toast the first time you hold each one, saying what its perk does; and with
+  Catches, a dark "CATCHES RECORD" line on the map under your count ("2 planes in friends' skies",
+  which opens the list), borrowable planes ringed in ink instead of jade, and their own "In friends'
+  skies" group in the catchable list. The sentence above it counts only your own zones' planes.
   The Leaderboard's "Record perks" panel lists all four, marks yours, and has the friend pickers,
   dares and wobbles waiting on you, and the week's news. Code: `apps/api/src/perks.ts`, with the board
   itself in `apps/api/src/board.ts` (cached 20 s for perks). Routes: `GET /pilots/:id/perks`,

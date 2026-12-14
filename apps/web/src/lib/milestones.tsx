@@ -1,12 +1,24 @@
-import { REACH_BY_LEVEL_KM, ZONE_SETTLE_MS, ZONES_BY_LEVEL } from '@tw/shared';
-import { Crosshair } from 'lucide-react';
+import { PERK_NAME, PERK_OF, PERKS, REACH_BY_LEVEL_KM, ZONE_SETTLE_MS, ZONES_BY_LEVEL, type RecordKey } from '@tw/shared';
+import { Crosshair, Trophy } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useToast } from '../components/Toaster.tsx';
+import { usePerks } from './api.ts';
 import { usePilot } from './catches.ts';
 import { useZones } from './zones.ts';
 
 const LEVEL_KEY = 'tailwind.lastLevel.v1';
+/** The Last 7 days records you held last time we looked, to say when you take a new one. */
+const RECORDS_KEY = 'tailwind.records.v1';
+
+const RECORD_NAME: Record<RecordKey, string> = { rarest: 'Rarest', biggest: 'Top XP', mostCatches: 'Catches', mostTypes: 'Types' };
+/** What each record's perk does, in a line. */
+const PERK_LINE: Record<RecordKey, string> = {
+  biggest: `+${PERKS.tipXp} XP whenever a friend catches a plane, up to ${PERKS.tipCap} a day.`,
+  rarest: `Dare a friend to catch a plane as rare as your rarest, once a day.`,
+  mostCatches: `Planes in your friends' zones are catchable on your map. Catch one a day there.`,
+  mostTypes: `Give a friend's next catch game a twist, just for show, once a day.`,
+};
 const ordinal = (n: number) => `${n}${n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th'}`;
 
 /** "a, b and c" */
@@ -76,6 +88,31 @@ export function useMilestones(): { levelUp: LevelUp | null; dismissLevelUp: () =
     setLevelUp(null);
     navigate('/map?zones=1');
   };
+
+  // You took a record on the Last 7 days board (2026-12-14, the user: "make it more obvious when you
+  // have the record for catches"): say so once, with what its perk does.
+  const records = usePerks().data?.records;
+  useEffect(() => {
+    if (!records) return;
+    let before: RecordKey[] = [];
+    try {
+      before = JSON.parse(localStorage.getItem(RECORDS_KEY) ?? '[]') as RecordKey[];
+      localStorage.setItem(RECORDS_KEY, JSON.stringify(records));
+    } catch {
+      return;
+    }
+    for (const r of records.filter((x) => !before.includes(x))) {
+      show({
+        id: `record-${r}`,
+        icon: Trophy,
+        accent: '#0F7A68',
+        title: `You hold the ${RECORD_NAME[r]} record: ${PERK_NAME[PERK_OF[r]]} is yours`,
+        body: PERK_LINE[r],
+        action: r === 'mostCatches' ? { label: 'Show on map', onClick: () => navigate('/map?catch=1') } : { label: 'See perks', onClick: () => navigate('/leaderboard') },
+        durationMs: 9000,
+      });
+    }
+  }, [records, show, navigate]);
 
   // A settling zone becomes active.
   const timers = useRef(new Map<string, number>());
