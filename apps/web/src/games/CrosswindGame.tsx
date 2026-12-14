@@ -13,11 +13,11 @@ const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v
  * the wind to the other side, seconds: length of the approach to touchdown.
  */
 export const CROSSWIND: Record<RarityTier, { gust: number; every: number; flip: number; seconds: number }> = {
-  common: { gust: 0.65, every: 1.6, flip: 0.3, seconds: 6.5 },
-  uncommon: { gust: 0.75, every: 1.45, flip: 0.45, seconds: 7 },
-  rare: { gust: 0.85, every: 1.3, flip: 0.55, seconds: 7.5 },
-  epic: { gust: 0.95, every: 1.15, flip: 0.65, seconds: 8 },
-  legendary: { gust: 1, every: 1, flip: 0.75, seconds: 8.5 },
+  common: { gust: 0.85, every: 1.3, flip: 0.5, seconds: 7.5 },
+  uncommon: { gust: 0.92, every: 1.15, flip: 0.6, seconds: 8 },
+  rare: { gust: 1, every: 1.05, flip: 0.7, seconds: 8.5 },
+  epic: { gust: 1.07, every: 0.95, flip: 0.78, seconds: 9 },
+  legendary: { gust: 1.13, every: 0.85, flip: 0.85, seconds: 9.5 },
 };
 
 /** Knots shown per unit of wind (display only). */

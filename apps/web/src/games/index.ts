@@ -3,12 +3,10 @@ import { LOCK_RULES } from '../lib/radarLock.ts';
 import { crosswindSummary } from './CrosswindGame.tsx';
 import { glideSummary } from './GlideGame.tsx';
 import { flareSummary } from './FlareGame.tsx';
-import { parkSummary } from './ParkGame.tsx';
 import { taxiSummary } from './TaxiGame.tsx';
 import { birdsSummary } from './BirdsGame.tsx';
 import { deiceSummary } from './DeiceGame.tsx';
 import { bagsSummary } from './BagsGame.tsx';
-import { refuelSummary } from './RefuelGame.tsx';
 import { bridgeSummary } from './BridgeGame.tsx';
 import { dodgeSummary } from './DodgeGame.tsx';
 import { tsaSummary } from './TsaGame.tsx';
@@ -27,12 +25,10 @@ export type GameKind =
   | 'glide'
   | 'crosswind'
   | 'flare'
-  | 'park'
   | 'taxi'
   | 'birds'
   | 'deice'
   | 'bags'
-  | 'refuel'
   | 'bridge'
   | 'dodge'
   | 'tsa'
@@ -44,12 +40,10 @@ export const GAME_KINDS: readonly GameKind[] = [
   'glide',
   'crosswind',
   'flare',
-  'park',
   'taxi',
   'birds',
   'deice',
   'bags',
-  'refuel',
   'bridge',
   'dodge',
   'tsa',
@@ -74,22 +68,27 @@ export interface MiniGameProps {
 
 /** Tune in: hold the needle inside a drifting band until the signal locks. */
 export const TUNE: Record<RarityTier, { band: number; speed: number; hold: number }> = {
-  common: { band: 0.17, speed: 0.85, hold: 1.8 },
-  uncommon: { band: 0.155, speed: 0.95, hold: 1.9 },
-  rare: { band: 0.14, speed: 1.05, hold: 2.1 },
-  epic: { band: 0.125, speed: 1.15, hold: 2.3 },
-  legendary: { band: 0.11, speed: 1.3, hold: 2.5 },
+  common: { band: 0.15, speed: 0.95, hold: 2 },
+  uncommon: { band: 0.138, speed: 1.05, hold: 2.1 },
+  rare: { band: 0.125, speed: 1.17, hold: 2.3 },
+  epic: { band: 0.112, speed: 1.28, hold: 2.5 },
+  legendary: { band: 0.1, speed: 1.42, hold: 2.7 },
 };
 /** Seconds to lock before it counts as a miss and starts over. */
 export const TUNE_LIMIT_S = 12;
 
-/** Waypoints: tap the numbered points in order before time runs out. */
-export const WAYPOINTS: Record<RarityTier, { count: number; seconds: number; drift: number }> = {
-  common: { count: 4, seconds: 6, drift: 0 },
-  uncommon: { count: 5, seconds: 6.5, drift: 0 },
-  rare: { count: 5, seconds: 6, drift: 0.015 },
-  epic: { count: 6, seconds: 6.5, drift: 0.025 },
-  legendary: { count: 7, seconds: 7.5, drift: 0.035 },
+/**
+ * Waypoints (reworked 2026-12-13, the user: "waypoints is too easy give it something else"): one
+ * waypoint at a time, each with a ring closing in on it; tap it before the ring closes. count:
+ * waypoints to fly, ring: seconds the ring takes to close, move: how fast the waypoints slide (chart
+ * widths a second; 0 = still), storms: storm cells you mustn't tap.
+ */
+export const WAYPOINTS: Record<RarityTier, { count: number; ring: number; move: number; storms: number }> = {
+  common: { count: 7, ring: 1.3, move: 0, storms: 0 },
+  uncommon: { count: 8, ring: 1.15, move: 0, storms: 1 },
+  rare: { count: 9, ring: 1.05, move: 0.1, storms: 2 },
+  epic: { count: 10, ring: 0.95, move: 0.15, storms: 2 },
+  legendary: { count: 11, ring: 0.85, move: 0.2, storms: 3 },
 };
 
 /**
@@ -99,19 +98,17 @@ export const WAYPOINTS: Record<RarityTier, { count: number; seconds: number; dri
 export const GAME_INFO: Record<GameKind, { name: string; how: string; cue: string }> = {
   radar: { name: 'Radar lock', how: 'Tap when the sweep is in the green zone.', cue: 'Tap in the green' },
   tune: { name: 'Tune in', how: 'Drag the needle into the green band and hold it there.', cue: 'Hold it in the green' },
-  waypoints: { name: 'Waypoints', how: 'Tap the points in order: 1, 2, 3…', cue: 'Tap 1, 2, 3…' },
+  waypoints: { name: 'Waypoints', how: 'Tap each waypoint before its ring closes. Never tap a storm.', cue: 'Beat the rings' },
   glide: { name: 'Glide slope', how: 'Keep the diamond where the two lines cross.', cue: 'Stay on the cross' },
   crosswind: { name: 'Crosswind landing', how: 'Steer left and right to stay on the center line.', cue: 'Stay on the line' },
   flare: { name: 'Flare', how: 'Hold to lift the nose, then land softly on the markers.', cue: 'Hold, then land soft' },
-  park: { name: 'Park it', how: 'Hold to roll, let go to stop on the line.', cue: 'Stop on the line' },
   taxi: { name: 'Taxi', how: 'Steer along the yellow line. Stay off the grass.', cue: 'Follow the yellow line' },
-  birds: { name: 'Bird strike', how: 'Tap the birds before they reach the engines.', cue: 'Tap the birds' },
+  birds: { name: 'Bird strike', how: 'Tap the birds before they reach the engines. Leave the airport hawk alone.', cue: 'Tap the birds, not the hawk' },
   deice: { name: 'De-ice', how: 'Rub the ice off the wings.', cue: 'Rub off the ice' },
   bags: { name: 'Bag drop', how: 'Slide the cart to catch the falling bags.', cue: 'Catch the bags' },
-  refuel: { name: 'Refuel', how: 'Hold to pump fuel. Let go in the green.', cue: 'Let go in the green' },
   bridge: { name: 'Jet bridge', how: 'Tap when the bridge meets the door, then tap again in the green.', cue: 'Tap, then tap in the green' },
   dodge: { name: 'Dodge', how: 'Drag left and right to dodge the balloons and drones.', cue: 'Dodge the traffic' },
-  tsa: { name: 'TSA screening', how: 'Tap every bag with something red inside. Leave the clean ones.', cue: 'Tap the red bags' },
+  tsa: { name: 'TSA screening', how: 'Tap every bag with a bottle, scissors or a knife inside. Leave the clean ones.', cue: 'Stop the banned bags' },
   claim: { name: 'Baggage claim', how: 'Tap your bags (gold ribbon) as they pass. Leave the rest.', cue: 'Tap the gold bags' },
 };
 
@@ -122,16 +119,16 @@ export function gameSummary(kind: GameKind, tier: RarityTier): string {
       return LOCK_RULES[tier].summary;
     case 'tune':
       return `Hold the signal for ${TUNE[tier].hold} s.`;
-    case 'waypoints':
-      return `${WAYPOINTS[tier].count} waypoints in ${WAYPOINTS[tier].seconds} s${WAYPOINTS[tier].drift ? ', and they drift' : ''}.`;
+    case 'waypoints': {
+      const w = WAYPOINTS[tier];
+      return `${w.count} waypoints, ${w.ring} s each${w.move ? ', and they move' : ''}.${w.storms ? ` ${w.storms === 1 ? 'A storm' : `${w.storms} storms`} to avoid.` : ''}`;
+    }
     case 'glide':
       return glideSummary(tier);
     case 'crosswind':
       return crosswindSummary(tier);
     case 'flare':
       return flareSummary(tier);
-    case 'park':
-      return parkSummary(tier);
     case 'taxi':
       return taxiSummary(tier);
     case 'birds':
@@ -140,8 +137,6 @@ export function gameSummary(kind: GameKind, tier: RarityTier): string {
       return deiceSummary(tier);
     case 'bags':
       return bagsSummary(tier);
-    case 'refuel':
-      return refuelSummary(tier);
     case 'bridge':
       return bridgeSummary(tier);
     case 'dodge':

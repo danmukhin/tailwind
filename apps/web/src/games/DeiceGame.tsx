@@ -11,19 +11,22 @@ const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v
 /**
  * De-ice, by rarity. patches: frost patches on the plane, size: their radius (units; the panel
  * is 100), seconds: the departure clock, regrow: how fast frost you've left half-sprayed grows
- * back (units per second; 0 = it doesn't).
+ * back (units per second; 0 = it doesn't), refreeze: seconds before a patch you cleared freezes
+ * over again (0 = it stays clear). Made much harder 2026-12-13 (the user: "de ice is basically
+ * impossible to lose"): a smaller spray, a shorter clock, regrowth on every plane and, from rare,
+ * cleared patches that freeze over again, so you have to keep moving.
  */
-export const DEICE: Record<RarityTier, { patches: number; size: number; seconds: number; regrow: number }> = {
-  common: { patches: 5, size: 4.5, seconds: 12.5, regrow: 0 },
-  uncommon: { patches: 6, size: 5, seconds: 12, regrow: 0 },
-  rare: { patches: 7, size: 5.5, seconds: 11, regrow: 1 },
-  epic: { patches: 8, size: 6, seconds: 10.5, regrow: 1.6 },
-  legendary: { patches: 9, size: 6.5, seconds: 10, regrow: 2.2 },
+export const DEICE: Record<RarityTier, { patches: number; size: number; seconds: number; regrow: number; refreeze: number }> = {
+  common: { patches: 6, size: 4.5, seconds: 9, regrow: 0.8, refreeze: 0 },
+  uncommon: { patches: 7, size: 5, seconds: 9, regrow: 1.2, refreeze: 0 },
+  rare: { patches: 8, size: 5.5, seconds: 9.5, regrow: 1.6, refreeze: 4.5 },
+  epic: { patches: 9, size: 6, seconds: 10, regrow: 2, refreeze: 3.8 },
+  legendary: { patches: 10, size: 6.5, seconds: 10.5, regrow: 2.4, refreeze: 3.2 },
 };
 
 export function deiceSummary(tier: RarityTier): string {
   const p = DEICE[tier];
-  return `${p.patches} icy patches in ${p.seconds} s.${p.regrow ? ' Ice you leave grows back.' : ''}`;
+  return `${p.patches} icy patches in ${p.seconds} s.${p.refreeze ? ' Cleared ice freezes over again.' : ' Ice you leave grows back.'}`;
 }
 
 /** The plane is drawn this many times its 24-unit box, centred: it fills the panel. */
@@ -38,8 +41,8 @@ const WINGS: Record<PlaneShape, { root: readonly [number, number]; tip: readonly
   turboprop: { root: [13.15, 10.65], tip: [22, 10.6] },
 };
 
-/** Spray radius around the nozzle (about 40 px across on a 320 px panel). */
-const BRUSH = 7;
+/** Spray radius around the nozzle (about 30 px across on a 320 px panel). */
+const BRUSH = 5;
 /** How fast spraying shrinks a patch (units of radius per second). */
 const RUB = 9;
 /** A patch smaller than this is gone. */
@@ -55,6 +58,8 @@ interface Patch {
   r0: number;
   r: number;
   tickT: number;
+  /** Seconds since it was cleared (for refreezing). */
+  goneT: number;
 }
 
 /** Frost along both wings (and a patch or two on the fuselage), roughly evenly spaced. */
@@ -64,7 +69,7 @@ function layout(shape: PlaneShape, n: number, size: number): Patch[] {
   const jit = (a: number) => (Math.random() * 2 - 1) * a;
   const add = (x: number, y: number) => {
     const r0 = size * (0.85 + Math.random() * 0.3);
-    out.push({ x, y, r0, r: r0, tickT: 99 });
+    out.push({ x, y, r0, r: r0, tickT: 99, goneT: 0 });
   };
   const body = Math.floor(n / 5);
   const wing = n - body;
@@ -161,8 +166,17 @@ export function DeiceGame({ tier, plane, onMiss, onWin }: MiniGameProps) {
       let left = 0;
       let onFrost = false;
       let melted = false;
+      let refroze = false;
       for (const q of patches) {
         q.tickT += dt;
+        // From rare up, a patch you cleared freezes over again after a while.
+        if (!g.done && q.r <= 0 && p.refreeze) {
+          q.goneT += dt;
+          if (q.goneT >= p.refreeze) {
+            q.r = q.r0 * 0.7;
+            refroze = true;
+          }
+        }
         if (g.done || q.r <= 0) continue;
         if (spraying && Math.hypot(g.nx - q.x, g.ny - q.y) < BRUSH + q.r * 0.6) {
           onFrost = true;
@@ -170,6 +184,7 @@ export function DeiceGame({ tier, plane, onMiss, onWin }: MiniGameProps) {
           if (q.r < GONE) {
             q.r = 0;
             q.tickT = 0;
+            q.goneT = 0;
             melted = true;
             continue;
           }
@@ -179,8 +194,9 @@ export function DeiceGame({ tier, plane, onMiss, onWin }: MiniGameProps) {
         left++;
       }
       spray.set(spraying ? (onFrost ? 1 : 0.45) : 0);
-      // A rising note for each patch cleared.
+      // A rising note for each patch cleared; a low crackle when one freezes over again.
       if (melted) gameSfx.hit(patches.length - left - 1);
+      if (refroze) gameSfx.beep(220, 0.08, 0.05);
 
       if (!g.done) {
         const before = g.left;
@@ -196,7 +212,10 @@ export function DeiceGame({ tier, plane, onMiss, onWin }: MiniGameProps) {
           // Out of time: the clock starts again and the frost creeps partly back.
           g.left = p.seconds;
           g.missT = 0;
-          for (const q of patches) q.r = Math.max(q.r, q.r0 * 0.5);
+          for (const q of patches) {
+            q.r = Math.max(q.r, q.r0 * 0.5);
+            q.goneT = 0;
+          }
           left = patches.length;
           shake();
           cb.current.onMiss();

@@ -14,11 +14,11 @@ const RAD = Math.PI / 180;
  * corners are, degrees (from, to).
  */
 export const TAXI: Record<RarityTier, { speed: number; half: number; turns: number; leg: number; turn: [number, number] }> = {
-  common: { speed: 13.5, half: 5.85, turns: 2, leg: 33, turn: [70, 90] },
-  uncommon: { speed: 14, half: 5.6, turns: 3, leg: 32, turn: [70, 95] },
-  rare: { speed: 15, half: 5.1, turns: 3, leg: 32, turn: [60, 105] },
-  epic: { speed: 16, half: 4.7, turns: 4, leg: 30, turn: [60, 110] },
-  legendary: { speed: 17, half: 4.3, turns: 4, leg: 30, turn: [60, 120] },
+  common: { speed: 15, half: 5.4, turns: 3, leg: 32, turn: [70, 95] },
+  uncommon: { speed: 15.5, half: 5.1, turns: 3, leg: 31, turn: [65, 100] },
+  rare: { speed: 16.5, half: 4.7, turns: 4, leg: 30, turn: [60, 110] },
+  epic: { speed: 17.5, half: 4.35, turns: 4, leg: 29, turn: [60, 115] },
+  legendary: { speed: 18.5, half: 4, turns: 5, leg: 28, turn: [60, 125] },
 };
 
 export function taxiSummary(tier: RarityTier): string {

@@ -1,134 +1,220 @@
+import { CloudLightning } from 'lucide-react';
 import gsap from 'gsap';
 import { useEffect, useRef, useState } from 'react';
+import { DANGER } from '../lib/format.ts';
 import { gameSfx } from '../lib/gameSound.ts';
+import { useReducedMotion } from '../lib/motion.ts';
 import { WAYPOINTS, type MiniGameProps } from './index.ts';
 
 interface Pt {
   x: number;
   y: number;
 }
+interface Storm extends Pt {
+  r: number;
+}
+interface Waypoint extends Pt {
+  vx: number;
+  vy: number;
+}
 
-/** Random points inside the square, kept apart so each one is easy to hit. */
-function layout(count: number): Pt[] {
-  const pts: Pt[] = [];
-  for (let tries = 0; pts.length < count && tries < 500; tries++) {
-    const p = { x: 0.12 + Math.random() * 0.76, y: 0.12 + Math.random() * 0.76 };
-    if (pts.every((q) => Math.hypot(q.x - p.x, q.y - p.y) > 0.22)) pts.push(p);
+/** Storm cells (radius as a share of the chart), kept apart and off the edges. */
+function makeStorms(n: number): Storm[] {
+  const out: Storm[] = [];
+  for (let tries = 0; out.length < n && tries < 400; tries++) {
+    const s = { x: 0.2 + Math.random() * 0.6, y: 0.2 + Math.random() * 0.6, r: 0.09 + Math.random() * 0.03 };
+    if (out.every((o) => Math.hypot(o.x - s.x, o.y - s.y) > o.r + s.r + 0.12)) out.push(s);
   }
-  return pts;
+  return out;
+}
+
+/** The next waypoint: well away from the last one (so you have to move) and clear of the storms. */
+function place(from: Pt | null, storms: Storm[], move: number): Waypoint {
+  let best: Pt = { x: 0.5, y: 0.5 };
+  for (let tries = 0; tries < 300; tries++) {
+    const q = { x: 0.1 + Math.random() * 0.8, y: 0.1 + Math.random() * 0.8 };
+    if (from && Math.hypot(q.x - from.x, q.y - from.y) < 0.32) continue;
+    if (storms.some((s) => Math.hypot(q.x - s.x, q.y - s.y) < s.r + 0.09)) continue;
+    best = q;
+    break;
+  }
+  const a = Math.random() * Math.PI * 2;
+  return { ...best, vx: Math.cos(a) * move, vy: Math.sin(a) * move };
 }
 
 /**
- * Waypoints. Numbered points scattered on a chart; tap them in order before the clock runs out.
- * A wrong tap is a miss. Running out of time is a miss too, and brings a fresh set of points.
- * From rare up the points drift, further on rarer planes.
+ * Waypoints (reworked 2026-12-13, the user: "waypoints is too easy give it something else"). One
+ * waypoint at a time, with a ring closing in on it: tap it before the ring closes and the next one
+ * pops up somewhere else. A ring that closes is a miss (the waypoint jumps somewhere new; you keep
+ * the ones you've flown). From uncommon, storm cells sit on the chart and tapping one is a miss;
+ * from rare, the waypoints slide around while their ring closes.
  */
 export function WaypointsGame({ tier, onMiss, onWin }: MiniGameProps) {
   const p = WAYPOINTS[tier];
-  const [round, setRound] = useState(0);
-  const [pts, setPts] = useState(() => layout(p.count));
-  const [next, setNext] = useState(0);
+  const reduced = useReducedMotion();
+  const [storms] = useState(() => makeStorms(p.storms));
+  const [flown, setFlown] = useState(0);
+  const [route, setRoute] = useState<Pt[]>([]);
+  /** Bumped for each new waypoint, so its button remounts and pops in. */
+  const [wpKey, setWpKey] = useState(0);
+  const wp = useRef<Waypoint>(place(null, storms, p.move));
+  const state = useRef({ age: 0, flown: 0, done: false, stormT: 99 });
   const rootRef = useRef<HTMLDivElement>(null);
-  const timeRef = useRef<HTMLDivElement>(null);
-  const btnRefs = useRef<(HTMLButtonElement | null)[]>([]);
-  const lineRef = useRef<SVGPolylineElement>(null);
-  /** `ticks`: how many of the last-seconds warning ticks have played this round. */
-  const clock = useRef({ elapsed: 0, t: 0, done: false, ticks: 0 });
+  const btnRef = useRef<HTMLButtonElement>(null);
+  const ringRef = useRef<HTMLDivElement>(null);
   const cb = useRef({ onMiss, onWin });
   cb.current = { onMiss, onWin };
-  const nextRef = useRef(next);
-  nextRef.current = next;
+  const slow = reduced ? 1.3 : 1;
 
   const shake = (el: Element | null) => el && gsap.fromTo(el, { x: 0 }, { keyframes: { x: [-6, 5, -3, 2, 0] }, duration: 0.28, ease: 'none' });
 
+  const next = (from: Pt | null) => {
+    wp.current = place(from, storms, p.move);
+    state.current.age = 0;
+    setWpKey((k) => k + 1);
+  };
+
   useEffect(() => {
-    clock.current.elapsed = 0;
-    clock.current.ticks = 0;
     const tick = (_time: number, deltaMs: number) => {
-      const c = clock.current;
-      if (c.done) return;
+      const g = state.current;
+      if (g.done) return;
       const dt = Math.min(0.05, deltaMs / 1000);
-      c.elapsed += dt;
-      c.t += dt;
-      // A quiet clock tick for each of the last three seconds.
-      const warn = Math.floor(c.elapsed - (p.seconds - 3));
-      if (warn >= 0 && warn < 3 && warn >= c.ticks) {
-        c.ticks = warn + 1;
-        gameSfx.beep(1100, 0.04, 0.05);
+      g.age += dt;
+      g.stormT += dt;
+      // Moving waypoints bounce off the chart's edges.
+      const w = wp.current;
+      if (p.move) {
+        w.x += w.vx * dt * (reduced ? 0.6 : 1);
+        w.y += w.vy * dt * (reduced ? 0.6 : 1);
+        if (w.x < 0.08 || w.x > 0.92) w.vx *= -1;
+        if (w.y < 0.08 || w.y > 0.92) w.vy *= -1;
+        w.x = Math.min(0.92, Math.max(0.08, w.x));
+        w.y = Math.min(0.92, Math.max(0.08, w.y));
       }
-      if (timeRef.current) timeRef.current.style.transform = `scaleX(${Math.max(0, 1 - c.elapsed / p.seconds)})`;
-      // Drift: each point circles gently around its spot.
-      const pos = pts.map((q, i) => ({
-        x: q.x + (p.drift ? Math.sin(c.t * 0.9 + i * 1.7) * p.drift : 0),
-        y: q.y + (p.drift ? Math.cos(c.t * 0.8 + i * 2.3) * p.drift : 0),
-      }));
-      pos.forEach((q, i) => {
-        const b = btnRefs.current[i];
-        if (b) {
-          b.style.left = `${q.x * 100}%`;
-          b.style.top = `${q.y * 100}%`;
-        }
-      });
-      lineRef.current?.setAttribute('points', pos.slice(0, nextRef.current).map((q) => `${q.x * 100},${q.y * 100}`).join(' '));
-      if (c.elapsed >= p.seconds) {
-        c.elapsed = 0;
+      for (const el of [btnRef.current, ringRef.current]) {
+        if (!el) continue;
+        el.style.left = `${w.x * 100}%`;
+        el.style.top = `${w.y * 100}%`;
+      }
+      // The ring closes from three times the waypoint's size down to it.
+      const t = Math.min(1, g.age / (p.ring * slow));
+      if (ringRef.current) {
+        ringRef.current.style.transform = `translate(-50%, -50%) scale(${(1 + 2 * (1 - t)).toFixed(3)})`;
+        ringRef.current.style.borderColor = t > 0.75 ? DANGER : '';
+      }
+      if (t >= 1) {
         shake(rootRef.current);
         cb.current.onMiss();
-        setPts(layout(p.count));
-        setNext(0);
-        setRound((r) => r + 1);
+        next(w);
       }
     };
     gsap.ticker.add(tick);
     return () => gsap.ticker.remove(tick);
-  }, [p, pts]);
+    // next only reads refs, storms and p.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [p, reduced, slow]);
 
-  const tap = (i: number) => {
-    if (clock.current.done) return;
-    if (i < next) return; // already done
-    if (i !== next) {
-      shake(btnRefs.current[i] ?? null);
-      cb.current.onMiss();
+  const hit = () => {
+    const g = state.current;
+    if (g.done) return;
+    const at = { x: wp.current.x, y: wp.current.y };
+    g.flown += 1;
+    setFlown(g.flown);
+    setRoute((r) => [...r, at]);
+    if (g.flown >= p.count) {
+      g.done = true;
+      cb.current.onWin();
       return;
     }
-    const n = next + 1;
-    setNext(n);
-    const hit = btnRefs.current[i];
-    if (hit) gsap.fromTo(hit, { scale: 1.35 }, { scale: 1, duration: 0.3, ease: 'back.out(3)' });
     // Each waypoint a note higher; the host plays the win sound for the last one.
-    if (n < pts.length) gameSfx.hit(i);
-    if (n === pts.length) {
-      clock.current.done = true;
-      cb.current.onWin();
-    }
+    gameSfx.hit(g.flown - 1);
+    next(at);
+  };
+
+  const hitStorm = (el: HTMLElement) => {
+    const g = state.current;
+    if (g.done || g.stormT < 0.5) return;
+    g.stormT = 0;
+    shake(el);
+    cb.current.onMiss();
   };
 
   return (
     <div ref={rootRef} className="flex size-full flex-col p-4">
-      <div className="relative min-h-0 flex-1 rounded-md bg-cloud-100" style={{ backgroundImage: 'linear-gradient(#DCE3F5 1px, transparent 1px), linear-gradient(90deg, #DCE3F5 1px, transparent 1px)', backgroundSize: '12.5% 12.5%' }}>
+      <div
+        className="relative min-h-0 flex-1 touch-none select-none overflow-hidden rounded-md bg-cloud-100"
+        style={{ backgroundImage: 'linear-gradient(#DCE3F5 1px, transparent 1px), linear-gradient(90deg, #DCE3F5 1px, transparent 1px)', backgroundSize: '12.5% 12.5%' }}
+      >
+        {/* The route flown so far */}
         <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="pointer-events-none absolute inset-0 size-full" aria-hidden>
-          <polyline ref={lineRef} fill="none" stroke="#1E2A4A" strokeWidth="0.8" strokeDasharray="2 1.5" vectorEffect="non-scaling-stroke" />
+          <polyline points={route.map((q) => `${q.x * 100},${q.y * 100}`).join(' ')} fill="none" stroke="#1E2A4A" strokeWidth="0.8" strokeDasharray="2 1.5" vectorEffect="non-scaling-stroke" />
+          {route.map((q, i) => (
+            <circle key={i} cx={q.x * 100} cy={q.y * 100} r="1" fill="#1E2A4A" vectorEffect="non-scaling-stroke" />
+          ))}
         </svg>
-        {pts.map((q, i) => (
+
+        {/* Storm cells: tapping one is a miss */}
+        {storms.map((s, i) => (
           <button
-            key={`${round}-${i}`}
-            ref={(el) => {
-              btnRefs.current[i] = el;
-            }}
+            key={i}
             type="button"
-            onClick={() => tap(i)}
-            aria-label={`Waypoint ${i + 1}${i < next ? ', done' : ''}`}
-            className={`tabular absolute flex size-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full font-display text-lg font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink ${
-              i < next ? 'bg-ink text-white' : 'bg-white text-ink ring-2 ring-inset ring-ink hover:bg-jade-soft'
-            }`}
-            style={{ left: `${q.x * 100}%`, top: `${q.y * 100}%` }}
+            aria-label="Storm cell. Don't tap it."
+            onPointerDown={(e) => {
+              e.preventDefault();
+              hitStorm(e.currentTarget);
+            }}
+            className="absolute flex -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full"
+            style={{
+              left: `${s.x * 100}%`,
+              top: `${s.y * 100}%`,
+              width: `${s.r * 200}%`,
+              aspectRatio: '1',
+              background: `repeating-linear-gradient(135deg, ${DANGER}26 0 4px, ${DANGER}0D 4px 8px)`,
+              boxShadow: `inset 0 0 0 1.5px ${DANGER}80`,
+            }}
           >
-            {i + 1}
+            <CloudLightning className="size-5" style={{ color: DANGER }} strokeWidth={2} aria-hidden />
           </button>
         ))}
+
+        {/* The waypoint and its closing ring */}
+        <div
+          ref={ringRef}
+          aria-hidden
+          className="pointer-events-none absolute size-11 rounded-full border-2 border-jade"
+          style={{ left: `${wp.current.x * 100}%`, top: `${wp.current.y * 100}%`, transform: 'translate(-50%, -50%) scale(3)' }}
+        />
+        <button
+          key={wpKey}
+          ref={btnRef}
+          type="button"
+          onPointerDown={(e) => {
+            e.preventDefault();
+            hit();
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              hit();
+            }
+          }}
+          aria-label={`Waypoint ${flown + 1} of ${p.count}`}
+          className="tabular absolute flex size-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-white font-display text-lg font-semibold text-ink ring-2 ring-inset ring-ink focus-visible:outline-none focus-visible:ring-4"
+          style={{ left: `${wp.current.x * 100}%`, top: `${wp.current.y * 100}%` }}
+        >
+          {flown + 1}
+        </button>
       </div>
-      <div className="mt-3 h-1 overflow-hidden rounded-sm bg-cloud-200" aria-hidden>
-        <div ref={timeRef} className="h-full origin-left bg-ink/40" />
+      <div className="mt-3 flex items-baseline justify-between">
+        <p className="text-xs font-medium text-ink-muted">Route</p>
+        <p className="tabular font-mono text-xs text-ink-muted" aria-live="polite">
+          {flown} of {p.count}
+        </p>
+      </div>
+      <div className="mt-1 flex gap-1" aria-hidden>
+        {Array.from({ length: p.count }, (_, i) => (
+          <span key={i} className={`h-2.5 flex-1 rounded-sm ${i < flown ? 'bg-jade-dark' : 'bg-cloud-200'}`} />
+        ))}
       </div>
     </div>
   );

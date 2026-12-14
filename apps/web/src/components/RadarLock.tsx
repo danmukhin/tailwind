@@ -32,6 +32,7 @@ import { useSpot } from '../lib/spot.tsx';
 import { GAME_INFO, gameFor, type GameKind } from '../games/index.ts';
 import { GAME_COMPONENTS } from '../games/all.ts';
 import { RarityMark } from './RarityMark.tsx';
+import { FlourishCard, FlourishSky, GLOW, ORNATE, playFlourish } from './CatchFlourish.tsx';
 
 gsap.registerPlugin(useGSAP);
 
@@ -126,6 +127,8 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
   const [sync, setSync] = useState<'pending' | 'counted' | string>('pending');
   /** Set when this catch finished today's challenge. */
   const [challengeBonus, setChallengeBonus] = useState<{ text: string; xp: number } | null>(null);
+  /** Caught without a miss: the XP was multiplied by CLEAN_BONUS. */
+  const [perfect, setPerfect] = useState(false);
   const { show: toast } = useToast();
   const soundIsOn = useSoundOn();
 
@@ -147,6 +150,7 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
   const shockRef = useRef<SVGCircleElement>(null);
   const caughtStampRef = useRef<SVGGElement>(null);
   const xpFloatRef = useRef<SVGTextElement>(null);
+  const perfectRef = useRef<SVGGElement>(null);
 
   // Mutable game state read inside GSAP callbacks (no re-render per frame).
   const game = useRef({
@@ -289,7 +293,7 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
     const misses = g.misses;
     const claim = Math.round(reward.xp * (misses === 0 ? CLEAN_BONUS : 1));
     setPhase('reeling');
-    setMessage(`Locked on. Reeling it in${misses === 0 ? ', clean lock bonus included' : ''}…`);
+    setMessage(`Locked on. Reeling it in${misses === 0 ? ', with the perfect bonus' : ''}…`);
 
     const minWait = new Promise((r) => setTimeout(r, reduceMotion ? 0 : REEL_MS));
     const request = submitCatch({ hex: plane.hex, lat: spot?.lat ?? plane.lat, lon: spot?.lon ?? plane.lon, isRemote: spot?.isRemote ?? false, xp: claim, misses });
@@ -395,6 +399,11 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
     void queryClient.invalidateQueries({ queryKey: ['leaderboard'] });
     setEarnedXp(xp);
     setSync(syncState);
+    // A perfect catch (no misses) shows its bonus on its own beat, so it's clear where the XP came from
+    // (2026-12-13, the user: "when you get it perfect, its not clear you get a bonus").
+    const isPerfect = game.current.misses === 0;
+    setPerfect(isPerfect);
+    const baseXp = isPerfect ? Math.round(xp / CLEAN_BONUS) : xp;
     setMessage('Caught!');
     const xpText = xpFloatRef.current;
     if (xpText) xpText.textContent = reduceMotion ? `+${xp} XP` : '+0 XP';
@@ -444,7 +453,7 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
     const shown = { xp: 0 };
     gsap.set('[data-anim=contrail]', { strokeDasharray: len, strokeDashoffset: len, opacity: 1 });
 
-    gsap
+    const tl = gsap
       .timeline({ defaults: { ease: 'power3.out' }, onComplete: () => setPhase('won') })
       // The ring flashes and the brackets snap shut on the plane…
       .to(arcRef.current, { attr: { 'stroke-width': 7 }, duration: 0.12 * d, yoyo: true, repeat: 1 })
@@ -462,9 +471,16 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
       .to('[data-anim=contrail]', { strokeDashoffset: 0, duration: flightSeconds, ease: 'power1.inOut' }, '<')
       .to(planeRef.current, { scale: 0, opacity: 0, duration: 0.15 * d, ease: 'power2.in' })
       .fromTo(xpText, { scale: 0.5, opacity: 0, transformOrigin: '50% 50%' }, { scale: 1, opacity: 1, duration: 0.45 * d, ease: `back.out(${(2 + size * 2.5).toFixed(1)})` }, '<0.05')
-      .to(shown, { xp, duration: 0.6 * d, ease: 'power1.out', onStart: () => { if (!reduceMotion) sfx?.ticks(0.6); }, onUpdate: () => { if (xpText) xpText.textContent = `+${Math.round(shown.xp)} XP`; } }, '<')
-      .to('[data-anim=contrail]', { opacity: 0, duration: 0.6 * d, ease: 'power1.in' }, '<')
-      // The stamp lands with a thump.
+      .to(shown, { xp: baseXp, duration: 0.6 * d, ease: 'power1.out', onStart: () => { if (!reduceMotion) sfx?.ticks(0.6); }, onUpdate: () => { if (xpText) xpText.textContent = `+${Math.round(shown.xp)} XP`; } }, '<')
+      .to('[data-anim=contrail]', { opacity: 0, duration: 0.6 * d, ease: 'power1.in' }, '<');
+    if (isPerfect) {
+      // "Perfect ×1.5" stamps on above the XP, and the XP climbs to the full amount.
+      tl.fromTo(perfectRef.current, { scale: 2.2, opacity: 0, transformOrigin: '50% 50%' }, { scale: 1, opacity: 1, duration: 0.3 * d, ease: 'back.out(3)', onStart: () => { if (!reduceMotion) (sfx?.snap(), hx.lock(1, 0.1)); } }, '<0.65')
+        .to(shown, { xp, duration: 0.4 * d, ease: 'power1.out', onStart: () => { if (!reduceMotion) sfx?.ticks(0.4); }, onUpdate: () => { if (xpText) xpText.textContent = `+${Math.round(shown.xp)} XP`; } }, '<0.1')
+        .fromTo(xpText, { scale: 1 }, { keyframes: { scale: [1, 1.18, 1] }, duration: 0.35 * d, ease: 'none' }, '<0.3');
+    }
+    // The stamp lands with a thump.
+    tl
       .fromTo(
         caughtStampRef.current,
         { scale: 2.2, opacity: 0, rotation: 10, transformOrigin: '50% 50%' },
@@ -476,7 +492,16 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
         { y: 0 },
         { keyframes: { y: [2 + size * 5, -1.5 - size * 3, 1, 0] }, duration: (0.22 + size * 0.15) * d, ease: 'none', onStart: () => { if (!reduceMotion) (sfx?.stamp(), hx.stamp()); } },
         '<0.25',
-      );
+      )
+      .call(celebrate, [], '<');
+  });
+
+  /** Rarer catches: the airshow and the card (CatchFlourish.tsx), as "Caught!" lands. */
+  const celebrate = contextSafe(() => {
+    const root = rootRef.current;
+    const panel = root?.querySelector('[data-anim=panel]')?.getBoundingClientRect();
+    const scope = radarRef.current?.getBoundingClientRect();
+    if (root && panel && scope) playFlourish(root, panel, scope, plane.tier, reduceMotion);
   });
 
   /** It gets away: three misses. It's off limits until it leaves your zone and comes back. */
@@ -553,7 +578,8 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
       {/* The room goes dark while you play, so everything else falls away. When you catch the
           plane, pings in its rarity colour ripple out from the scope across the room. */}
       <div data-anim="backdrop" className="absolute inset-0 bg-ink/80 backdrop-blur-md" onClick={onClose} />
-      <div data-anim="flash" aria-hidden className="pointer-events-none absolute inset-0 opacity-0" style={{ background: tierColor }} />
+      <div data-anim="flash" aria-hidden className="pointer-events-none absolute inset-0 opacity-0" style={{ background: GLOW[plane.tier] }} />
+      <FlourishSky tier={plane.tier} />
       <svg aria-hidden className="pointer-events-none absolute inset-0 h-full w-full">
         {Array.from({ length: MAX_PINGS }, (_, i) => (
           <circle
@@ -561,10 +587,10 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
             data-anim="ping"
             r="0"
             fill="none"
-            stroke={tierColor}
+            stroke={GLOW[plane.tier]}
             strokeWidth={1.6 + size * 2.6}
             opacity="0"
-            style={{ filter: `drop-shadow(0 0 ${Math.round(4 + size * 12)}px ${tierColor})` }}
+            style={{ filter: `drop-shadow(0 0 ${Math.round(4 + size * 12)}px ${GLOW[plane.tier]})` }}
           />
         ))}
       </svg>
@@ -677,9 +703,16 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
             +XP
           </text>
 
+          <g ref={perfectRef} opacity="0" pointerEvents="none" transform="translate(0 -22)">
+            <rect x="-34" y="-8" width="68" height="16" rx="3" fill={JADE} />
+            <text y="4" textAnchor="middle" fill="#FFFFFF" fontSize="10" fontWeight="700" fontFamily="Barlow Semi Condensed" letterSpacing="0.8">
+              PERFECT ×{CLEAN_BONUS}
+            </text>
+          </g>
+
           <g ref={caughtStampRef} opacity="0" pointerEvents="none" transform="translate(0 56)">
-            <rect x="-38" y="-13" width="76" height="26" rx="5" fill="#FFFFFF" stroke={INK} strokeWidth="2" />
-            <text y="5" textAnchor="middle" fill={INK} fontSize="14" fontWeight="700" fontFamily="Barlow Semi Condensed" letterSpacing="0.5">
+            <rect x="-38" y="-13" width="76" height="26" rx="5" fill={plane.tier === 'legendary' ? '#FFF4D6' : '#FFFFFF'} stroke={ORNATE[plane.tier].corners ? TIER_INK[plane.tier] : INK} strokeWidth="2" />
+            <text y="5" textAnchor="middle" fill={ORNATE[plane.tier].corners ? TIER_INK[plane.tier] : INK} fontSize="14" fontWeight="700" fontFamily="Barlow Semi Condensed" letterSpacing="0.5">
               Caught!
             </text>
           </g>
@@ -706,6 +739,16 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
                   <span className="font-semibold">Today’s challenge done</span>
                   <span className="tabular font-mono text-[13px] text-jade"> +{challengeBonus.xp} XP</span>
                   <span className="block text-ink-muted">{challengeBonus.text}</span>
+                </span>
+              </p>
+            )}
+            {perfect && (
+              <p className="mb-3 flex items-baseline gap-2 text-sm text-ink">
+                <Check className="size-4 shrink-0 translate-y-[3px] text-jade" strokeWidth={2.5} aria-hidden />
+                <span>
+                  <span className="font-semibold">Perfect catch</span>
+                  <span className="tabular font-mono text-[13px] text-jade"> ×{CLEAN_BONUS} XP</span>
+                  <span className="block text-ink-muted">No misses, so this catch pays half as much again.</span>
                 </span>
               </p>
             )}
@@ -748,6 +791,10 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
               )}
               <Tally label="Misses" count={MAX_MISSES} filled={misses} color={DANGER} />
             </div>
+            {/* The perfect bonus you're still on for, struck through after a miss. */}
+            <p className={`mt-1 text-right font-mono text-[11px] uppercase tracking-[0.06em] ${misses === 0 ? 'text-jade' : 'text-ink-faint line-through'}`}>
+              No misses: ×{CLEAN_BONUS} XP
+            </p>
             <p className="mt-2 min-h-[1.5rem] text-ink" aria-live="polite">
               {message}
             </p>
@@ -761,6 +808,7 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
           </div>
         )}
       </div>
+      <FlourishCard plane={plane} xp={earnedXp} />
     </div>,
     document.body,
   );

@@ -9,19 +9,21 @@ import type { MiniGameProps } from './index.ts';
 /**
  * TSA screening, by rarity. need: bags with something banned to stop, speed: how fast the belt
  * runs (units per second; the panel is 100), gap: seconds between bags, window: how wide the
- * X-ray window is (you only see inside a bag while it's in there).
+ * X-ray window is (you only see inside a bag while it's in there), red: banned things show in red
+ * (only on commons since 2026-12-13, the user: "tsa screening is wayyy to easy"; above that they're
+ * the same steel blue as everything else, so you have to spot the shape).
  */
-export const TSA: Record<RarityTier, { need: number; speed: number; gap: number; window: number }> = {
-  common: { need: 4, speed: 21, gap: 1.2, window: 36 },
-  uncommon: { need: 5, speed: 23, gap: 1.12, window: 33 },
-  rare: { need: 5, speed: 26, gap: 1.05, window: 30 },
-  epic: { need: 6, speed: 28, gap: 1, window: 28 },
-  legendary: { need: 7, speed: 31, gap: 0.95, window: 26 },
+export const TSA: Record<RarityTier, { need: number; speed: number; gap: number; window: number; red: boolean }> = {
+  common: { need: 6, speed: 27, gap: 1, window: 32, red: true },
+  uncommon: { need: 6, speed: 29, gap: 0.95, window: 30, red: false },
+  rare: { need: 7, speed: 32, gap: 0.9, window: 28, red: false },
+  epic: { need: 8, speed: 35, gap: 0.85, window: 26, red: false },
+  legendary: { need: 9, speed: 38, gap: 0.8, window: 24, red: false },
 };
 
 export function tsaSummary(tier: RarityTier): string {
   const p = TSA[tier];
-  return `Stop ${p.need} bags with something banned.${p.speed >= 26 ? ' Faster belt.' : ''}`;
+  return `Stop ${p.need} bags with something banned.${p.red ? ' Banned things show red.' : ' Spot them by shape.'}`;
 }
 
 /** The belt: bags ride along y = BELT_Y. */
@@ -55,19 +57,20 @@ const SAFE_ITEMS = [
   // headphones
   (x: number) => <path d={`M${x - 3} 2v-1.6a3 3 0 0 1 6 0v1.6`} fill="none" stroke={XRAY_ITEM} strokeWidth={1.2} strokeLinecap="round" />,
 ];
+/** Banned things: red on commons, otherwise the same tint as everything else. */
 const BANNED_ITEMS = [
   // a big water bottle
-  (x: number) => <path d={`M${x - 0.8} -4.6h1.6v1.2l1 1v6.2h-3.6v-6.2l1-1z`} fill={DANGER} />,
+  (x: number, c: string) => <path d={`M${x - 0.8} -4.6h1.6v1.2l1 1v6.2h-3.6v-6.2l1-1z`} fill={c} />,
   // scissors
-  (x: number) => (
-    <g fill="none" stroke={DANGER} strokeWidth={0.9} strokeLinecap="round">
+  (x: number, c: string) => (
+    <g fill="none" stroke={c} strokeWidth={0.9} strokeLinecap="round">
       <circle cx={x - 2.4} cy={2} r={1.2} />
       <circle cx={x - 2.4} cy={-2} r={1.2} />
       <path d={`M${x - 1.4} 1.4l4.2-3.2M${x - 1.4} -1.4l4.2 3.2`} />
     </g>
   ),
   // a knife
-  (x: number) => <path d={`M${x - 4} 0.8h3l4.6-1.2v1.6l-4.6 0.8h-3z`} fill={DANGER} />,
+  (x: number, c: string) => <path d={`M${x - 4} 0.8h3l4.6-1.2v1.6l-4.6 0.8h-3z`} fill={c} />,
 ];
 
 interface Contents {
@@ -88,7 +91,7 @@ interface Bag {
 
 /**
  * TSA screening. Bags ride a belt through the X-ray scanner. Outside it you see closed bags;
- * inside the window you see what's in them. Tap a bag with something red in it (a big bottle,
+ * inside the window you see what's in them. Tap a bag with something banned in it (a big bottle,
  * scissors, a knife) to pull it off the belt. Letting one through, or pulling a clean bag, is a
  * miss. Stop enough of them to win. Rarer planes run the belt faster with a narrower window.
  */
@@ -261,10 +264,11 @@ export function TsaGame({ tier, onMiss, onWin }: MiniGameProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [p]);
 
+  const bannedTint = p.red ? DANGER : XRAY_ITEM;
   const bagShape = <rect x={-BAG_W / 2} y={-BAG_H / 2} width={BAG_W} height={BAG_H} rx={2} />;
   return (
     <div ref={rootRef} className="flex size-full flex-col p-4">
-      <div role="group" aria-label="Bags on the X-ray belt. Tap a bag with something red in it." className="relative min-h-0 flex-1 touch-none select-none">
+      <div role="group" aria-label="Bags on the X-ray belt. Tap a bag with a bottle, scissors or a knife in it." className="relative min-h-0 flex-1 touch-none select-none">
         <svg viewBox="0 0 100 100" className="absolute inset-0 size-full">
           <defs>
             <clipPath id={`${id}-win`}>
@@ -323,7 +327,7 @@ export function TsaGame({ tier, onMiss, onWin }: MiniGameProps) {
               >
                 <rect x={-BAG_W / 2} y={-BAG_H / 2} width={BAG_W} height={BAG_H} rx={2} fill={XRAY_BG} stroke={XRAY_ITEM} strokeWidth={0.8} />
                 <g transform={`scale(${ITEM_SCALE})`}>
-                  {c.items.map(([item, x], k) => (item < 0 ? <g key={k}>{BANNED_ITEMS[c.banned ?? 0]!(x)}</g> : <g key={k}>{SAFE_ITEMS[item]!(x)}</g>))}
+                  {c.items.map(([item, x], k) => (item < 0 ? <g key={k}>{BANNED_ITEMS[c.banned ?? 0]!(x, bannedTint)}</g> : <g key={k}>{SAFE_ITEMS[item]!(x)}</g>))}
                 </g>
               </g>
             ))}
@@ -337,6 +341,18 @@ export function TsaGame({ tier, onMiss, onWin }: MiniGameProps) {
             <text x={50} y={BELT_Y - BAG_H / 2 - 15.5} textAnchor="middle" fontSize="4" fill={INK_MUTED} style={{ fontFamily: "'Departure Mono', monospace", letterSpacing: '0.08em' }}>
               X-RAY
             </text>
+          </g>
+
+          {/* What to look for: the banned shapes, under the belt */}
+          <g aria-hidden>
+            <text x={50} y={78} textAnchor="middle" fontSize="3.6" fill={INK_MUTED} style={{ fontFamily: "'Departure Mono', monospace", letterSpacing: '0.08em' }}>
+              BANNED
+            </text>
+            {BANNED_ITEMS.map((item, k) => (
+              <g key={k} transform={`translate(${36 + k * 14} 87) scale(${ITEM_SCALE})`}>
+                {item(0, bannedTint)}
+              </g>
+            ))}
           </g>
 
           {/* A tick over a pulled bag, a cross over a clean one you pulled */}

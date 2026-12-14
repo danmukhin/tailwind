@@ -1,0 +1,269 @@
+import type { NearbyAircraft, RarityTier } from '@tw/shared';
+import gsap from 'gsap';
+import { planePath, TIER_HEX, TIER_INK } from '../lib/format.ts';
+import { CARD_NAVY } from './PlaneCard.tsx';
+import { modelName, SmallCard } from './SmallCard.tsx';
+
+/**
+ * The catch gets more ornate the rarer the plane (2026-12-13, the user: "i want the animations to be
+ * more ornate the more rare the plane its still not really eye catching", then picked "a combination
+ * of the airshow and card" from an options page). When "Caught!" lands:
+ *  - an airshow team flies over the dark screen trailing coloured smoke, and
+ *  - the plane's card rises out of the scope and flips over: above the sheet on a phone, beside the
+ *    dialog on a computer.
+ * Each rarity adds to both; commons keep the plain catch.
+ */
+export const ORNATE: Record<RarityTier, { jets: number; corners: boolean; sheen: 0 | 1 | 2; glow: boolean; gold: boolean }> = {
+  common: { jets: 0, corners: false, sheen: 0, glow: false, gold: false },
+  uncommon: { jets: 1, corners: false, sheen: 0, glow: false, gold: false },
+  rare: { jets: 3, corners: true, sheen: 1, glow: false, gold: false },
+  epic: { jets: 5, corners: true, sheen: 2, glow: true, gold: false },
+  legendary: { jets: 7, corners: true, sheen: 2, glow: true, gold: true },
+};
+
+/** Bright versions of the rarity colours for the dark room, where the card colours (epic's navy above all) vanish. */
+export const GLOW: Record<RarityTier, string> = {
+  common: '#D3DEE0',
+  uncommon: '#74D9C9',
+  rare: '#4FD0E0',
+  epic: '#8FB4FF',
+  legendary: '#FFC93C',
+};
+
+/** Smoke colours, one per jet in formation order (lead first). */
+const SMOKE: Record<RarityTier, string[]> = {
+  common: [],
+  uncommon: [GLOW.uncommon],
+  rare: [GLOW.rare, GLOW.rare, GLOW.rare],
+  epic: [GLOW.epic, '#FFFFFF', '#FFFFFF', GLOW.epic, GLOW.epic],
+  legendary: ['#FFC93C', '#FFFFFF', '#FFFFFF', '#FF8A3D', '#FF8A3D', '#FFC93C', '#FFC93C'],
+};
+const SPARKLES = 44;
+const GOLD_FRAME = 'linear-gradient(135deg,#FFE39A,#C8901A 35%,#FFF1C2 55%,#B87F10 80%,#FFE39A)';
+
+/** Behind the dialog, across the dark room: the display team and its smoke, and sparkles. */
+export function FlourishSky({ tier }: { tier: RarityTier }) {
+  const o = ORNATE[tier];
+  if (!o.jets) return null;
+  return (
+    <svg aria-hidden className="pointer-events-none absolute inset-0 h-full w-full">
+      <defs>
+        <filter id="flourish-smoke" x="-20%" y="-20%" width="140%" height="140%">
+          <feGaussianBlur stdDeviation="2.6" />
+        </filter>
+      </defs>
+      {SMOKE[tier].map((color, i) => (
+        <g key={i} data-anim="fl-jet-grp">
+          <path data-anim="fl-smoke" d="M0 0" fill="none" stroke={color} strokeWidth="8" strokeLinecap="round" opacity="0" filter="url(#flourish-smoke)" />
+          <g data-anim="fl-jet" opacity="0">
+            <path d={planePath(null)} fill="#FFFFFF" transform="translate(-12 -12)" />
+          </g>
+        </g>
+      ))}
+      {(o.glow || o.gold) &&
+        Array.from({ length: SPARKLES }, (_, i) => (
+          <circle key={i} data-anim="fl-sparkle" r="0" fill={i % 2 ? '#FFFFFF' : GLOW[tier]} opacity="0" style={{ filter: `drop-shadow(0 0 3px ${GLOW[tier]})` }} />
+        ))}
+    </svg>
+  );
+}
+
+/** Over everything: the plane's card, which flies out of the scope and flips over. */
+export function FlourishCard({ plane, xp }: { plane: NearbyAircraft; xp: number }) {
+  const o = ORNATE[plane.tier];
+  if (!o.jets) return null;
+  const glow = GLOW[plane.tier];
+  const corner = o.gold ? '#B87F10' : '#FFFFFF';
+  return (
+    <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
+      {/* Legendary: a ring of light turning behind the card. */}
+      {o.gold && (
+        <div
+          data-anim="fl-halo"
+          className="absolute left-0 top-0 rounded-full opacity-0"
+          style={{
+            background: `repeating-conic-gradient(${glow}55 0 6deg, transparent 6deg 18deg)`,
+            maskImage: 'radial-gradient(circle, #000 20%, transparent 70%)',
+            WebkitMaskImage: 'radial-gradient(circle, #000 20%, transparent 70%)',
+          }}
+        />
+      )}
+      <div data-anim="fl-card" className="absolute left-0 top-0 opacity-0" style={{ transformStyle: 'preserve-3d' }}>
+        {/* Front: the card itself, framed by rarity */}
+        <div
+          className="relative overflow-hidden rounded-[14px]"
+          style={{
+            padding: o.gold ? 5 : 3,
+            background: o.gold ? GOLD_FRAME : TIER_HEX[plane.tier],
+            backfaceVisibility: 'hidden',
+            boxShadow: o.glow ? `0 0 18px ${glow}, 0 0 44px ${glow}88` : undefined,
+          }}
+        >
+          <div inert>
+            <SmallCard
+              tier={plane.tier}
+              photo={plane.photo}
+              typeCode={plane.typeCode}
+              callsign={plane.callsign}
+              model={modelName(plane.typeCode, plane.typeName)}
+              airline={plane.airlineName ?? plane.callsign}
+              readout={`+${xp} XP`}
+              inHangar={null}
+              onPick={() => {}}
+            />
+          </div>
+          {o.corners &&
+            [0, 1, 2, 3].map((k) => (
+              <svg key={k} className="absolute size-4" style={{ [k < 2 ? 'top' : 'bottom']: 7, [k % 2 ? 'right' : 'left']: 7 }} viewBox="0 0 14 14">
+                <path d={['M1 13V1h12', 'M13 13V1H1', 'M1 1v12h12', 'M13 1v12H1'][k]} fill="none" stroke={corner} strokeWidth="2" />
+              </svg>
+            ))}
+          {o.gold && (
+            <div
+              data-anim="fl-holo"
+              className="absolute inset-0 opacity-0 mix-blend-color-dodge"
+              style={{ background: 'linear-gradient(125deg,#ff5f6d55,#ffc37155,#8ef5a955,#5fd1ff55,#c38bff55,#ff5f6d55)', backgroundSize: '300% 300%' }}
+            />
+          )}
+          {o.sheen > 0 && (
+            <div
+              data-anim="fl-sheen"
+              className="absolute -inset-[40%] mix-blend-overlay"
+              style={{ background: 'linear-gradient(105deg, transparent 40%, rgba(255,255,255,.85) 50%, transparent 60%)', transform: 'translateX(-120%)' }}
+            />
+          )}
+        </div>
+        {/* Back: what you see as it spins out */}
+        <div className="absolute inset-0 flex items-center justify-center rounded-[14px]" style={{ background: CARD_NAVY, transform: 'rotateY(180deg)', backfaceVisibility: 'hidden', boxShadow: `inset 0 0 0 3px ${TIER_INK[plane.tier]}` }}>
+          <svg viewBox="0 0 24 24" className="size-12 opacity-50">
+            <path d={planePath(plane.typeCode)} fill="#FFFFFF" />
+          </svg>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Play the flourish as "Caught!" lands. `panel` is the dialog's box and `scope` the radar's, in
+ * screen pixels. Call it inside the dialog's GSAP context so everything stops when it closes.
+ */
+export function playFlourish(root: HTMLElement, panel: DOMRect, scope: DOMRect, tier: RarityTier, reduceMotion: boolean) {
+  const o = ORNATE[tier];
+  if (!o.jets) return;
+  const q = gsap.utils.selector(root);
+  const W = window.innerWidth;
+  const H = window.innerHeight;
+  // A phone shows the catch as a sheet along the bottom; anything wider, as a dialog in the middle.
+  const phone = W < 640;
+  const cx = scope.left + scope.width / 2;
+  const cy = scope.top + scope.height / 2;
+
+  // ── The card: where it comes to rest, and how big.
+  const card = q('[data-anim=fl-card]')[0] as HTMLElement | undefined;
+  if (card) {
+    let cw = phone ? 172 : 220;
+    let x: number;
+    let y: number;
+    const roomLeft = panel.left - 48;
+    if (!phone && roomLeft >= cw + 16) {
+      // Beside the dialog, on the left.
+      x = panel.left - cw - Math.min(80, roomLeft - cw);
+      y = panel.top + panel.height / 2 - (cw * 7) / 5 / 2;
+    } else {
+      // Above it, shrunk if the room is short (and left out if there's hardly any room at all).
+      const room = panel.top - 28;
+      if (room < 120) card.style.display = 'none';
+      cw = Math.max(90, Math.min(cw, (room * 5) / 7));
+      x = W / 2 - cw / 2;
+      y = Math.max(10, panel.top - (cw * 7) / 5 - 18);
+    }
+    const ch = (cw * 7) / 5;
+    card.style.width = `${cw}px`;
+    const halo = q('[data-anim=fl-halo]')[0] as HTMLElement | undefined;
+    if (halo) {
+      const hs = cw * 2.4;
+      Object.assign(halo.style, { width: `${hs}px`, height: `${hs}px`, left: `${x + cw / 2 - hs / 2}px`, top: `${y + ch / 2 - hs / 2}px` });
+    }
+
+    if (reduceMotion) {
+      gsap.set(card, { x, y, opacity: 1, rotationY: 0 });
+      if (halo) gsap.set(halo, { opacity: 1 });
+    } else {
+      gsap.set(card, { x: cx - cw / 2, y: cy - ch / 2, scale: 0.3, rotationY: 180, opacity: 0, transformPerspective: 900, transformOrigin: '50% 50%' });
+      gsap
+        .timeline({ delay: 0.35 })
+        .to(card, { opacity: 1, duration: 0.15 })
+        .to(card, { x, y, scale: 1, duration: 0.65, ease: 'power3.out' }, 0)
+        .to(card, { rotationY: 0, duration: 0.75, ease: 'back.out(1.6)' }, 0.25);
+      const sheen = q('[data-anim=fl-sheen]')[0];
+      if (sheen) gsap.fromTo(sheen, { xPercent: -120 }, { xPercent: 120, duration: 1.1, delay: 1.2, ease: 'power2.inOut', repeat: o.sheen > 1 ? -1 : 0, repeatDelay: 1.6 });
+      if (o.gold) {
+        const holo = q('[data-anim=fl-holo]');
+        gsap.to(holo, { opacity: 1, duration: 0.6, delay: 1.2 });
+        gsap.to(holo, { backgroundPosition: '300% 300%', duration: 5, ease: 'none', repeat: -1 });
+        gsap.to(card, { rotationY: 8, rotationX: -5, duration: 1.8, delay: 1.6, ease: 'sine.inOut', yoyo: true, repeat: -1 });
+        if (halo) {
+          gsap.to(halo, { opacity: 1, duration: 0.8, delay: 1 });
+          gsap.to(halo, { rotation: 360, duration: 40, ease: 'none', repeat: -1 });
+        }
+      }
+      // Epic and legendary: twinkles round the card (and, legendary, over the sky the team flew through).
+      const sparkles = q('[data-anim=fl-sparkle]');
+      sparkles.forEach((s, i) => {
+        const aroundCard = !o.gold || i % 2 === 0;
+        const a = Math.random() * Math.PI * 2;
+        const d = cw * (0.75 + Math.random() * 0.35);
+        const sx = aroundCard ? x + cw / 2 + Math.cos(a) * d * 0.8 : Math.random() * W;
+        const sy = aroundCard ? y + ch / 2 + Math.sin(a) * d : Math.random() * (phone ? panel.top : H * 0.8);
+        gsap.set(s, { attr: { cx: sx, cy: sy, r: 1.2 + Math.random() * 1.8 }, opacity: 0 });
+        gsap.to(s, { opacity: 1, duration: 0.25 + Math.random() * 0.3, delay: 1.1 + Math.random() * 2.2, yoyo: true, repeat: 3 + Math.floor(Math.random() * 4), ease: 'sine.inOut' });
+      });
+    }
+  }
+  if (reduceMotion) return;
+
+  // ── The display team: a smoke-trailing formation across the screen (over the room above the
+  // sheet on a phone; the whole screen, behind the dialog, on a computer). Legendary loops the loop.
+  const band = phone ? Math.max(120, panel.top) : H * 0.82;
+  const lead =
+    tier === 'legendary'
+      ? `M-40 ${band - 30} C ${W * 0.25} ${band - 40}, ${W * 0.55} ${band - 20}, ${W * 0.62} ${band * 0.45} C ${W * 0.7} ${band * 0.05}, ${W * 0.3} ${band * 0.02}, ${W * 0.32} ${band * 0.4} C ${W * 0.34} ${band * 0.75}, ${W * 0.7} ${band * 0.7}, ${W + 50} ${band * 0.2}`
+      : `M-40 ${band - 20} C ${W * 0.3} ${band - 30}, ${W * 0.6} ${band * 0.55}, ${W + 50} ${band * 0.15}`;
+  const gap = phone ? 14 : 20;
+  const jetScale = phone ? 0.85 : 1.25;
+  const dur = (tier === 'legendary' ? 2.6 : 1.7) * (phone ? 1 : 1.15);
+  q('[data-anim=fl-jet-grp]').forEach((grp, i) => {
+    const smoke = grp.querySelector<SVGPathElement>('[data-anim=fl-smoke]');
+    const jet = grp.querySelector<SVGGElement>('[data-anim=fl-jet]');
+    if (!smoke || !jet) return;
+    // A V: wingmen behind and to either side of the lead. Epic's team fans out at the top of the climb.
+    const side = i === 0 ? 0 : (i % 2 ? 1 : -1) * Math.ceil(i / 2);
+    const off = side * gap;
+    const lag = Math.abs(side) * 0.06;
+    const fan = tier === 'epic' ? side * (phone ? 26 : 40) : 0;
+    smoke.setAttribute('d', lead);
+    smoke.setAttribute('stroke-width', phone ? '7' : '11');
+    const len = smoke.getTotalLength();
+    gsap.set(smoke, { strokeDasharray: len, strokeDashoffset: len, opacity: 0.75 });
+    gsap.set(jet, { opacity: 1 });
+    grp.setAttribute('transform', `translate(0 ${off})`);
+    const prog = { p: 0 };
+    gsap.to(prog, {
+      p: 1,
+      duration: dur,
+      delay: lag,
+      ease: 'power1.inOut',
+      onUpdate() {
+        const at = smoke.getPointAtLength(prog.p * len);
+        const ahead = smoke.getPointAtLength(Math.min(len, prog.p * len + 1));
+        const heading = (Math.atan2(ahead.y - at.y, ahead.x - at.x) * 180) / Math.PI;
+        const fy = fan * Math.max(0, prog.p - 0.45) * 2.2;
+        jet.setAttribute('transform', `translate(${at.x.toFixed(1)} ${(at.y + fy).toFixed(1)}) rotate(${(heading + 90).toFixed(1)}) scale(${jetScale})`);
+        smoke.style.strokeDashoffset = String(len * (1 - prog.p));
+        if (fan) grp.setAttribute('transform', `translate(0 ${(off + fy * 0.5).toFixed(1)})`);
+      },
+    });
+    gsap.to(smoke, { opacity: 0, duration: 1.6, delay: lag + dur + 0.4, ease: 'power1.in' });
+  });
+}

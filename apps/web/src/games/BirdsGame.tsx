@@ -9,19 +9,21 @@ import type { MiniGameProps } from './index.ts';
 /**
  * Bird strike, by rarity. count: birds to scatter, speed: how fast they fly in (units per second;
  * the panel is 100), together: most birds in the air at once, gap: seconds between new birds,
- * geese: chance a bird is a goose (bigger, slower, needs two taps).
+ * geese: chance a bird is a goose (bigger, slower, needs two taps), zig: chance a bird is a swallow
+ * that zigzags hard on its way in, hawk: the airport's hawk circles the plane, and tapping it is a
+ * miss. (Swallows and the hawk added 2026-12-13, the user: "add something more to bird strike".)
  */
-export const BIRDS: Record<RarityTier, { count: number; speed: number; together: number; gap: number; geese: number }> = {
-  common: { count: 5, speed: 15.75, together: 2, gap: 1.1, geese: 0 },
-  uncommon: { count: 6, speed: 16.5, together: 2, gap: 1.05, geese: 0 },
-  rare: { count: 7, speed: 18, together: 3, gap: 0.95, geese: 0 },
-  epic: { count: 8, speed: 19.5, together: 3, gap: 0.95, geese: 0.2 },
-  legendary: { count: 9, speed: 21, together: 3, gap: 0.9, geese: 0.3 },
+export const BIRDS: Record<RarityTier, { count: number; speed: number; together: number; gap: number; geese: number; zig: number; hawk: boolean }> = {
+  common: { count: 7, speed: 17.5, together: 2, gap: 1, geese: 0, zig: 0.25, hawk: false },
+  uncommon: { count: 8, speed: 18.5, together: 3, gap: 0.95, geese: 0, zig: 0.3, hawk: true },
+  rare: { count: 9, speed: 20, together: 3, gap: 0.9, geese: 0.15, zig: 0.35, hawk: true },
+  epic: { count: 10, speed: 21.5, together: 4, gap: 0.85, geese: 0.25, zig: 0.4, hawk: true },
+  legendary: { count: 11, speed: 23, together: 4, gap: 0.8, geese: 0.3, zig: 0.45, hawk: true },
 };
 
 export function birdsSummary(tier: RarityTier): string {
   const p = BIRDS[tier];
-  return `Scatter ${p.count} birds${p.together > 2 ? `, up to ${p.together} at once` : ''}.${p.geese ? ' Geese take two taps.' : ''}`;
+  return `Scatter ${p.count} birds${p.together > 2 ? `, up to ${p.together} at once` : ''}.${p.geese ? ' Geese take two taps.' : ''}${p.hawk ? ' Leave the hawk alone.' : ''}`;
 }
 
 /** The plane is drawn this many times its 24-unit box, centred in the panel. */
@@ -66,6 +68,13 @@ const MIN_RUN = 44;
 const BIRD_SCALE = 1.15;
 const GOOSE_SCALE = 1.7;
 const FLEE_SPEED = 80;
+/** The airport's hawk: how far out it circles, how fast (radians a second), its tap radius. */
+const HAWK_R = 33;
+const HAWK_SPIN = 0.75;
+const HAWK_HIT = 6.5;
+/** A hawk-ish silhouette, wings spread and a fanned tail, pointing up. */
+const HAWK = 'M-7 0.4Q-3.6-2.2 0-1.2Q3.6-2.2 7 0.4Q3.4-0.4 1.1 0.6L1.9 3.4L0 2.7L-1.9 3.4L-1.1 0.6Q-3.4-0.4-7 0.4Z';
+const HAWK_COLOR = '#7A4B26';
 /** Seconds a scatter, a tick or a puff stays on screen. */
 const FX_S = 0.55;
 /** Bird slots: enough for the most in the air plus a few still flying off. */
@@ -87,12 +96,14 @@ interface Bird {
   t: number;
   phase: number;
   goose: boolean;
+  /** A swallow: zigzags hard on the way in. */
+  zig: boolean;
   hp: number;
   tickT: number;
   tickX: number;
   tickY: number;
 }
-const freshBird = (): Bird => ({ state: 'off', x: 0, y: 0, dx: 0, dy: 0, tx: 0, ty: 0, vx: 0, vy: 0, speed: 0, t: 0, phase: 0, goose: false, hp: 1, tickT: 99, tickX: 0, tickY: 0 });
+const freshBird = (): Bird => ({ state: 'off', x: 0, y: 0, dx: 0, dy: 0, tx: 0, ty: 0, vx: 0, vy: 0, speed: 0, t: 0, phase: 0, goose: false, zig: false, hp: 1, tickT: 99, tickX: 0, tickY: 0 });
 
 const circle = (cx: number, cy: number, r: number) =>
   `M${(cx - r).toFixed(2)} ${cy.toFixed(2)}a${r.toFixed(2)} ${r.toFixed(2)} 0 1 0 ${(2 * r).toFixed(2)} 0a${r.toFixed(2)} ${r.toFixed(2)} 0 1 0 ${(-2 * r).toFixed(2)} 0Z`;
@@ -114,6 +125,8 @@ export function BirdsGame({ tier, plane, onMiss, onWin }: MiniGameProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const statusRef = useRef<HTMLParagraphElement>(null);
   const meterRef = useRef<HTMLDivElement>(null);
+  const hawkRef = useRef<SVGGElement>(null);
+  const hawkBodyRef = useRef<SVGPathElement>(null);
   const birdRefs = useRef<(SVGGElement | null)[]>([]);
   const wingRefs = useRef<(SVGPathElement | null)[]>([]);
   const tickRefs = useRef<(SVGPathElement | null)[]>([]);
@@ -124,6 +137,9 @@ export function BirdsGame({ tier, plane, onMiss, onWin }: MiniGameProps) {
     spawnIn: 0.6,
     /** Seconds since the last strike (for the status line). */
     missT: 99,
+    /** Seconds since you tapped the hawk, and where it is on its circle. */
+    hawkT: 99,
+    hawkA: Math.random() * Math.PI * 2,
     done: false,
   });
   const cb = useRef({ onMiss, onWin });
@@ -133,8 +149,9 @@ export function BirdsGame({ tier, plane, onMiss, onWin }: MiniGameProps) {
     const g = stateRef.current;
     const el = statusRef.current;
     if (!el) return;
-    const missed = !g.done && g.missT < 1.2;
-    const text = g.done ? 'Flock clear' : missed ? 'Missed one' : `${p.count - g.scattered} left`;
+    const hawk = !g.done && g.hawkT < 1.2;
+    const missed = hawk || (!g.done && g.missT < 1.2);
+    const text = g.done ? 'Flock clear' : hawk ? 'Not the hawk!' : missed ? 'Missed one' : `${p.count - g.scattered} left`;
     if (el.textContent !== text) el.textContent = text;
     el.style.color = missed ? DANGER : '';
   };
@@ -176,6 +193,17 @@ export function BirdsGame({ tier, plane, onMiss, onWin }: MiniGameProps) {
     showStatus();
   };
 
+  /** A tap on the hawk: a miss (it's on your side). */
+  const hitHawk = () => {
+    const g = stateRef.current;
+    if (g.done || g.hawkT < 0.6) return;
+    g.hawkT = 0;
+    gameSfx.thud(0.3);
+    if (!reducedRef.current) gsap.fromTo(rootRef.current, { x: 0 }, { keyframes: { x: [-7, 6, -4, 2, 0] }, duration: 0.3, ease: 'none' });
+    cb.current.onMiss();
+    showStatus();
+  };
+
   useEffect(() => {
     const g = stateRef.current;
     const engines = ENGINES[shape].map(([ex, ey]) => ({ x: at(ex), y: at(ey) }));
@@ -208,6 +236,7 @@ export function BirdsGame({ tier, plane, onMiss, onWin }: MiniGameProps) {
       }
       const target = nearest(x, y);
       const goose = Math.random() < p.geese;
+      const zig = !goose && Math.random() < p.zig;
       Object.assign(b, freshBird(), {
         state: 'fly',
         x,
@@ -219,6 +248,7 @@ export function BirdsGame({ tier, plane, onMiss, onWin }: MiniGameProps) {
         speed: p.speed * (goose ? 0.85 : 1) * (0.9 + Math.random() * 0.2),
         phase: Math.random() * 6,
         goose,
+        zig,
         hp: goose ? 2 : 1,
       });
       // A quiet tweet as a bird flies in (a low honk for a goose).
@@ -231,6 +261,17 @@ export function BirdsGame({ tier, plane, onMiss, onWin }: MiniGameProps) {
       const reduce = reducedRef.current;
       const slow = reduce ? 0.85 : 1;
       g.missT += dt;
+      g.hawkT += dt;
+
+      // The hawk circles the plane, facing the way it flies.
+      if (p.hawk) {
+        g.hawkA += HAWK_SPIN * dt * (reduce ? 0.6 : 1);
+        const hx = 50 + Math.cos(g.hawkA) * HAWK_R;
+        const hy = 50 + Math.sin(g.hawkA) * HAWK_R * 0.85;
+        const heading = (g.hawkA * 180) / Math.PI + 180;
+        hawkRef.current?.setAttribute('transform', `translate(${hx.toFixed(2)} ${hy.toFixed(2)}) rotate(${heading.toFixed(1)})`);
+        if (hawkBodyRef.current) hawkBodyRef.current.style.opacity = g.hawkT < 0.6 ? String(0.4 + 0.6 * (Math.floor(g.hawkT * 10) % 2)) : '1';
+      }
 
       if (!g.done) {
         let flying = 0;
@@ -264,8 +305,10 @@ export function BirdsGame({ tier, plane, onMiss, onWin }: MiniGameProps) {
             const step = Math.min(d, b.speed * slow * dt);
             b.x += (ddx / d) * step;
             b.y += (ddy / d) * step;
-            // A gentle side-to-side wobble that settles as it closes in.
-            const w = Math.sin(b.t * 2.4 + b.phase) * 1.4 * Math.min(1, d / 12);
+            // A gentle side-to-side wobble that settles as it closes in; swallows zigzag hard.
+            const w = b.zig
+              ? Math.sin(b.t * 5.2 + b.phase) * 6 * Math.min(1, d / 10)
+              : Math.sin(b.t * 2.4 + b.phase) * 1.4 * Math.min(1, d / 12);
             b.dx = b.x - (ddy / d) * w;
             b.dy = b.y + (ddx / d) * w;
           }
@@ -334,7 +377,7 @@ export function BirdsGame({ tier, plane, onMiss, onWin }: MiniGameProps) {
   const engines = ENGINES[shape];
   return (
     <div ref={rootRef} className="flex size-full flex-col p-4">
-      <div role="group" aria-label="Birds flying at the plane. Tap each bird to scatter it." className="relative min-h-0 flex-1 touch-none select-none">
+      <div role="group" aria-label="Birds flying at the plane. Tap each bird to scatter it, but not the hawk." className="relative min-h-0 flex-1 touch-none select-none">
         <svg viewBox="0 0 100 100" className="absolute inset-0 size-full">
           <rect x="0" y="0" width="100" height="100" rx="3" fill={SKY_100} aria-hidden />
           {/* A nested svg keeps birds that are arriving or leaving inside the square. */}
@@ -345,6 +388,29 @@ export function BirdsGame({ tier, plane, onMiss, onWin }: MiniGameProps) {
             {engines.map(([ex, ey]) => (
               <circle key={`${ex},${ey}`} cx={at(ex)} cy={at(ey)} r="4.5" fill="none" stroke={INK} strokeOpacity="0.35" strokeWidth="0.5" strokeDasharray="1.2 1.2" aria-hidden />
             ))}
+            {/* The airport's hawk, under the birds so a bird in front of it takes the tap. */}
+            {p.hawk && (
+              <g
+                ref={hawkRef}
+                role="button"
+                tabIndex={0}
+                aria-label="The airport's hawk. Don't tap it."
+                className="cursor-pointer outline-none"
+                onPointerDown={(e) => {
+                  e.preventDefault();
+                  hitHawk();
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    hitHawk();
+                  }
+                }}
+              >
+                <circle r={HAWK_HIT} fill="transparent" />
+                <path ref={hawkBodyRef} d={HAWK} fill={HAWK_COLOR} transform="scale(1.25)" />
+              </g>
+            )}
             {Array.from({ length: SLOTS }, (_, i) => (
               <path
                 key={`puff${i}`}

@@ -5,12 +5,10 @@ import { CrosswindGame } from './CrosswindGame.tsx';
 import { GlideGame } from './GlideGame.tsx';
 import type { GameKind, MiniGameProps } from './index.ts';
 import { FlareGame } from './FlareGame.tsx';
-import { ParkGame } from './ParkGame.tsx';
 import { TaxiGame } from './TaxiGame.tsx';
 import { BirdsGame } from './BirdsGame.tsx';
 import { DeiceGame } from './DeiceGame.tsx';
 import { BagsGame } from './BagsGame.tsx';
-import { RefuelGame } from './RefuelGame.tsx';
 import { BridgeGame } from './BridgeGame.tsx';
 import { RadarGame } from './RadarGame.tsx';
 import { DodgeGame } from './DodgeGame.tsx';
@@ -31,12 +29,10 @@ const GAMES: Record<GameKind, ComponentType<MiniGameProps>> = {
   glide: GlideGame,
   crosswind: CrosswindGame,
   flare: FlareGame,
-  park: ParkGame,
   taxi: TaxiGame,
   birds: BirdsGame,
   deice: DeiceGame,
   bags: BagsGame,
-  refuel: RefuelGame,
   bridge: BridgeGame,
   dodge: DodgeGame,
   tsa: TsaGame,

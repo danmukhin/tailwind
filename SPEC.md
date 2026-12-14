@@ -270,9 +270,12 @@ Selecting a plane shows `GET /api/aircraft/:hex`: a ~30 min track (collector kee
     waveform clears as you get close. A miss: the meter drains to empty, or 12 s runs out. Band
     13.3% of the dial (common) down to 8.8% (legendary), drifting faster, held 2.1 s up to 2.8 s; it
     drains faster than it fills.
-  - Waypoints: tap numbered points in order before the timer ends: 4 in 6 s (common) up to 7 in
-    7.5 s (legendary); they drift from rare up. A wrong tap or running out of time is a miss
-    (time-out deals a new set).
+  - Waypoints (reworked 2026-12-13, the user: "way too easy, give it something else"): one
+    waypoint at a time with a ring closing in on it; tap it before the ring closes (it turns red
+    near the end). Letting it close is a miss and the waypoint jumps somewhere else, keeping your
+    progress. Storm cells sit on the map from uncommon and tapping one is a miss. 7 waypoints with
+    a 1.3 s ring on commons up to 11 with 0.85 s and 3 storms on legendaries; from rare the
+    waypoint drifts.
   - Two more, added 2026-12-10: Glide slope (hold the diamond where the ILS needles cross) and
     Crosswind landing (steer against gusts to touchdown). Long lens, Follow the leader, Storm gaps
     and Approach lights were built with them and cut the same day at the user's request.
@@ -312,6 +315,13 @@ Selecting a plane shows `GET /api/aircraft/:hex`: a ~30 min track (collector kee
     20 kt on commons (was 14) and 30 kt on legendaries, changing every 1.6 s down to 1 s, building
     faster, and switching sides from common up. The strongest gust stays under full steering, so
     every approach can be saved.
+  - Harder pass, 2026-12-13 (the user went through the list): Park it and Refuel removed (the user: didn't like Park it, Refuel "dumb"),
+    leaving 14 games; the rest made harder, Tune in, Glide slope, Taxi and Dodge a little, Crosswind,
+    Bag drop, Baggage claim more. Bird strike adds swallows that zigzag and, from uncommon, an
+    airport hawk circling the middle that you must not tap. TSA shows banned things red only on
+    commons; from uncommon you spot them by shape, with a "BANNED" key under the belt. De-ice gets a
+    smaller brush, more and bigger patches, and from rare cleared ice freezes over again after a
+    few seconds. All numbers are in each game's table.
   `gameFor` spreads planes over all 14; `games/all.ts` maps each to its component, so the catch
   dialog and `/practice` (all 14 at any rarity; nothing is saved) render whichever it is.
   The rule (the user, 2026-12-10): games you get at a glance, fun by feel, like Crosswind landing;
@@ -320,7 +330,18 @@ Selecting a plane shows `GET /api/aircraft/:hex`: a ~30 min track (collector kee
   puzzles). Squawk as a memory game was dropped earlier.
 - When you win, the plane is reeled in to the middle of the scope (a line pulls it, it fights back
   harder the rarer it is) and a jade capture ring draws around it while the server records the
-  catch, then it pings, loops out on a contrail into the counting XP and a "Caught!" stamp. The server no longer rolls anything
+  catch, then it pings, loops out on a contrail into the counting XP and a "Caught!" stamp.
+  Perfect bonus shown (2026-12-13, the user: "not clear you get a bonus"): while playing, "No
+  misses: ×1.5 XP" sits under the tallies and is struck through after a miss; on a clean win the XP
+  counts to the base amount, a "PERFECT ×1.5" stamp pops, and the XP climbs to the full amount; the
+  result row says "Perfect catch".
+  Rarer catches are more ornate (2026-12-13, the user picked airshow + card,
+  `components/CatchFlourish.tsx`): the flash and pings take the rarity's colour, the caught card
+  rises out of the scope and flips over (beside the dialog on a computer, above the sheet on a
+  phone), and a V of jets trails coloured smoke across the screen: 1 jet on uncommon, 3 on rare
+  (card corners and a sheen), 5 on epic (glow, jets fan out), 7 on legendary (gold frame, holo,
+  halo, sparkles, the jets loop). Commons keep the plain catch; reduced motion shows only the card.
+  The server no longer rolls anything
   (no `escaped:*` keys); escapes after three misses stay per browser (`lib/escapes.ts`).
 - While a catch is open, the Radar page pins that plane as the target so a rarer arrival can't
   close the game mid-catch.
@@ -508,7 +529,7 @@ The pilot menu and Settings both have "Replay the welcome".
   `components/menu.tsx`): mono fields above a perforated tear line, what you can do below it, a
   one-line footer. Profile: pilot, level, XP, catches / three groups, most used first (2026-12-13):
   Practice catches, How rarity works (shown in place: each tier's XP and a 1–5 difficulty scale
-  that holds for all 16 games); Invite friends, Play on your phone; Settings, Replay the welcome /
+  that holds for all 14 games); Invite friends, Play on your phone; Settings, Replay the welcome /
   next unlock. (Help was its own menu until
   2026-12-13; its items moved here.) Alerts (the bell): on/off, minimum rarity,
   incoming, rarest / the rarity picker, the incoming list, Turn alerts on/off / "Shown while

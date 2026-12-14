@@ -13,11 +13,11 @@ import type { MiniGameProps } from './index.ts';
  * ribbon.
  */
 export const CLAIM: Record<RarityTier, { need: number; bags: number; speed: number; seconds: number; lookalikes: number }> = {
-  common: { need: 3, bags: 9, speed: 31, seconds: 17, lookalikes: 1 },
-  uncommon: { need: 3, bags: 10, speed: 34, seconds: 17, lookalikes: 2 },
-  rare: { need: 4, bags: 11, speed: 37, seconds: 19, lookalikes: 2 },
-  epic: { need: 4, bags: 12, speed: 40, seconds: 19, lookalikes: 3 },
-  legendary: { need: 5, bags: 12, speed: 43, seconds: 21, lookalikes: 3 },
+  common: { need: 4, bags: 10, speed: 38, seconds: 14, lookalikes: 2 },
+  uncommon: { need: 4, bags: 11, speed: 41, seconds: 14, lookalikes: 3 },
+  rare: { need: 5, bags: 12, speed: 44, seconds: 15, lookalikes: 3 },
+  epic: { need: 5, bags: 12, speed: 47, seconds: 14, lookalikes: 4 },
+  legendary: { need: 6, bags: 12, speed: 50, seconds: 15, lookalikes: 4 },
 };
 
 export function claimSummary(tier: RarityTier): string {
