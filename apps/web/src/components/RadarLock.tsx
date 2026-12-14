@@ -489,15 +489,15 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
         { keyframes: { y: [2 + size * 5, -1.5 - size * 3, 1, 0] }, duration: (0.22 + size * 0.15) * d, ease: 'none', onStart: () => { if (!reduceMotion) (sfx?.stamp(), hx.stamp()); } },
         '<0.25',
       )
-      .call(celebrate, [], '<');
+      .call(() => celebrate(() => { if (!reduceMotion) sfx?.fanfare(); }), [], '<');
   });
 
   /** Rarer catches: the airshow and the card (CatchFlourish.tsx), as "Caught!" lands. */
-  const celebrate = contextSafe(() => {
+  const celebrate = contextSafe((onReveal?: () => void) => {
     const root = rootRef.current;
     const panel = root?.querySelector('[data-anim=panel]')?.getBoundingClientRect();
     const scope = radarRef.current?.getBoundingClientRect();
-    if (root && panel && scope) playFlourish(root, panel, scope, plane.tier, reduceMotion);
+    if (root && panel && scope) playFlourish(root, panel, scope, plane.tier, reduceMotion, onReveal);
   });
 
   /** It gets away: three misses. It's off limits until it leaves your zone and comes back. */

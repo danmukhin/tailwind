@@ -353,6 +353,12 @@ Selecting a plane shows `GET /api/aircraft/:hex`: a ~30 min track (collector kee
   as the jets arrive overhead; the whole flourish runs 15–40% slower the rarer the plane. The
   catch dialog no longer shows the rarity above the plane's name (the user: "remove common and the
   icon from here"); the catch reveals it.
+  Fanfare by rarity (the user picked "Fanfare that grows" from a sound options page): as the card
+  turns over, `catchSounds().fanfare()` plays one tune that gets fuller with rarity: a two-note
+  chime (common), a rising pluck and a bell (uncommon), an arpeggio with bells and a pad (rare), a
+  drum roll leading into a brass chord (epic), and a brass fanfare with timpani, cymbal swell, choir
+  and bells (legendary). Synthesized like the other catch sounds; off with sound off or reduced
+  motion.
   The server no longer rolls anything
   (no `escaped:*` keys); escapes after three misses stay per browser (`lib/escapes.ts`).
 - While a catch is open, the Radar page pins that plane as the target so a rarer arrival can't

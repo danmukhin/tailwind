@@ -148,6 +148,97 @@ export function burst(a: SoundOut, t: number, filter: BiquadFilterType, freq: nu
   n.stop(t + decay + 0.05);
 }
 
+/** A note's frequency, e.g. note('G', 4). Sharps as 'F#'. */
+const SEMI: Record<string, number> = { C: 0, 'C#': 1, D: 2, 'D#': 3, E: 4, F: 5, 'F#': 6, G: 7, 'G#': 8, A: 9, 'A#': 10, B: 11 };
+const note = (n: string, octave: number) => 440 * 2 ** ((SEMI[n]! + (octave - 4) * 12 - 9) / 12);
+
+/** One oscillator with an attack, an optional hold and a fade (used by the fanfare's instruments). */
+function voice(a: SoundOut, type: OscillatorType, f: number, t: number, peak: number, attack: number, decay: number, opts: { hold?: number; to?: AudioNode; detune?: number; endF?: number } = {}) {
+  const { hold = 0, to = a.out, detune = 0, endF } = opts;
+  const o = a.ctx.createOscillator();
+  o.type = type;
+  o.frequency.setValueAtTime(f, t);
+  o.detune.value = detune;
+  if (endF) o.frequency.exponentialRampToValueAtTime(endF, t + attack + hold + decay);
+  const g = a.ctx.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(peak, t + attack);
+  g.gain.setValueAtTime(peak, t + attack + hold);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + attack + hold + decay);
+  o.connect(g).connect(to);
+  o.start(t);
+  o.stop(t + attack + hold + decay + 0.05);
+}
+
+/** Filtered noise with a slow or fast attack: cymbals and their swells. */
+function hiss(a: SoundOut, t: number, dur: number, peak: number, attack: number) {
+  const n = a.ctx.createBufferSource();
+  n.buffer = a.noise;
+  n.loop = true;
+  const f = a.ctx.createBiquadFilter();
+  f.type = 'highpass';
+  f.frequency.value = 5000;
+  f.Q.value = 0.5;
+  const g = a.ctx.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(peak, t + attack);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + Math.max(attack + 0.02, dur));
+  n.connect(f).connect(g).connect(a.out);
+  n.start(t);
+  n.stop(t + dur + 0.05);
+}
+
+/** The fanfare's instruments (Web Audio, like everything else here). */
+function instruments(a: SoundOut) {
+  const { ctx } = a;
+  const chime = (f: number, t: number, v = 0.25) => {
+    voice(a, 'sine', f, t, v, 0.005, 1.1);
+    voice(a, 'sine', f * 2, t, v * 0.25, 0.005, 0.5);
+  };
+  const pluck = (f: number, t: number, v = 0.22) => {
+    voice(a, 'triangle', f, t, v, 0.004, 0.45);
+    voice(a, 'sine', f * 2, t, v * 0.3, 0.004, 0.25);
+  };
+  const bell = (f: number, t: number, v = 0.16) => {
+    for (const [m, g, d] of [[1, 1, 1.6], [2.76, 0.45, 0.9], [5.4, 0.25, 0.5], [8.9, 0.12, 0.3]] as const) voice(a, 'sine', f * m, t, v * g, 0.003, d);
+  };
+  const glock = (f: number, t: number, v: number) => {
+    voice(a, 'sine', f, t, v, 0.002, 1.3);
+    voice(a, 'sine', f * 3, t, v * 0.25, 0.002, 0.4);
+  };
+  /** Three detuned saws through an opening filter: a small brass section. */
+  const brass = (f: number, t: number, dur: number, v = 0.12, pan = 0) => {
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.Q.value = 2;
+    lp.frequency.setValueAtTime(300, t);
+    lp.frequency.exponentialRampToValueAtTime(2600, t + 0.08);
+    lp.frequency.exponentialRampToValueAtTime(1300, t + dur);
+    const p = ctx.createStereoPanner();
+    p.pan.value = pan;
+    lp.connect(p).connect(a.out);
+    for (const dt of [-9, 0, 8]) voice(a, 'sawtooth', f, t, v, 0.05, 0.25, { hold: Math.max(0, dur - 0.3), to: lp, detune: dt });
+  };
+  /** A slow-swelling chord; `choir` puts it through an "ah" vowel. */
+  const pad = (freqs: number[], t: number, dur: number, v: number, choir = false) => {
+    const f = ctx.createBiquadFilter();
+    f.type = choir ? 'bandpass' : 'lowpass';
+    f.frequency.value = choir ? 900 : 1800;
+    f.Q.value = choir ? 1.2 : 0.7;
+    f.connect(a.out);
+    for (const fr of freqs) for (const dt of [-12, 0, 11]) voice(a, 'sawtooth', fr, t, v, 0.5, 1.2, { hold: Math.max(0, dur - 1.7), to: f, detune: dt });
+  };
+  const timp = (t: number, f = 98, v = 0.5) => {
+    voice(a, 'sine', f, t, v, 0.004, 0.9, { endF: f * 0.82 });
+    burst(a, t, 'lowpass', 400, v * 0.4, 0.12);
+  };
+  const sparkle = (t: number, n: number, v: number) => {
+    const top = [note('C', 7), note('E', 7), note('G', 7), note('B', 6), note('D', 7)];
+    for (let i = 0; i < n; i++) glock(top[i % 5]!, t + i * 0.07 + Math.random() * 0.03, v);
+  };
+  return { chime, pluck, bell, brass, pad, timp, sparkle };
+}
+
 /** Major pentatonic from C6 up: the "Caught!" chime climbs these. */
 const CHIME = [1046.5, 1318.5, 1568, 2093, 2637, 3136];
 
@@ -266,6 +357,61 @@ export function catchSounds(size: number, tier: RarityTier) {
       });
       if (tier === 'legendary') {
         for (let i = 0; i < 8; i++) tone(a, 'sine', 3000 + Math.random() * 2200, t + 0.45 + i * 0.06, 0.035, 0.25, a.out);
+      }
+    },
+
+    /**
+     * The card turns over: a fanfare that grows with rarity (2026-12-13, the user picked "Fanfare that
+     * grows" from an options page). Common: a two-note chime. Uncommon: a rising pluck and a bell.
+     * Rare: an arpeggio, bells and a soft pad. Epic: a drum roll into a brass chord, bells. Legendary:
+     * a brass fanfare with timpani, a cymbal swell, a choir and bells.
+     */
+    fanfare() {
+      const t = now();
+      const { chime, pluck, bell, brass, pad, timp, sparkle } = instruments(a);
+      const C = (n: string, o: number) => note(n, o);
+      switch (tier) {
+        case 'common':
+          chime(C('G', 5), t);
+          chime(C('C', 6), t + 0.13);
+          break;
+        case 'uncommon':
+          ['C', 'E', 'G'].forEach((n, i) => pluck(C(n, 5), t + i * 0.1));
+          bell(C('C', 6), t + 0.3);
+          break;
+        case 'rare':
+          [C('C', 5), C('E', 5), C('G', 5), C('C', 6)].forEach((f, i) => pluck(f, t + i * 0.08));
+          pad([C('C', 4), C('G', 4)], t + 0.3, 1.6, 0.03);
+          bell(C('E', 6), t + 0.34);
+          bell(C('G', 6), t + 0.5);
+          sparkle(t + 0.6, 5, 0.05);
+          break;
+        case 'epic':
+          for (let i = 0; i < 6; i++) timp(t + i * 0.07, 98, 0.18 + i * 0.05);
+          brass(C('C', 4), t + 0.45, 1.3, 0.09, -0.3);
+          brass(C('E', 4), t + 0.45, 1.3, 0.09, 0.3);
+          brass(C('G', 4), t + 0.45, 1.3, 0.09);
+          brass(C('C', 5), t + 0.75, 1, 0.1);
+          hiss(a, t + 0.45, 1.4, 0.08, 0.004);
+          bell(C('G', 6), t + 0.8);
+          sparkle(t + 0.9, 6, 0.05);
+          break;
+        case 'legendary': {
+          hiss(a, t, 0.6, 0.1, 0.5);
+          const tune: [string, number, number, number][] = [['G', 4, 0, 0.14], ['G', 4, 0.17, 0.14], ['C', 5, 0.34, 0.4], ['E', 5, 0.78, 0.14], ['G', 5, 0.95, 0.14], ['E', 5, 1.12, 0.14], ['G', 5, 1.29, 1.2]];
+          for (const [n, o, d, len] of tune) {
+            brass(C(n, o), t + d, len, 0.11);
+            brass(C(n, o - 1), t + d, len, 0.05);
+          }
+          timp(t + 0.34, 98, 0.5);
+          timp(t + 1.29, 73, 0.6);
+          timp(t + 1.29, 98, 0.4);
+          pad([C('C', 4), C('E', 4), C('G', 4), C('C', 5)], t + 1.25, 2.4, 0.035, true);
+          hiss(a, t + 1.29, 2, 0.14, 0.004);
+          sparkle(t + 1.4, 12, 0.06);
+          bell(C('C', 7), t + 1.35, 0.1);
+          break;
+        }
       }
     },
   };
