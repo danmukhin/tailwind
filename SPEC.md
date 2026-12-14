@@ -279,8 +279,9 @@ Selecting a plane shows `GET /api/aircraft/:hex`: a ~30 min track (collector kee
     waypoint at a time with a ring closing in on it; tap it before the ring closes (it turns red
     near the end). Letting it close is a miss and the waypoint jumps somewhere else, keeping your
     progress. Storm cells sit on the map from uncommon and tapping one is a miss. 7 waypoints with
-    a 1.3 s ring on commons up to 11 with 0.85 s and 3 storms on legendaries; from rare the
-    waypoint drifts.
+    a 1.3 s ring on commons up to 10 with 1.0 s and 3 storms on legendaries; from rare the
+    waypoint drifts. Epic and legendary were eased on 2026-12-14 (the user: "legendary is
+    impossible"; legendary had been 11 at 0.85 s, drifting faster).
   - Two more, added 2026-12-10: Glide slope (hold the diamond where the ILS needles cross) and
     Crosswind landing (steer against gusts to touchdown). Long lens, Follow the leader, Storm gaps
     and Approach lights were built with them and cut the same day at the user's request.

@@ -86,9 +86,11 @@ export const TUNE_LIMIT_S = 12;
 export const WAYPOINTS: Record<RarityTier, { count: number; ring: number; move: number; storms: number }> = {
   common: { count: 7, ring: 1.3, move: 0, storms: 0 },
   uncommon: { count: 8, ring: 1.15, move: 0, storms: 1 },
-  rare: { count: 9, ring: 1.05, move: 0.1, storms: 2 },
-  epic: { count: 10, ring: 0.95, move: 0.15, storms: 2 },
-  legendary: { count: 11, ring: 0.85, move: 0.2, storms: 3 },
+  rare: { count: 9, ring: 1.1, move: 0.1, storms: 2 },
+  // Eased 2026-12-14 (the user: "legendary is impossible"; it was 11 at 0.85 s moving 0.2, epic 10
+  // at 0.95 s moving 0.15).
+  epic: { count: 9, ring: 1.05, move: 0.12, storms: 2 },
+  legendary: { count: 10, ring: 1.0, move: 0.15, storms: 3 },
 };
 
 /**
