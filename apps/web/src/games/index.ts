@@ -11,6 +11,12 @@ import { bridgeSummary } from './BridgeGame.tsx';
 import { dodgeSummary } from './DodgeGame.tsx';
 import { tsaSummary } from './TsaGame.tsx';
 import { claimSummary } from './ClaimGame.tsx';
+import { binsSummary } from './BinsGame.tsx';
+import { dashSummary } from './GateDashGame.tsx';
+import { stackSummary } from './StackGame.tsx';
+import { stampSummary } from './StampGame.tsx';
+import { loopSummary } from './LoopGame.tsx';
+import { cateringSummary } from './CateringGame.tsx';
 
 /**
  * The catch minigames. Each plane gets one (picked from its hex, so it's the same game every
@@ -32,7 +38,13 @@ export type GameKind =
   | 'bridge'
   | 'dodge'
   | 'tsa'
-  | 'claim';
+  | 'claim'
+  | 'bins'
+  | 'dash'
+  | 'stack'
+  | 'stamp'
+  | 'loop'
+  | 'catering';
 export const GAME_KINDS: readonly GameKind[] = [
   'radar',
   'tune',
@@ -48,6 +60,12 @@ export const GAME_KINDS: readonly GameKind[] = [
   'dodge',
   'tsa',
   'claim',
+  'bins',
+  'dash',
+  'stack',
+  'stamp',
+  'loop',
+  'catering',
 ] as const;
 
 /** The plane being caught, for games that use it (Practice makes one up). */
@@ -112,6 +130,13 @@ export const GAME_INFO: Record<GameKind, { name: string; how: string; cue: strin
   dodge: { name: 'Dodge', how: 'Drag left and right to dodge the balloons and drones.', cue: 'Dodge the traffic' },
   tsa: { name: 'TSA screening', how: 'Tap every bag with a bottle, scissors or a knife inside. Leave the clean ones.', cue: 'Stop the banned bags' },
   claim: { name: 'Baggage claim', how: 'Tap your bags (gold ribbon) as they pass. Leave the rest.', cue: 'Tap the gold bags' },
+  // The canvas games (2026-12-14, from the user's picks of the sketched ideas).
+  bins: { name: 'Overhead bins', how: 'Tap open bins to slam them shut before the bag falls out. Leave the hands alone.', cue: 'Slam the bins' },
+  dash: { name: 'Gate dash', how: 'Tap to jump over the bags and strollers. Make the gate before it closes.', cue: 'Tap to jump' },
+  stack: { name: 'Stack the cans', how: 'Tap to drop each cargo can right on top of the stack.', cue: 'Drop it on the stack' },
+  stamp: { name: 'Stamp it', how: 'Tap to stamp the empty box on each passport. Not the photo.', cue: 'Stamp the empty box' },
+  loop: { name: 'Loop the loop', how: 'Put your finger on the plane and drag it along the green course.', cue: 'Fly the course' },
+  catering: { name: 'Catering lift', how: "Hold to raise the box. Let go when it's level with the door (the door turns green).", cue: 'Level with the door' },
 };
 
 /** One line on how hard this game is for this rarity. */
@@ -147,6 +172,18 @@ export function gameSummary(kind: GameKind, tier: RarityTier): string {
       return tsaSummary(tier);
     case 'claim':
       return claimSummary(tier);
+    case 'bins':
+      return binsSummary(tier);
+    case 'dash':
+      return dashSummary(tier);
+    case 'stack':
+      return stackSummary(tier);
+    case 'stamp':
+      return stampSummary(tier);
+    case 'loop':
+      return loopSummary(tier);
+    case 'catering':
+      return cateringSummary(tier);
   }
 }
 

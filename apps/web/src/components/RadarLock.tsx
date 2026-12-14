@@ -284,6 +284,25 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
     },
     { scope: rootRef, dependencies: [wobbleBy] },
   );
+  // ...and keeps swaying, unevenly, the whole time you play, so a wobbled game can't go unnoticed (the
+  // user, 2026-12-14: "make the wobble worse, no one is noticing it").
+  const swaying = !!wobbleBy && !reduceMotion && (phase === 'intro' || phase === 'playing');
+  useEffect(() => {
+    const panel = rootRef.current?.querySelector('[data-anim=panel]');
+    if (!swaying || !panel) return;
+    const sway = gsap.to(panel, {
+      keyframes: { rotation: [0, -1.3, 1.1, -0.6, 1.4, -0.9, 0] },
+      duration: 2.6,
+      ease: 'none',
+      repeat: -1,
+      delay: 0.7,
+      transformOrigin: '50% 100%',
+    });
+    return () => {
+      sway.kill();
+      gsap.to(panel, { rotation: 0, duration: 0.25, overwrite: 'auto' });
+    };
+  }, [swaying]);
 
   /** (Re)start the sweep in the current direction and speed. */
   const startSweep = contextSafe(() => {

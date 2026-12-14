@@ -16,6 +16,12 @@ import { TuneGame } from './TuneGame.tsx';
 import { WaypointsGame } from './WaypointsGame.tsx';
 import { TsaGame } from './TsaGame.tsx';
 import { ClaimGame } from './ClaimGame.tsx';
+import { BinsGame } from './BinsGame.tsx';
+import { GateDashGame } from './GateDashGame.tsx';
+import { StackGame } from './StackGame.tsx';
+import { StampGame } from './StampGame.tsx';
+import { LoopGame } from './LoopGame.tsx';
+import { CateringGame } from './CateringGame.tsx';
 
 /**
  * Every minigame's component. Kept apart from index.ts so the game files can import their types
@@ -37,6 +43,12 @@ const GAMES: Record<GameKind, ComponentType<MiniGameProps>> = {
   dodge: DodgeGame,
   tsa: TsaGame,
   claim: ClaimGame,
+  bins: BinsGame,
+  dash: GateDashGame,
+  stack: StackGame,
+  stamp: StampGame,
+  loop: LoopGame,
+  catering: CateringGame,
 };
 
 /**

@@ -14,11 +14,13 @@ import { gamePace } from '../lib/gamePace.ts';
  * ribbon.
  */
 export const CLAIM: Record<RarityTier, { need: number; bags: number; speed: number; seconds: number; lookalikes: number }> = {
-  common: { need: 4, bags: 10, speed: 38, seconds: 14, lookalikes: 2 },
-  uncommon: { need: 4, bags: 11, speed: 41, seconds: 14, lookalikes: 3 },
-  rare: { need: 5, bags: 12, speed: 44, seconds: 15, lookalikes: 3 },
-  epic: { need: 5, bags: 12, speed: 47, seconds: 14, lookalikes: 4 },
-  legendary: { need: 6, bags: 12, speed: 50, seconds: 15, lookalikes: 4 },
+  // Harder 2026-12-14 (the user: "make baggage claim harder"): a faster belt, busier, more
+  // lookalikes, more bags to grab and less time. It was 38 to 50 speed, 14 to 15 s, 2 to 4 lookalikes.
+  common: { need: 4, bags: 11, speed: 44, seconds: 13, lookalikes: 2 },
+  uncommon: { need: 5, bags: 12, speed: 48, seconds: 13, lookalikes: 3 },
+  rare: { need: 5, bags: 13, speed: 52, seconds: 13, lookalikes: 4 },
+  epic: { need: 6, bags: 13, speed: 56, seconds: 12, lookalikes: 5 },
+  legendary: { need: 6, bags: 14, speed: 60, seconds: 12, lookalikes: 5 },
 };
 
 export function claimSummary(tier: RarityTier): string {

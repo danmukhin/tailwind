@@ -328,6 +328,9 @@ Selecting a plane shows `GET /api/aircraft/:hex`: a ~30 min track (collector kee
     airport hawk circling the middle that you must not tap. TSA shows banned things red only on
     commons; from uncommon you spot them by shape, with a "BANNED" key under the belt. De-ice gets a
     smaller brush and grow-back on every plane. All numbers are in each game's table.
+  - Baggage claim harder again, 2026-12-14 (the user: "make baggage claim harder"): a faster belt
+    (44 on commons up to 60 on legendaries, was 38 to 50), more bags round it, more lookalikes in
+    your colour (2 up to 5), 4 to 6 bags to grab, and 13 s down to 12 s on the clock.
   - De-ice snow (the user, 2026-12-13: legendary "is just impossible"): cleared patches each used to
     refreeze on their own 3 s timer, faster than you could clear the rest. Now, from rare, it
     snows: every few seconds (4.5 s rare, 3 s legendary) one cleared spot gets a dashed ring closing
@@ -352,8 +355,29 @@ Selecting a plane shows `GET /api/aircraft/:hex`: a ~30 min track (collector kee
     - Glide slope (the user, 2026-12-14: "add a wind effect to the glidesope so its more clear"):
       wind streaks sweep across the instrument the way each gust blows, from 0.4 s before it shoves
       the diamond, and an arrow by "Gust" points the way it pushes.
-  `gameFor` spreads planes over all 14; `games/all.ts` maps each to its component, so the catch
-  dialog and `/practice` (all 14 at any rarity; nothing is saved) render whichever it is.
+  - Six more, 2026-12-14 (20 in all), picked by the user from two rounds of playable sketches (Snap
+    was built and dropped: "snap is bad"). They draw a 320 x 220 canvas scene through
+    `games/canvas/CanvasGame.tsx` (scales to the panel, pointer and Space/number keys, the status
+    line and meter) and `games/canvas/kit.ts` (palette, `L(common, rare, legendary)` for each
+    number, sounds):
+    - Overhead bins: bins pop open and a bag slides out; tap to slam it before it falls. A bin with
+      a passenger's hand in it is a miss to tap (from epic the hand can come a moment late).
+      8 to 12 slams, up to 3 open at once.
+    - Gate dash: run to gate B12, tap to jump bags, strollers and mop buckets (a tap just before
+      landing still jumps). Moving walkways, a sprint every 4 clean dodges. A trip is a miss; the
+      gate closing loses the plane. Jump only (the user found swipe-to-slide too hard).
+    - Stack the cans: a crane swings a ULD; tap to drop it on the stack. Overhang is cut off, a
+      dead-on drop grows it back a little; missing or too thin is a miss. 6 to 8 cans.
+    - Stamp it: passports ride a belt under a stamp; tap to stamp the empty box, not the photo
+      (either page). The belt changes speed for each passport. 6 to 8 stamps.
+    - Loop the loop: drag the plane along a painted course, one loop on commons, two on rare,
+      three tighter ones on legendary (the user: "10 is too many loops"). Leaving the green is a
+      miss and goes back to the last quarter checkpoint; time running out is a miss (+4 s).
+    - Catering lift: hold to raise the truck's box, let go when its gold floor is level with the
+      door's gold floor (the door turns green; a dashed outline shows the spot). Too high bumps
+      the door, too low can't deliver; the plane bobs. 4 deliveries (5 on legendary).
+  `gameFor` spreads planes over all 20; `games/all.ts` maps each to its component, so the catch
+  dialog and `/practice` (all 20 at any rarity; nothing is saved) render whichever it is.
   The rule (the user, 2026-12-10): games you get at a glance, fun by feel, like Crosswind landing;
   nothing that takes working out. Readback, Silhouette ID, Squawk knobs and Load & balance were built
   and cut for that reason, as were puzzle ideas (Mastermind codes, logic grids, balance-scale
@@ -584,7 +608,7 @@ The pilot menu and Settings both have "Replay the welcome".
   `components/menu.tsx`): mono fields above a perforated tear line, what you can do below it, a
   one-line footer. Profile: pilot, level, XP, catches / three groups, most used first (2026-12-13):
   Practice catches, How rarity works (shown in place: each tier's XP and a 1–5 difficulty scale
-  that holds for all 14 games); Invite friends, Play on your phone; Settings, Replay the welcome /
+  that holds for all 20 games); Invite friends, Play on your phone; Settings, Replay the welcome /
   next unlock. (Help was its own menu until
   2026-12-13; its items moved here.) Alerts (the bell): on/off, minimum rarity,
   incoming, rarest / the rarity picker, the incoming list, Turn alerts on/off / "Shown while
@@ -925,10 +949,10 @@ page, 2026-12-11, because the old page "looked very AI": generic icons, a podium
     and a first zone sits on that friend's home ("the catch one isnt good cause it lets you see your
     friends zones"); it's gone from the API and the map.
   - **Types, Wobble**: 5 a day, on any friends (the same one more than once too); each makes one of
-    their catch games run 30% faster (every game reads `gamePace()` from
-    `apps/web/src/lib/gamePace.ts`; 15% until the user's "the wobble isnt that hard, make it
-    harder"), and the dialog wobbles, a bird flaps across the top and a red "Wobbled by dan" label
-    shows. Winning it anyway pays them +15 ("SHRUGGED OFF +15 XP" stamp). Losing it (the plane gets
+    their catch games run 50% faster (every game reads `gamePace()` from
+    `apps/web/src/lib/gamePace.ts`; 15%, then 30% until the user's "make the wobble worse, no one is
+    noticing it", 2026-12-14), and the whole game panel keeps swaying while you play (not with
+    reduced motion), a bird flaps across the top and a red "Wobbled by dan" label shows. Winning it anyway pays them +15 ("SHRUGGED OFF +15 XP" stamp). Losing it (the plane gets
     away, or they close the game) moves 15 from them to the wobbler (the user: "wobble should give
     something to the person wobbled", picked "Loser pays the wobbler"): the game calls
     `POST /perks/wobble/lost`, and a wobbled game that never ended (app closed) counts as lost 15
