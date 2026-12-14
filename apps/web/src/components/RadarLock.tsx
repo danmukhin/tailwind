@@ -1,11 +1,11 @@
 import { useGSAP } from '@gsap/react';
 import { Button } from './Button.tsx';
-import { Check, Crosshair, Volume2, VolumeX, X } from 'lucide-react';
+import { Crosshair, Volume2, VolumeX, X } from 'lucide-react';
 import { CATCH_RADIUS_KM, RARITY_TIERS, TYPE_SPECS, type CatchXp, type NearbyAircraft } from '@tw/shared';
 import { useToast } from './Toaster.tsx';
 import gsap from 'gsap';
 import { useEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { createPortal, flushSync } from 'react-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { catchPlane } from '../lib/catches.ts';
 import { JADE, JADE_DARK, INK, DANGER, planePath, SKY_200, TIER_HEX, TIER_INK } from '../lib/format.ts';
@@ -102,6 +102,9 @@ const REEL_MS = 850;
  * Catch mini-game. GSAP tweens plain objects for the sweep angle and the zone drift;
  * a tap reads both and judges hit / early / late. Difficulty comes from LOCK_RULES by rarity.
  */
+/** A bonus stamp's width for its text (10px bold Barlow Semi Condensed, letter-spaced). */
+const stampWidth = (text: string) => Math.round(text.length * 5.2 + 8);
+
 export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: RadarLockProps) {
   const kind = kindProp ?? gameFor(plane.hex);
   const Game = GAME_COMPONENTS[kind];
@@ -128,6 +131,8 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
   const [sync, setSync] = useState<'pending' | 'counted' | string>('pending');
   /** Set when this catch finished today's challenge. */
   const [challengeBonus, setChallengeBonus] = useState<{ text: string; xp: number } | null>(null);
+  /** Caught with no misses: the "Perfect" stamp shows. */
+  const [perfect, setPerfect] = useState(false);
   const { show: toast } = useToast();
   const soundIsOn = useSoundOn();
 
@@ -149,7 +154,6 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
   const shockRef = useRef<SVGCircleElement>(null);
   const caughtStampRef = useRef<SVGGElement>(null);
   const xpFloatRef = useRef<SVGTextElement>(null);
-  const perfectRef = useRef<SVGGElement>(null);
 
   // Mutable game state read inside GSAP callbacks (no re-render per frame).
   const game = useRef({
@@ -177,6 +181,12 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
   const pingCount = 2 + Math.round(size * (MAX_PINGS - 2));
   /** The caught XP's font size: bigger planes, bigger number. */
   const xpFont = Math.round(21 + size * 9);
+  // The bonuses won with this catch, as stamps above the XP (bottom first, in the order they stamp on).
+  const bonuses = [
+    perfect && { id: 'perfect', text: `PERFECT ×${CLEAN_BONUS}` },
+    reward.airportPct > 0 && { id: 'airport', text: `AIRPORT +${reward.airportPct}%` },
+    challengeBonus && { id: 'daily', text: `DAILY +${challengeBonus.xp} XP` },
+  ].filter((b) => !!b);
 
   const zoneCenter = () => plane.bearingDeg + game.current.drift.deg;
   const placeZone = () => zoneRef.current?.setAttribute('transform', `rotate(${zoneCenter().toFixed(2)})`);
@@ -299,14 +309,18 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
     const minWait = new Promise((r) => setTimeout(r, reduceMotion ? 0 : REEL_MS));
     const request = submitCatch({ hex: plane.hex, lat: spot?.lat ?? plane.lat, lon: spot?.lon ?? plane.lon, isRemote: spot?.isRemote ?? false, xp: claim, misses });
     void Promise.all([request, minWait]).then(([r]) => {
+      // The bonus stamps are drawn now, so the catch animation below can stamp each one on.
+      flushSync(() => {
+        setPerfect(misses === 0);
+        if (r.ok && r.challenge?.justDone) setChallengeBonus({ text: r.challenge.text, xp: r.challenge.reward });
+      });
       // No server: keep the catch in this browser only.
       if (r.unreachable) return land(() => caught(claim, r.error ?? 'Saved in this browser only.'));
       if (r.ok) {
         // Today's challenge moved on: update the header now, and say so here if this catch finished it.
         if (r.challenge) {
-          const { justDone, ...state } = r.challenge;
+          const { justDone: _, ...state } = r.challenge;
           queryClient.setQueryData(['challenge', pilotId()], state);
-          if (justDone) setChallengeBonus({ text: state.text, xp: state.reward });
         }
         return land(() => caught(r.xp ?? claim, 'counted'));
       }
@@ -473,11 +487,18 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
       .fromTo(xpText, { scale: 0.5, opacity: 0, transformOrigin: '50% 50%' }, { scale: 1, opacity: 1, duration: 0.45 * d, ease: `back.out(${(2 + size * 2.5).toFixed(1)})` }, '<0.05')
       .to(shown, { xp: baseXp, duration: 0.6 * d, ease: 'power1.out', onStart: () => { if (!reduceMotion) sfx?.ticks(0.6); }, onUpdate: () => { if (xpText) xpText.textContent = `+${Math.round(shown.xp)} XP`; } }, '<')
       .to('[data-anim=contrail]', { opacity: 0, duration: 0.6 * d, ease: 'power1.in' }, '<');
-    if (isPerfect) {
-      // "Perfect ×1.5" stamps on above the XP, and the XP climbs to the full amount.
-      tl.fromTo(perfectRef.current, { scale: 2.2, opacity: 0, transformOrigin: '50% 50%' }, { scale: 1, opacity: 1, duration: 0.3 * d, ease: 'back.out(3)', onStart: () => { if (!reduceMotion) (sfx?.snap(), hx.lock(1, 0.1)); } }, '<0.65')
-        .to(shown, { xp, duration: 0.4 * d, ease: 'power1.out', onStart: () => { if (!reduceMotion) sfx?.ticks(0.4); }, onUpdate: () => { if (xpText) xpText.textContent = `+${Math.round(shown.xp)} XP`; } }, '<0.1')
-        .fromTo(xpText, { scale: 1 }, { keyframes: { scale: [1, 1.18, 1] }, duration: 0.35 * d, ease: 'none' }, '<0.3');
+    // The bonuses stamp on one by one above the XP: "Perfect ×1.5" (and the XP climbs to the full
+    // amount), the My Airport boost, today's challenge (the user, 2026-12-14: "any other bonuses
+    // should all be stamps").
+    let at = '<0.65';
+    for (const el of bonusEls()) {
+      tl.fromTo(el, { scale: 2.2, opacity: 0, transformOrigin: '50% 50%' }, { scale: 1, opacity: 1, duration: 0.3 * d, ease: 'back.out(3)', onStart: () => { if (!reduceMotion) (sfx?.snap(), hx.lock(1, 0.1)); } }, at);
+      at = '<0.3';
+      if (el.dataset.bonus === 'perfect' && isPerfect) {
+        tl.to(shown, { xp, duration: 0.4 * d, ease: 'power1.out', onStart: () => { if (!reduceMotion) sfx?.ticks(0.4); }, onUpdate: () => { if (xpText) xpText.textContent = `+${Math.round(shown.xp)} XP`; } }, '<0.1')
+          .fromTo(xpText, { scale: 1 }, { keyframes: { scale: [1, 1.18, 1] }, duration: 0.35 * d, ease: 'none' }, '<0.3');
+        at = '<0.25';
+      }
     }
     // The stamp lands with a thump.
     tl
@@ -496,12 +517,17 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
       .call(() => celebrate(() => { if (!reduceMotion) sfx?.fanfare(); }), [], '<');
   });
 
+  /** The bonus stamps drawn in the scope, bottom (nearest the XP) first. */
+  const bonusEls = () => [...(rootRef.current?.querySelectorAll<SVGGElement>('[data-anim=bonus]') ?? [])];
+
   /** Rarer catches: the airshow and the card (CatchFlourish.tsx), as "Caught!" lands. */
   const celebrate = contextSafe((onReveal?: () => void) => {
     const root = rootRef.current;
     const panel = root?.querySelector('[data-anim=panel]')?.getBoundingClientRect();
     const scope = radarRef.current?.getBoundingClientRect();
-    if (root && panel && scope) playFlourish(root, panel, scope, plane.tier, reduceMotion, onReveal, () => setRevealed(true));
+    // On a phone the card may come down over the top of the scope, but never over the XP or its stamps.
+    const keepClear = Math.min(...[xpFloatRef.current, ...bonusEls()].map((el) => el?.getBoundingClientRect().top ?? Infinity));
+    if (root && panel && scope) playFlourish(root, panel, scope, keepClear, plane.tier, reduceMotion, onReveal, () => setRevealed(true));
     else setRevealed(true);
   });
 
@@ -705,13 +731,16 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
             +XP
           </text>
 
-          {/* Sits a clear gap above the XP's digits, however big the XP is drawn (the user: "the spacing is off" on an A380). */}
-          <g ref={perfectRef} opacity="0" pointerEvents="none" transform={`translate(0 ${(8 - xpFont * 0.74 - 7 - 8).toFixed(1)})`}>
-            <rect x="-34" y="-8" width="68" height="16" rx="3" fill={JADE} />
-            <text y="4" textAnchor="middle" fill="#FFFFFF" fontSize="10" fontWeight="700" fontFamily="Barlow Semi Condensed" letterSpacing="0.8">
-              PERFECT ×{CLEAN_BONUS}
-            </text>
-          </g>
+          {/* The bonus stamps, stacked up from a clear gap above the XP's digits, however big the XP is
+              drawn (the user: "the spacing is off" on an A380). */}
+          {bonuses.map((b, i) => (
+            <g key={b.id} data-anim="bonus" data-bonus={b.id} opacity="0" pointerEvents="none" transform={`translate(0 ${(8 - xpFont * 0.74 - 15 - i * 20).toFixed(1)})`}>
+              <rect x={-stampWidth(b.text) / 2} y="-8" width={stampWidth(b.text)} height="16" rx="3" fill={JADE} />
+              <text y="4" textAnchor="middle" fill="#FFFFFF" fontSize="10" fontWeight="700" fontFamily="Barlow Semi Condensed" letterSpacing="0.8">
+                {b.text}
+              </text>
+            </g>
+          ))}
 
           <g ref={caughtStampRef} opacity="0" pointerEvents="none" transform="translate(0 56)">
             <rect x="-38" y="-13" width="76" height="26" rx="5" fill={plane.tier === 'legendary' ? '#FFF4D6' : '#FFFFFF'} stroke={ORNATE[plane.tier].corners ? TIER_INK[plane.tier] : INK} strokeWidth="2" />
@@ -738,25 +767,13 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
           <div className="min-h-[80px] px-5 pb-5 pt-3">
             <span className="sr-only" aria-live="polite">{message}</span>
             {phase === 'won' && sync !== 'pending' && sync !== 'counted' && <p className="mb-3 text-sm" style={{ color: DANGER }}>{sync}</p>}
-            {phase === 'won' && challengeBonus && (
-              <p className="mb-3 flex items-baseline gap-2 text-sm text-ink">
-                <Check className="size-4 shrink-0 translate-y-[3px] text-jade" strokeWidth={2.5} aria-hidden />
-                <span>
-                  <span className="font-semibold">Today’s challenge done</span>
-                  <span className="tabular font-mono text-[13px] text-jade"> +{challengeBonus.xp} XP</span>
-                  <span className="block text-ink-muted">{challengeBonus.text}</span>
-                </span>
-              </p>
-            )}
-            {phase === 'won' && reward.airportPct > 0 && (
-              <p className="mb-3 flex items-baseline gap-2 text-sm text-ink">
-                <Check className="size-4 shrink-0 translate-y-[3px] text-jade" strokeWidth={2.5} aria-hidden />
-                <span>
-                  <span className="font-semibold">My Airport boost</span>
-                  <span className="tabular font-mono text-[13px] text-jade"> +{reward.airportPct}%</span>
-                  <span className="block text-ink-muted">Already in this catch's XP.</span>
-                </span>
-              </p>
+            {/* The bonuses are stamps in the scope now, so this space never grows; screen readers get them in words. */}
+            {phase === 'won' && (
+              <span className="sr-only">
+                {perfect && `Perfect, ×${CLEAN_BONUS} XP. `}
+                {reward.airportPct > 0 && `My Airport boost, +${reward.airportPct}% (already in this catch's XP). `}
+                {challengeBonus && `Today's challenge done: ${challengeBonus.text}, +${challengeBonus.xp} XP.`}
+              </span>
             )}
             {phase === 'won' && (
               <div className={`transition-[opacity,visibility] duration-300 ${revealed ? 'visible opacity-100' : 'invisible opacity-0'}`}>

@@ -125,7 +125,7 @@ own day: the browser sends its time zone when it registers (`users.time_zone`, 2
 the challenge and the one-catch-per-plane-a-day rule turn over at their own midnight (the region's
 `REGION_TZ` if unknown). Leaderboard XP for a
 period is its catches plus the challenge bonuses finished in it. The catch response carries the
-challenge, and the catch screen says "Today's challenge done +N XP" on the catch that finished it.
+challenge, and the catch that finished it stamps "DAILY +N XP" in the scope (see the catch screen).
 - The top of the profile menu, under the tear line (2026-12-13, the user: "put it in the menu under
   your profile"; it was a header item, then briefly a line on the Radar page): "TODAY +120 XP" and
   "ENDS IN 6 H 42 M", the goal, a segmented progress bar and 1/3 (a jade tick and DONE when
@@ -343,10 +343,14 @@ Selecting a plane shows `GET /api/aircraft/:hex`: a ~30 min track (collector kee
   Perfect bonus shown (2026-12-13, the user: "not clear you get a bonus"): while playing, "No
   misses: ×1.5 XP" sits under the tallies and is struck through after a miss; on a clean win the XP
   counts to the base amount, a "PERFECT ×1.5" stamp pops, and the XP climbs to the full amount.
+  Every bonus is a stamp like it (2026-12-14, the user: "any other bonuses should all be stamps"):
+  "AIRPORT +N%" (My Airport boost) and "DAILY +N XP" (today's challenge finished) stack up above the
+  XP and pop one by one, so the sheet never grows when a bonus is won.
   Rarer catches are more ornate (2026-12-13, the user picked airshow + card,
   `components/CatchFlourish.tsx`): the flash and pings take the rarity's colour, the caught card
   rises out of the scope and flips over (beside the dialog on a computer, above the sheet on a
-  phone), and a V of jets trails coloured smoke across the screen: 1 jet with white smoke on common,
+  phone, where it may come down over the sheet's header and the top of the scope to stay big, but
+  stops above the XP and its stamps (2026-12-14, the user: "the card is really small")), and a V of jets trails coloured smoke across the screen: 1 jet with white smoke on common,
   2 on uncommon, 3 on rare (card corners and a sheen), 5 on epic (glow, jets fan out), 7 on
   legendary (gold frame, holo, halo, sparkles, the jets loop). Every catch gets both (the user: "i
   dont see the animation on desktop", then "make sure its a combination of the card and airshow

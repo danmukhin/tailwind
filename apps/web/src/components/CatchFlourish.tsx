@@ -174,9 +174,10 @@ export function FlourishCard({ plane, xp }: { plane: NearbyAircraft; xp: number 
 
 /**
  * Play the flourish as "Caught!" lands. `panel` is the dialog's box and `scope` the radar's, in
- * screen pixels. Call it inside the dialog's GSAP context so everything stops when it closes.
+ * screen pixels; `keepClear` is the top of the XP and its stamps, which the card stays above on a
+ * phone. Call it inside the dialog's GSAP context so everything stops when it closes.
  */
-export function playFlourish(root: HTMLElement, panel: DOMRect, scope: DOMRect, tier: RarityTier, reduceMotion: boolean, onReveal?: () => void, onShown?: () => void) {
+export function playFlourish(root: HTMLElement, panel: DOMRect, scope: DOMRect, keepClear: number, tier: RarityTier, reduceMotion: boolean, onReveal?: () => void, onShown?: () => void) {
   const o = ORNATE[tier];
   const q = gsap.utils.selector(root);
   // Timing: k slows everything a little (more the rarer), suspense is the face-down hold, reveal is
@@ -210,14 +211,16 @@ export function playFlourish(root: HTMLElement, panel: DOMRect, scope: DOMRect, 
       x = panel.left - cw - Math.min(80, roomLeft - cw);
       y = panel.top + panel.height / 2 - (cw * 7) / 5 / 2;
     } else {
-      // Above it, shrunk if the room is short (and left out if there's hardly any room at all).
-      // The rarity's name takes a line over the card.
-      const room = panel.top - 28 - th;
-      if (room < 120) card.style.display = 'none';
-      cw = Math.max(90, Math.min(cw, (room * 5) / 7));
+      // Above it, coming down over the sheet's header and the top of the scope if it needs the room,
+      // but stopping above the XP and its stamps (the user, 2026-12-14: on a phone "the card is really
+      // small"). The rarity's name takes a line over the card.
+      const top = 14 + th;
+      const bottom = Math.min(keepClear, H) - 12;
+      const big = phone ? Math.min(210, W * 0.58) : cw;
+      cw = Math.max(110, Math.min(big, ((bottom - top) * 5) / 7));
       x = W / 2 - cw / 2;
-      y = Math.max(10 + th, panel.top - (cw * 7) / 5 - 18);
-      if (room < 120) y = Math.max(10 + th, panel.top - 14);
+      // As near the sheet as it fits: just above it if there's room, else as high as the title allows.
+      y = Math.max(top, Math.min(panel.top - (cw * 7) / 5 - 18, bottom - (cw * 7) / 5));
     }
     const ch = (cw * 7) / 5;
     card.style.width = `${cw}px`;
