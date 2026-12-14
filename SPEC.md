@@ -831,6 +831,16 @@ set plots). Rules in `packages/shared/src/airport.ts`, checked by the server.
   planes from the ride's procedural model and liveries at 0.7 scale. Drag to spin, pinch or scroll
   to zoom (toward the cursor). It only draws when something moves. Wide screens look from the south,
   phones from the side, with the runway running up the screen.
+- **Better graphics** (2026-12-13, the user picked nicer buildings and surroundings): each level
+  is visibly grander (terminal with a barrel roof, glass curtain wall and jet bridges; tower with a
+  railed glass cab and beacon; hangars with ribs and doors slid open; cargo shed with a sawtooth
+  roof and air-freight containers; fuel tanks with ladders inside a berm; fire station with red
+  trucks; garage with ramps; masts, signs and stand markings). Each building and the runway are
+  baked into one mesh per material. Around the airfield (`surroundings.ts`): a perimeter road with
+  cars going round (fewer on phones), a fence, a pond, windsocks, pines and round trees, and a few
+  clouds drifting over with soft shadows that fade when they'd block the view. The ambient motion
+  ticks at 30 fps only while the tab is visible, and not at all with reduced motion; shadows are
+  redrawn only when the scene marks itself dirty.
 - **Panel**: a boarding pass beside the airport on wide screens, a sheet over its bottom on phones:
   your class and budget; for a plot what's built, its level, the next upgrade and its gates; for a
   gate what it takes, what's parked and your planes that fit (Park, Move, Clear gate). A new building

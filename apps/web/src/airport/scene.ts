@@ -5,7 +5,8 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { brandFor, liveryFor } from '../ride/liveries.ts';
 import { buildPlane, sizeForType, type PlaneModel } from '../ride/planeModel.ts';
-import { box, buildPiece, C, disposeGroup, disposeMaterials, emptyPlot, mat, PLANE_SCALE, PLOT_D, PLOT_POS, PLOT_W, spotLocal } from './pieces.ts';
+import { box, buildPiece, C, disposeGroup, disposeMaterials, emptyPlot, mat, mergeByMaterial, PLANE_SCALE, PLOT_D, PLOT_POS, PLOT_W, spotLocal } from './pieces.ts';
+import { Surroundings } from './surroundings.ts';
 
 /**
  * My Airport's 3D diorama (2026-12-13): a board with grass, the runway across the middle, eight
@@ -48,6 +49,7 @@ export class AirportScene {
   private selection: THREE.Group | null = null;
   private static: THREE.Object3D[] = [];
   private hitMat = new THREE.MeshBasicMaterial({ visible: false });
+  private surroundings: Surroundings;
 
   constructor(
     private canvas: HTMLCanvasElement,
@@ -60,6 +62,9 @@ export class AirportScene {
     this.renderer.toneMapping = THREE.NeutralToneMapping;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    // Shadows are redrawn only when something casting one changes (see `dirty`), not for the
+    // cars and clouds going by or the camera moving.
+    this.renderer.shadowMap.autoUpdate = false;
 
     const pmrem = new THREE.PMREMGenerator(this.renderer);
     const room = new RoomEnvironment();
@@ -81,6 +86,8 @@ export class AirportScene {
     this.scene.add(sun);
 
     this.addBoard();
+    this.surroundings = new Surroundings({ ...opts, sun: sun.position });
+    this.scene.add(this.surroundings.group);
     this.scene.add(this.spots, this.planeLayer);
 
     // Tap targets for each plot and the runway (invisible).
@@ -124,22 +131,40 @@ export class AirportScene {
     this.ro.observe(canvas);
     this.resize();
 
-    const loop = () => {
+    // The cars, clouds and windsocks move on one shared tick at ~30 fps, only while the tab is
+    // visible (and not at all with reduced motion); anything else draws only when it changes.
+    const step = 1 / 30;
+    let last = performance.now();
+    let acc = 0;
+    const loop = (now: number) => {
       this.raf = requestAnimationFrame(loop);
+      const dt = Math.min(0.1, Math.max(0, (now - last) / 1000));
+      last = now;
       const moved = this.controls.update();
-      if (moved || this.dirty) {
+      let ambient = false;
+      if (this.surroundings.animated && !document.hidden) {
+        acc += dt;
+        if (acc >= step) {
+          this.surroundings.tick(acc);
+          acc = 0;
+          ambient = true;
+        }
+      }
+      if (moved || this.dirty || ambient) {
+        this.surroundings.view(this.camera.position, this.controls.target);
+        if (this.dirty) this.renderer.shadowMap.needsUpdate = true;
         this.dirty = false;
         this.renderer.render(this.scene, this.camera);
       }
     };
-    loop();
+    this.raf = requestAnimationFrame(loop);
   }
 
   private invalidate = () => {
     this.dirty = true;
   };
 
-  /** The board: grass on top, ink sides, and a ring of trees. */
+  /** The board: grass on top and ink sides (trees and the rest are in surroundings.ts). */
   private addBoard() {
     const geo = new THREE.BoxGeometry(BOARD_W, 14, BOARD_D);
     const side = mat(C.board);
@@ -148,33 +173,11 @@ export class AirportScene {
     board.receiveShadow = true;
     this.scene.add(board);
     this.static.push(board);
+  }
 
-    let seed = 11;
-    const rnd = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
-    const spots: [number, number][] = [];
-    while (spots.length < 70) {
-      const x = (rnd() - 0.5) * (BOARD_W - 30);
-      const z = (rnd() - 0.5) * (BOARD_D - 30);
-      const outsidePlots = Math.abs(z) > 258 || Math.abs(x) > 345;
-      const offRunway = Math.abs(z) > 40;
-      if (outsidePlots && offRunway) spots.push([x, z]);
-    }
-    const cone = new THREE.ConeGeometry(7, 18, 7);
-    cone.translate(0, 9 + 3, 0);
-    const trees = new THREE.InstancedMesh(cone, mat('#5E9F86'), spots.length);
-    const trunk = new THREE.CylinderGeometry(1.2, 1.2, 3, 6);
-    trunk.translate(0, 1.5, 0);
-    const trunks = new THREE.InstancedMesh(trunk, mat('#8A7560'), spots.length);
-    const m = new THREE.Matrix4();
-    spots.forEach(([x, z], i) => {
-      const s = 0.7 + rnd() * 0.6;
-      m.makeScale(s, s, s).setPosition(x, 0, z);
-      trees.setMatrixAt(i, m);
-      trunks.setMatrixAt(i, m);
-    });
-    trees.castShadow = true;
-    this.scene.add(trees, trunks);
-    this.static.push(trees, trunks);
+  /** How full the car parks look, 0–1 (a hook for later). */
+  setCarParkFill(f: number) {
+    this.surroundings.setCarParkFill(f);
   }
 
   private resize() {
@@ -410,6 +413,7 @@ export class AirportScene {
     disposeGroup(this.spots);
     if (this.selection) disposeGroup(this.selection);
     this.static.forEach((o) => disposeGroup(o));
+    this.surroundings.dispose();
     disposeMaterials();
     this.hitMat.dispose();
     this.env.dispose();
@@ -454,7 +458,7 @@ function buildRunway(level: number): THREE.Group {
     flat(560, 0.3, 34, C.grassDark);
     for (const x of [-270, 270]) flat(4, 0.35, 30, C.wall, x, 0);
     for (let x = -240; x <= 240; x += 40) flat(12, 0.35, 1.2, C.wall, x, 0);
-    return g;
+    return mergeByMaterial(g);
   }
   const L = level >= 2 ? 720 : 600;
   flat(L, 0.4, 36, C.tarmac);
@@ -478,5 +482,6 @@ function buildRunway(level: number): THREE.Group {
     for (const side of [-1, 1]) for (let x = -L / 2 + 40; x <= L / 2 - 40; x += 20) flat(1, 0.6, 1, green, x, 0, side * 60);
     for (const end of [-1, 1]) for (let k = 1; k <= 6; k++) flat(1.6, 1.4, 14, lit, end * (L / 2 + k * 9), 0, 0);
   }
-  return g;
+  // Hundreds of markings and lights, baked into a few meshes.
+  return mergeByMaterial(g);
 }
