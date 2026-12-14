@@ -31,7 +31,7 @@ import {
 import { useSpot } from '../lib/spot.tsx';
 import { GAME_INFO, gameFor, type GameKind } from '../games/index.ts';
 import { GAME_COMPONENTS } from '../games/all.ts';
-import { FlourishCard, FlourishSky, GLOW, ORNATE, playFlourish } from './CatchFlourish.tsx';
+import { flourishRoomWanted, FlourishCard, FlourishSky, GLOW, ORNATE, playFlourish } from './CatchFlourish.tsx';
 
 gsap.registerPlugin(useGSAP);
 
@@ -138,6 +138,8 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
 
   const rootRef = useRef<HTMLDivElement>(null);
   const radarRef = useRef<SVGSVGElement>(null);
+  /** Around the scope: shrinks after a catch when the card needs the room (celebrate). */
+  const scopeWrapRef = useRef<HTMLDivElement>(null);
   const sweepRef = useRef<SVGGElement>(null);
   const zoneRef = useRef<SVGGElement>(null);
   const zoneFillRef = useRef<SVGPathElement>(null);
@@ -523,10 +525,31 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
   /** Rarer catches: the airshow and the card (CatchFlourish.tsx), as "Caught!" lands. */
   const celebrate = contextSafe((onReveal?: () => void) => {
     const root = rootRef.current;
-    const panel = root?.querySelector('[data-anim=panel]')?.getBoundingClientRect();
-    const scope = radarRef.current?.getBoundingClientRect();
-    if (root && panel && scope) playFlourish(root, panel, scope, plane.tier, reduceMotion, onReveal, () => setRevealed(true));
-    else setRevealed(true);
+    const panelEl = root?.querySelector('[data-anim=panel]');
+    const play = () => {
+      const panel = panelEl?.getBoundingClientRect();
+      const scope = radarRef.current?.getBoundingClientRect();
+      if (root && panel && scope) playFlourish(root, panel, scope, plane.tier, reduceMotion, onReveal, () => setRevealed(true));
+      else setRevealed(true);
+    };
+    // Short of room above the dialog for the card? Make room first, so the card fits above without
+    // covering anything: a dialog in the middle slides down into the space under it, and then (or on
+    // a phone's sheet, straight away) the scope, just the XP and stamps by now, shrinks. A sheet's top
+    // moves down as far as the scope shrinks; a dialog in the middle, half as far.
+    const wrap = scopeWrapRef.current;
+    const box = panelEl?.getBoundingClientRect();
+    const want = box ? flourishRoomWanted(box) : 0;
+    if (panelEl && box && wrap && want > 0) {
+      const sheet = window.innerWidth < 640;
+      const drop = sheet ? 0 : Math.min(want, Math.max(0, window.innerHeight - box.bottom - 16));
+      const w = wrap.getBoundingClientRect().width;
+      const maxWidth = Math.max(w * 0.66, w - (want - drop) * (sheet ? 1 : 2));
+      if (reduceMotion) (gsap.set(panelEl, { y: drop }), gsap.set(wrap, { maxWidth }), play());
+      else {
+        gsap.to(panelEl, { y: drop, duration: 0.45, ease: 'power2.inOut' });
+        gsap.to(wrap, { maxWidth, duration: 0.45, ease: 'power2.inOut', onComplete: play });
+      }
+    } else play();
   });
 
   /** It gets away: three misses. It's off limits until it leaves your zone and comes back. */
@@ -650,7 +673,7 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
           </div>
         </div>
 
-        <div className="relative mx-auto mt-3 w-full max-w-[420px] sm:max-w-[360px]">
+        <div ref={scopeWrapRef} className="relative mx-auto mt-3 w-full max-w-[420px] sm:max-w-[360px]">
         {/* Non-radar games play here, over the scope; the scope shows again for the reel-in */}
         {kind !== 'radar' && !gameOver && (phase === 'intro' || phase === 'playing') && (
           <div className="absolute inset-0 z-10 mx-3 bg-white sm:mx-5">

@@ -172,6 +172,27 @@ export function FlourishCard({ plane, xp }: { plane: NearbyAircraft; xp: number 
   );
 }
 
+/** The card's size in a good spot: the biggest it gets, and big enough to read (it shrinks the scope to get this). */
+const cardSizes = (W: number) => {
+  const phone = W < 640;
+  const big = phone ? Math.min(210, W * 0.58) : 220;
+  return { phone, big, good: Math.min(big, 170), th: phone ? TITLE_H.phone : TITLE_H.desktop, gap: phone ? 4 : 8 };
+};
+
+/**
+ * How much further down the dialog's top needs to be for the card to fit above it at a good size,
+ * in pixels: 0 when it already fits, or when it goes beside the dialog. The catch dialog shrinks its
+ * scope by this much first, so the card never covers the dialog (the user, 2026-12-14: "the card on
+ * mobile is still covering the airline and stuff ... i want it to like shrink").
+ */
+export function flourishRoomWanted(panel: DOMRect): number {
+  const W = window.innerWidth;
+  const { phone, big, good, th, gap } = cardSizes(W);
+  // Room beside the dialog for a card nearly that big: it goes there, and nothing needs to move.
+  if (!phone && Math.min(big, panel.left - 32, ((window.innerHeight - 20 - th - gap) * 5) / 7) >= good * 0.85) return 0;
+  return Math.max(0, 10 + th + gap + (good * 7) / 5 + 12 - panel.top);
+}
+
 /**
  * Play the flourish as "Caught!" lands. `panel` is the dialog's box and `scope` the radar's, in
  * screen pixels. Call it inside the dialog's GSAP context so everything stops when it closes.
@@ -203,18 +224,14 @@ export function playFlourish(root: HTMLElement, panel: DOMRect, scope: DOMRect, 
   // The gap between the rarity's name and the card.
   let titleGap = phone ? 4 : 8;
   if (card) {
-    const big = phone ? Math.min(210, W * 0.58) : 220;
+    const { big } = cardSizes(W);
     // Above the dialog (or the sheet), in the dark room, as big as fits there, with the rarity's name on
-    // a line over it (smaller when the room is short). Never over the radar circle, where the game was
-    // (the user, 2026-12-14: "i dont like how in the mobile version the card covers up the white part
-    // where the minigame was"); on a short screen it may come down over the plane's name at the top of
-    // the sheet, which the card shows anyway, so it isn't tiny. (The circle is R = 92 of the scope's 200.)
-    const aboveDialog = panel.top - 12;
-    const aboveCircle = scope.top + scope.height * 0.04 - 10;
+    // a line over it (smaller when the room is short). Never over the dialog itself (the user,
+    // 2026-12-14: "i dont like how in the mobile version the card covers up the white part"): the
+    // dialog has already shrunk its scope to make room (flourishRoomWanted).
+    const bottom = panel.top - 12;
     // How tall the card can be with its bottom edge at `bottom`, under a title `t` tall and `g` above it.
     const fits = (bottom: number, t: number, g: number) => bottom - 10 - t - g;
-    // Just above the dialog when the card fits there at a good size; otherwise down to the circle.
-    const bottom = (fits(aboveDialog, th, titleGap) * 5) / 7 >= Math.min(big, 160) ? aboveDialog : Math.max(aboveDialog, aboveCircle);
     const short = fits(bottom, th, titleGap) < 260;
     const aboveTh = short ? (phone ? 22 : 28) : th;
     const aboveGap = short ? 4 : titleGap;

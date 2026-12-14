@@ -350,10 +350,11 @@ Selecting a plane shows `GET /api/aircraft/:hex`: a ~30 min track (collector kee
   `components/CatchFlourish.tsx`): the flash and pings take the rarity's colour, the caught card
   rises out of the scope and flips over, wherever it can be biggest (2026-12-14, the user: "make sure
   its optimized for each size"): beside the dialog on a computer or a phone on its side, above the
-  sheet on a phone held upright. It never covers the radar circle where the game was (the user: "i
-  dont like how in the mobile version the card covers up the white part"); on a short phone it may
-  come down over the plane's name at the top of the sheet so it isn't tiny. The rarity's name shrinks
-  to fit and stays on screen, and a V of jets trails coloured smoke across the screen: 1 jet with white smoke on common,
+  sheet on a phone held upright. It never covers the dialog (the user: "i dont like how in the mobile
+  version the card covers up the white part", then "still covering the airline ... i want it to like
+  shrink"): when there's too little room above, the dialog makes room first, sliding down into the
+  space under it (in the middle of a bigger screen) and then shrinking its scope, which by then only
+  shows the XP and stamps. The rarity's name shrinks to fit and stays on screen, and a V of jets trails coloured smoke across the screen: 1 jet with white smoke on common,
   2 on uncommon, 3 on rare (card corners and a sheen), 5 on epic (glow, jets fan out), 7 on
   legendary (gold frame, holo, halo, sparkles, the jets loop). Every catch gets both (the user: "i
   dont see the animation on desktop", then "make sure its a combination of the card and airshow
