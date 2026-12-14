@@ -362,7 +362,8 @@ Selecting a plane shows `GET /api/aircraft/:hex`: a ~30 min track (collector kee
     number, sounds):
     - Overhead bins: bins pop open and a bag slides out; tap to slam it before it falls. A bin with
       a passenger's hand in it is a miss to tap (from epic the hand can come a moment late).
-      8 to 12 slams, up to 3 open at once.
+      8 to 12 slams, up to 3 open at once. Just the bins (the seat rows below them were taken
+      out: the user asked what they were).
     - Gate dash: run to gate B12, tap to jump bags, strollers and mop buckets (a tap just before
       landing still jumps). Moving walkways, a sprint every 4 clean dodges. A trip is a miss; the
       gate closing loses the plane. Jump only (the user found swipe-to-slide too hard).
@@ -372,7 +373,12 @@ Selecting a plane shows `GET /api/aircraft/:hex`: a ~30 min track (collector kee
       (either page). The belt changes speed for each passport. 6 to 8 stamps.
     - Loop the loop: drag the plane along a painted course, one loop on commons, two on rare,
       three tighter ones on legendary (the user: "10 is too many loops"). Leaving the green is a
-      miss and goes back to the last quarter checkpoint; time running out is a miss (+4 s).
+      miss and goes back to the last quarter checkpoint; time running out is a miss (+4 s). A new
+      random course every game (the user: "random courses for the loop game that are appropriate
+      for the level"): a wavy line between random start and end heights with the loops dropped in
+      at random spots and sizes, up or down (uncommon and epic get 1-2 and 2-3 loops). Rarer:
+      more loops, tighter ones, more wave. Courses that leave the picture, or whose loops sit
+      inside each other, are drawn again.
     - Catering lift: hold to raise the truck's box, let go when its gold floor is level with the
       door's gold floor (the door turns green; a dashed outline shows the spot). Too high bumps
       the door, too low can't deliver; the plane bobs. 4 deliveries (5 on legendary).

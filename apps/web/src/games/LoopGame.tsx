@@ -1,14 +1,15 @@
 import type { RarityTier } from '@tw/shared';
 import type { MiniGameProps } from './index.ts';
 import { CanvasGame } from './canvas/CanvasGame.tsx';
-import { atTier, C, H, L, Li, sfx, side, text, W, type CanvasGameDef } from './canvas/kit.ts';
+import { atTier, C, H, L, Li, rnd, sfx, side, text, W, type CanvasGameDef } from './canvas/kit.ts';
 
 /**
  * Loop the loop (2026-12-14, from the user's picks; one course per rarity instead of many loops): a
  * smoke course is painted across the sky. Put your finger on the plane and drag it along the green
  * from START to the flag. Leaving the green is a miss and puts the plane back at the last quarter
- * checkpoint; running out of time is a miss and adds 4 seconds. Rarer: one big loop, then two, then
- * three tighter loops, and the green gets narrower.
+ * checkpoint; running out of time is a miss and adds 4 seconds. Every game draws a new random course
+ * (course() below). Rarer: more loops (one on commons, three on legendaries), tighter ones, more wave in
+ * between, and the green gets narrower.
  */
 interface Pt {
   x: number;
@@ -32,8 +33,75 @@ interface Loop {
   t: number;
 }
 
-/** The course: a prolate cycloid, so it makes `loops` loops between the left and right edges, in ~3 px steps. */
+const hw = () => L(19, 15, 12);
+/** How many loops a course has: 1 on commons, 1 or 2 uncommon, 2 rare, 2 or 3 epic, 3 legendary. */
+const loopCount = () => L(1, 2, 3);
+
+/**
+ * A new random course every game (the user, 2026-12-14: "random courses for the loop game that are
+ * appropriate for the level"): a wavy line from left to right that starts and ends at random heights,
+ * with its loops dropped in at random spots, each a random size, looping up or down. Rarer: more
+ * loops, smaller (tighter) ones, and more wave in between. Courses that would leave the picture are
+ * thrown away and drawn again.
+ */
 function course(): Pt[] {
+  const w = hw();
+  for (let tries = 0; tries < 200; tries++) {
+    const pts = randomCourse();
+    if (!pts) continue;
+    const inside = pts.every((p) => p.x - w >= 4 && p.x + w <= W - 4 && p.y - w >= 16 && p.y + w <= 198);
+    const start = pts[0]!,
+      end = pts[pts.length - 1]!;
+    if (inside && start.y + w + 12 <= 204 && end.y - 28 >= 2) return pts;
+  }
+  return cycloid();
+}
+
+/** A random course, or null when two of its loops would sit on top of each other. */
+function randomCourse(): Pt[] | null {
+  const n = Math.floor(loopCount() + Math.random()),
+    y0 = rnd(80, 150),
+    y1 = rnd(80, 150),
+    amp = rnd(0.5, 1) * L(12, 24, 36),
+    freq = rnd(L(0.5, 1, 1.5), L(1, 1.5, 2)),
+    phase = rnd(0, Math.PI * 2);
+  const base = (u: number) => y0 + (y1 - y0) * (u * u * (3 - 2 * u)) + amp * Math.sin(2 * Math.PI * freq * u + phase);
+  // Each loop gets its own stretch of the course, a little off centre.
+  const slot = 0.84 / n;
+  const loops = Array.from({ length: n }, (_, k) => {
+    const c = 0.08 + (k + 0.5) * slot + rnd(-0.15, 0.15) * slot,
+      half = slot * 0.3,
+      r = rnd(L(48, 38, 30), L(58, 46, 36));
+    // Loop towards the middle of the sky, sometimes the other way.
+    const up = base(c) > 112 ? Math.random() < 0.8 : Math.random() < 0.2;
+    return { a: c - half, b: c + half, r, s: up ? 1 : -1 };
+  });
+  // Neighbouring loops may cross like a figure 8, but not sit inside each other.
+  const centre = (l: (typeof loops)[number]) => ({ x: 40 + 240 * ((l.a + l.b) / 2), y: base((l.a + l.b) / 2) - l.s * l.r });
+  for (let k = 1; k < n; k++) {
+    const p = centre(loops[k - 1]!),
+      q = centre(loops[k]!);
+    if (Math.hypot(p.x - q.x, p.y - q.y) < 0.9 * (loops[k - 1]!.r + loops[k]!.r)) return null;
+  }
+  const pts: Pt[] = [];
+  for (let i = 0; i <= 1600; i++) {
+    const u = i / 1600;
+    let x = 40 + 240 * u,
+      y = base(u);
+    for (const l of loops) {
+      if (u <= l.a || u >= l.b) continue;
+      // A full loop: forward, up (or down), back over the top, and out the way it came in.
+      const a = (2 * Math.PI * (u - l.a)) / (l.b - l.a);
+      x += l.r * Math.sin(a);
+      y -= l.s * l.r * (1 - Math.cos(a));
+    }
+    pts.push({ x, y });
+  }
+  return even(pts);
+}
+
+/** The first course design, kept as a fallback: a prolate cycloid with evenly spaced loops. */
+function cycloid(): Pt[] {
   const loops = Li(1, 2, 3),
     r = L(58, 44, 34),
     amp = L(58, 50, 42),
@@ -43,6 +111,11 @@ function course(): Pt[] {
       a = 2 * Math.PI * loops * u;
     pts.push({ x: 40 + 240 * u + r * Math.sin(a), y: 112 + amp * Math.cos(a) });
   }
+  return even(pts);
+}
+
+/** Resampled to even ~3 px steps, so progress along the course is fair everywhere. */
+function even(pts: Pt[]): Pt[] {
   const even = [pts[0]!];
   let acc = 0;
   for (let i = 1; i < pts.length; i++) {
@@ -54,7 +127,6 @@ function course(): Pt[] {
   }
   return even;
 }
-const hw = () => L(19, 15, 12);
 
 function stroke(g: CanvasRenderingContext2D, pts: Pt[], from: number, to: number) {
   g.beginPath();
@@ -239,8 +311,10 @@ const def: CanvasGameDef<Loop> = {
 
 export const loopSummary = (tier: RarityTier) =>
   atTier(tier, () => {
-    const n = Li(1, 2, 3);
-    return `Drag the plane along the course: ${n === 1 ? 'one loop' : `${n} loops`} in ${Math.round(L(12, 12, 11))} s.`;
+    const n = loopCount(),
+      lo = Math.floor(n),
+      loops = n > lo ? `${lo} or ${lo + 1} loops` : lo === 1 ? 'one loop' : `${lo} loops`;
+    return `Drag the plane along a random course: ${loops} in ${Math.round(L(12, 12, 11))} s.`;
   });
 
 export function LoopGame(props: MiniGameProps) {

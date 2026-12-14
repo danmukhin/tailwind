@@ -127,12 +127,7 @@ const def: CanvasGameDef<{ bins: Bin[]; slammed: number; need: number; next: num
         g.fillRect(x + 12, y + 60 + b.drop * 160, 32, 22);
       }
     });
-    g.fillStyle = '#D3D9E6';
-    for (let i = 0; i < 5; i++) {
-      g.fillRect(14 + i * 60, 150, 22, 50);
-      g.fillRect(40 + i * 60, 150, 22, 50);
-    }
-    text(g, 'TAP OPEN BINS · NOT THE HAND', 10, 136, 8, C.ink);
+    text(g, 'TAP OPEN BINS · NOT THE HAND', 12, 212, 8, C.ink);
   },
 };
 
