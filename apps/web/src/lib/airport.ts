@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import type { AirportState, PieceId } from '@tw/shared';
+import type { AirportBoardEntry, AirportPeek, AirportState, PieceId } from '@tw/shared';
 import { ensureRegistered, pilotId } from './pilot.ts';
 
 /**
@@ -71,4 +71,32 @@ export function usePending(data: AirportState | undefined): { amount: number; fu
   const hours = Math.max(0, (now - new Date(data.pendingAt).getTime()) / 3_600_000);
   const amount = Math.floor(Math.min(data.pending + rate * hours, data.pendingCap));
   return { amount, full: data.pendingCap > 0 && amount >= data.pendingCap };
+}
+
+/** The Airports board: everyone's airport, busiest first. */
+export function useAirportBoard(enabled: boolean) {
+  return useQuery({
+    queryKey: ['airport-board', pilotId()],
+    queryFn: async (): Promise<AirportBoardEntry[]> => {
+      const res = await fetch(`/api/airports/leaderboard?pilotId=${pilotId()}`);
+      if (!res.ok) throw new Error(`airport board → ${res.status}`);
+      return (await res.json()) as AirportBoardEntry[];
+    },
+    enabled,
+    staleTime: 60_000,
+  });
+}
+
+/** A read-only look at someone's airport, by its board key. */
+export function useAirportPeek(key: string | null) {
+  return useQuery({
+    queryKey: ['airport-peek', key],
+    queryFn: async (): Promise<AirportPeek> => {
+      const res = await fetch(`/api/airports/${key}`);
+      if (!res.ok) throw new Error(`airport peek → ${res.status}`);
+      return (await res.json()) as AirportPeek;
+    },
+    enabled: key != null,
+    staleTime: 60_000,
+  });
 }

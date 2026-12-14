@@ -3,6 +3,7 @@ import { X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router';
+import { AirportBoard } from '../components/AirportBoard.tsx';
 import { Avatar } from '../components/Avatar.tsx';
 import { Button, buttonClass, Segmented } from '../components/Button.tsx';
 import { InviteDialog } from '../components/InviteDialog.tsx';
@@ -22,6 +23,9 @@ const title = (level: number) => RANKS[level - 1]?.title ?? '';
  */
 export function LeaderboardPage() {
   const [period, setPeriod] = useState<LeaderboardPeriod>('week');
+  // Pilots or airports (2026-12-13). Airports only shows on the dev server while My Airport is built.
+  const [kind, setKind] = useState<'pilots' | 'airports'>('pilots');
+  const airports = import.meta.env.DEV && kind === 'airports';
   const [inviting, setInviting] = useState(false);
   /** The pilot whose hangar is being peeked at. */
   const [peek, setPeek] = useState<string | null>(null);
@@ -39,8 +43,24 @@ export function LeaderboardPage() {
       <div className="page grid gap-x-16 gap-y-12 lg:grid-cols-[minmax(0,1fr)_260px]">
         <section>
           <h1 className="text-5xl leading-none">Leaderboard</h1>
+          {import.meta.env.DEV && (
+            <div className="mt-5">
+              <Segmented
+                label="Board"
+                value={kind}
+                onChange={setKind}
+                options={[
+                  { value: 'pilots', label: 'Pilots' },
+                  { value: 'airports', label: 'Airports' },
+                ]}
+              />
+            </div>
+          )}
           {inviting && <InviteDialog onClose={() => setInviting(false)} />}
           {/* The period filter and Invite friends share one row */}
+          {airports && <AirportBoard />}
+          {!airports && (
+          <>
           <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
             <div data-tour="board-period">
             <Segmented
@@ -101,10 +121,12 @@ export function LeaderboardPage() {
               </div>
             </>
           )}
+          </>
+          )}
         </section>
 
         <aside className="flex flex-col gap-10 lg:pt-16">
-          {data && entries.length > 0 && <Records records={data.records} period={period} me={me} />}
+          {!airports && data && entries.length > 0 && <Records records={data.records} period={period} me={me} />}
           <YouAre />
         </aside>
       </div>

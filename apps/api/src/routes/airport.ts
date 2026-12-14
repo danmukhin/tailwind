@@ -1,20 +1,26 @@
+import { createHash } from 'node:crypto';
 import { airlines, airportBuilds, airportMeta, airportSpots as spotsTable, catches, users, type Db } from '@tw/db';
 import {
   aircraftTypeName,
   AIRPORT_CAP_HOURS,
+  airportClass,
   airportSpent,
   airportSpots,
   cantBuild,
   gateFits,
   PIECES,
+  rankFor,
   simulate,
+  type AirportBoardEntry,
   type AirportBuild,
+  type AirportPeek,
   type AirportState,
   type FleetPlane,
+  type ParkedPlane,
   type PieceId,
   type RarityTier,
 } from '@tw/shared';
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, inArray } from 'drizzle-orm';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 
@@ -98,6 +104,43 @@ function pendingCash(m: { banked: number; clockAt: Date }, perHour: number, now:
 /** Before a build or a park changes the rate: bank what's piled up so far and restart the clock. */
 async function bank(tx: Tx, pilotId: string, state: AirportState) {
   await tx.update(airportMeta).set({ banked: state.pending, clockAt: new Date() }).where(eq(airportMeta.userId, pilotId));
+}
+
+/** The Airports board's key for a pilot: opaque, so the board never hands out pilot ids. */
+const boardKey = (uid: string) => createHash('sha256').update(`airport:${uid}`).digest('hex').slice(0, 12);
+
+/** Every airport with something built (or just the one pilot's): builds and parked planes per pilot. */
+async function loadLayouts(db: Db, only?: string) {
+  const builds = await db.select().from(airportBuilds).where(only ? eq(airportBuilds.userId, only) : undefined);
+  const ids = [...new Set(builds.map((b) => b.userId))];
+  if (ids.length === 0) return [];
+  const [spots, people] = await Promise.all([
+    db
+      .select({
+        userId: spotsTable.userId,
+        spot: spotsTable.spot,
+        catchId: catches.id,
+        hex: catches.hex,
+        callsign: catches.callsign,
+        typeCode: catches.typeCode,
+        airlineIcao: catches.airlineIcao,
+        airlineName: airlines.name,
+        tier: catches.tier,
+      })
+      .from(spotsTable)
+      .innerJoin(catches, eq(catches.id, spotsTable.catchId))
+      .leftJoin(airlines, eq(airlines.icao, catches.airlineIcao))
+      .where(inArray(spotsTable.userId, ids)),
+    db.select({ id: users.id, displayName: users.displayName, avatar: users.avatar, xp: users.xp }).from(users).where(inArray(users.id, ids)),
+  ]);
+  return people.map((u) => {
+    const mine = builds.filter((b) => b.userId === u.id).map((b) => ({ plot: b.plot, piece: b.piece as PieceId, level: b.level }));
+    const parked: ParkedPlane[] = spots
+      .filter((s) => s.userId === u.id)
+      .map(({ userId: _u, ...s }) => ({ ...s, typeName: aircraftTypeName(s.typeCode), tier: s.tier as RarityTier }));
+    const sim = simulate(mine, parked);
+    return { user: u, builds: mine, parked, sim, className: airportClass(sim.passengersPerDay).name };
+  });
 }
 
 export const airportRoutes: FastifyPluginAsync<{ db: Db }> = async (app, { db }) => {
@@ -184,5 +227,42 @@ export const airportRoutes: FastifyPluginAsync<{ db: Db }> = async (app, { db })
     });
     if (result.error || !result.state) return reply.code(result.code ?? 409).send({ error: result.error });
     return result.state;
+  });
+
+  // The Airports board (2026-12-13, the user picked "Airports board"): busiest first, by passengers a day.
+  app.get<{ Querystring: { pilotId?: string } }>('/airports/leaderboard', async (req): Promise<AirportBoardEntry[]> => {
+    const all = await loadLayouts(db);
+    all.sort((a, b) => b.sim.passengersPerDay - a.sim.passengersPerDay || b.sim.cashPerHour - a.sim.cashPerHour);
+    return all.slice(0, 50).map((a, i) => ({
+      rank: i + 1,
+      key: boardKey(a.user.id),
+      displayName: a.user.displayName ?? 'Unnamed pilot',
+      avatar: a.user.avatar,
+      level: rankFor(a.user.xp).level,
+      className: a.className,
+      passengersPerDay: a.sim.passengersPerDay,
+      cashPerHour: a.sim.cashPerHour,
+      gates: airportSpots(a.builds).length,
+      planes: a.parked.length,
+      mine: a.user.id === req.query.pilotId,
+    }));
+  });
+
+  app.get<{ Params: { key: string } }>('/airports/:key', async (req, reply): Promise<AirportPeek | void> => {
+    if (!/^[0-9a-f]{12}$/.test(req.params.key)) return reply.code(400).send({ error: 'Invalid airport' });
+    const ids = await db.selectDistinct({ id: airportBuilds.userId }).from(airportBuilds);
+    const id = ids.find((r) => boardKey(r.id) === req.params.key)?.id;
+    if (!id) return reply.code(404).send({ error: 'No such airport' });
+    const [a] = await loadLayouts(db, id);
+    if (!a) return reply.code(404).send({ error: 'No such airport' });
+    return {
+      displayName: a.user.displayName ?? 'Unnamed pilot',
+      avatar: a.user.avatar,
+      level: rankFor(a.user.xp).level,
+      className: a.className,
+      builds: a.builds,
+      parked: a.parked,
+      sim: a.sim,
+    };
   });
 };

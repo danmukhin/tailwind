@@ -285,3 +285,30 @@ export const GATE_NEEDS: Record<GateKind, string> = {
   cargo: 'a plane from a cargo airline like FedEx or UPS',
   any: 'any plane',
 };
+
+/** GET /api/airports/leaderboard: everyone's airport, busiest first (added 2026-12-13). */
+export interface AirportBoardEntry {
+  rank: number;
+  /** An opaque key for the peek (never the pilot's id). */
+  key: string;
+  displayName: string;
+  avatar: string | null;
+  level: number;
+  className: string;
+  passengersPerDay: number;
+  cashPerHour: number;
+  gates: number;
+  planes: number;
+  mine: boolean;
+}
+
+/** GET /api/airports/:key: a read-only look at someone's airport. */
+export interface AirportPeek {
+  displayName: string;
+  avatar: string | null;
+  level: number;
+  className: string;
+  builds: AirportBuild[];
+  parked: ParkedPlane[];
+  sim: AirportSim;
+}

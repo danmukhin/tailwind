@@ -248,7 +248,7 @@ export class AirportScene {
    * Show an airport. `animate`: the plot just built (it rises out of the ground) and the spot just
    * filled (its plane taxis in from the runway).
    */
-  update(state: AirportState, animate: { plot?: string; spot?: string } = {}) {
+  update(state: Pick<AirportState, 'builds' | 'parked'>, animate: { plot?: string; spot?: string } = {}) {
     const motion = !this.opts.reduceMotion;
 
     // The runway.

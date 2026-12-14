@@ -860,8 +860,13 @@ set plots). Rules in `packages/shared/src/airport.ts`, checked by the server.
   spare planes at new gates), and gates show what each plane earns there; for a plot what's built, its level, the next upgrade and its gates; for a
   gate what it takes, what's parked and your planes that fit (Park, Move, Clear gate). A new building
   grows up out of the ground with a thud.
+- **Airports board** (the user picked "Airports board"): a Pilots | Airports switch on the
+  leaderboard (dev server only while My Airport is built). Everyone's airport by passengers a day,
+  with class, gates, planes and $/hour; tap one to spin and zoom around it, read-only. Rows carry an
+  opaque key (a hash), never the pilot's id.
 - API: `GET /api/pilots/:id/airport`, `POST …/airport/build {plot, piece}`, `POST …/airport/park {spot, catchId|null}`,
   `POST …/airport/collect`.
+  `GET /api/airports/leaderboard?pilotId`, `GET /api/airports/:key` (read-only peek).
 
 ### Chat
 One global chat for every pilot (2026-12-13, the user: "a global chat for everyone to talk in but
