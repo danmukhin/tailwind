@@ -93,9 +93,9 @@ export function repeatsToday(catches: LocalCatch[], airlineIcao: string, typeCod
   return catches.filter((c) => c.airlineIcao === airlineIcao && c.typeCode === typeCode && sameDay(c.caughtAt, now)).length;
 }
 
-/** XP this plane is worth to you right now (fair-catch rules applied, before the lock bonus). */
-export function xpFor(catches: LocalCatch[], plane: NearbyAircraft) {
-  return catchXp(plane, repeatsToday(catches, plane.airlineIcao, plane.typeCode), plane.zoneFactor ?? 1);
+/** XP this plane is worth to you right now (fair-catch rules and your airport's boost, before the lock bonus). */
+export function xpFor(catches: LocalCatch[], plane: NearbyAircraft, airportPct = 0) {
+  return catchXp(plane, repeatsToday(catches, plane.airlineIcao, plane.typeCode), plane.zoneFactor ?? 1, airportPct);
 }
 
 /** Record a catch with the XP actually earned. */

@@ -709,6 +709,16 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
                 </span>
               </p>
             )}
+            {reward.airportPct > 0 && (
+              <p className="mb-3 flex items-baseline gap-2 text-sm text-ink">
+                <Check className="size-4 shrink-0 translate-y-[3px] text-jade" strokeWidth={2.5} aria-hidden />
+                <span>
+                  <span className="font-semibold">My Airport boost</span>
+                  <span className="tabular font-mono text-[13px] text-jade"> +{reward.airportPct}%</span>
+                  <span className="block text-ink-muted">Already in this catch's XP.</span>
+                </span>
+              </p>
+            )}
             <Button variant="dark" size="lg" onClick={onClose} block>
               Done
             </Button>

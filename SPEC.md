@@ -820,27 +820,22 @@ A permanent airport you keep building (2026-12-13, the user: "build your own air
 use your existing planes to somehow expand the airport kind of a permanent thing that you can keep
 on building"; picked from a plan: airport budget, planes fill gates, 3D diorama, its own page with
 set plots). Rules in `packages/shared/src/airport.ts`, checked by the server.
-- **Budget** (in $): all the XP you've earned ($1 each) plus the cash your flights have earned,
-  minus what you've built. Building never lowers your XP, level or leaderboard place; cash never
-  turns into XP. Spent is worked out from what's built (no balance to drift).
-- **Simulation** (2026-12-13, the user: "there needs to be a point ... it has to make sense that
-  adding this building will help your airport grow or do some function"; picked airport cash that
-  runs while away). Pure, in `packages/shared/src/airportSim.ts`, so the server earns with it and the
-  page previews builds with it. Planes at gates fly one round trip per turnaround (single-aisle 1 h,
-  regional 45 min, widebody/cargo 2 h) and earn seats × load × fare (regional 76, single-aisle 160,
-  widebody 300, jumbo 400 seats; $0.25 a seat short-haul, $0.40 long) or cargo tonnes × $1.2, times
-  a rarity bonus (common 1×, uncommon 1.1×, rare 1.25×, epic 1.5×, legendary 2×). Hangar bays are for
-  show and don't fly. Each building has one job: the runway sets movements per hour (grass 2, paved 6,
-  long 12, lit 24; a round trip uses two), the tower multiplies it (none 0.75×, then 1×/1.25×/1.5×),
-  the car park fills seats (65/75/85%), the fuel farm speeds turnarounds (×0.85/×0.7), the fire
-  station lets widebody and cargo fly full schedules (half without), the maintenance hangar stops
-  cancellations (10%/5%/0%). When planes want more slots than the runway has, everyone slows evenly.
-  It reports $/hour, flights/hour, passengers and cargo per day, each plane's rate and why it's slowed,
-  and a tip for what would help most (build a terminal, fill gates, runway full, fire station, ...).
-  A starter airport (two 737s, paved runway, no tower) makes about $47 an hour.
-- **Earnings while away**: cash piles up at the current $/hour from when the airport was first
-  opened, up to 12 hours' worth, until you collect it (`airport_meta`: cash collected, banked, clock).
-  Every build or park banks what's piled up at the old rate before the rate changes.
+- **Budget**: all the XP you've earned minus what you've built. Building never lowers your XP,
+  level or leaderboard place. Spent is worked out from what's built (no balance to drift).
+- **Catch boosts: the point of the airport** (reworked 2026-12-13, the user: "it has to be directly
+  connected to the xp and the concept is confusing"; picked "Catch boosts", counting on the
+  leaderboard). A short-lived cash simulation came first and was dropped; its table `airport_meta`
+  stays in the schema, unused, so a deploy never drops it. Rules in
+  `packages/shared/src/airportBoost.ts`. Every building boosts the XP of one kind of catch, by level:
+  terminal single-aisle +5/10/15%, regional apron regional jets and turboprops +10/20%, widebody
+  stands widebody and jumbo +5/10/15%, cargo apron cargo airlines +5/10/15%, maintenance hangar rare
+  and better +5/10%, control tower every catch +5/10/15%, fire station every catch +5%, fuel farm
+  widebody, jumbo and cargo +5/10%, car park single-aisle and regional +5/10%, runway every catch
+  +3/6/10% (the grass strip gives nothing). The best of each kind counts (two terminals don't
+  stack; more terminals mean more gates). Each parked plane boosts catches of its airline +5%, up to
+  +15% per airline. Boosts add up, capped at +75% on one catch. The boost is one more modifier in
+  `catchXp` ("My Airport +15%"), worked out the same way in the browser and on the server (the
+  server caps claims with it), and the "Caught!" screen says how much the airport added.
 - **Plots**: a runway across the middle (grass strip → paved → long → lit) and eight plots, four each
   side. Tap an empty plot to pick a terminal, regional apron, widebody stands, cargo apron,
   maintenance hangar, control tower, fire station, fuel farm or car park, then upgrade it (up to 3
@@ -849,29 +844,25 @@ set plots). Rules in `packages/shared/src/airport.ts`, checked by the server.
 - **Gates**: each gate takes planes you've caught that fit it (single-aisle, regional/turboprop,
   widebody, cargo airline, or anything in a hangar bay). Tap a gate and pick one: it taxis in from
   the runway and parks in its airline's paint. Planes are never used up; each catch parks at one gate.
-- **Class** grows with passengers a day: Airstrip, Regional airport (2,000), City airport (15,000),
-  Hub (40,000), International airport (80,000). Shown under the title with gates and planes parked.
+- **Class** grows with XP built: Airstrip, Regional airport (300), City airport (2,000), Hub (7,000),
+  International airport (18,000). Shown under the title with gates and planes parked.
 - **The diorama** (`apps/web/src/airport/`): three.js on a board with grass, ink sides and trees;
   low-poly buildings in the app's palette, stood 1.5× taller than life so they read from above;
   planes from the ride's procedural model and liveries at 0.7 scale. Drag to spin, pinch or scroll
   to zoom (toward the cursor). It only draws when something moves. Wide screens look from the south,
   phones from the side, with the runway running up the screen.
-- **Collect**: beside the budget, a Collect button with the uncollected cash ticking up live (and
-  the $/hour under it, or "Full" at the cap); collecting plays rising coin notes.
 - **Panel**: a boarding pass beside the airport on wide screens, a sheet over its bottom on phones.
-  With nothing picked it's the ops board: $/hour, flights an hour, passengers (or cargo) a day,
-  flights that run; the next move with a Show me button that selects the plot or gate; how full the
-  runway is; progress to the next class. Every build and upgrade says what it does before you buy it
-  ("Runway: 4.5 → 9 flights an hour · +$85/h", worked out with the same simulation, parking your best
-  spare planes at new gates), and gates show what each plane earns there; for a plot what's built, its level, the next upgrade and its gates; for a
-  gate what it takes, what's parked and your planes that fit (Park, Move, Clear gate). A new building
-  grows up out of the ground with a thud.
+  With nothing picked: class, budget, how many boosts and the biggest, then every boost the airport
+  gives ("+15% Single-aisle catches · Big terminal"); tap one to select where it comes from. Every
+  build and upgrade says its boost before you buy it ("+10% → +15% XP on single-aisle catches · +2
+  gates"), and each plane you could park says what it would add ("+5% XP on United catches"). For a
+  plot: what's built, its level, the next upgrade and its gates; for a gate: what it takes, what's
+  parked, and your planes that fit (Park, Move, Clear gate). A new building grows up with a thud.
 - **Airports board** (the user picked "Airports board"): a Pilots | Airports switch on the
-  leaderboard (dev server only while My Airport is built). Everyone's airport by passengers a day,
-  with class, gates, planes and $/hour; tap one to spin and zoom around it, read-only. Rows carry an
-  opaque key (a hash), never the pilot's id.
+  leaderboard (dev server only while My Airport is built). Everyone's airport by XP built, with
+  class, gates, planes and its biggest boost; tap one to spin and zoom around it, read-only. Rows
+  carry an opaque key (a hash), never the pilot's id.
 - API: `GET /api/pilots/:id/airport`, `POST …/airport/build {plot, piece}`, `POST …/airport/park {spot, catchId|null}`,
-  `POST …/airport/collect`.
   `GET /api/airports/leaderboard?pilotId`, `GET /api/airports/:key` (read-only peek).
 
 ### Chat
@@ -949,7 +940,7 @@ doesn't route, Node's fetch hung 10 s on it and every photo failed.
 - **Collected:** `aircraft` (hex, reg, type, airline, photo), `sightings` (hex, local date,
   callsign, first/last seen, closest distance to region center, max altitude)
 - **Computed:** `rarity_stats` (type+airline → count, tier), `sky_reports`
-- **User:** `users` (Clerk id), `catches`, `user_badges`, alert prefs on `users`, `challenge_completions` (daily challenge bonuses paid), `area_sightings` (local rarity counts), `users.time_zone`, `airport_builds` (plot, piece, level), `airport_spots` (gate → catch) and `airport_meta` (cash collected, banked, clock) for My Airport
+- **User:** `users` (Clerk id), `catches`, `user_badges`, alert prefs on `users`, `challenge_completions` (daily challenge bonuses paid), `area_sightings` (local rarity counts), `users.time_zone`, `airport_builds` (plot, piece, level), `airport_spots` (gate → catch) for My Airport (`airport_meta` is unused, kept so it isn't dropped)
 
 ---
 
@@ -964,7 +955,7 @@ doesn't route, Node's fetch hung 10 s on it and every photo failed.
 | GET | `/pilots/:id/catches` | Every catch the server has, to fill the hangar on any device |
 | GET | `/leaderboard?period&pilotId`, `/pilots/peek/:key/hangar` | Board (opaque keys, never ids) and a read-only hangar peek |
 | GET, POST | `/chat` | Global chat (each message lasts 6 h); send a line or share a catch |
-| GET, POST | `/pilots/:id/airport`, `/airport/build`, `/airport/park`, `/airport/collect` | My Airport: state and sim, build or upgrade, park a plane, collect cash |
+| GET, POST | `/pilots/:id/airport`, `/airport/build`, `/airport/park` | My Airport: state, build or upgrade, park a plane |
 | GET | `/me/collection` | Dex progress, badges, XP |
 | GET | `/reports/:date` | Sky Report |
 | WS | `/ws` | Live snapshot pushes + alerts |

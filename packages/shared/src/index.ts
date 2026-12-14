@@ -9,4 +9,4 @@ export * from './zones.ts';
 export * from './typeSpecs.ts';
 export * from './challenge.ts';
 export * from './airport.ts';
-export * from './airportSim.ts';
+export * from './airportBoost.ts';

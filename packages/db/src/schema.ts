@@ -359,10 +359,9 @@ export const airportSpots = pgTable(
 );
 
 /**
- * My Airport's money (added 2026-12-13): cash collected from flights (it adds to the build budget, never
- * to XP), plus what had piled up uncollected (`banked`) when the clock was last reset. Uncollected cash
- * grows from `clock_at` at the airport's current $/hour; every build or park banks it first, so a
- * change of rate only counts from then. One row per pilot, made the first time they open the airport.
+ * Unused since 2026-12-13: My Airport briefly earned cash (cash collected, banked, a clock), then was
+ * reworked so the airport boosts catch XP instead. Kept so `db:push` on deploy never drops the table
+ * (schema changes here are additive only). Nothing reads or writes it.
  */
 export const airportMeta = pgTable('airport_meta', {
   userId: text('user_id')

@@ -24,6 +24,8 @@ export interface CatchXp {
   base: number;
   xp: number;
   modifiers: XpModifier[];
+  /** The part of the modifiers that is My Airport's boost, in percent (0 with none). */
+  airportPct: number;
 }
 
 /**
@@ -35,6 +37,8 @@ export function catchXp(
   repeatsToday: number,
   /** Multiplier of the best active zone the plane is in (1 when unknown). */
   zoneFactor = 1,
+  /** Your airport's boost on this plane, in percent (airportBoost in airportBoost.ts). */
+  airportPct = 0,
 ): CatchXp {
   const base = TIER_XP[plane.tier];
   const modifiers: XpModifier[] = [];
@@ -48,9 +52,10 @@ export function catchXp(
   }
   if (zoneFactor < 0.98) modifiers.push({ label: 'Busy zone', factor: zoneFactor });
   else if (zoneFactor > 1.02) modifiers.push({ label: 'Quiet zone bonus', factor: zoneFactor });
+  if (airportPct > 0) modifiers.push({ label: `My Airport +${airportPct}%`, factor: 1 + airportPct / 100 });
 
   const xp = Math.max(1, Math.round(modifiers.reduce((x, m) => x * m.factor, base)));
-  return { base, xp, modifiers };
+  return { base, xp, modifiers, airportPct: Math.max(0, airportPct) };
 }
 
 /** Most the radar lock can multiply XP by (the no-miss bonus). The server caps claims at this. */

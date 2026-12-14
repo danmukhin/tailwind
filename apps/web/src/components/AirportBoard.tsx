@@ -10,11 +10,9 @@ import { useMedia } from '../lib/useMedia.ts';
 import { Avatar } from './Avatar.tsx';
 import { Button, buttonClass } from './Button.tsx';
 
-const perHour = (n: number) => (n > 0 && n < 10 ? `$${n.toFixed(1)}/h` : `$${Math.round(n).toLocaleString()}/h`);
-
 /**
- * The Airports board (2026-12-13, the user picked "Airports board"): everyone's airport ranked by
- * passengers a day, on the same hairline departures board as the pilots. Tap one to look around it.
+ * The Airports board (2026-12-13, the user picked "Airports board"): everyone's airport ranked by XP
+ * built into it, on the same hairline departures board as the pilots. Tap one to look around it.
  */
 export function AirportBoard() {
   const q = useAirportBoard(true);
@@ -36,8 +34,8 @@ export function AirportBoard() {
           <div className="grid grid-cols-[44px_minmax(0,1fr)_auto] gap-x-3 border-b border-ink pb-2 font-mono text-[10px] uppercase tracking-[0.08em] text-ink-muted sm:grid-cols-[52px_minmax(0,1fr)_auto_96px] sm:gap-x-4" aria-hidden>
             <span>Pos</span>
             <span>Airport</span>
-            <span className="text-right">Passengers a day</span>
-            <span className="hidden text-right sm:block">Earning</span>
+            <span className="text-right">XP built</span>
+            <span className="hidden text-right sm:block">Top boost</span>
           </div>
           <ol>
             {rows.map((e) => (
@@ -45,7 +43,7 @@ export function AirportBoard() {
                 <button
                   type="button"
                   onClick={() => setPeek(e)}
-                  aria-label={`${e.rank}: ${e.displayName}'s ${e.className.toLowerCase()}, ${e.passengersPerDay.toLocaleString()} passengers a day. Look around it.`}
+                  aria-label={`${e.rank}: ${e.displayName}'s ${e.className.toLowerCase()}, ${e.spent.toLocaleString()} XP built. Look around it.`}
                   className={`grid w-full grid-cols-[44px_minmax(0,1fr)_auto] items-center gap-x-3 border-b border-cloud-200 py-3 text-left hover:bg-cloud-100/60 sm:grid-cols-[52px_minmax(0,1fr)_auto_96px] sm:gap-x-4 ${e.mine ? 'bg-jade/5' : ''}`}
                 >
                   <span className="tabular pl-1 font-mono text-lg">{e.rank}</span>
@@ -61,8 +59,8 @@ export function AirportBoard() {
                       </span>
                     </span>
                   </span>
-                  <span className="tabular text-right font-mono">{e.passengersPerDay.toLocaleString()}</span>
-                  <span className="tabular hidden text-right font-mono text-sm text-jade sm:block">{perHour(e.cashPerHour)}</span>
+                  <span className="tabular text-right font-mono">{e.spent.toLocaleString()}</span>
+                  <span className="tabular hidden text-right font-mono text-sm text-jade sm:block">{e.topBoost > 0 ? `+${e.topBoost}%` : '—'}</span>
                 </button>
               </li>
             ))}
@@ -125,8 +123,8 @@ function AirportPeekDialog({ entry, onClose }: { entry: AirportBoardEntry; onClo
         </div>
         <dl className="mt-4 grid grid-cols-3 border-y border-cloud-200 py-3">
           {[
-            ['Passengers a day', entry.passengersPerDay.toLocaleString()],
-            ['Earning', perHour(entry.cashPerHour)],
+            ['XP built', entry.spent.toLocaleString()],
+            ['Top boost', entry.topBoost > 0 ? `+${entry.topBoost}%` : '—'],
             ['Gates', `${entry.planes} / ${entry.gates}`],
           ].map(([k, v]) => (
             <div key={k}>

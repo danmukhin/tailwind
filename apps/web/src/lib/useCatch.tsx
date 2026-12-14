@@ -1,5 +1,6 @@
-import type { NearbyAircraft } from '@tw/shared';
+import { airportBoost, type NearbyAircraft } from '@tw/shared';
 import { useState } from 'react';
+import { useAirport } from './airport.ts';
 import { useOpenCatch } from './catchHost.tsx';
 import { caughtToday, useCatches, xpFor } from './catches.ts';
 import { useEscapes } from './escapes.ts';
@@ -13,7 +14,9 @@ export function useCatch(plane: NearbyAircraft) {
   const catches = useCatches();
   const caught = caughtToday(catches, plane.hex);
   const escaped = plane.hex in useEscapes();
-  const reward = xpFor(catches, plane);
+  // Your airport boosts the catches that fit it (the server applies the same boost).
+  const airport = useAirport().data;
+  const reward = xpFor(catches, plane, airport ? airportBoost(airport.builds, airport.parked, plane).pct : 0);
   const [justCaught, setJustCaught] = useState<number | null>(null);
   const openCatch = useOpenCatch();
 

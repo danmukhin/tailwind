@@ -3,13 +3,14 @@ import gsap from 'gsap';
 import {
   AIRPORT_CLASSES,
   airportClass,
+  airportBoosts,
   airportSpots,
-  buildEffect,
+  boostLine,
   cantBuild,
   GATE_NEEDS,
   gateFits,
+  parkLine,
   PIECES,
-  planeRateAt,
   PLOT_PIECES,
   runwayLevel,
   RUNWAY_PLOT,
@@ -24,7 +25,7 @@ import { AirportScene, type AirportPick } from '../airport/scene.ts';
 import { Button } from '../components/Button.tsx';
 import { PASS_BOTTOM, PASS_FOOT, PASS_TOP, PassField, Perforation } from '../components/Pass.tsx';
 import { TierTag } from '../components/TierTag.tsx';
-import { useAirport, useAirportActions, usePending } from '../lib/airport.ts';
+import { useAirport, useAirportActions } from '../lib/airport.ts';
 import { gameSfx } from '../lib/gameSound.ts';
 import { useReducedMotion } from '../lib/motion.ts';
 import { useMedia } from '../lib/useMedia.ts';
@@ -34,9 +35,9 @@ gsap.registerPlugin(useGSAP);
 /**
  * My Airport (2026-12-13, the user: "build your own airport with xp and you use your existing
  * planes to somehow expand the airport"). A 3D diorama you spin and zoom: tap a plot to build or
- * upgrade, tap a gate to park one of your catches. Planes at gates fly and earn cash (the simulation
- * in @tw/shared airportSim.ts), which piles up while you're away until you collect it. Building
- * spends the budget: XP ($1 each) plus cash collected, minus what's built; XP itself never goes down.
+ * upgrade, tap a gate to park one of your catches. Building spends the budget (all the XP you've
+ * earned minus what you've built; XP itself never goes down), and the airport pays it back: every
+ * building and parked plane boosts the XP of the catches that fit it (@tw/shared airportBoost.ts).
  */
 export function AirportPage() {
   const q = useAirport();
@@ -73,7 +74,7 @@ export function AirportPage() {
   }, [pick]);
 
   const gates = data ? airportSpots(data.builds).length : 0;
-  const cls = airportClass(data?.sim.passengersPerDay ?? 0);
+  const cls = airportClass(data?.spent ?? 0);
 
   const panel = data && (
     <Panel
@@ -103,12 +104,9 @@ export function AirportPage() {
             </p>
           </div>
           {data && (
-            <div className="flex items-end gap-5">
-              <div className="sm:text-right">
-                <p className="font-mono text-[11px] uppercase tracking-[0.06em] text-ink-faint">Budget</p>
-                <p className="tabular font-mono text-2xl leading-tight text-jade">{money(data.budget)}</p>
-              </div>
-              <Collect data={data} />
+            <div className="sm:text-right">
+              <p className="font-mono text-[11px] uppercase tracking-[0.06em] text-ink-faint">Budget</p>
+              <p className="tabular font-mono text-2xl leading-tight text-jade">{xp(data.budget)}</p>
             </div>
           )}
         </div>
@@ -147,32 +145,7 @@ function Sheet({ children, onClose }: { children: ReactNode; onClose: () => void
   );
 }
 
-const money = (n: number) => `$${Math.round(n).toLocaleString()}`;
-const perHour = (n: number) => (n > 0 && n < 10 ? `$${n.toFixed(1)}/h` : `$${Math.round(n).toLocaleString()}/h`);
-const round1 = (n: number) => Math.round(n * 10) / 10;
-
-/** Collect what your flights have earned: it ticks up live, and stops at the cap until you collect. */
-function Collect({ data }: { data: AirportState }) {
-  const { collect } = useAirportActions();
-  const { amount, full } = usePending(data);
-  const [busy, setBusy] = useState(false);
-  const go = async () => {
-    setBusy(true);
-    const err = await collect();
-    setBusy(false);
-    if (!err) [0, 2, 4].forEach((step, i) => window.setTimeout(() => gameSfx.hit(step), i * 80)); // coins
-  };
-  return (
-    <div className="text-right">
-      <Button size="md" variant={amount >= 1 ? 'dark' : 'secondary'} disabled={amount < 1} loading={busy} onClick={() => void go()} className="tabular">
-        Collect {money(amount)}
-      </Button>
-      <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.06em] text-ink-faint">
-        {full ? `Full · ${data.capHours} h max` : data.sim.cashPerHour > 0 ? `+${perHour(data.sim.cashPerHour)}` : 'No flights yet'}
-      </p>
-    </div>
-  );
-}
+const xp = (n: number) => `${Math.round(n).toLocaleString()} XP`;
 
 const KIND_LABEL: Record<GateKind, string> = {
   narrowbody: 'Single-aisle',
@@ -213,50 +186,48 @@ function Panel(props: PanelProps) {
   );
 }
 
-/** The ops board: what the airport does right now, and what would help most. */
+/** With nothing picked: what your airport boosts, and how to make it boost more. */
 function Overview({ data, setPick }: PanelProps) {
-  const sim = data.sim;
-  const cls = airportClass(sim.passengersPerDay);
+  const cls = airportClass(data.spent);
   const from = AIRPORT_CLASSES[cls.index]!.from;
-  const pct = cls.next ? Math.min(1, (sim.passengersPerDay - from) / (cls.next.at - from)) : 1;
-  const use = sim.runway.cap > 0 ? sim.runway.wanted / sim.runway.cap : 0;
-  const tip = sim.tip;
-  const target = tip.spot ? ({ kind: 'spot', spot: tip.spot } as const) : tip.plot ? ({ kind: 'plot', plot: tip.plot } as const) : null;
+  const pct = cls.next ? Math.min(1, (data.spent - from) / (cls.next.at - from)) : 1;
+  const boosts = airportBoosts(data.builds, data.parked);
   return (
     <>
       <dl className={PASS_TOP}>
-        <PassField label="Earning">{perHour(sim.cashPerHour)}</PassField>
-        <PassField label="Flights an hour">{round1(sim.flightsPerHour)}</PassField>
-        <PassField label="Passengers a day">{sim.passengersPerDay.toLocaleString()}</PassField>
-        <PassField label={sim.cargoPerDay > 0 ? 'Cargo a day' : 'Flights that run'}>
-          {sim.cargoPerDay > 0 ? `${sim.cargoPerDay.toLocaleString()} t` : `${Math.round(sim.reliability * 100)}%`}
-        </PassField>
+        <PassField label="Class">{cls.name}</PassField>
+        <PassField label="Budget">{xp(data.budget)}</PassField>
+        <PassField label="Boosts">{boosts.length}</PassField>
+        <PassField label="Biggest">{boosts[0] ? `+${boosts[0].pct}%` : '—'}</PassField>
       </dl>
       <Perforation />
       <div className={PASS_BOTTOM}>
-        <div className="flex items-start gap-3 px-4 pb-3 pt-2">
-          <div className="min-w-0 flex-1">
-            <p className="font-mono text-[10px] uppercase tracking-[0.06em] text-ink-faint">Next move</p>
-            <p className="text-[15px] leading-snug">{tip.text}</p>
-          </div>
-          {target && (
-            <Button size="sm" variant="secondary" onClick={() => setPick(target)} className="shrink-0">
-              Show me
-            </Button>
-          )}
+        <div className="px-4 pb-3 pt-2">
+          <p className="text-[15px] leading-snug">
+            Your airport boosts the XP of every catch that fits it. Build to boost more kinds of planes; park a plane to boost its airline.
+          </p>
         </div>
-        <div className="border-t border-cloud-100 px-4 py-3">
-          <div className="flex justify-between font-mono text-[11px] uppercase text-ink-muted">
-            <span>Runway</span>
-            <span className="tabular">
-              {use > 1 ? 'Full · ' : ''}
-              {round1(Math.min(sim.runway.wanted, sim.runway.cap) / 2)} of {round1(sim.runway.cap / 2)} flights an hour
-            </span>
-          </div>
-          <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-cloud-200" aria-hidden>
-            <div className={`h-full rounded-full ${use > 1 ? 'bg-ink' : 'bg-jade'}`} style={{ width: `${Math.min(1, use) * 100}%` }} />
-          </div>
-        </div>
+        {boosts.length === 0 ? (
+          <p className="border-t border-cloud-100 px-4 py-3 text-sm text-ink-muted">No boosts yet. Tap an empty plot and build a terminal: it boosts every 737 and A320 you catch.</p>
+        ) : (
+          <ul className="border-t border-cloud-100">
+            {boosts.map((b) => (
+              <li key={`${b.name}:${b.plot ?? b.spot}`}>
+                <button
+                  type="button"
+                  onClick={() => setPick(b.spot ? { kind: 'spot', spot: b.spot } : { kind: 'plot', plot: b.plot! })}
+                  className="flex w-full items-center gap-3 border-b border-cloud-100 px-4 py-2.5 text-left last:border-b-0 hover:bg-cloud-100/50"
+                >
+                  <span className="tabular w-12 shrink-0 font-mono text-sm text-jade">+{b.pct}%</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-semibold leading-tight">{b.on.charAt(0).toUpperCase() + b.on.slice(1)}</span>
+                    <span className="block truncate text-sm text-ink-muted">{b.name}</span>
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
         <div className="border-t border-cloud-100 px-4 py-3">
           <div className="flex justify-between font-mono text-[11px] uppercase text-ink-muted">
             <span>{cls.name}</span>
@@ -265,13 +236,8 @@ function Overview({ data, setPick }: PanelProps) {
           <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-cloud-200" aria-hidden>
             <div className="h-full rounded-full bg-jade" style={{ width: `${pct * 100}%` }} />
           </div>
-          {cls.next && (
-            <p className="mt-1.5 font-mono text-[11px] uppercase text-ink-muted">
-              {(cls.next.at - sim.passengersPerDay).toLocaleString()} more passengers a day makes it a {cls.next.name.toLowerCase()}
-            </p>
-          )}
           <p className="mt-3 text-sm text-ink-muted">
-            Planes at your gates fly and earn cash, even while you're away (up to {data.capHours} hours' worth, then collect). Rarer planes earn more. Cash and XP both go into your budget; your XP never goes down.
+            Building spends your budget: all the XP you've earned, minus what you've built. Your XP and level never go down, and boosted catches count on the leaderboard. Boosts add up, to +75% on one catch.
           </p>
         </div>
         <p className={PASS_FOOT}>Drag to spin · pinch or scroll to zoom</p>
@@ -308,7 +274,7 @@ function PlotPanel({ data, plot, setPick, onBuilt }: PanelProps & { plot: string
         <PassField label="Plot">{plotName(plot)}</PassField>
         <PassField label="Built">{levelName}</PassField>
         <PassField label="Level">{info ? `${here!.level} / ${info.levels.length}` : '—'}</PassField>
-        <PassField label="Budget">{money(data.budget)}</PassField>
+        <PassField label="Budget">{xp(data.budget)}</PassField>
       </dl>
       <Perforation />
       <div className={PASS_BOTTOM}>
@@ -326,7 +292,7 @@ function PlotPanel({ data, plot, setPick, onBuilt }: PanelProps & { plot: string
                 <ul className="mt-1">
                   {spots.map((s) => {
                     const p = parked.get(s.spot);
-                    const rate = data.sim.planes.find((x) => x.spot === s.spot)?.cashPerHour;
+
                     return (
                       <li key={s.spot}>
                         <button
@@ -338,7 +304,6 @@ function PlotPanel({ data, plot, setPick, onBuilt }: PanelProps & { plot: string
                           <span className={`min-w-0 flex-1 truncate text-sm ${p ? 'font-semibold' : 'text-ink-muted'}`}>
                             {p ? `${p.airlineName ?? p.callsign} ${p.typeName}` : `Empty · ${KIND_LABEL[s.kind].toLowerCase()}`}
                           </span>
-                          {p && rate !== undefined && <span className="tabular shrink-0 font-mono text-[11px] text-jade">{perHour(rate)}</span>}
                           {p && <TierTag tier={p.tier} />}
                         </button>
                       </li>
@@ -354,7 +319,7 @@ function PlotPanel({ data, plot, setPick, onBuilt }: PanelProps & { plot: string
               const pi = PIECES[piece];
               const why = cantBuild(data.builds, plot, piece, data.budget, data.fleet);
               const first = pi.levels[0]!;
-              const fx = buildEffect(data, plot, piece);
+              const fx = [boostLine(data.builds, piece, 1), first.gates > 0 ? `+${first.gates} ${first.gates === 1 ? 'gate' : 'gates'}` : ''].filter(Boolean).join(' · ');
               return (
                 <li key={piece} className="flex items-start gap-3 border-b border-cloud-100 px-4 py-3 last:border-b-0">
                   <div className="min-w-0 flex-1">
@@ -363,7 +328,7 @@ function PlotPanel({ data, plot, setPick, onBuilt }: PanelProps & { plot: string
                     {why && <p className="mt-1 font-mono text-[11px] uppercase leading-snug text-ink-faint">{why}</p>}
                   </div>
                   <Button size="sm" variant={why ? 'secondary' : 'dark'} disabled={!!why || busy !== null} loading={busy === piece} onClick={() => void doBuild(piece)} className="shrink-0">
-                    {money(first.cost)}
+                    {xp(first.cost)}
                   </Button>
                 </li>
               );
@@ -396,7 +361,8 @@ function UpgradeRow({
   const next = info.levels[level];
   if (!next) return <p className="px-4 py-4 text-sm text-ink-muted">Top level. Nothing more to build here.</p>;
   const why = cantBuild(data.builds, plot, piece, data.budget, data.fleet);
-  const fx = buildEffect(data, plot, piece);
+  const more = next.gates - (info.levels[level - 1]?.gates ?? 0);
+  const fx = [boostLine(data.builds, piece, level + 1), more > 0 ? `+${more} ${more === 1 ? 'gate' : 'gates'}` : ''].filter(Boolean).join(' · ');
   return (
     <div className="flex items-start gap-3 px-4 py-3">
       <div className="min-w-0 flex-1">
@@ -406,20 +372,15 @@ function UpgradeRow({
         {why && <p className="mt-1 font-mono text-[11px] uppercase leading-snug text-ink-faint">{why}</p>}
       </div>
       <Button size="sm" variant={why ? 'secondary' : 'dark'} disabled={!!why} loading={busy} onClick={() => onBuild(piece)} className="shrink-0">
-        {money(next.cost)}
+        {xp(next.cost)}
       </Button>
     </div>
   );
 }
 
-/** What a build does, before you buy it: its job in a few words, and the $/hour it adds. */
-function Effect({ fx }: { fx: { cashPerHour: number; line: string } }) {
-  return (
-    <p className="text-sm leading-snug text-ink-muted">
-      {fx.line}
-      {fx.cashPerHour >= 0.05 && <span className="tabular font-mono text-[12px] text-jade"> · +{perHour(fx.cashPerHour)}</span>}
-    </p>
-  );
+/** What a build does, before you buy it: the boost it gives. */
+function Effect({ fx }: { fx: string }) {
+  return fx ? <p className="text-sm leading-snug text-jade">{fx}</p> : null;
 }
 
 function SpotPanel({ data, spot, setPick, onParked }: PanelProps & { spot: string }) {
@@ -433,8 +394,6 @@ function SpotPanel({ data, spot, setPick, onParked }: PanelProps & { spot: strin
   const here = data.parked.find((p) => p.spot === spot);
   const where = new Map(data.parked.map((p) => [p.catchId, p.spot]));
   const fits = data.fleet.filter((p) => gateFits(s.kind, p));
-  const flies = s.kind !== 'any';
-  const now = data.sim.planes.find((x) => x.spot === spot);
 
   const doPark = async (catchId: number | null) => {
     setBusy(catchId ?? 'clear');
@@ -451,7 +410,7 @@ function SpotPanel({ data, spot, setPick, onParked }: PanelProps & { spot: strin
         <PassField label="Gate">{spotName(spot)}</PassField>
         <PassField label="Takes">{KIND_LABEL[s.kind]}</PassField>
         <PassField label="Parked">{here ? (here.airlineName ?? here.callsign) : 'Empty'}</PassField>
-        <PassField label="Earns">{!flies ? 'For show' : now ? perHour(now.cashPerHour) : '—'}</PassField>
+        <PassField label="Boosts">{here ? `${here.airlineName ?? here.airlineIcao} catches` : '—'}</PassField>
       </dl>
       <Perforation />
       <div className={PASS_BOTTOM}>
@@ -460,7 +419,6 @@ function SpotPanel({ data, spot, setPick, onParked }: PanelProps & { spot: strin
             {error}
           </p>
         )}
-        {now?.note && <p className="px-4 pt-3 font-mono text-[11px] uppercase text-ink-muted">{now.note}</p>}
         {fits.length === 0 ? (
           <p className="px-4 py-4 text-sm text-ink-muted">None of your catches fit here yet. This gate takes {GATE_NEEDS[s.kind]}.</p>
         ) : (
@@ -476,8 +434,8 @@ function SpotPanel({ data, spot, setPick, onParked }: PanelProps & { spot: strin
                       {p.typeName}
                       {at && !isHere && <span className="font-mono text-[11px] uppercase text-ink-faint"> · at {spotName(at)}</span>}
                     </p>
+                    {!at && <p className="truncate text-[13px] text-jade">{parkLine(data.parked, p, spot)}</p>}
                   </div>
-                  {flies && <span className="tabular shrink-0 font-mono text-[11px] text-jade">{perHour(planeRateAt(data, spot, p))}</span>}
                   <TierTag tier={p.tier} />
                   <Button size="sm" variant={isHere ? 'secondary' : 'dark'} disabled={isHere || busy !== null} loading={busy === p.catchId} onClick={() => void doPark(p.catchId)} className="w-[88px] shrink-0">
                     {isHere ? 'Here' : at ? 'Move' : 'Park'}
@@ -497,7 +455,7 @@ function SpotPanel({ data, spot, setPick, onParked }: PanelProps & { spot: strin
             </Button>
           )}
         </div>
-        <p className={PASS_FOOT}>{flies ? 'Rarer planes earn more · each one parks at one gate' : 'Hangar bays are for show · planes here don’t fly'}</p>
+        <p className={PASS_FOOT}>A parked plane boosts its airline · up to +15% each</p>
       </div>
     </>
   );

@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { aircraft, airlines, catches, challengeCompletions, users, type Db } from '@tw/db';
 import {
+  airportBoost,
   aircraftTypeName,
   catchXp,
   haversineKm,
@@ -26,6 +27,7 @@ import { config } from '../config.ts';
 import { tierResolver } from '../localRarity.ts';
 import { caughtToday, challengeState, settleChallenge, timeZoneOf, validTimeZone } from '../challenge.ts';
 import { findLive } from '../snapshot.ts';
+import { loadLayouts } from './airport.ts';
 import { catchingZonesOf } from './zones.ts';
 
 /**
@@ -114,9 +116,12 @@ export const pilotRoutes: FastifyPluginAsync<{ db: Db; redis: Redis }> = async (
     ]);
     if ((already?.n ?? 0) > 0) return reply.code(409).send({ ok: false, error: 'Already caught today' });
 
-    // Same fair-catch rules as the client, then cap at the best possible lock bonus.
+    // Same fair-catch rules as the client (including their airport's boost on this plane), then cap
+    // at the best possible lock bonus.
     const tier = (await tierResolver(db, redis))(plane);
-    const maxXp = Math.round(catchXp({ ...plane, tier }, repeats?.n ?? 0, factorOf(zone)).xp * MAX_LOCK_BONUS);
+    const [layout] = await loadLayouts(db, c.pilotId);
+    const boost = layout ? airportBoost(layout.builds, layout.parked, { typeCode: plane.typeCode, airlineIcao: plane.airlineIcao, tier }).pct : 0;
+    const maxXp = Math.round(catchXp({ ...plane, tier }, repeats?.n ?? 0, factorOf(zone), boost).xp * MAX_LOCK_BONUS);
     const xp = Math.min(c.xp, maxXp);
 
     const total = xp;

@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto';
-import { airlines, airportBuilds, airportMeta, airportSpots as spotsTable, catches, users, type Db } from '@tw/db';
+import { airlines, airportBuilds, airportSpots as spotsTable, catches, users, type Db } from '@tw/db';
 import {
   aircraftTypeName,
-  AIRPORT_CAP_HOURS,
+  airportBoosts,
   airportClass,
   airportSpent,
   airportSpots,
@@ -10,7 +10,6 @@ import {
   gateFits,
   PIECES,
   rankFor,
-  simulate,
   type AirportBoardEntry,
   type AirportBuild,
   type AirportPeek,
@@ -27,9 +26,8 @@ import { z } from 'zod';
 /**
  * My Airport (2026-12-13; rules in @tw/shared airport.ts). The airport lives here, not in the browser,
  * so it follows the pilot to every device, and every build and parked plane is checked: the budget is
- * total XP plus cash collected minus what's built, a gate only takes a plane that fits it, and each
- * catch parks once. Cash comes from the simulation (@tw/shared airportSim.ts) and piles up while the
- * pilot is away, up to AIRPORT_CAP_HOURS of flying, until they collect it.
+ * total XP minus what's built, a gate only takes a plane that fits it, and each catch parks once.
+ * What the airport is for, boosting catch XP, is applied in the catch route (pilots.ts).
  */
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
 
@@ -71,46 +69,14 @@ async function loadState(db: Db | Tx, pilotId: string, xp: number): Promise<Airp
   // A parked catch that isn't the latest of its kind still shows in the picker as itself.
   for (const p of parked) if (!fleet.some((f) => f.catchId === p.catchId)) fleet.push(byId.get(p.catchId)!);
   const spent = airportSpent(builds);
-  const sim = simulate(builds, parked);
-  // The money row is made the first time the airport is opened; its clock starts then.
-  await db.insert(airportMeta).values({ userId: pilotId }).onConflictDoNothing();
-  const [meta] = await db.select().from(airportMeta).where(eq(airportMeta.userId, pilotId));
-  const m = meta ?? { cashEarned: 0, banked: 0, clockAt: new Date() };
-  const now = new Date();
-  const { pending, cap } = pendingCash(m, sim.cashPerHour, now);
-  return {
-    builds,
-    parked,
-    fleet,
-    xp,
-    cashEarned: m.cashEarned,
-    spent,
-    budget: xp + m.cashEarned - spent,
-    sim,
-    pending,
-    pendingAt: now.toISOString(),
-    pendingCap: cap,
-    capHours: AIRPORT_CAP_HOURS,
-  };
-}
-
-/** Uncollected cash: what was banked plus what's been earned since, up to the cap. Whole dollars. */
-function pendingCash(m: { banked: number; clockAt: Date }, perHour: number, now: Date) {
-  const hours = Math.max(0, (now.getTime() - m.clockAt.getTime()) / 3_600_000);
-  const cap = Math.max(m.banked, Math.floor(perHour * AIRPORT_CAP_HOURS));
-  return { pending: Math.floor(Math.min(m.banked + perHour * hours, cap)), cap };
-}
-
-/** Before a build or a park changes the rate: bank what's piled up so far and restart the clock. */
-async function bank(tx: Tx, pilotId: string, state: AirportState) {
-  await tx.update(airportMeta).set({ banked: state.pending, clockAt: new Date() }).where(eq(airportMeta.userId, pilotId));
+  return { builds, parked, fleet, xp, spent, budget: xp - spent };
 }
 
 /** The Airports board's key for a pilot: opaque, so the board never hands out pilot ids. */
 const boardKey = (uid: string) => createHash('sha256').update(`airport:${uid}`).digest('hex').slice(0, 12);
 
 /** Every airport with something built (or just the one pilot's): builds and parked planes per pilot. */
-async function loadLayouts(db: Db, only?: string) {
+export async function loadLayouts(db: Db, only?: string) {
   const builds = await db.select().from(airportBuilds).where(only ? eq(airportBuilds.userId, only) : undefined);
   const ids = [...new Set(builds.map((b) => b.userId))];
   if (ids.length === 0) return [];
@@ -138,8 +104,9 @@ async function loadLayouts(db: Db, only?: string) {
     const parked: ParkedPlane[] = spots
       .filter((s) => s.userId === u.id)
       .map(({ userId: _u, ...s }) => ({ ...s, typeName: aircraftTypeName(s.typeCode), tier: s.tier as RarityTier }));
-    const sim = simulate(mine, parked);
-    return { user: u, builds: mine, parked, sim, className: airportClass(sim.passengersPerDay).name };
+    const spent = airportSpent(mine);
+    const topBoost = airportBoosts(mine, parked)[0]?.pct ?? 0;
+    return { user: u, builds: mine, parked, spent, topBoost, className: airportClass(spent).name };
   });
 }
 
@@ -166,7 +133,6 @@ export const airportRoutes: FastifyPluginAsync<{ db: Db }> = async (app, { db })
       const state = await loadState(tx, id.data, u.xp);
       const why = cantBuild(state.builds, plot, piece, state.budget, state.fleet);
       if (why) return { code: 409, error: why } as const;
-      await bank(tx, id.data, state);
       const level = (state.builds.find((b) => b.plot === plot)?.level ?? 0) + 1;
       await tx
         .insert(airportBuilds)
@@ -189,7 +155,6 @@ export const airportRoutes: FastifyPluginAsync<{ db: Db }> = async (app, { db })
       const state = await loadState(tx, id.data, u.xp);
       const target = airportSpots(state.builds).find((s) => s.spot === spot);
       if (!target) return { code: 409, error: 'There’s no gate there yet.' } as const;
-      await bank(tx, id.data, state);
       if (catchId == null) {
         await tx.delete(spotsTable).where(and(eq(spotsTable.userId, id.data), eq(spotsTable.spot, spot)));
       } else {
@@ -212,27 +177,10 @@ export const airportRoutes: FastifyPluginAsync<{ db: Db }> = async (app, { db })
     return result.state;
   });
 
-  app.post<{ Params: { id: string } }>('/pilots/:id/airport/collect', async (req, reply): Promise<AirportState | void> => {
-    const id = pilotParam.safeParse(req.params.id);
-    if (!id.success) return reply.code(400).send({ error: 'Invalid pilot id' });
-    const result = await db.transaction(async (tx) => {
-      const [u] = await tx.select({ xp: users.xp }).from(users).where(eq(users.id, id.data)).for('update');
-      if (!u) return { code: 404, error: 'Unknown pilot' } as const;
-      const state = await loadState(tx, id.data, u.xp);
-      await tx
-        .update(airportMeta)
-        .set({ cashEarned: state.cashEarned + state.pending, banked: 0, clockAt: new Date() })
-        .where(eq(airportMeta.userId, id.data));
-      return { state: await loadState(tx, id.data, u.xp) };
-    });
-    if (result.error || !result.state) return reply.code(result.code ?? 409).send({ error: result.error });
-    return result.state;
-  });
-
-  // The Airports board (2026-12-13, the user picked "Airports board"): busiest first, by passengers a day.
+  // The Airports board (2026-12-13, the user picked "Airports board"): most XP built first.
   app.get<{ Querystring: { pilotId?: string } }>('/airports/leaderboard', async (req): Promise<AirportBoardEntry[]> => {
     const all = await loadLayouts(db);
-    all.sort((a, b) => b.sim.passengersPerDay - a.sim.passengersPerDay || b.sim.cashPerHour - a.sim.cashPerHour);
+    all.sort((a, b) => b.spent - a.spent || b.parked.length - a.parked.length);
     return all.slice(0, 50).map((a, i) => ({
       rank: i + 1,
       key: boardKey(a.user.id),
@@ -240,8 +188,8 @@ export const airportRoutes: FastifyPluginAsync<{ db: Db }> = async (app, { db })
       avatar: a.user.avatar,
       level: rankFor(a.user.xp).level,
       className: a.className,
-      passengersPerDay: a.sim.passengersPerDay,
-      cashPerHour: a.sim.cashPerHour,
+      spent: a.spent,
+      topBoost: a.topBoost,
       gates: airportSpots(a.builds).length,
       planes: a.parked.length,
       mine: a.user.id === req.query.pilotId,
@@ -262,7 +210,6 @@ export const airportRoutes: FastifyPluginAsync<{ db: Db }> = async (app, { db })
       className: a.className,
       builds: a.builds,
       parked: a.parked,
-      sim: a.sim,
     };
   });
 };
