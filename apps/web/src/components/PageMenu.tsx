@@ -1,7 +1,7 @@
 import { NavLink, useLocation } from 'react-router';
 import { PLANE_PATH } from '../lib/format.ts';
 import { HereMark } from './HereMark.tsx';
-import { HEADER_PANEL, useHeaderMenu } from './menu.tsx';
+import { HEADER_PANEL_LEFT, useHeaderMenu } from './menu.tsx';
 
 export const PAGES: { to: string; label: string; end?: boolean }[] = [
   { to: '/', label: 'Radar', end: true },
@@ -31,7 +31,7 @@ export function PageMenu() {
   const { pathname } = useLocation();
 
   return (
-    <div ref={rootRef} className="flex items-stretch">
+    <div ref={rootRef} className="relative flex items-stretch">
       <button
         ref={buttonRef}
         type="button"
@@ -52,7 +52,7 @@ export function PageMenu() {
       </button>
 
       {open && (
-        <div {...menuProps} aria-label="Pages" className={HEADER_PANEL}>
+        <div {...menuProps} aria-label="Pages" className={`${HEADER_PANEL_LEFT} sm:w-[240px]`}>
           <ul className="rounded-[4px] border border-cloud-300 bg-white py-1">
             {PAGES.map(({ to, label, end }, i) => (
               <li key={to} className={i > 0 ? 'border-t border-cloud-100' : ''}>

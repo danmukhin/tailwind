@@ -525,9 +525,7 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
     const root = rootRef.current;
     const panel = root?.querySelector('[data-anim=panel]')?.getBoundingClientRect();
     const scope = radarRef.current?.getBoundingClientRect();
-    // On a phone the card may come down over the top of the scope, but never over the XP or its stamps.
-    const keepClear = Math.min(...[xpFloatRef.current, ...bonusEls()].map((el) => el?.getBoundingClientRect().top ?? Infinity));
-    if (root && panel && scope) playFlourish(root, panel, scope, keepClear, plane.tier, reduceMotion, onReveal, () => setRevealed(true));
+    if (root && panel && scope) playFlourish(root, panel, scope, plane.tier, reduceMotion, onReveal, () => setRevealed(true));
     else setRevealed(true);
   });
 

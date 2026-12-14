@@ -174,10 +174,9 @@ export function FlourishCard({ plane, xp }: { plane: NearbyAircraft; xp: number 
 
 /**
  * Play the flourish as "Caught!" lands. `panel` is the dialog's box and `scope` the radar's, in
- * screen pixels; `keepClear` is the top of the XP and its stamps, which the card stays above on a
- * phone. Call it inside the dialog's GSAP context so everything stops when it closes.
+ * screen pixels. Call it inside the dialog's GSAP context so everything stops when it closes.
  */
-export function playFlourish(root: HTMLElement, panel: DOMRect, scope: DOMRect, keepClear: number, tier: RarityTier, reduceMotion: boolean, onReveal?: () => void, onShown?: () => void) {
+export function playFlourish(root: HTMLElement, panel: DOMRect, scope: DOMRect, tier: RarityTier, reduceMotion: boolean, onReveal?: () => void, onShown?: () => void) {
   const o = ORNATE[tier];
   const q = gsap.utils.selector(root);
   // Timing: k slows everything a little (more the rarer), suspense is the face-down hold, reveal is
@@ -200,33 +199,52 @@ export function playFlourish(root: HTMLElement, panel: DOMRect, scope: DOMRect, 
   // ── The card: where it comes to rest, and how big.
   const card = q('[data-anim=fl-card]')[0] as HTMLElement | undefined;
   const title = q('[data-anim=fl-title]')[0] as HTMLElement | undefined;
-  const th = phone ? TITLE_H.phone : TITLE_H.desktop;
+  let th = phone ? TITLE_H.phone : TITLE_H.desktop;
+  // The gap between the rarity's name and the card.
+  let titleGap = phone ? 4 : 8;
   if (card) {
-    let cw = phone ? 172 : 220;
+    const big = phone ? Math.min(210, W * 0.58) : 220;
+    // Above the dialog (or the sheet), in the dark room, as big as fits there, with the rarity's name on
+    // a line over it (smaller when the room is short). Never over the radar circle, where the game was
+    // (the user, 2026-12-14: "i dont like how in the mobile version the card covers up the white part
+    // where the minigame was"); on a short screen it may come down over the plane's name at the top of
+    // the sheet, which the card shows anyway, so it isn't tiny. (The circle is R = 92 of the scope's 200.)
+    const aboveDialog = panel.top - 12;
+    const aboveCircle = scope.top + scope.height * 0.04 - 10;
+    // How tall the card can be with its bottom edge at `bottom`, under a title `t` tall and `g` above it.
+    const fits = (bottom: number, t: number, g: number) => bottom - 10 - t - g;
+    // Just above the dialog when the card fits there at a good size; otherwise down to the circle.
+    const bottom = (fits(aboveDialog, th, titleGap) * 5) / 7 >= Math.min(big, 160) ? aboveDialog : Math.max(aboveDialog, aboveCircle);
+    const short = fits(bottom, th, titleGap) < 260;
+    const aboveTh = short ? (phone ? 22 : 28) : th;
+    const aboveGap = short ? 4 : titleGap;
+    const aboveW = Math.min(big, (fits(bottom, aboveTh, aboveGap) * 5) / 7);
+    // Beside the dialog, on the left, on anything wider than a phone held upright, when that makes a
+    // bigger card (a computer; a phone on its side, where there's hardly any room above).
+    const sideW = phone ? 0 : Math.min(big, panel.left - 32, ((H - 20 - th - titleGap) * 5) / 7);
+    let cw: number;
     let x: number;
     let y: number;
-    const roomLeft = panel.left - 48;
-    if (!phone && roomLeft >= cw + 16) {
-      // Beside the dialog, on the left.
-      x = panel.left - cw - Math.min(80, roomLeft - cw);
-      y = panel.top + panel.height / 2 - (cw * 7) / 5 / 2;
+    if (sideW >= aboveW) {
+      cw = Math.round(sideW);
+      x = panel.left - cw - Math.min(80, (panel.left - cw) / 2);
+      y = Math.max(10 + th + titleGap, Math.min(H - 10 - (cw * 7) / 5, panel.top + panel.height / 2 - (cw * 7) / 5 / 2));
     } else {
-      // Above it, coming down over the sheet's header and the top of the scope if it needs the room,
-      // but stopping above the XP and its stamps (the user, 2026-12-14: on a phone "the card is really
-      // small"). The rarity's name takes a line over the card.
-      const top = 14 + th;
-      const bottom = Math.min(keepClear, H) - 12;
-      const big = phone ? Math.min(210, W * 0.58) : cw;
-      cw = Math.max(110, Math.min(big, ((bottom - top) * 5) / 7));
+      th = aboveTh;
+      titleGap = aboveGap;
+      cw = Math.round(Math.max(80, aboveW));
       x = W / 2 - cw / 2;
-      // As near the sheet as it fits: just above it if there's room, else as high as the title allows.
-      y = Math.max(top, Math.min(panel.top - (cw * 7) / 5 - 18, bottom - (cw * 7) / 5));
+      y = Math.max(10 + th + titleGap, bottom - (cw * 7) / 5);
     }
     const ch = (cw * 7) / 5;
     card.style.width = `${cw}px`;
     if (title) {
-      const tw = Math.max(cw + 140, 300);
-      Object.assign(title.style, { width: `${tw}px`, left: `${x + cw / 2 - tw / 2}px`, top: `${y - th - (phone ? 4 : 8)}px`, fontSize: `${Math.round(th * 0.8)}px` });
+      // Centred over the card, and never off the side of the screen (it was, on a half-screen window).
+      const mid = x + cw / 2;
+      const tw = Math.min(Math.max(cw + 140, 300), 2 * (mid - 4), 2 * (W - mid - 4));
+      // Letter-spaced capitals take about 0.8em each: smaller type when the name wouldn't fit.
+      const font = Math.min(th * 0.8, tw / (0.8 * Math.max(1, title.textContent?.length ?? 0)));
+      Object.assign(title.style, { width: `${tw}px`, left: `${mid - tw / 2}px`, top: `${y - th - titleGap}px`, fontSize: `${Math.round(font)}px` });
     }
     const halo = q('[data-anim=fl-halo]')[0] as HTMLElement | undefined;
     if (halo) {
