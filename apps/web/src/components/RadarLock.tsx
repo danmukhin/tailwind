@@ -678,11 +678,15 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
   // Keyboard: Space/Enter to lock, Escape to close.
   const tapRef = useRef(onTap);
   tapRef.current = onTap;
+  /** When Space or Enter last locked, so the Lock on button's keyboard click can't count twice. */
+  const keyTapAt = useRef(-Infinity);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
       else if (kind === 'radar' && (e.key === ' ' || e.key === 'Enter')) {
         e.preventDefault();
+        if (e.repeat) return;
+        keyTapAt.current = performance.now();
         tapRef.current();
       }
     };
@@ -938,7 +942,26 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
               {message}
             </p>
             {kind === 'radar' && (
-              <Button size="lg" icon={Crosshair} onClick={onTap} disabled={phase !== 'playing'} block className="mt-3">
+              // Locks the moment your finger or mouse goes down, like the scope. It used to lock on
+              // click, which fires as you let go: 80–150 ms late on a window that's 75–150 ms wide, so
+              // taps that looked right came out "Late" (the user, 2026-12-14: "the radar lock doesnt
+              // work"). Space and Enter go through the window's key handler; a click with no pointer
+              // (a screen reader) still locks.
+              <Button
+                size="lg"
+                icon={Crosshair}
+                onPointerDown={(e) => {
+                  if (e.button !== 0) return;
+                  e.preventDefault();
+                  onTap();
+                }}
+                onClick={(e) => {
+                  if (e.detail === 0 && performance.now() - keyTapAt.current > 400) onTap();
+                }}
+                disabled={phase !== 'playing'}
+                block
+                className="mt-3 touch-manipulation select-none"
+              >
                 Lock on
                 {/* Only where there's a keyboard to press it on */}
                 <kbd className="ml-1 hidden rounded-md bg-ink/10 px-1.5 py-0.5 font-sans text-xs font-medium [@media(hover:hover)_and_(pointer:fine)]:inline">Space</kbd>

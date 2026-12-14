@@ -25,6 +25,10 @@ Tapping Catch opens a radar (`apps/web/src/components/RadarLock.tsx`, animated w
 held at the top of the app (`lib/catchHost.tsx`), not inside the row or card that started it, so the
 catch animation always plays to the end even when that row goes away (2026-12-12).
 Tap / click / Space while the sweep line is inside the magenta zone around the plane.
+Every way to lock counts the moment it's pressed: the scope and the **Lock on** button on pointer
+down, Space/Enter on key down (held keys don't repeat). The button used to lock on click, which fires
+when you let go, 80–150 ms after the press on a window only 75–150 ms wide, so good taps came out
+"Late" (fixed 2026-12-14, the user: "i feel like the radar lock doesnt work").
 Difficulty by tier lives in `apps/web/src/lib/radarLock.ts`:
 
 | Tier | Locks needed | Sweep (s/rev) | Zone width | Zone drift |
