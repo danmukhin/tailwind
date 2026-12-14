@@ -1,6 +1,6 @@
-import { bonusXp, perkUses, users, type Db } from '@tw/db';
-import { insideZone, PERKS, planeZoneFactor, zoneReadyAt, type FairnessReport, type PerksResponse, type RarityTier } from '@tw/shared';
-import { and, desc, eq, gt, isNull, sql } from 'drizzle-orm';
+import { bonusXp, counters, perkUses, users, type Db } from '@tw/db';
+import { insideZone, PERK_NAME, PERKS, planeZoneFactor, RARITY_TIERS, zoneReadyAt, type FairnessReport, type PerksResponse, type RarityTier } from '@tw/shared';
+import { and, desc, eq, gt, inArray, isNull, lt, sql } from 'drizzle-orm';
 import type { FastifyPluginAsync } from 'fastify';
 import type { Redis } from 'ioredis';
 import { z } from 'zod';
@@ -10,14 +10,17 @@ import { catchingZonesOf } from './routes/zones.ts';
 
 /**
  * Record perks (2026-12-14, the user picked the mild versions: "i like the spicy ones but they cant
- * be that intense"). Holding a record on the Last 7 days board lets you:
- * - Tip jar: +1 XP whenever a friend catches a plane, up to 20 a day. They lose nothing.
- * - Wobble: once a day, give one friend's next catch game a cosmetic twist (never harder). Winning it
- *   anyway pays them +10. Not the same friend two days running.
- * - Borrow a sky (Catches holder only): once a day, catch one plane inside a friend's zone. They get
- *   +5 as a landing fee and can still catch it themselves.
- * Friends are pilots who played this week (they're on the board), so nobody comes back to a pile of
- * wobbles.
+ * be that intense", then "you should get different boosts from the different records"). Each record
+ * on the Last 7 days board gives its holder one perk (PERK_OF in @tw/shared):
+ * - Top XP, Tip jar: +1 XP whenever a friend catches a plane, up to 20 a day. They lose nothing.
+ * - Rarest, Call-out: once a day, dare one friend to catch a plane as rare as your rarest within 24 h.
+ *   They do: +40 to them. They don't: +15 to you.
+ * - Catches, Borrow a sky: once a day, catch one plane inside a friend's zone. They get +5 as a
+ *   landing fee and can still catch it themselves.
+ * - Types, Wobble: once a day, give one friend's next catch game a cosmetic twist (never harder).
+ *   Winning it anyway pays them +10.
+ * Call-outs and wobbles can't go to the same friend two days running. Friends are pilots who played
+ * this week (they're on the board), so nobody comes back to a pile of wobbles.
  */
 
 /** A wobble started this long ago still counts when its game ends in a catch. */
@@ -34,7 +37,7 @@ async function localDays(db: Db, pilotId: string) {
 }
 
 /** Pay perk XP: a ledger row (counts on the boards) and the pilot's total. */
-async function pay(db: Db, userId: string, xp: number, reason: 'tip' | 'shrug' | 'landing_fee', fromUserId: string) {
+async function pay(db: Db, userId: string, xp: number, reason: 'tip' | 'shrug' | 'landing_fee' | 'callout_won' | 'callout_held', fromUserId: string) {
   await db.insert(bonusXp).values({ userId, xp, reason, fromUserId });
   await db.update(users).set({ xp: sql`${users.xp} + ${xp}` }).where(eq(users.id, userId));
 }
@@ -50,11 +53,11 @@ async function tipsToday(db: Db, pilotId: string, tz: string) {
 
 const nameOf = async (db: Db, id: string) => (await db.select({ n: users.displayName }).from(users).where(eq(users.id, id)))[0]?.n ?? 'A pilot';
 
-/** After a catch by `catcherId`: every record holder (but them) gets a tip, up to the daily cap. */
+/** After a catch by `catcherId`: the Top XP holder (unless it's them) gets a tip, up to the daily cap. */
 export async function payTips(db: Db, catcherId: string): Promise<string[]> {
   forgetWeekBoard();
   const board = await weekBoard(db);
-  const holders = [...new Set(Object.values(board.holders))].filter((h): h is string => h != null && h !== catcherId);
+  const holders = [board.holders.biggest].filter((h): h is string => h != null && h !== catcherId);
   const tipped: string[] = [];
   for (const h of holders) {
     const { tz } = await localDays(db, h);
@@ -85,6 +88,48 @@ export async function settleWobble(db: Db, pilotId: string): Promise<{ xp: numbe
   if (!w) return undefined;
   await pay(db, pilotId, PERKS.shrugXp, 'shrug', w.by);
   return { xp: PERKS.shrugXp, by: await nameOf(db, w.by) };
+}
+
+const tierRank = (t: string | null) => RARITY_TIERS.indexOf((t ?? 'legendary') as RarityTier);
+
+/** After a catch of `tier`: any open call-out on the pilot it matches pays them (the first is returned). */
+export async function settleCallouts(db: Db, pilotId: string, tier: RarityTier): Promise<{ xp: number; by: string } | undefined> {
+  const matched = RARITY_TIERS.filter((t) => tierRank(t) <= tierRank(tier));
+  const won = await db
+    .update(perkUses)
+    .set({ usedAt: new Date(), shrugged: true })
+    .where(
+      and(
+        eq(perkUses.friendId, pilotId),
+        eq(perkUses.perk, 'callout'),
+        isNull(perkUses.usedAt),
+        gt(perkUses.createdAt, new Date(Date.now() - PERKS.calloutHours * 3_600_000)),
+        inArray(perkUses.detail, matched),
+      ),
+    )
+    .returning({ by: perkUses.userId });
+  for (const w of won) await pay(db, pilotId, PERKS.calloutWin, 'callout_won', w.by);
+  return won[0] ? { xp: PERKS.calloutWin, by: await nameOf(db, won[0].by) } : undefined;
+}
+
+/** Call-outs nobody matched in time: the holder keeps them, and gets paid. Safe to call often. */
+export async function expireCallouts(db: Db) {
+  const kept = await db
+    .update(perkUses)
+    .set({ usedAt: new Date(), shrugged: false })
+    .where(and(eq(perkUses.perk, 'callout'), isNull(perkUses.usedAt), lt(perkUses.createdAt, new Date(Date.now() - PERKS.calloutHours * 3_600_000))))
+    .returning({ holder: perkUses.userId, friend: perkUses.friendId });
+  for (const k of kept) await pay(db, k.holder, PERKS.calloutHold, 'callout_held', k.friend);
+}
+
+/**
+ * The switch to one perk per record (2026-12-14, the user: "reset everyone's boosts", fresh start,
+ * XP kept): every wobble, borrow and call-out used or waiting is cleared once, on the first start of
+ * this version, so everyone can use their new record's perk straight away.
+ */
+export async function resetPerksOnce(db: Db) {
+  const first = await db.insert(counters).values({ key: 'perks:reset:per-record', value: 1 }).onConflictDoNothing().returning({ key: counters.key });
+  if (first.length) await db.delete(perkUses);
 }
 
 type ZoneRow = Awaited<ReturnType<typeof catchingZonesOf>>[number];
@@ -153,15 +198,22 @@ export const perkRoutes: FastifyPluginAsync<{ db: Db; redis: Redis }> = async (a
     const id = pilotId.safeParse(req.params.id);
     if (!id.success) return reply.code(400).send({ error: 'Invalid pilot id' });
     const me = id.data;
+    await expireCallouts(db);
     const board = await weekBoard(db);
     const { tz, today, yesterday } = await localDays(db, me);
-    const [mine, waiting, news, tips] = await Promise.all([
+    const [mine, waiting, callouts, news, tips] = await Promise.all([
       db.select().from(perkUses).where(and(eq(perkUses.userId, me), sql`${perkUses.day} in (${today}, ${yesterday})`)),
       db
         .select({ by: users.displayName })
         .from(perkUses)
         .leftJoin(users, eq(users.id, perkUses.userId))
         .where(and(eq(perkUses.friendId, me), eq(perkUses.perk, 'wobble'), isNull(perkUses.usedAt)))
+        .orderBy(perkUses.createdAt),
+      db
+        .select({ by: users.displayName, tier: perkUses.detail, at: perkUses.createdAt })
+        .from(perkUses)
+        .leftJoin(users, eq(users.id, perkUses.userId))
+        .where(and(eq(perkUses.friendId, me), eq(perkUses.perk, 'callout'), isNull(perkUses.usedAt)))
         .orderBy(perkUses.createdAt),
       db
         .select({ reason: bonusXp.reason, xp: bonusXp.xp, at: bonusXp.createdAt, from: users.displayName })
@@ -174,44 +226,79 @@ export const perkRoutes: FastifyPluginAsync<{ db: Db; redis: Redis }> = async (a
     ]);
     const nameFor = (uid: string) => board.pilots.get(uid)?.displayName ?? 'a pilot';
     const todayUse = (perk: string) => mine.find((m) => m.perk === perk && m.day === today);
-    const lastWobble = mine.find((m) => m.perk === 'wobble' && m.day === yesterday);
+    const yesterdayOn = (perk: string) => mine.find((m) => m.perk === perk && m.day === yesterday)?.friendId;
     const wobble = todayUse('wobble');
+    const callout = todayUse('callout');
     const borrow = todayUse('borrow');
+    const records = recordsOf(board, me);
+    const rarestTier = board.response.records.rarest?.detail;
+    const feedText: Record<string, (from: string) => string> = {
+      shrug: (f) => `Shrugged off ${f}'s wobble`,
+      landing_fee: (f) => `${f} landed in your sky`,
+      callout_won: (f) => `Matched ${f}'s call-out`,
+      callout_held: (f) => `${f} didn't match your call-out`,
+    };
     return {
-      records: recordsOf(board, me),
+      records,
       tipsToday: tips,
       wobbledToday: wobble ? nameFor(wobble.friendId) : null,
+      calloutToday: callout ? nameFor(callout.friendId) : null,
+      calloutTier: records.includes('rarest') && rarestTier && (RARITY_TIERS as readonly string[]).includes(rarestTier) ? (rarestTier as RarityTier) : null,
       friends: [...board.pilots]
         .filter(([uid]) => uid !== me)
-        .map(([uid, p]) => ({ key: p.key, displayName: p.displayName, blocked: lastWobble?.friendId === uid ? 'Wobbled yesterday' : null })),
+        .map(([uid, p]) => ({
+          key: p.key,
+          displayName: p.displayName,
+          blocked: {
+            ...(yesterdayOn('wobble') === uid ? { wobble: 'Wobbled yesterday' } : {}),
+            ...(yesterdayOn('callout') === uid ? { callout: 'Called out yesterday' } : {}),
+          },
+        })),
       borrowedToday: borrow ? nameFor(borrow.friendId) : null,
       wobblesWaiting: waiting.map((w) => w.by ?? 'A pilot'),
-      feed: news.map((n) => ({
-        text: n.reason === 'shrug' ? `Shrugged off ${n.from ? `${n.from}'s` : 'a'} wobble` : `${n.from ?? 'A pilot'} landed in your sky`,
-        xp: n.xp,
-        at: n.at.toISOString(),
-      })),
+      calledOut: callouts.map((c) => ({ by: c.by ?? 'A pilot', tier: (c.tier ?? 'legendary') as RarityTier, endsAt: new Date(c.at.getTime() + PERKS.calloutHours * 3_600_000).toISOString() })),
+      feed: news.map((n) => ({ text: (feedText[n.reason] ?? (() => 'Record perk'))(n.from ?? 'a pilot'), xp: n.xp, at: n.at.toISOString() })),
     };
   });
 
-  /** Wobble a friend's next catch game (a record holder, once a day). */
-  app.post('/perks/wobble', async (req, reply) => {
-    const body = z.object({ pilotId, friendKey: z.string().regex(/^[0-9a-f]{12}$/) }).safeParse(req.body);
-    if (!body.success) return reply.code(400).send({ error: 'Invalid request' });
-    const me = body.data.pilotId;
+  /**
+   * Use a once-a-day perk on a friend: the record it needs, a friend who played this week, not the
+   * same friend two days running.
+   */
+  async function useOnFriend(me: string, friendKey: string, perk: 'wobble' | 'callout') {
     const board = await weekBoard(db);
-    if (recordsOf(board, me).length === 0) return reply.code(403).send({ error: 'Hold a record on the Last 7 days board to wobble someone.' });
-    const friend = [...board.pilots].find(([uid, p]) => p.key === body.data.friendKey && uid !== me);
-    if (!friend) return reply.code(404).send({ error: 'They haven’t played this week.' });
+    const need = perk === 'wobble' ? 'mostTypes' : 'rarest';
+    if (board.holders[need] !== me) {
+      return { code: 403, error: `${PERK_NAME[perk]} comes with the ${need === 'rarest' ? 'Rarest' : 'Types'} record on the Last 7 days board.` };
+    }
+    const friend = [...board.pilots].find(([uid, p]) => p.key === friendKey && uid !== me);
+    if (!friend) return { code: 404, error: 'They haven’t played this week.' };
     const { today, yesterday } = await localDays(db, me);
     const [last] = await db
       .select({ friendId: perkUses.friendId })
       .from(perkUses)
-      .where(and(eq(perkUses.userId, me), eq(perkUses.perk, 'wobble'), eq(perkUses.day, yesterday)));
-    if (last?.friendId === friend[0]) return reply.code(409).send({ error: `You wobbled ${friend[1].displayName} yesterday. Pick someone else today.` });
-    const rows = await db.insert(perkUses).values({ userId: me, perk: 'wobble', day: today, friendId: friend[0] }).onConflictDoNothing().returning({ day: perkUses.day });
-    if (rows.length === 0) return reply.code(409).send({ error: 'You’ve used your wobble today.' });
-    return { ok: true, friend: friend[1].displayName };
+      .where(and(eq(perkUses.userId, me), eq(perkUses.perk, perk), eq(perkUses.day, yesterday)));
+    if (last?.friendId === friend[0]) return { code: 409, error: `You picked ${friend[1].displayName} yesterday. Pick someone else today.` };
+    const detail = perk === 'callout' ? (board.response.records.rarest?.detail ?? null) : null;
+    const rows = await db.insert(perkUses).values({ userId: me, perk, day: today, friendId: friend[0], detail }).onConflictDoNothing().returning({ day: perkUses.day });
+    if (rows.length === 0) return { code: 409, error: `You’ve used your ${PERK_NAME[perk].toLowerCase()} today.` };
+    return { code: 200, friend: friend[1].displayName };
+  }
+
+  /** Call out a friend (the Rarest holder, once a day). */
+  app.post('/perks/callout', async (req, reply) => {
+    const body = z.object({ pilotId, friendKey: z.string().regex(/^[0-9a-f]{12}$/) }).safeParse(req.body);
+    if (!body.success) return reply.code(400).send({ error: 'Invalid request' });
+    const r = await useOnFriend(body.data.pilotId, body.data.friendKey, 'callout');
+    return r.code === 200 ? { ok: true, friend: r.friend } : reply.code(r.code).send({ error: r.error });
+  });
+
+  /** Wobble a friend's next catch game (the Types holder, once a day). */
+  app.post('/perks/wobble', async (req, reply) => {
+    const body = z.object({ pilotId, friendKey: z.string().regex(/^[0-9a-f]{12}$/) }).safeParse(req.body);
+    if (!body.success) return reply.code(400).send({ error: 'Invalid request' });
+    const r = await useOnFriend(body.data.pilotId, body.data.friendKey, 'wobble');
+    return r.code === 200 ? { ok: true, friend: r.friend } : reply.code(r.code).send({ error: r.error });
   });
 
   /**

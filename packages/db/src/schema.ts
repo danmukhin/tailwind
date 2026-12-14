@@ -396,8 +396,8 @@ export const bonusXp = pgTable(
 );
 
 /**
- * Record perks a holder used: one row per pilot, perk ('wobble' | 'borrow') and their local day, so
- * each is once a day. `friendId` is who it was used on (for a borrow, whose sky).
+ * Record perks a holder used: one row per pilot, perk ('wobble' | 'borrow' | 'callout') and their
+ * local day, so each is once a day. `friendId` is who it was used on (for a borrow, whose sky).
  */
 export const perkUses = pgTable(
   'perk_uses',
@@ -411,10 +411,15 @@ export const perkUses = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-    /** Wobble: when the friend's catch game started with it (null: still waiting for them). */
+    /**
+     * Wobble: when the friend's catch game started with it (null: still waiting for them).
+     * Call-out: when it was settled (null: still open).
+     */
     usedAt: timestamp('used_at', { withTimezone: true }),
-    /** Wobble: the friend won that game anyway (and got the shrug-off XP). */
+    /** Wobble: the friend won that game anyway. Call-out: the friend matched it (else the holder kept it). */
     shrugged: boolean('shrugged').notNull().default(false),
+    /** Call-out: the rarity the friend has to match (the holder's rarest that week). Added 2026-12-14. */
+    detail: text('detail'),
   },
   (t) => [primaryKey({ columns: [t.userId, t.perk, t.day] }), index('perk_uses_friend_idx').on(t.friendId)],
 );

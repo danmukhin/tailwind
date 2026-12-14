@@ -139,7 +139,7 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
    */
   const [wobbleBy, setWobbleBy] = useState<string | null>(null);
   const wobbledRef = useRef(false);
-  const [perkNews, setPerkNews] = useState<{ shrug?: { xp: number; by: string }; borrowed?: { from: string; fee: number }; tips?: string[] }>({});
+  const [perkNews, setPerkNews] = useState<{ shrug?: { xp: number; by: string }; callout?: { xp: number; by: string }; borrowed?: { from: string; fee: number }; tips?: string[] }>({});
   const birdRef = useRef<SVGSVGElement>(null);
   const { show: toast } = useToast();
   const soundIsOn = useSoundOn();
@@ -200,6 +200,7 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
     reward.airportPct > 0 && { id: 'airport', text: `AIRPORT +${reward.airportPct}%`, color: JADE },
     challengeBonus && { id: 'daily', text: `DAILY +${challengeBonus.xp} XP`, color: JADE },
     perkNews.shrug && { id: 'shrug', text: `SHRUGGED OFF +${perkNews.shrug.xp} XP`, color: JADE },
+    perkNews.callout && { id: 'callout', text: `CALL-OUT MATCHED +${perkNews.callout.xp} XP`, color: JADE },
     perkNews.borrowed && { id: 'borrowed', text: `IN ${perkNews.borrowed.from.toUpperCase()}'S SKY`, color: INK },
     perkNews.tips && { id: 'tip', text: `TIP +1 TO ${tipNames.toUpperCase()}`, color: TIER_INK.legendary },
   ].filter((b) => !!b);
@@ -357,9 +358,9 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
       flushSync(() => {
         setPerfect(misses === 0);
         if (r.ok && r.challenge?.justDone) setChallengeBonus({ text: r.challenge.text, xp: r.challenge.reward });
-        if (r.ok) setPerkNews({ shrug: r.shrug, borrowed: r.borrowed, tips: r.tips });
+        if (r.ok) setPerkNews({ shrug: r.shrug, callout: r.callout, borrowed: r.borrowed, tips: r.tips });
       });
-      if (r.ok && (r.shrug || r.borrowed || r.tips)) void queryClient.invalidateQueries({ queryKey: ['perks'] });
+      if (r.ok && (r.shrug || r.callout || r.borrowed || r.tips)) void queryClient.invalidateQueries({ queryKey: ['perks'] });
       // No server: keep the catch in this browser only.
       if (r.unreachable) return land(() => caught(claim, r.error ?? 'Saved in this browser only.'));
       if (r.ok) {
@@ -852,8 +853,9 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
                 {reward.airportPct > 0 && `My Airport boost, +${reward.airportPct}% (already in this catch's XP). `}
                 {challengeBonus && `Today's challenge done: ${challengeBonus.text}, +${challengeBonus.xp} XP. `}
                 {perkNews.shrug && `You shrugged off ${perkNews.shrug.by}'s wobble, +${perkNews.shrug.xp} XP. `}
+                {perkNews.callout && `You matched ${perkNews.callout.by}'s call-out, +${perkNews.callout.xp} XP. `}
                 {perkNews.borrowed && `Caught in ${perkNews.borrowed.from}'s sky; they get a +${perkNews.borrowed.fee} XP landing fee. `}
-                {perkNews.tips && `Record holders ${perkNews.tips.join(' and ')} got a +1 XP tip (you lose nothing).`}
+                {perkNews.tips && `${perkNews.tips.join(' and ')}, holding Top XP, got a +1 XP tip (you lose nothing).`}
               </span>
             )}
             {phase === 'won' && (

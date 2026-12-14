@@ -127,10 +127,13 @@ export async function startWobble(): Promise<string | null> {
   }
 }
 
-/** Record perks: wobble a friend's next catch game. Returns an error message, or null when it's sent. */
-export async function sendWobble(friendKey: string): Promise<string | null> {
+/**
+ * Record perks: wobble a friend's next catch game, or call them out. Returns an error message, or
+ * null when it's sent.
+ */
+export async function sendPerk(perk: 'wobble' | 'callout', friendKey: string): Promise<string | null> {
   try {
-    const { status, data } = await postJson<{ error?: string }>('/api/perks/wobble', { pilotId: pilotId(), friendKey });
+    const { status, data } = await postJson<{ error?: string }>(`/api/perks/${perk}`, { pilotId: pilotId(), friendKey });
     return status === 200 ? null : (data.error ?? 'That didn’t work. Try again.');
   } catch {
     return 'Server unreachable. Try again.';

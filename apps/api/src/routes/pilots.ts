@@ -27,7 +27,7 @@ import { computeBoard, pilotKey } from '../board.ts';
 import { tierResolver } from '../localRarity.ts';
 import { caughtToday, challengeState, settleChallenge, timeZoneOf, validTimeZone } from '../challenge.ts';
 import { findLive } from '../snapshot.ts';
-import { bestFriendZone, claimBorrow, friendZonesFor, payLandingFee, payTips, settleWobble } from '../perks.ts';
+import { bestFriendZone, claimBorrow, expireCallouts, friendZonesFor, payLandingFee, payTips, settleCallouts, settleWobble } from '../perks.ts';
 import { loadLayouts } from './airport.ts';
 import { catchingZonesOf } from './zones.ts';
 
@@ -159,8 +159,10 @@ export const pilotRoutes: FastifyPluginAsync<{ db: Db; redis: Redis }> = async (
     const perks = async () => {
       if (borrow) await payLandingFee(db, c.pilotId, borrow.friendId);
       const shrug = c.wobbled ? await settleWobble(db, c.pilotId) : undefined;
+      await expireCallouts(db);
+      const callout = await settleCallouts(db, c.pilotId, tier);
       const tips = await payTips(db, c.pilotId);
-      return { shrug, tips: tips.length ? tips : undefined, borrowed: borrow ? { from: borrow.friendName, fee: PERKS.landingFee } : undefined };
+      return { shrug, callout, tips: tips.length ? tips : undefined, borrowed: borrow ? { from: borrow.friendName, fee: PERKS.landingFee } : undefined };
     };
     const extra = await perks().catch((err: unknown) => {
       req.log.warn({ err }, 'record perks failed');

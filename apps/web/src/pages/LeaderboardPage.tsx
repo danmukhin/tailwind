@@ -1,4 +1,4 @@
-import { PERKS, RANKS, RARITY_TIERS, type LeaderboardEntry, type LeaderboardPeriod, type LeaderboardResponse, type RarityTier, type TieBreak } from '@tw/shared';
+import { PERK_NAME, PERK_OF, PERKS, RANKS, RARITY_TIERS, type RecordKey, type LeaderboardEntry, type LeaderboardPeriod, type LeaderboardResponse, type RarityTier, type TieBreak } from '@tw/shared';
 import { X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -12,7 +12,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { TierTag } from '../components/TierTag.tsx';
 import { TIER_HEX, TIER_INK, TIER_LABEL } from '../lib/format.ts';
 import { useReducedMotion } from '../lib/motion.ts';
-import { pilotId, sendWobble, usePilotName } from '../lib/pilot.ts';
+import { pilotId, sendPerk, usePilotName } from '../lib/pilot.ts';
 
 const ordinal = (n: number) => `${n}${n % 10 === 1 && n % 100 !== 11 ? 'st' : n % 10 === 2 && n % 100 !== 12 ? 'nd' : n % 10 === 3 && n % 100 !== 13 ? 'rd' : 'th'}`;
 const title = (level: number) => RANKS[level - 1]?.title ?? '';
@@ -529,45 +529,119 @@ function Records({ records, period }: { records: LeaderboardResponse['records'];
   );
 }
 
-const PERK_RECORD = { rarest: 'Rarest', biggest: 'Top XP', mostCatches: 'Catches', mostTypes: 'Types' } as const;
-
 /**
- * Record perks (2026-12-14, the mild ones): holding a Last 7 days record lets you tease friends a
- * little (a tip from their catches, a wobble, borrowing a sky). Everyone sees what's happened to them.
+ * Record perks (2026-12-14): each Last 7 days record gives its holder a different, mild way to tease
+ * friends (the user: "you should get different boosts from the different records"). All four show,
+ * so everyone sees what each record is worth; yours are the ones you can use.
  */
 function Perks() {
   const perks = usePerks();
   const queryClient = useQueryClient();
-  const [picking, setPicking] = useState(false);
-  const [sending, setSending] = useState<string | null>(null);
-  const [note, setNote] = useState<string | null>(null);
+  const [picking, setPicking] = useState<'wobble' | 'callout' | null>(null);
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState<{ perk: 'wobble' | 'callout'; text: string } | null>(null);
   const p = perks.data;
   if (!p) return null;
-  const holder = p.records.length > 0;
-  if (!holder && p.feed.length === 0 && p.wobblesWaiting.length === 0) {
-    return (
-      <section>
-        <h2 className="border-b border-ink pb-2 font-mono text-[11px] uppercase tracking-[0.08em] text-ink-muted">Record perks</h2>
-        <p className="mt-2.5 text-sm text-ink-muted">Hold a record on the Last 7 days board to tease your friends a little: a tip from their catches, a wobble, and with Catches, borrowing their sky.</p>
-      </section>
-    );
-  }
-  const wobble = async (key: string) => {
-    setSending(key);
-    const err = await sendWobble(key);
-    setSending(null);
-    setPicking(false);
-    setNote(err);
+  const mine = (r: RecordKey) => p.records.includes(r);
+  const send = async (perk: 'wobble' | 'callout', key: string) => {
+    setSending(true);
+    const err = await sendPerk(perk, key);
+    setSending(false);
+    setPicking(null);
+    setError(err ? { perk, text: err } : null);
     void queryClient.invalidateQueries({ queryKey: ['perks'] });
   };
+  /** Pick a friend for a once-a-day perk, or what you did with it today. */
+  const onFriend = (perk: 'wobble' | 'callout', usedOn: string | null, verb: string) =>
+    usedOn ? (
+      <span className="mt-0.5 block text-ink-muted">
+        {verb} {usedOn} today. One a day.
+      </span>
+    ) : p.friends.length === 0 ? (
+      <span className="mt-0.5 block text-ink-muted">Nobody else has played this week.</span>
+    ) : picking !== perk ? (
+      <Button variant="secondary" size="sm" className="mt-2" onClick={() => (setPicking(perk), setError(null))}>
+        Pick a friend
+      </Button>
+    ) : (
+      <span className="mt-2 flex flex-wrap gap-1.5">
+        {p.friends.map((f) => (
+          <Button key={f.key} variant="secondary" size="sm" disabled={!!f.blocked[perk] || sending} title={f.blocked[perk]} onClick={() => void send(perk, f.key)}>
+            {f.displayName}
+            {f.blocked[perk] && <span className="ml-1 text-ink-faint">· {f.blocked[perk]!.toLowerCase()}</span>}
+          </Button>
+        ))}
+        <Button variant="ghost" size="sm" onClick={() => setPicking(null)}>
+          Cancel
+        </Button>
+      </span>
+    );
+  /** "a Rare or rarer"; nothing is rarer than legendary. */
+  const dare = (t: RarityTier | null) => (t ? `${TIER_LABEL[t]}${t === 'legendary' ? '' : ' or rarer'}` : 'plane as rare as your rarest');
+  const rows: { record: RecordKey; label: string; what: string; body: React.ReactNode }[] = [
+    {
+      record: 'biggest',
+      label: 'Top XP',
+      what: `+${PERKS.tipXp} XP whenever a friend catches a plane, up to ${PERKS.tipCap} a day.`,
+      body: (
+        <span className="mt-0.5 block text-ink-muted">
+          <span className="tabular font-display text-base font-semibold text-ink">{p.tipsToday}</span>/{PERKS.tipCap} XP today. +{PERKS.tipXp} whenever a friend catches a plane.
+        </span>
+      ),
+    },
+    {
+      record: 'rarest',
+      label: 'Rarest',
+      what: `Dare a friend to catch a plane as rare as yours within ${PERKS.calloutHours} h: +${PERKS.calloutWin} to them if they do, +${PERKS.calloutHold} to you if not.`,
+      body: (
+        <>
+          {!p.calloutToday && (
+            <span className="mt-0.5 block text-ink-muted">
+              Dare a friend to catch a {dare(p.calloutTier)} in {PERKS.calloutHours} h. They do: +{PERKS.calloutWin} to them. They don&rsquo;t: +{PERKS.calloutHold} to you.
+            </span>
+          )}
+          {onFriend('callout', p.calloutToday, 'Called out')}
+        </>
+      ),
+    },
+    {
+      record: 'mostCatches',
+      label: 'Catches',
+      what: `Catch one plane a day in a friend's zone; they get +${PERKS.landingFee} XP.`,
+      body: (
+        <span className="mt-0.5 block text-ink-muted">
+          {p.borrowedToday
+            ? `Used in ${p.borrowedToday}'s sky today.`
+            : `Planes in a friend's zone show as catchable on your map. Catch one a day there; they get +${PERKS.landingFee} XP.`}
+        </span>
+      ),
+    },
+    {
+      record: 'mostTypes',
+      label: 'Types',
+      what: `Give a friend's next catch game a twist, just for show; +${PERKS.shrugXp} to them if they win anyway.`,
+      body: (
+        <>
+          {!p.wobbledToday && <span className="mt-0.5 block text-ink-muted">Give a friend&rsquo;s next catch game a twist, just for show. One a day.</span>}
+          {onFriend('wobble', p.wobbledToday, 'Wobbled')}
+        </>
+      ),
+    },
+  ];
   const row = 'grid grid-cols-[58px_minmax(0,1fr)] gap-x-2 border-b border-cloud-200 py-2.5';
   const key = 'pt-0.5 font-mono text-[11px] uppercase tracking-[0.04em] text-ink-faint';
   return (
     <section>
-      <h2 className="border-b border-ink pb-2 font-mono text-[11px] uppercase tracking-[0.08em] text-ink-muted">
-        Record perks{holder && ` · ${p.records.map((r) => PERK_RECORD[r]).join(', ')}`}
-      </h2>
+      <h2 className="border-b border-ink pb-2 font-mono text-[11px] uppercase tracking-[0.08em] text-ink-muted">Record perks · last 7 days</h2>
       <ul className="text-sm">
+        {p.calledOut.map((c) => (
+          <li key={`${c.by}${c.endsAt}`} className={row}>
+            <span className={key}>Dare</span>
+            <span>
+              {c.by} called you out: catch a {dare(c.tier)} by {new Date(c.endsAt).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' })} for +{PERKS.calloutWin} XP.
+            </span>
+          </li>
+        ))}
         {p.wobblesWaiting.length > 0 && (
           <li className={row}>
             <span className={key}>Heads up</span>
@@ -576,59 +650,23 @@ function Perks() {
             </span>
           </li>
         )}
-        {holder && (
-          <>
-            <li className={row}>
-              <span className={key}>Tip jar</span>
-              <span>
-                <span className="tabular font-display text-base font-semibold">{p.tipsToday}</span>
-                <span className="text-ink-muted">/{PERKS.tipCap} XP today. +{PERKS.tipXp} whenever a friend catches a plane.</span>
-              </span>
-            </li>
-            <li className={row}>
-              <span className={key}>Wobble</span>
-              <span className="min-w-0">
-                {p.wobbledToday ? (
-                  <span className="text-ink-muted">Sent to {p.wobbledToday} today. One a day.</span>
-                ) : p.friends.length === 0 ? (
-                  <span className="text-ink-muted">Nobody else has played this week.</span>
-                ) : (
-                  <>
-                    <span className="text-ink-muted">Give a friend&rsquo;s next catch game a twist, just for show. One a day.</span>
-                    {!picking ? (
-                      <Button variant="secondary" size="sm" className="mt-2" onClick={() => (setPicking(true), setNote(null))}>
-                        Wobble a friend
-                      </Button>
-                    ) : (
-                      <span className="mt-2 flex flex-wrap gap-1.5">
-                        {p.friends.map((f) => (
-                          <Button key={f.key} variant="secondary" size="sm" disabled={f.blocked != null || sending != null} title={f.blocked ?? undefined} onClick={() => void wobble(f.key)}>
-                            {f.displayName}
-                            {f.blocked && <span className="ml-1 text-ink-faint">· {f.blocked.toLowerCase()}</span>}
-                          </Button>
-                        ))}
-                        <Button variant="ghost" size="sm" onClick={() => setPicking(false)}>
-                          Cancel
-                        </Button>
-                      </span>
-                    )}
-                  </>
-                )}
-                {note && !p.wobbledToday && <span className="mt-1.5 block text-ink-muted" aria-live="polite">{note}</span>}
-              </span>
-            </li>
-            {p.records.includes('mostCatches') && (
-              <li className={row}>
-                <span className={key}>Borrow</span>
-                <span className="text-ink-muted">
-                  {p.borrowedToday
-                    ? `Used in ${p.borrowedToday}'s sky today.`
-                    : `Planes in a friend's zone show as catchable on your map. Catch one a day there; they get +${PERKS.landingFee} XP.`}
-                </span>
-              </li>
-            )}
-          </>
-        )}
+        {rows.map((r) => (
+          <li key={r.record} className={row}>
+            <span className={key}>{r.label}</span>
+            <span className="min-w-0">
+              <span className="font-semibold">{PERK_NAME[PERK_OF[r.record]]}</span>
+              {mine(r.record) ? (
+                <>
+                  <span className="ml-1.5 rounded-[2px] bg-jade-soft px-1 font-mono text-[11px] uppercase text-jade-dark">Yours</span>
+                  {r.body}
+                  {error && PERK_OF[r.record] === error.perk && <span className="mt-1.5 block text-ink-muted" aria-live="polite">{error.text}</span>}
+                </>
+              ) : (
+                <span className="mt-0.5 block text-ink-faint">{r.what}</span>
+              )}
+            </span>
+          </li>
+        ))}
         {p.feed.map((f) => (
           <li key={f.at} className={row}>
             <span className={key}>{new Date(f.at).toLocaleDateString(undefined, { weekday: 'short' })}</span>
