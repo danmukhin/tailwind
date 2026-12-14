@@ -367,7 +367,10 @@ Selecting a plane shows `GET /api/aircraft/:hex`: a ~30 min track (collector kee
     - Overhead bins: bins pop open and a bag slides out; tap to slam it before it falls. A bin with
       a passenger's hand in it is a miss to tap (from epic the hand can come a moment late).
       8 to 12 slams, up to 3 open at once. Just the bins (the seat rows below them were taken
-      out: the user asked what they were).
+      out: the user asked what they were). Redrawn 2026-12-14 (the user: "it doesnt look good"):
+      bigger bins with latches whose doors swing up, suitcases in five colours that slide toward
+      you, the bin outlined red just before its bag drops, bags tumbling onto the aisle carpet, an
+      arm reaching up with its fingers over the edge, and the hint on the ceiling.
     - Gate dash: run to gate B12, tap to jump bags, strollers and mop buckets (a tap just before
       landing still jumps). Moving walkways, a sprint every 4 clean dodges. A trip is a miss; the
       gate closing loses the plane. Jump only (the user found swipe-to-slide too hard).
