@@ -174,7 +174,7 @@ export function FlourishCard({ plane, xp }: { plane: NearbyAircraft; xp: number 
  * Play the flourish as "Caught!" lands. `panel` is the dialog's box and `scope` the radar's, in
  * screen pixels. Call it inside the dialog's GSAP context so everything stops when it closes.
  */
-export function playFlourish(root: HTMLElement, panel: DOMRect, scope: DOMRect, tier: RarityTier, reduceMotion: boolean, onReveal?: () => void) {
+export function playFlourish(root: HTMLElement, panel: DOMRect, scope: DOMRect, tier: RarityTier, reduceMotion: boolean, onReveal?: () => void, onShown?: () => void) {
   const o = ORNATE[tier];
   const q = gsap.utils.selector(root);
   // Timing: k slows everything a little (more the rarer), suspense is the face-down hold, reveal is
@@ -185,6 +185,8 @@ export function playFlourish(root: HTMLElement, panel: DOMRect, scope: DOMRect, 
   const shift = reveal - 0.6;
   // The fanfare starts as the card begins to turn over (just before, for epic's drum roll to lead in).
   if (onReveal) gsap.delayedCall(reduceMotion ? 0 : Math.max(0, reveal - (tier === 'epic' ? 0.4 : 0.05)), onReveal);
+  // Once the card is face up and its rarity has landed, the dialog shows its Done button.
+  if (onShown) gsap.delayedCall(reduceMotion ? 0 : reveal + 0.75 * k + 0.15, onShown);
   const W = window.innerWidth;
   const H = window.innerHeight;
   // A phone shows the catch as a sheet along the bottom; anything wider, as a dialog in the middle.

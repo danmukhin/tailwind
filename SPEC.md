@@ -359,6 +359,9 @@ Selecting a plane shows `GET /api/aircraft/:hex`: a ~30 min track (collector kee
   drum roll leading into a brass chord (epic), and a brass fanfare with timpani, cymbal swell, choir
   and bells (legendary). Synthesized like the other catch sounds; off with sound off or reduced
   motion.
+  Done fades in only once the card has turned over and its rarity has landed (the user: "dont show
+  done button before card is revealed"), and the dialog's X shows only while you play; after that,
+  Done is the way out (the user: "why is there an x button if theres a done button").
   The server no longer rolls anything
   (no `escaped:*` keys); escapes after three misses stay per browser (`lib/escapes.ts`).
 - While a catch is open, the Radar page pins that plane as the target so a rarer arrival can't

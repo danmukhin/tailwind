@@ -123,6 +123,8 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
   /** The minigame panel closes as soon as it's decided, so the scope shows the getaway. */
   const [gameOver, setGameOver] = useState(false);
   const [earnedXp, setEarnedXp] = useState(0);
+  /** The card has turned over: only then does Done appear (the user, 2026-12-13: "dont show done button before card is revealed"). */
+  const [revealed, setRevealed] = useState(false);
   const [sync, setSync] = useState<'pending' | 'counted' | string>('pending');
   /** Set when this catch finished today's challenge. */
   const [challengeBonus, setChallengeBonus] = useState<{ text: string; xp: number } | null>(null);
@@ -497,7 +499,8 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
     const root = rootRef.current;
     const panel = root?.querySelector('[data-anim=panel]')?.getBoundingClientRect();
     const scope = radarRef.current?.getBoundingClientRect();
-    if (root && panel && scope) playFlourish(root, panel, scope, plane.tier, reduceMotion, onReveal);
+    if (root && panel && scope) playFlourish(root, panel, scope, plane.tier, reduceMotion, onReveal, () => setRevealed(true));
+    else setRevealed(true);
   });
 
   /** It gets away: three misses. It's off limits until it leaves your zone and comes back. */
@@ -616,7 +619,8 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
               aria-pressed={!soundIsOn}
               className="!px-2"
             />
-            <Button variant="ghost" size="sm" icon={X} onClick={onClose} aria-label="Close" className="!px-2" />
+            {/* Only while playing: once it's caught or gone, Done is the way out (the user: "why is there an x button if theres a done button"). */}
+            {(phase === 'intro' || phase === 'playing') && <Button variant="ghost" size="sm" icon={X} onClick={onClose} aria-label="Close" className="!px-2" />}
           </div>
         </div>
 
@@ -748,9 +752,12 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
                 </span>
               </p>
             )}
-            <Button variant="dark" size="lg" onClick={onClose} block>
-              Done
-            </Button>
+            {/* Space kept for it, so the dialog doesn't jump when it fades in after the card turns over. */}
+            <div className={`transition-[opacity,visibility] duration-300 ${revealed ? 'visible opacity-100' : 'invisible opacity-0'}`}>
+              <Button variant="dark" size="lg" onClick={onClose} block>
+                Done
+              </Button>
+            </div>
           </div>
         ) : phase === 'reeling' ? (
           // Reeling in: the scope says it all, so nothing below it.
