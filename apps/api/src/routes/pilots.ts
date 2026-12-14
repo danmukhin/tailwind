@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { aircraft, airlines, catches, challengeCompletions, users, type Db } from '@tw/db';
 import {
   aircraftTypeName,
@@ -43,6 +44,13 @@ const pilotSchema = z.object({
   /** The browser's time zone, e.g. "America/Denver". Anything unknown is ignored. */
   timeZone: z.string().max(64).optional(),
 });
+
+/**
+ * A pilot's public key on the leaderboard: a short hash of their id, like chat's author keys and
+ * the Airports board's keys. Pilot ids work like passwords, so they never leave the server for
+ * anyone but their owner.
+ */
+const pilotKey = (uid: string) => createHash('sha256').update(`pilot:${uid}`).digest('hex').slice(0, 12);
 
 const catchSchema = z.object({
   pilotId: z.string().uuid(),
@@ -142,15 +150,20 @@ export const pilotRoutes: FastifyPluginAsync<{ db: Db; redis: Redis }> = async (
     return challengeState(db, id.data);
   });
 
-  /** Top pilots this week or all time, the requesting pilot's own row, and the period's records. */
-  /** A peek into a pilot's hangar (opened from the leaderboard): totals and their best six planes. */
-  app.get<{ Params: { id: string } }>('/pilots/:id/hangar', async (req, reply): Promise<PilotHangarResponse | void> => {
-    const id = z.string().uuid().safeParse(req.params.id);
-    if (!id.success) return reply.code(400).send({ error: 'Invalid pilot id' });
-    const [u] = await db.select({ displayName: users.displayName, avatar: users.avatar, xp: users.xp }).from(users).where(eq(users.id, id.data));
+  /**
+   * A peek into a pilot's hangar (opened from the leaderboard): totals and their best six planes.
+   * Found by the leaderboard's opaque key, never a pilot id (2026-12-13: the board used to hand
+   * out pilot ids, and anyone holding one could sign in as that pilot).
+   */
+  app.get<{ Params: { key: string } }>('/pilots/peek/:key/hangar', async (req, reply): Promise<PilotHangarResponse | void> => {
+    if (!/^[0-9a-f]{12}$/.test(req.params.key)) return reply.code(400).send({ error: 'Invalid pilot' });
+    const ids = await db.select({ id: users.id }).from(users);
+    const id = ids.find((r) => pilotKey(r.id) === req.params.key)?.id;
+    if (!id) return reply.code(404).send({ error: 'Unknown pilot' });
+    const [u] = await db.select({ displayName: users.displayName, avatar: users.avatar, xp: users.xp }).from(users).where(eq(users.id, id));
     if (!u) return reply.code(404).send({ error: 'Unknown pilot' });
     const [totals, rows] = await Promise.all([
-      db.select({ n: count(catches.id), types: countDistinct(catches.typeCode) }).from(catches).where(eq(catches.userId, id.data)),
+      db.select({ n: count(catches.id), types: countDistinct(catches.typeCode) }).from(catches).where(eq(catches.userId, id)),
       db
         .select({
           hex: catches.hex,
@@ -164,7 +177,7 @@ export const pilotRoutes: FastifyPluginAsync<{ db: Db; redis: Redis }> = async (
         })
         .from(catches)
         .leftJoin(aircraft, eq(aircraft.hex, catches.hex))
-        .where(eq(catches.userId, id.data))
+        .where(eq(catches.userId, id))
         .orderBy(desc(catches.tier), desc(catches.caughtAt))
         .limit(60),
     ]);
@@ -247,11 +260,14 @@ export const pilotRoutes: FastifyPluginAsync<{ db: Db; redis: Redis }> = async (
       const airlineName = (icao: string) => names.find((n) => n.icao === icao)?.name ?? null;
       const bestOf = new Map(bestRows.map((r) => [r.userId, r]));
 
+      // Pilot ids stay on the server: each entry carries an opaque key instead.
+      const keyOf = new Map(rows.map((r) => [r.pilotId, pilotKey(r.pilotId)]));
       const all: LeaderboardEntry[] = rows.map((r, i) => {
         const b = bestOf.get(r.pilotId);
         return {
           rank: i + 1,
-          pilotId: r.pilotId,
+          key: keyOf.get(r.pilotId)!,
+          mine: r.pilotId === req.query.pilotId,
           displayName: r.displayName ?? 'Unnamed pilot',
           xp: r.xp ?? 0,
           catches: r.catches,
@@ -263,13 +279,14 @@ export const pilotRoutes: FastifyPluginAsync<{ db: Db; redis: Redis }> = async (
         };
       });
 
-      const you = all.find((e) => e.pilotId === req.query.pilotId) ?? null;
+      const you = all.find((e) => e.mine) ?? null;
       const aboveRow = you && you.rank > 1 ? all[you.rank - 2]! : null;
       const top = (key: 'catches' | 'types') => [...all].sort((a, b) => b[key] - a[key])[0];
       const rarestEntry = [...all].filter((e) => e.best).sort((a, b) => RARITY_TIERS.indexOf(b.best!.tier) - RARITY_TIERS.indexOf(a.best!.tier))[0];
       const big = biggestRows[0];
-      const bigPilot = big ? all.find((e) => e.pilotId === big.userId) : undefined;
-      const record = (e: LeaderboardEntry | undefined, value: string, detail: string) => (e ? { pilotId: e.pilotId, displayName: e.displayName, value, detail } : null);
+      const bigPilot = big ? all.find((e) => e.key === keyOf.get(big.userId)) : undefined;
+      const record = (e: LeaderboardEntry | undefined, value: string, detail: string) =>
+        e ? { key: e.key, mine: e.mine, displayName: e.displayName, value, detail } : null;
 
       return {
         period,

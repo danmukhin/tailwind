@@ -88,7 +88,13 @@ export interface AircraftDetail {
 
 export interface LeaderboardEntry {
   rank: number;
-  pilotId: string;
+  /**
+   * An opaque key for the pilot (a short hash), never their pilot id: a pilot id works like a
+   * password (2026-12-13). Open their hangar with GET /api/pilots/peek/:key/hangar.
+   */
+  key: string;
+  /** This row is the pilot who asked (the request's ?pilotId=). */
+  mine: boolean;
   displayName: string;
   xp: number;
   catches: number;
@@ -105,7 +111,9 @@ export interface LeaderboardEntry {
 
 /** A record for the period and who holds it. */
 export interface LeaderboardRecord {
-  pilotId: string;
+  /** The holder's opaque key, as in LeaderboardEntry. */
+  key: string;
+  mine: boolean;
   displayName: string;
   value: string;
   detail: string;

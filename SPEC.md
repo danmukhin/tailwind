@@ -806,8 +806,14 @@ page, 2026-12-11, because the old page "looked very AI": generic icons, a podium
 - Tap any pilot (podium or row) to peek at their hangar (the user, 2026-12-11): a dialog with
   their XP, catches and types, and their six best airframes (rarest, then newest) with photo,
   rarity, airline and type, the photographer's credit on the photo (2026-12-13, the user asked for
-  it there). Read-only; `GET /api/pilots/:id/hangar`.
+  it there). Read-only; `GET /api/pilots/peek/:key/hangar`.
 `GET /leaderboard` returns all of this (`above`, `records`).
+- **No pilot ids on the board** (fixed 2026-12-13). A pilot id works like a password: with it anyone
+  could make a sign-in code (`POST /api/pilots/link-code`) or build, park, chat and catch as that
+  pilot, and the board used to send every pilot's id. Entries and records now carry an opaque
+  `key` (`sha256('pilot:' + id)`, first 12 hex, like chat's author keys and the Airports board)
+  and `mine` (that row is the `?pilotId=` who asked); the hangar peek finds the pilot by key.
+  No API response carries another pilot's id.
 
 ### My Airport
 A permanent airport you keep building (2026-12-13, the user: "build your own airport with xp and you
@@ -956,6 +962,7 @@ doesn't route, Node's fetch hung 10 s on it and every photo failed.
 | POST | `/catches` | Catch a plane (server re-checks distance) |
 | POST | `/pilots/link-code`, `/pilots/link` | One-time code to play as you on another device |
 | GET | `/pilots/:id/catches` | Every catch the server has, to fill the hangar on any device |
+| GET | `/leaderboard?period&pilotId`, `/pilots/peek/:key/hangar` | Board (opaque keys, never ids) and a read-only hangar peek |
 | GET, POST | `/chat` | Global chat (each message lasts 6 h); send a line or share a catch |
 | GET, POST | `/pilots/:id/airport`, `/airport/build`, `/airport/park`, `/airport/collect` | My Airport: state and sim, build or upgrade, park a plane, collect cash |
 | GET | `/me/collection` | Dex progress, badges, XP |

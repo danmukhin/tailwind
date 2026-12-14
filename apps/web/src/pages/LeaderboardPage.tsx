@@ -27,15 +27,15 @@ export function LeaderboardPage() {
   const [kind, setKind] = useState<'pilots' | 'airports'>('pilots');
   const airports = import.meta.env.DEV && kind === 'airports';
   const [inviting, setInviting] = useState(false);
-  /** The pilot whose hangar is being peeked at. */
-  const [peek, setPeek] = useState<string | null>(null);
+  /** The pilot whose hangar is being peeked at (their board entry: its key, and whether it's you). */
+  const [peek, setPeek] = useState<Peek | null>(null);
   const me = pilotId();
   const board = useLeaderboard(period, me);
   const data = board.data;
   const entries = data?.entries ?? [];
   const you = data?.you ?? null;
-  const youInTop = entries.some((e) => e.pilotId === me);
-  const statusAt = (e: LeaderboardEntry, i: number) => statusFor(e, entries[i - 1], e.pilotId === me ? data!.above : null);
+  const youInTop = entries.some((e) => e.mine);
+  const statusAt = (e: LeaderboardEntry, i: number) => statusFor(e, entries[i - 1], e.mine ? data!.above : null);
   const rest = entries.slice(3);
 
   return (
@@ -93,7 +93,7 @@ export function LeaderboardPage() {
           {entries.length > 0 && (
             <>
               <Standing data={data!} />
-              <Podium entries={entries.slice(0, 3)} me={me} statusAt={statusAt} onOpen={setPeek} onInvite={() => setInviting(true)} />
+              <Podium entries={entries.slice(0, 3)} statusAt={statusAt} onOpen={setPeek} onInvite={() => setInviting(true)} />
 
               <div data-tour="board-list" className="mt-8">
                 {(rest.length > 0 || (you && !youInTop)) && (
@@ -107,14 +107,14 @@ export function LeaderboardPage() {
                 )}
                 <ol>
                   {rest.map((e, k) => (
-                    <Row key={e.pilotId} entry={e} isYou={e.pilotId === me} status={statusAt(e, k + 3)} onOpen={setPeek} />
+                    <Row key={e.key} entry={e} status={statusAt(e, k + 3)} onOpen={setPeek} />
                   ))}
                   {you && !youInTop && (
                     <>
                       <li className="border-b border-cloud-200 py-2 pl-3 font-mono text-ink-faint" aria-hidden>
                         …
                       </li>
-                      <Row entry={you} isYou status={statusFor(you, undefined, data!.above)} onOpen={setPeek} />
+                      <Row entry={you} status={statusFor(you, undefined, data!.above)} onOpen={setPeek} />
                     </>
                   )}
                 </ol>
@@ -126,14 +126,17 @@ export function LeaderboardPage() {
         </section>
 
         <aside className="flex flex-col gap-10 lg:pt-16">
-          {!airports && data && entries.length > 0 && <Records records={data.records} period={period} me={me} />}
+          {!airports && data && entries.length > 0 && <Records records={data.records} period={period} />}
           <YouAre />
         </aside>
       </div>
-      {peek && <PilotPeek pilotId={peek} isYou={peek === me} onClose={() => setPeek(null)} />}
+      {peek && <PilotPeek peek={peek} onClose={() => setPeek(null)} />}
     </div>
   );
 }
+
+/** Whose hangar to peek at: the board's opaque key for them, and whether it's you. */
+type Peek = { key: string; mine: boolean };
 
 /** Step heights for 2nd, 1st and 3rd (1st in the middle, tallest). */
 const STEP = ['h-28', 'h-36', 'h-24'];
@@ -145,15 +148,13 @@ const STEP = ['h-28', 'h-36', 'h-24'];
  */
 function Podium({
   entries,
-  me,
   statusAt,
   onOpen,
   onInvite,
 }: {
   entries: LeaderboardEntry[];
-  me: string;
   statusAt: (e: LeaderboardEntry, i: number) => Status;
-  onOpen: (id: string) => void;
+  onOpen: (peek: Peek) => void;
   onInvite: () => void;
 }) {
   return (
@@ -172,16 +173,16 @@ function Podium({
           );
         }
         const st = statusAt(e, idx);
-        const isYou = e.pilotId === me;
+        const isYou = e.mine;
         return (
           <button
-            key={e.pilotId}
+            key={e.key}
             type="button"
-            onClick={() => onOpen(e.pilotId)}
+            onClick={() => onOpen(e)}
             aria-label={`${ordinal(idx + 1)}: ${e.displayName}, ${e.xp.toLocaleString()} XP. See their hangar.`}
             className="group flex min-w-0 flex-col items-center text-center outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-cloud"
           >
-            <Avatar src={e.avatar} seed={e.pilotId} size={idx === 0 ? 64 : 52} />
+            <Avatar src={e.avatar} seed={e.key} size={idx === 0 ? 64 : 52} />
             <p className="mt-2 w-full truncate font-display text-lg font-semibold leading-tight">
               {e.displayName}
               {isYou && <span className="font-sans text-base font-normal text-ink-muted"> (you)</span>}
@@ -225,8 +226,9 @@ function PeekPhoto({ url, alt, credit }: { url: string | null; alt: string; cred
  * Peek into a pilot's hangar from the leaderboard: who they are, their totals, and their six
  * best planes (rarest first). Read-only.
  */
-function PilotPeek({ pilotId: id, isYou, onClose }: { pilotId: string; isYou: boolean; onClose: () => void }) {
-  const q = usePilotHangar(id);
+function PilotPeek({ peek, onClose }: { peek: Peek; onClose: () => void }) {
+  const q = usePilotHangar(peek.key);
+  const isYou = peek.mine;
   const d = q.data;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -242,7 +244,7 @@ function PilotPeek({ pilotId: id, isYou, onClose }: { pilotId: string; isYou: bo
       <div className="relative max-h-[88vh] w-full max-w-[560px] overflow-y-auto rounded-t-xl bg-white px-5 pb-6 pt-5 sm:rounded-xl">
         <div className="flex items-start justify-between gap-4">
           <div className="flex min-w-0 items-center gap-3">
-            <Avatar src={d?.avatar} seed={id} size={48} />
+            <Avatar src={d?.avatar} seed={peek.key} size={48} />
             <div className="min-w-0">
               <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-ink-muted">{isYou ? 'Your hangar' : 'Hangar'}</p>
               <h2 className="truncate font-display text-2xl font-semibold leading-tight">{d?.displayName ?? '…'}</h2>
@@ -343,25 +345,26 @@ function statusFor(e: LeaderboardEntry, prev: LeaderboardEntry | undefined, abov
 
 const STATUS_TONE: Record<Status['tone'], string> = { lead: 'text-ink', you: 'text-jade', other: 'text-ink-faint' };
 
-function Row({ entry, isYou, status, onOpen }: { entry: LeaderboardEntry; isYou: boolean; status: Status; onOpen: (id: string) => void }) {
+function Row({ entry, status, onOpen }: { entry: LeaderboardEntry; status: Status; onOpen: (peek: Peek) => void }) {
+  const isYou = entry.mine;
   const statusEl = status.text ? <span className={`font-mono text-xs uppercase tracking-[0.05em] ${STATUS_TONE[status.tone]}`}>{status.text}</span> : null;
   return (
     <li
       role="button"
       tabIndex={0}
       aria-label={`${entry.displayName}: see their hangar`}
-      onClick={() => onOpen(entry.pilotId)}
+      onClick={() => onOpen(entry)}
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
-          onOpen(entry.pilotId);
+          onOpen(entry);
         }
       }}
       className={`${COLS} cursor-pointer border-b border-cloud-200 py-3 outline-none hover:bg-white/70 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ink ${isYou ? 'bg-white' : ''}`}
     >
       <Flap text={String(entry.rank).padStart(2, '0')} dim={entry.rank > 3} label={`${ordinal(entry.rank)} place`} />
       <div className="flex min-w-0 items-center gap-2.5">
-        <Avatar src={entry.avatar} seed={entry.pilotId} size={28} />
+        <Avatar src={entry.avatar} seed={entry.key} size={28} />
         <div className="min-w-0">
           <p className="truncate font-semibold leading-tight">
             {entry.displayName}
@@ -460,8 +463,8 @@ const shortPlane = (s: string) => {
 
 /** The period's records in the departure-board font on hairlines, no panel: the rarest plane in its
  *  tier's colour, top XP in jade, and a jade YOU cell on your own records. */
-function Records({ records, period, me }: { records: LeaderboardResponse['records']; period: LeaderboardPeriod; me: string }) {
-  const who = (r: { pilotId: string; displayName: string }) => (r.pilotId === me ? 'You' : r.displayName);
+function Records({ records, period }: { records: LeaderboardResponse['records']; period: LeaderboardPeriod }) {
+  const who = (r: { mine: boolean; displayName: string }) => (r.mine ? 'You' : r.displayName);
   const rarestTier = records.rarest && (RARITY_TIERS as readonly string[]).includes(records.rarest.detail) ? (records.rarest.detail as RarityTier) : null;
   const rows = [
     records.rarest && {

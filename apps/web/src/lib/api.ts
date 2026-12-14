@@ -34,12 +34,12 @@ export function useAircraft(hex: string | null) {
   });
 }
 
-/** Another pilot's best planes, for the leaderboard's hangar peek. */
-export function usePilotHangar(pilotId: string | null) {
+/** Another pilot's best planes, for the leaderboard's hangar peek, by their leaderboard key (never a pilot id). */
+export function usePilotHangar(key: string | null) {
   return useQuery({
-    queryKey: ['pilot-hangar', pilotId],
-    queryFn: () => getJson<PilotHangarResponse>(`/api/pilots/${pilotId}/hangar`),
-    enabled: pilotId != null,
+    queryKey: ['pilot-hangar', key],
+    queryFn: () => getJson<PilotHangarResponse>(`/api/pilots/peek/${key}/hangar`),
+    enabled: key != null,
     staleTime: 60_000,
   });
 }
