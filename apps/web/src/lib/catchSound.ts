@@ -50,7 +50,7 @@ export function audio(): SoundOut | null {
   if (!soundOn()) return null;
   try {
     if (!shared) {
-      preferPlayback();
+      mixWithOtherAudio();
       const ctx = new AudioContext();
       // A compressor in front of the speakers keeps the busy moments from clipping.
       const comp = ctx.createDynamicsCompressor();
@@ -78,35 +78,41 @@ export function primeAudio() {
 }
 
 /**
- * iPhones (the user: "my sound on phone wont work", 2026-12-13): Safari mutes web audio when the
- * phone's silent switch is on, unless the page asks for the "playback" audio session (Safari 17+),
- * the way a video or a game does. The catch: music from another app pauses while Tailwind plays.
+ * Let the phone's own music keep playing (2026-12-13, the user: "on the phone the sound stops my
+ * music as soon as im on the website"). Tailwind asks Safari (17+) for the "ambient" audio session,
+ * which mixes with other apps' audio. It had asked for "playback" so sounds would play with the
+ * silent switch on, but that pauses other apps' music; with "ambient", the silent switch mutes
+ * Tailwind like most games. Setting the type starts no audio, so it's done as soon as this loads.
+ * The ride's engine (ride/engineAudio.ts) calls it too.
  */
-function preferPlayback() {
+export function mixWithOtherAudio() {
   const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
   try {
-    if (session) session.type = 'playback';
+    if (session && session.type !== 'ambient') session.type = 'ambient';
   } catch {
     // Older Safari: no audio session control.
   }
 }
 
 /**
- * iPhones also only start web audio from a finished tap (touchend or click, not the finger landing),
- * so every tap anywhere wakes it, and the first one plays a silent sample to unlock it for good.
- * Later taps bring it back after a call or switching apps.
+ * iPhones only start web audio from a finished tap (touchend or click, not the finger landing). Audio
+ * is never started just for visiting: it's made when a sound first plays (a game or a catch, both
+ * started by a tap). Once it exists, the next finished tap unlocks it with a silent sample, and later
+ * taps wake it after a call or switching apps.
  */
 let unlocked = false;
 function unlockOnTap() {
-  const a = audio();
-  if (!a || unlocked) return;
-  const blip = a.ctx.createBufferSource();
-  blip.buffer = a.ctx.createBuffer(1, 1, 22050);
-  blip.connect(a.ctx.destination);
+  if (!shared || !soundOn()) return;
+  if (shared.ctx.state !== 'running') void shared.ctx.resume().catch(() => {});
+  if (unlocked) return;
+  const blip = shared.ctx.createBufferSource();
+  blip.buffer = shared.ctx.createBuffer(1, 1, 22050);
+  blip.connect(shared.ctx.destination);
   blip.start(0);
   unlocked = true;
 }
 if (typeof window !== 'undefined') {
+  mixWithOtherAudio();
   for (const type of ['touchend', 'click', 'keydown']) window.addEventListener(type, unlockOnTap, { capture: true, passive: true });
 }
 

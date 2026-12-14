@@ -1,3 +1,4 @@
+import { mixWithOtherAudio } from '../lib/catchSound.ts';
 import type { CamMode } from './camera.ts';
 
 /**
@@ -20,6 +21,7 @@ export class EngineAudio {
 
   start() {
     if (this.ctx) return;
+    mixWithOtherAudio(); // don't pause the phone's music
     const ctx = new AudioContext();
     this.ctx = ctx;
     this.master = ctx.createGain();

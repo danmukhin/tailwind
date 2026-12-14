@@ -535,9 +535,12 @@ better and feel more snappier"; desktop unchanged):
   Navigation): the plane in the top-left is the page menu; taps act at once (`touch-action: manipulation`, no tap flash, every
   button dips on press); the app doesn't rubber-band as a whole.
 - No smooth-scroll library and no fade-ups on touch screens: content is simply there.
-- Sound on iPhones (2026-12-13): web audio asks for the "playback" audio session so it plays with
-  the silent switch on (music from another app pauses while it plays), and any finished tap wakes
-  the audio (a silent sample on the first one), also after a call or switching apps.
+- Sound on iPhones (2026-12-13): web audio asks for the "ambient" audio session, so your music from
+  another app keeps playing and Tailwind's sounds mix in (the user: "the sound stops my music as soon
+  as im on the website"; it had asked for "playback", which pauses other apps' music). The trade-off:
+  the silent switch mutes Tailwind, like most games. Audio starts only when a sound first plays, never
+  just for visiting; after that a finished tap wakes it (a silent sample on the first one), also after
+  a call or switching apps.
 - Toasts drop in at the top like the phone's own banners, leave sooner, swipe up or sideways.
 - Radar, "catch first" (picked 2026-12-13 from four layouts): under 768px the plane you can catch
   (or the countdown) comes straight after the heading; the scope shrinks to a small live radar
