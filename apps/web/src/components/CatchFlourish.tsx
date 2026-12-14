@@ -114,7 +114,9 @@ export function FlourishCard({ plane, xp }: { plane: NearbyAircraft; xp: number 
       >
         {TIER_LABEL[plane.tier]}
       </div>
-      <div data-anim="fl-card" className="absolute left-0 top-0 opacity-0" style={{ transformStyle: 'preserve-3d' }}>
+      {/* Hidden with visibility, never faded: opacity below 1 flattens the 3D, and the face turned
+          away would show for a moment (the user saw the card's front flash before the dark back). */}
+      <div data-anim="fl-card" className="invisible absolute left-0 top-0" style={{ transformStyle: 'preserve-3d' }}>
         {/* Front: the card itself, framed by rarity */}
         <div
           className="relative overflow-hidden rounded-[14px]"
@@ -230,16 +232,16 @@ export function playFlourish(root: HTMLElement, panel: DOMRect, scope: DOMRect, 
     }
 
     if (reduceMotion) {
-      gsap.set(card, { x, y, opacity: 1, rotationY: 0 });
+      gsap.set(card, { x, y, visibility: 'visible', rotationY: 0 });
       if (title) gsap.set(title, { opacity: 1 });
       if (halo) gsap.set(halo, { opacity: 1 });
     } else {
-      gsap.set(card, { x: cx - cw / 2, y: cy - ch / 2, scale: 0.3, rotationY: 180, opacity: 0, transformPerspective: 900, transformOrigin: '50% 50%' });
+      gsap.set(card, { x: cx - cw / 2, y: cy - ch / 2, scale: 0.3, rotationY: 180, visibility: 'hidden', transformPerspective: 900, transformOrigin: '50% 50%' });
       // Up out of the scope face down, a held breath (trembling more, the rarer), then it turns over.
       const amp = 1 + RARITY_TIERS.indexOf(tier);
       gsap
         .timeline({ delay: 0.35 })
-        .to(card, { opacity: 1, duration: 0.15 })
+        .set(card, { visibility: 'visible' })
         .to(card, { x, y, scale: 1, duration: 0.65 * k, ease: 'power3.out' }, 0)
         .to(card, {
           keyframes: { rotationZ: [0, -amp, amp, -amp * 1.4, amp * 1.4, -amp * 1.8, amp * 1.8, 0], scale: [1, 1.02, 1, 1.03, 1, 1.05, 1.02, 1] },
