@@ -1,7 +1,7 @@
 import { useGSAP } from '@gsap/react';
 import { Button } from './Button.tsx';
 import { Crosshair, Volume2, VolumeX, X } from 'lucide-react';
-import { CATCH_RADIUS_KM, RARITY_TIERS, TYPE_SPECS, type CatchXp, type NearbyAircraft } from '@tw/shared';
+import { CATCH_RADIUS_KM, PERKS, RARITY_TIERS, TYPE_SPECS, type CatchXp, type NearbyAircraft } from '@tw/shared';
 import { useToast } from './Toaster.tsx';
 import gsap from 'gsap';
 import { useEffect, useRef, useState } from 'react';
@@ -11,7 +11,7 @@ import { catchPlane } from '../lib/catches.ts';
 import { JADE, JADE_DARK, INK, DANGER, planePath, SKY_200, TIER_HEX, TIER_INK } from '../lib/format.ts';
 import { gameSfx } from '../lib/gameSound.ts';
 import { hasSeenGame, markGameSeen } from '../lib/gamesSeen.ts';
-import { pilotId, submitCatch } from '../lib/pilot.ts';
+import { pilotId, startWobble, submitCatch } from '../lib/pilot.ts';
 import { markEscaped } from '../lib/escapes.ts';
 import { catchSounds, primeAudio, setSoundOn, useSoundOn } from '../lib/catchSound.ts';
 import { catchHaptics } from '../lib/haptics.ts';
@@ -133,6 +133,14 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
   const [challengeBonus, setChallengeBonus] = useState<{ text: string; xp: number } | null>(null);
   /** Caught with no misses: the "Perfect" stamp shows. */
   const [perfect, setPerfect] = useState(false);
+  /**
+   * Record perks: who wobbled this game (a twist that's only for show), and what the catch did for
+   * perks: shrugged the wobble off, borrowed a friend's sky, tipped the record holders.
+   */
+  const [wobbleBy, setWobbleBy] = useState<string | null>(null);
+  const wobbledRef = useRef(false);
+  const [perkNews, setPerkNews] = useState<{ shrug?: { xp: number; by: string }; borrowed?: { from: string; fee: number }; tips?: string[] }>({});
+  const birdRef = useRef<SVGSVGElement>(null);
   const { show: toast } = useToast();
   const soundIsOn = useSoundOn();
 
@@ -184,10 +192,16 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
   /** The caught XP's font size: bigger planes, bigger number. */
   const xpFont = Math.round(21 + size * 9);
   // The bonuses won with this catch, as stamps above the XP (bottom first, in the order they stamp on).
+  // Jade: XP for you. Record perks: gold for the tip you gave a record holder (it isn't yours), ink
+  // for the friend's sky you caught it in.
+  const tipNames = perkNews.tips ? (perkNews.tips.length > 2 ? `${perkNews.tips[0]} +${perkNews.tips.length - 1}` : perkNews.tips.join(' & ')) : '';
   const bonuses = [
-    perfect && { id: 'perfect', text: `PERFECT ×${CLEAN_BONUS}` },
-    reward.airportPct > 0 && { id: 'airport', text: `AIRPORT +${reward.airportPct}%` },
-    challengeBonus && { id: 'daily', text: `DAILY +${challengeBonus.xp} XP` },
+    perfect && { id: 'perfect', text: `PERFECT ×${CLEAN_BONUS}`, color: JADE },
+    reward.airportPct > 0 && { id: 'airport', text: `AIRPORT +${reward.airportPct}%`, color: JADE },
+    challengeBonus && { id: 'daily', text: `DAILY +${challengeBonus.xp} XP`, color: JADE },
+    perkNews.shrug && { id: 'shrug', text: `SHRUGGED OFF +${perkNews.shrug.xp} XP`, color: JADE },
+    perkNews.borrowed && { id: 'borrowed', text: `IN ${perkNews.borrowed.from.toUpperCase()}'S SKY`, color: INK },
+    perkNews.tips && { id: 'tip', text: `TIP +1 TO ${tipNames.toUpperCase()}`, color: TIER_INK.legendary },
   ].filter((b) => !!b);
 
   const zoneCenter = () => plane.bearingDeg + game.current.drift.deg;
@@ -219,6 +233,34 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
       };
     },
     { scope: rootRef },
+  );
+
+  // Record perk "Wobble": a friend who holds a record sent this game a twist. It's only for show: the
+  // dialog gives a little wobble and a bird flaps across the top, never over the game itself.
+  useEffect(() => {
+    let live = true;
+    void startWobble().then((by) => {
+      if (!live || !by) return;
+      wobbledRef.current = true;
+      setWobbleBy(by);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
+  useGSAP(
+    () => {
+      if (!wobbleBy || reduceMotion) return;
+      gsap.fromTo('[data-anim=panel]', { rotation: 0 }, { keyframes: { rotation: [0, -1.6, 1.3, -0.7, 0] }, duration: 0.7, ease: 'none', transformOrigin: '50% 100%' });
+      const bird = birdRef.current;
+      const width = rootRef.current?.querySelector('[data-anim=panel]')?.getBoundingClientRect().width ?? 400;
+      if (bird) {
+        gsap.fromTo(bird, { x: -40, y: 0 }, { x: width + 40, duration: 3.2, ease: 'none', repeat: -1, repeatDelay: 3, delay: 0.4 });
+        gsap.to(bird, { y: 6, duration: 0.8, ease: 'sine.inOut', yoyo: true, repeat: -1 });
+        gsap.to(bird.querySelectorAll('[data-anim=wing]'), { scaleY: -0.6, transformOrigin: '50% 100%', duration: 0.18, ease: 'sine.inOut', yoyo: true, repeat: -1 });
+      }
+    },
+    { scope: rootRef, dependencies: [wobbleBy] },
   );
 
   /** (Re)start the sweep in the current direction and speed. */
@@ -309,13 +351,15 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
     setMessage(`Locked on. Reeling it in${misses === 0 ? ', with the perfect bonus' : ''}…`);
 
     const minWait = new Promise((r) => setTimeout(r, reduceMotion ? 0 : REEL_MS));
-    const request = submitCatch({ hex: plane.hex, lat: spot?.lat ?? plane.lat, lon: spot?.lon ?? plane.lon, isRemote: spot?.isRemote ?? false, xp: claim, misses });
+    const request = submitCatch({ hex: plane.hex, lat: spot?.lat ?? plane.lat, lon: spot?.lon ?? plane.lon, isRemote: spot?.isRemote ?? false, xp: claim, misses, wobbled: wobbledRef.current });
     void Promise.all([request, minWait]).then(([r]) => {
       // The bonus stamps are drawn now, so the catch animation below can stamp each one on.
       flushSync(() => {
         setPerfect(misses === 0);
         if (r.ok && r.challenge?.justDone) setChallengeBonus({ text: r.challenge.text, xp: r.challenge.reward });
+        if (r.ok) setPerkNews({ shrug: r.shrug, borrowed: r.borrowed, tips: r.tips });
       });
+      if (r.ok && (r.shrug || r.borrowed || r.tips)) void queryClient.invalidateQueries({ queryKey: ['perks'] });
       // No server: keep the catch in this browser only.
       if (r.unreachable) return land(() => caught(claim, r.error ?? 'Saved in this browser only.'));
       if (r.ok) {
@@ -644,6 +688,13 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
       </svg>
 
       <div data-anim="panel" className="relative max-h-full w-full overflow-y-auto rounded-t-2xl bg-white pb-[env(safe-area-inset-bottom)] sm:max-w-[420px] sm:rounded-xl sm:pb-0">
+        {wobbleBy && (phase === 'intro' || phase === 'playing') && (
+          // The wobble's bird: flaps across the top of the dialog, over the title, never the game.
+          <svg ref={birdRef} aria-hidden viewBox="0 0 24 14" className="pointer-events-none absolute left-0 top-1 z-30 h-4 w-7">
+            <path data-anim="wing" d="M12 9 Q7 1 1 4" fill="none" stroke={INK} strokeWidth="1.8" strokeLinecap="round" />
+            <path data-anim="wing" d="M12 9 Q17 1 23 4" fill="none" stroke={INK} strokeWidth="1.8" strokeLinecap="round" />
+          </svg>
+        )}
         {/* A grab handle, so it reads as a sheet on a phone */}
         <div className="mx-auto mt-2 h-1 w-10 rounded-full bg-cloud-300 sm:hidden" aria-hidden />
         <div className="flex items-start justify-between gap-4 px-5 pt-3 sm:pt-5">
@@ -655,6 +706,12 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
             {(phase === 'intro' || phase === 'playing') && (
               <p className="mt-0.5 text-sm text-ink-muted">
                 {firstTime ? GAME_INFO[kind].how : GAME_INFO[kind].cue}
+              </p>
+            )}
+            {wobbleBy && (phase === 'intro' || phase === 'playing') && (
+              <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-muted">
+                <span style={{ backgroundColor: DANGER }} className="rounded-[3px] px-1.5 py-1 font-display text-[11px] font-bold uppercase leading-none tracking-[0.08em] text-white">Wobbled by {wobbleBy}</span>
+                Just for show. Win anyway for +{PERKS.shrugXp} XP.
               </p>
             )}
           </div>
@@ -756,7 +813,7 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
               drawn (the user: "the spacing is off" on an A380). */}
           {bonuses.map((b, i) => (
             <g key={b.id} data-anim="bonus" data-bonus={b.id} opacity="0" pointerEvents="none" transform={`translate(0 ${(8 - xpFont * 0.74 - 15 - i * 20).toFixed(1)})`}>
-              <rect x={-stampWidth(b.text) / 2} y="-8" width={stampWidth(b.text)} height="16" rx="3" fill={JADE} />
+              <rect x={-stampWidth(b.text) / 2} y="-8" width={stampWidth(b.text)} height="16" rx="3" fill={b.color} />
               <text y="4" textAnchor="middle" fill="#FFFFFF" fontSize="10" fontWeight="700" fontFamily="Barlow Semi Condensed" letterSpacing="0.8">
                 {b.text}
               </text>
@@ -793,7 +850,10 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
               <span className="sr-only">
                 {perfect && `Perfect, ×${CLEAN_BONUS} XP. `}
                 {reward.airportPct > 0 && `My Airport boost, +${reward.airportPct}% (already in this catch's XP). `}
-                {challengeBonus && `Today's challenge done: ${challengeBonus.text}, +${challengeBonus.xp} XP.`}
+                {challengeBonus && `Today's challenge done: ${challengeBonus.text}, +${challengeBonus.xp} XP. `}
+                {perkNews.shrug && `You shrugged off ${perkNews.shrug.by}'s wobble, +${perkNews.shrug.xp} XP. `}
+                {perkNews.borrowed && `Caught in ${perkNews.borrowed.from}'s sky; they get a +${perkNews.borrowed.fee} XP landing fee. `}
+                {perkNews.tips && `Record holders ${perkNews.tips.join(' and ')} got a +1 XP tip (you lose nothing).`}
               </span>
             )}
             {phase === 'won' && (

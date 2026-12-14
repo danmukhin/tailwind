@@ -1,4 +1,4 @@
-import { RANKS, RARITY_TIERS, type LeaderboardEntry, type LeaderboardPeriod, type LeaderboardResponse, type RarityTier, type TieBreak } from '@tw/shared';
+import { PERKS, RANKS, RARITY_TIERS, type LeaderboardEntry, type LeaderboardPeriod, type LeaderboardResponse, type RarityTier, type TieBreak } from '@tw/shared';
 import { X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -7,11 +7,12 @@ import { AirportBoard } from '../components/AirportBoard.tsx';
 import { Avatar } from '../components/Avatar.tsx';
 import { Button, buttonClass, Segmented } from '../components/Button.tsx';
 import { InviteDialog } from '../components/InviteDialog.tsx';
-import { useLeaderboard, usePilotHangar } from '../lib/api.ts';
+import { useLeaderboard, usePerks, usePilotHangar } from '../lib/api.ts';
+import { useQueryClient } from '@tanstack/react-query';
 import { TierTag } from '../components/TierTag.tsx';
 import { TIER_HEX, TIER_INK, TIER_LABEL } from '../lib/format.ts';
 import { useReducedMotion } from '../lib/motion.ts';
-import { pilotId, usePilotName } from '../lib/pilot.ts';
+import { pilotId, sendWobble, usePilotName } from '../lib/pilot.ts';
 
 const ordinal = (n: number) => `${n}${n % 10 === 1 && n % 100 !== 11 ? 'st' : n % 10 === 2 && n % 100 !== 12 ? 'nd' : n % 10 === 3 && n % 100 !== 13 ? 'rd' : 'th'}`;
 const title = (level: number) => RANKS[level - 1]?.title ?? '';
@@ -131,6 +132,7 @@ export function LeaderboardPage() {
 
         <aside className="flex flex-col gap-10 lg:pt-16">
           {!airports && data && entries.length > 0 && <Records records={data.records} period={period} />}
+          {!airports && <Perks />}
           <YouAre />
         </aside>
       </div>
@@ -520,6 +522,119 @@ function Records({ records, period }: { records: LeaderboardResponse['records'];
                 Tied with {r.tie.with.map(who).join(', ')} · {TIE_BY[r.tie.by]}
               </span>
             )}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+const PERK_RECORD = { rarest: 'Rarest', biggest: 'Top XP', mostCatches: 'Catches', mostTypes: 'Types' } as const;
+
+/**
+ * Record perks (2026-12-14, the mild ones): holding a Last 7 days record lets you tease friends a
+ * little (a tip from their catches, a wobble, borrowing a sky). Everyone sees what's happened to them.
+ */
+function Perks() {
+  const perks = usePerks();
+  const queryClient = useQueryClient();
+  const [picking, setPicking] = useState(false);
+  const [sending, setSending] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+  const p = perks.data;
+  if (!p) return null;
+  const holder = p.records.length > 0;
+  if (!holder && p.feed.length === 0 && p.wobblesWaiting.length === 0) {
+    return (
+      <section>
+        <h2 className="border-b border-ink pb-2 font-mono text-[11px] uppercase tracking-[0.08em] text-ink-muted">Record perks</h2>
+        <p className="mt-2.5 text-sm text-ink-muted">Hold a record on the Last 7 days board to tease your friends a little: a tip from their catches, a wobble, and with Catches, borrowing their sky.</p>
+      </section>
+    );
+  }
+  const wobble = async (key: string) => {
+    setSending(key);
+    const err = await sendWobble(key);
+    setSending(null);
+    setPicking(false);
+    setNote(err);
+    void queryClient.invalidateQueries({ queryKey: ['perks'] });
+  };
+  const row = 'grid grid-cols-[58px_minmax(0,1fr)] gap-x-2 border-b border-cloud-200 py-2.5';
+  const key = 'pt-0.5 font-mono text-[11px] uppercase tracking-[0.04em] text-ink-faint';
+  return (
+    <section>
+      <h2 className="border-b border-ink pb-2 font-mono text-[11px] uppercase tracking-[0.08em] text-ink-muted">
+        Record perks{holder && ` · ${p.records.map((r) => PERK_RECORD[r]).join(', ')}`}
+      </h2>
+      <ul className="text-sm">
+        {p.wobblesWaiting.length > 0 && (
+          <li className={row}>
+            <span className={key}>Heads up</span>
+            <span>
+              {p.wobblesWaiting.join(' and ')} wobbled your next catch game. It&rsquo;s only for show: win it for +{PERKS.shrugXp} XP.
+            </span>
+          </li>
+        )}
+        {holder && (
+          <>
+            <li className={row}>
+              <span className={key}>Tip jar</span>
+              <span>
+                <span className="tabular font-display text-base font-semibold">{p.tipsToday}</span>
+                <span className="text-ink-muted">/{PERKS.tipCap} XP today. +{PERKS.tipXp} whenever a friend catches a plane.</span>
+              </span>
+            </li>
+            <li className={row}>
+              <span className={key}>Wobble</span>
+              <span className="min-w-0">
+                {p.wobbledToday ? (
+                  <span className="text-ink-muted">Sent to {p.wobbledToday} today. One a day.</span>
+                ) : p.friends.length === 0 ? (
+                  <span className="text-ink-muted">Nobody else has played this week.</span>
+                ) : (
+                  <>
+                    <span className="text-ink-muted">Give a friend&rsquo;s next catch game a twist, just for show. One a day.</span>
+                    {!picking ? (
+                      <Button variant="secondary" size="sm" className="mt-2" onClick={() => (setPicking(true), setNote(null))}>
+                        Wobble a friend
+                      </Button>
+                    ) : (
+                      <span className="mt-2 flex flex-wrap gap-1.5">
+                        {p.friends.map((f) => (
+                          <Button key={f.key} variant="secondary" size="sm" disabled={f.blocked != null || sending != null} title={f.blocked ?? undefined} onClick={() => void wobble(f.key)}>
+                            {f.displayName}
+                            {f.blocked && <span className="ml-1 text-ink-faint">· {f.blocked.toLowerCase()}</span>}
+                          </Button>
+                        ))}
+                        <Button variant="ghost" size="sm" onClick={() => setPicking(false)}>
+                          Cancel
+                        </Button>
+                      </span>
+                    )}
+                  </>
+                )}
+                {note && !p.wobbledToday && <span className="mt-1.5 block text-ink-muted" aria-live="polite">{note}</span>}
+              </span>
+            </li>
+            {p.records.includes('mostCatches') && (
+              <li className={row}>
+                <span className={key}>Borrow</span>
+                <span className="text-ink-muted">
+                  {p.borrowedToday
+                    ? `Used in ${p.borrowedToday}'s sky today.`
+                    : `Planes in a friend's zone show as catchable on your map. Catch one a day there; they get +${PERKS.landingFee} XP.`}
+                </span>
+              </li>
+            )}
+          </>
+        )}
+        {p.feed.map((f) => (
+          <li key={f.at} className={row}>
+            <span className={key}>{new Date(f.at).toLocaleDateString(undefined, { weekday: 'short' })}</span>
+            <span>
+              {f.text} <span className="tabular font-semibold text-jade-dark">+{f.xp} XP</span>
+            </span>
           </li>
         ))}
       </ul>

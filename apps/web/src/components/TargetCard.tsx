@@ -1,4 +1,4 @@
-import { ZONE_ROOT_MS, ZONE_SETTLE_MS, type NearbyAircraft } from '@tw/shared';
+import { PERKS, ZONE_ROOT_MS, ZONE_SETTLE_MS, type NearbyAircraft } from '@tw/shared';
 import { GAME_INFO, gameFor, gameSummary } from '../games/index.ts';
 import { useGSAP } from '@gsap/react';
 import gsap from 'gsap';
@@ -170,6 +170,12 @@ export function TargetCard({ plane, queue, hovered, onHover, onPick, direction, 
             <p className={`${note}mt-2 text-center font-mono text-xs uppercase tracking-wide text-ink-muted`}>
               {GAME_INFO[gameFor(plane.hex)].name} · {gameSummary(gameFor(plane.hex), plane.tier)}
             </p>
+            {plane.borrowFrom && (
+              // Record perk "Borrow a sky": you hold the Catches record, and this one's in a friend's zone.
+              <p className={`${note}mt-1 text-center text-sm text-ink-muted`}>
+                In {plane.borrowFrom}&rsquo;s sky. Catching it uses today&rsquo;s borrow; they get +{PERKS.landingFee} XP.
+              </p>
+            )}
           </>
         ) : backToZones ? (
           // Can't catch this one, but others are waiting: going back is the main action here.

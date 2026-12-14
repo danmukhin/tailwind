@@ -22,6 +22,7 @@ import { users } from '@tw/db';
 import { eq } from 'drizzle-orm';
 import type { FastifyPluginAsync } from 'fastify';
 import { tierResolver } from '../localRarity.ts';
+import { bestFriendZone, friendZonesFor } from '../perks.ts';
 import type { Redis } from 'ioredis';
 import { z } from 'zod';
 
@@ -60,7 +61,10 @@ export const liveRoutes: FastifyPluginAsync<{ db: Db; redis: Redis }> = async (a
       const factors = ready(tier).filter((z) => insideZone(z, p.lat, p.lon)).map((z) => planeZoneFactor(z.fairness as FairnessReport, p.altitudeFt));
       return factors.length ? Math.max(...factors) : null;
     };
-    const inAnyZone = (p: { lat: number; lon: number }) => inCoverage.some((z) => insideZone(z, p.lat, p.lon));
+    // Record perk "Borrow a sky": friends' zones the Catches holder can catch in today (else none).
+    const friendZones = pilotId ? await friendZonesFor(db, redis, pilotId) : [];
+    const inAnyZone = (p: { lat: number; lon: number }) =>
+      inCoverage.some((z) => insideZone(z, p.lat, p.lon)) || friendZones.some((f) => insideZone(f.zone, p.lat, p.lon));
 
     const raw = await redis.get(REDIS_KEYS.liveSnapshot);
     if (!raw) {
@@ -133,7 +137,9 @@ export const liveRoutes: FastifyPluginAsync<{ db: Db; redis: Redis }> = async (a
           p,
         );
       const tier = tierOf(p);
-      const factor = pilotId && !p.onGround ? zoneFor(p, tier) : null;
+      const own = pilotId && !p.onGround ? zoneFor(p, tier) : null;
+      const borrow = own == null && !p.onGround && friendZones.length ? bestFriendZone(friendZones, p, tier) : null;
+      const factor = own ?? borrow?.factor ?? null;
 
       return {
         ...p,
@@ -160,6 +166,7 @@ export const liveRoutes: FastifyPluginAsync<{ db: Db; redis: Redis }> = async (a
         catchable: !p.onGround && (pilotId ? factor != null : distanceKm <= CATCH_RADIUS_KM),
         zoneFactor: factor,
         zoneStartsAt: pilotId && !p.onGround && factor == null ? startsAt(p, tier) : null,
+        ...(borrow ? { borrowFrom: borrow.friendName } : {}),
         yearBuilt: yearByHex.get(p.hex) ?? null,
       };
     });

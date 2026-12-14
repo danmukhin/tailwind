@@ -20,6 +20,11 @@ export interface NearbyAircraft extends LiveAircraft {
   zoneFactor: number | null;
   /** When the plane is only inside zones that are still settling: when the first one starts (ISO). */
   zoneStartsAt: string | null;
+  /**
+   * Record perk "Borrow a sky": the plane is in this friend's zone, not yours, and you can catch it
+   * there (once a day, while you hold the Catches record). Absent otherwise.
+   */
+  borrowFrom?: string;
   /** From the FAA registry; null for planes registered outside the US. */
   yearBuilt: number | null;
 }
@@ -169,6 +174,8 @@ export interface CatchRequest {
   xp: number;
   /** Misses during the minigame (0 = a clean catch, which earns the no-miss bonus). */
   misses: number;
+  /** Record perks: the game had a friend's wobble on it. */
+  wobbled?: boolean;
 }
 
 export interface CatchResponse {
@@ -177,6 +184,47 @@ export interface CatchResponse {
   error?: string;
   /** Today's challenge after this catch; `justDone` when this catch finished it (bonus paid). */
   challenge?: ChallengeState & { justDone: boolean };
+  /** Record perks: you won a wobbled game anyway (XP paid on top). */
+  shrug?: { xp: number; by: string };
+  /** Record perks: you caught it in a friend's sky; they got a landing fee. */
+  borrowed?: { from: string; fee: number };
+  /** Record perks: holders who got a tip from this catch (you lose nothing). */
+  tips?: string[];
+}
+
+/**
+ * Record perks (2026-12-14, the user: spicy "but they cant be that intense"). Holding a record on the
+ * Last 7 days board lets you tease friends a little; friends never lose anything, and get XP back.
+ */
+export const PERKS = {
+  /** Tip jar: a holder gets this much when a friend catches a plane, */
+  tipXp: 1,
+  /** up to this much a day. */
+  tipCap: 20,
+  /** Wobble: a wobbled friend who wins that game anyway gets this. */
+  shrugXp: 10,
+  /** Borrow a sky: the friend whose zone it was gets this. */
+  landingFee: 5,
+} as const;
+
+export type RecordKey = 'rarest' | 'mostCatches' | 'mostTypes' | 'biggest';
+
+/** GET /api/pilots/:id/perks: your record perks and what's happened to you. */
+export interface PerksResponse {
+  /** Records you hold on the Last 7 days board (empty: no perks to use). */
+  records: RecordKey[];
+  /** Tip jar XP you've had today. */
+  tipsToday: number;
+  /** Wobble: who you used it on today (null: still free, if you hold a record). */
+  wobbledToday: string | null;
+  /** Friends you could wobble (everyone else who played this week); `blocked` says why not. */
+  friends: { key: string; displayName: string; blocked: string | null }[];
+  /** Borrow a sky (Catches holders): whose sky you used today, or null. */
+  borrowedToday: string | null;
+  /** Wobbles waiting for your next catch game: who sent them. */
+  wobblesWaiting: string[];
+  /** The last week of perk news about you, newest first. */
+  feed: { text: string; xp: number; at: string }[];
 }
 
 /** GET /api/pilots/:id/challenge: today's challenge for one pilot. */

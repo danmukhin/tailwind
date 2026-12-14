@@ -900,6 +900,23 @@ page, 2026-12-11, because the old page "looked very AI": generic icons, a podium
   you're behind ("level with Jordan on XP, but they did it in fewer catches. 1 XP more passes
   them."). A record tie goes to whoever has fewer catches, then more XP, then got there first, and
   the record shows a faint "Tied with Alex · fewer catches" line.
+- **Record perks** (2026-12-14; round 2's spicy ideas, toned down after the user said "i like the
+  spicy ones but they cant be that intense"). Holding any record on the **Last 7 days** board
+  (whichever period you're looking at) gives you:
+  - **Tip jar**: +1 XP whenever a friend catches a plane, up to 20 a day. The friend loses nothing;
+    their catch card shows a gold "TIP +1 TO DAN" stamp.
+  - **Wobble**: once a day, pick a friend; their next catch game gets a twist that's only for show
+    (the dialog wobbles, a bird flaps across the top, a red "Wobbled by dan" label). Winning it anyway
+    pays them +10 ("SHRUGGED OFF +10 XP" stamp). Not the same friend two days running.
+  - **Borrow a sky** (Catches holder only): once a day, catch one plane inside a friend's zone. The
+    map marks those planes catchable ("In Sam's sky"); the friend gets +5 XP as a landing fee and can
+    still catch it themselves. The catch is saved at the plane's rough spot, never the friend's zone.
+  Friends are pilots on this week's board. Perk XP is kept in `bonus_xp` (reason tip/shrug/landing_fee)
+  and counts on every board like catch XP; `perk_uses` holds one row per pilot, perk and local day.
+  The Leaderboard's "Record perks" panel shows your tips today, the wobble picker, the borrow, a
+  heads-up when someone wobbled you, and the week's news (landing fees, shrug-offs). Code:
+  `apps/api/src/perks.ts`, with the board itself moved to `apps/api/src/board.ts` (cached 20 s for
+  perks). Routes: `GET /pilots/:id/perks`, `POST /perks/wobble`, `POST /perks/wobble/start`.
 `GET /leaderboard` returns all of this (`above` with its `tie`, `records` each with its `tie`).
 - **No pilot ids on the board** (fixed 2026-12-13). A pilot id works like a password: with it anyone
   could make a sign-in code (`POST /api/pilots/link-code`) or build, park, chat and catch as that

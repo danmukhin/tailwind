@@ -371,3 +371,50 @@ export const airportMeta = pgTable('airport_meta', {
   banked: integer('banked').notNull().default(0),
   clockAt: timestamp('clock_at', { withTimezone: true }).notNull().defaultNow(),
 });
+
+// ─── Record perks (2026-12-14) ───────────────────────────────────────────────
+
+/**
+ * XP that isn't a catch or a daily challenge: record perks. 'tip' (a record holder's +1 when a
+ * friend catches), 'shrug' (+10 for winning a wobbled game), 'landing_fee' (+5 when a record holder
+ * borrows your sky). It counts on the leaderboards like catch XP, and is added to users.xp too.
+ */
+export const bonusXp = pgTable(
+  'bonus_xp',
+  {
+    id: serial('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    xp: integer('xp').notNull(),
+    reason: text('reason').notNull(),
+    /** The other pilot (who caught, who wobbled, who landed); null once they're gone. */
+    fromUserId: text('from_user_id').references(() => users.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('bonus_xp_user_idx').on(t.userId)],
+);
+
+/**
+ * Record perks a holder used: one row per pilot, perk ('wobble' | 'borrow') and their local day, so
+ * each is once a day. `friendId` is who it was used on (for a borrow, whose sky).
+ */
+export const perkUses = pgTable(
+  'perk_uses',
+  {
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    perk: text('perk').notNull(),
+    day: text('day').notNull(),
+    friendId: text('friend_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    /** Wobble: when the friend's catch game started with it (null: still waiting for them). */
+    usedAt: timestamp('used_at', { withTimezone: true }),
+    /** Wobble: the friend won that game anyway (and got the shrug-off XP). */
+    shrugged: boolean('shrugged').notNull().default(false),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.perk, t.day] }), index('perk_uses_friend_idx').on(t.friendId)],
+);

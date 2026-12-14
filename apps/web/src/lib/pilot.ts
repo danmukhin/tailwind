@@ -113,3 +113,26 @@ export async function submitCatch(req: Omit<CatchRequest, 'pilotId'>): Promise<C
     return { ok: false, unreachable: true, error: 'Server unreachable; saved in your hangar only.' };
   }
 }
+
+/**
+ * Record perks: a catch game is starting, so a wobble someone sent you is used on it now. Returns
+ * who sent it (for the game's twist), or null. Never throws.
+ */
+export async function startWobble(): Promise<string | null> {
+  try {
+    const { data } = await postJson<{ by?: string | null }>('/api/perks/wobble/start', { pilotId: pilotId() });
+    return data.by ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** Record perks: wobble a friend's next catch game. Returns an error message, or null when it's sent. */
+export async function sendWobble(friendKey: string): Promise<string | null> {
+  try {
+    const { status, data } = await postJson<{ error?: string }>('/api/perks/wobble', { pilotId: pilotId(), friendKey });
+    return status === 200 ? null : (data.error ?? 'That didn’t work. Try again.');
+  } catch {
+    return 'Server unreachable. Try again.';
+  }
+}

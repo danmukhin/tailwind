@@ -59,6 +59,7 @@ export function PlaneRow({ plane, selected = false, onSelect }: PlaneRowProps) {
             <PlaneName airline={plane.airlineName ?? plane.airlineIcao} type={plane.typeCode ? plane.typeName : 'Model not broadcast'} tier={plane.tier} caught={caught} />
           </div>
           <p className="mt-1 flex flex-wrap gap-x-4">
+            {plane.borrowFrom && c.status === 'ready' && <span className="font-mono text-xs uppercase tracking-wide text-ink-muted">{plane.borrowFrom}&rsquo;s sky</span>}
             <FlightData size="sm" text={plane.onGround ? 'GND' : Math.round(plane.altitudeFt).toLocaleString()} unit={plane.onGround ? undefined : 'ft'} />
             <FlightData
               size="sm"

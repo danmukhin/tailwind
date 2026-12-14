@@ -1,5 +1,4 @@
-import { createHash } from 'node:crypto';
-import { aircraft, airlines, catches, challengeCompletions, users, type Db } from '@tw/db';
+import { aircraft, airlines, catches, users, type Db } from '@tw/db';
 import {
   airportBoost,
   aircraftTypeName,
@@ -7,29 +6,28 @@ import {
   haversineKm,
   insideZone,
   MAX_LOCK_BONUS,
+  PERKS,
   planeZoneFactor,
   type FairnessReport,
   ZONE_SLACK_KM,
   type CatchResponse,
   type ChallengeState,
-  type LeaderboardEntry,
   type LeaderboardResponse,
   type PilotHangarResponse,
   type RarityTier,
-  type TieBreak,
-  RARITY_TIERS,
   rankFor,
   untilText,
   zoneReadyAt,
 } from '@tw/shared';
-import { and, asc, count, countDistinct, desc, eq, gt, inArray, max, sql } from 'drizzle-orm';
+import { and, count, countDistinct, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { FastifyPluginAsync } from 'fastify';
 import type { Redis } from 'ioredis';
 import { z } from 'zod';
-import { config } from '../config.ts';
+import { computeBoard, pilotKey } from '../board.ts';
 import { tierResolver } from '../localRarity.ts';
 import { caughtToday, challengeState, settleChallenge, timeZoneOf, validTimeZone } from '../challenge.ts';
 import { findLive } from '../snapshot.ts';
+import { bestFriendZone, claimBorrow, friendZonesFor, payLandingFee, payTips, settleWobble } from '../perks.ts';
 import { loadLayouts } from './airport.ts';
 import { catchingZonesOf } from './zones.ts';
 
@@ -50,13 +48,6 @@ const pilotSchema = z.object({
   timeZone: z.string().max(64).optional(),
 });
 
-/**
- * A pilot's public key on the leaderboard: a short hash of their id, like chat's author keys and
- * the Airports board's keys. Pilot ids work like passwords, so they never leave the server for
- * anyone but their owner.
- */
-const pilotKey = (uid: string) => createHash('sha256').update(`pilot:${uid}`).digest('hex').slice(0, 12);
-
 const catchSchema = z.object({
   pilotId: z.string().uuid(),
   hex: z.string().regex(/^[0-9a-f]{6}$/),
@@ -65,6 +56,8 @@ const catchSchema = z.object({
   isRemote: z.boolean(),
   xp: z.number().int().min(1).max(10_000),
   misses: z.number().int().min(0).max(5).default(1),
+  /** The game had a record holder's wobble on it (record perks). */
+  wobbled: z.boolean().optional(),
 });
 
 
@@ -100,7 +93,10 @@ export const pilotRoutes: FastifyPluginAsync<{ db: Db; redis: Redis }> = async (
     const now = Date.now();
     const factorOf = (z: { fairness: unknown }) => planeZoneFactor(z.fairness as FairnessReport, plane.altitudeFt);
     const around = (await catchingZonesOf(db, redis, c.pilotId)).filter((z) => insideZone(z, plane.lat, plane.lon, ZONE_SLACK_KM));
-    const zone = around.filter((z) => zoneReadyAt(z.activeAt, tier) <= now).sort((a, b) => factorOf(b) - factorOf(a))[0];
+    let zone = around.filter((z) => zoneReadyAt(z.activeAt, tier) <= now).sort((a, b) => factorOf(b) - factorOf(a))[0];
+    // Record perk "Borrow a sky": the Catches holder may catch one plane a day in a friend's zone.
+    const borrow = zone ? null : bestFriendZone(await friendZonesFor(db, redis, c.pilotId), plane, tier, ZONE_SLACK_KM);
+    if (borrow) zone = borrow.zone;
     if (!zone) {
       const soonest = Math.min(...around.map((z) => zoneReadyAt(z.activeAt, tier)));
       const error = around.length
@@ -126,6 +122,9 @@ export const pilotRoutes: FastifyPluginAsync<{ db: Db; redis: Redis }> = async (
         ),
     ]);
     if ((already?.n ?? 0) > 0) return reply.code(409).send({ ok: false, error: 'Already caught today' });
+    if (borrow && !(await claimBorrow(db, c.pilotId, borrow.friendId))) {
+      return reply.code(409).send({ ok: false, error: 'You’ve already borrowed a sky today' });
+    }
 
     // Same fair-catch rules as the client (including their airport's boost on this plane), then cap
     // at the best possible lock bonus.
@@ -144,8 +143,9 @@ export const pilotRoutes: FastifyPluginAsync<{ db: Db; redis: Redis }> = async (
       airlineIcao: plane.airlineIcao,
       tier,
       xpEarned: total,
-      lat: zone.lat,
-      lon: zone.lon,
+      // A borrowed catch keeps the plane's rough spot, not the friend's zone.
+      lat: borrow ? Math.round(plane.lat * 100) / 100 : zone.lat,
+      lon: borrow ? Math.round(plane.lon * 100) / 100 : zone.lon,
       distanceKm,
       isRemote: c.isRemote,
     });
@@ -155,7 +155,18 @@ export const pilotRoutes: FastifyPluginAsync<{ db: Db; redis: Redis }> = async (
       req.log.warn({ err }, 'daily challenge check failed');
       return undefined;
     });
-    return { ok: true, xp: total, challenge };
+    // Record perks: a failure there must not lose the catch either.
+    const perks = async () => {
+      if (borrow) await payLandingFee(db, c.pilotId, borrow.friendId);
+      const shrug = c.wobbled ? await settleWobble(db, c.pilotId) : undefined;
+      const tips = await payTips(db, c.pilotId);
+      return { shrug, tips: tips.length ? tips : undefined, borrowed: borrow ? { from: borrow.friendName, fee: PERKS.landingFee } : undefined };
+    };
+    const extra = await perks().catch((err: unknown) => {
+      req.log.warn({ err }, 'record perks failed');
+      return {};
+    });
+    return { ok: true, xp: total, challenge, ...extra };
   });
 
   /** Today's challenge for a pilot (the header's Today item). */
@@ -220,124 +231,8 @@ export const pilotRoutes: FastifyPluginAsync<{ db: Db; redis: Redis }> = async (
     };
   });
 
-  app.get<{ Querystring: { period?: string; pilotId?: string } }>(
-    '/leaderboard',
-    async (req): Promise<LeaderboardResponse> => {
-      const period = req.query.period === 'all' ? 'all' : req.query.period === 'day' ? 'day' : 'week';
-      // Today (added 2026-12-13, the user: "add a daily leaderboard"): since midnight in the region's
-      // time zone, so everyone on the board shares the same day.
-      const start =
-        period === 'day'
-          ? sql`(date_trunc('day', now() at time zone ${config.REGION_TZ}) at time zone ${config.REGION_TZ})`
-          : period === 'week'
-            ? sql`now() - interval '7 days'`
-            : null;
-      const since = start ? gt(catches.caughtAt, start) : undefined;
-      // A period's XP is its catches plus the daily-challenge bonuses finished in it.
-      const bonus = sql`coalesce((select sum(${challengeCompletions.xp}) from ${challengeCompletions} where ${challengeCompletions.userId} = ${users.id}${
-        start ? sql` and ${challengeCompletions.completedAt} > ${start}` : sql``
-      }), 0)`;
-      const periodXp = sql<number>`(coalesce(sum(${catches.xpEarned}), 0) + ${bonus})`;
-
-      const [rows, bestRows] = await Promise.all([
-        db
-          .select({
-            pilotId: users.id,
-            displayName: users.displayName,
-            avatar: users.avatar,
-            totalXp: users.xp,
-            xp: periodXp.mapWith(Number),
-            catches: count(catches.id),
-            types: countDistinct(catches.typeCode),
-            bestTier: max(catches.tier),
-            topXp: max(catches.xpEarned),
-          })
-          .from(catches)
-          .innerJoin(users, eq(users.id, catches.userId))
-          .where(since)
-          .groupBy(users.id, users.displayName, users.avatar, users.xp)
-          // Level on XP? Fewer catches ranks higher (more XP a catch; 2026-12-14, the user: "fewer
-          // catches wins"), then whoever got there first (their last catch is the earlier).
-          .orderBy(desc(periodXp), asc(count(catches.id)), asc(max(catches.caughtAt))),
-        // Each pilot's rarest catch in the period (newest first among equals).
-        db
-          .selectDistinctOn([catches.userId], { userId: catches.userId, tier: catches.tier, typeCode: catches.typeCode, airlineIcao: catches.airlineIcao, caughtAt: catches.caughtAt })
-          .from(catches)
-          .where(since)
-          .orderBy(catches.userId, desc(catches.tier), desc(catches.caughtAt)),
-      ]);
-
-      const codes = [...new Set(bestRows.map((r) => r.airlineIcao))];
-      const names = codes.length ? await db.select({ icao: airlines.icao, name: airlines.name }).from(airlines).where(inArray(airlines.icao, codes)) : [];
-      const airlineName = (icao: string) => names.find((n) => n.icao === icao)?.name ?? null;
-      const bestOf = new Map(bestRows.map((r) => [r.userId, r]));
-
-      // Pilot ids stay on the server: each entry carries an opaque key instead.
-      const keyOf = new Map(rows.map((r) => [r.pilotId, pilotKey(r.pilotId)]));
-      const idOf = new Map(rows.map((r) => [pilotKey(r.pilotId), r.pilotId]));
-      const topXpOf = new Map(rows.map((r) => [pilotKey(r.pilotId), r.topXp ?? 0]));
-      const all: LeaderboardEntry[] = rows.map((r, i) => {
-        const b = bestOf.get(r.pilotId);
-        return {
-          rank: i + 1,
-          key: keyOf.get(r.pilotId)!,
-          mine: r.pilotId === req.query.pilotId,
-          displayName: r.displayName ?? 'Unnamed pilot',
-          xp: r.xp ?? 0,
-          catches: r.catches,
-          bestTier: (r.bestTier as RarityTier | null) ?? null,
-          avatar: r.avatar,
-          level: rankFor(r.totalXp).level,
-          types: r.types,
-          best: b ? { tier: b.tier as RarityTier, typeName: aircraftTypeName(b.typeCode), airlineName: airlineName(b.airlineIcao) } : null,
-        };
-      });
-
-      /** What puts `a` ahead of `b` when they're level: fewer catches, more XP, or getting there first. */
-      const splitBy = (a: LeaderboardEntry, b: LeaderboardEntry): TieBreak => (a.catches !== b.catches ? 'catches' : a.xp !== b.xp ? 'xp' : 'first');
-      /**
-       * A record's holder: of the pilots with the best value, whoever has fewer catches, then whoever's
-       * higher on the board (more XP, then first to get there). The others level with them are listed.
-       */
-      const holder = (value: (e: LeaderboardEntry) => number, pool = all) => {
-        if (!pool.length) return null;
-        const best = Math.max(...pool.map(value));
-        const [win, ...rest] = pool.filter((e) => value(e) === best).sort((a, b) => a.catches - b.catches || a.rank - b.rank);
-        return { win: win!, tie: rest.length ? { with: rest.map((e) => ({ displayName: e.displayName, mine: e.mine })), by: splitBy(win!, rest[0]!) } : null };
-      };
-      const record = (h: ReturnType<typeof holder>, value: (e: LeaderboardEntry) => string, detail: (e: LeaderboardEntry) => string = () => '') =>
-        h ? { key: h.win.key, mine: h.win.mine, displayName: h.win.displayName, value: value(h.win), detail: detail(h.win), tie: h.tie } : null;
-
-      const rarest = holder((e) => RARITY_TIERS.indexOf(e.best!.tier), all.filter((e) => e.best));
-      const mostCatches = holder((e) => e.catches);
-      const mostTypes = holder((e) => e.types);
-      const biggest = holder((e) => topXpOf.get(e.key) ?? 0);
-      // The biggest single catch's plane: the holder's catch worth that much (their first, if more than one).
-      const [bigCatch] = biggest
-        ? await db
-            .select({ xp: catches.xpEarned, typeCode: catches.typeCode, airline: airlines.name })
-            .from(catches)
-            .leftJoin(airlines, eq(airlines.icao, catches.airlineIcao))
-            .where(and(since, eq(catches.userId, idOf.get(biggest.win.key)!), eq(catches.xpEarned, topXpOf.get(biggest.win.key) ?? 0)))
-            .orderBy(asc(catches.caughtAt))
-            .limit(1)
-        : [];
-
-      const you = all.find((e) => e.mine) ?? null;
-      const aboveRow = you && you.rank > 1 ? all[you.rank - 2]! : null;
-
-      return {
-        period,
-        entries: all.slice(0, 25),
-        you,
-        above: aboveRow ? { displayName: aboveRow.displayName, gap: aboveRow.xp - you!.xp + 1, tie: aboveRow.xp === you!.xp ? splitBy(aboveRow, you!) : null } : null,
-        records: {
-          rarest: record(rarest, (e) => `${e.best!.airlineName ?? ''} ${e.best!.typeName}`.trim(), (e) => e.best!.tier),
-          mostCatches: record(mostCatches, (e) => `${e.catches} catches`),
-          mostTypes: record(mostTypes, (e) => `${e.types} types`),
-          biggest: bigCatch ? record(biggest, () => `+${bigCatch.xp} XP`, () => `${bigCatch.airline ?? ''} ${aircraftTypeName(bigCatch.typeCode)}`.trim()) : null,
-        },
-      };
-    },
-  );
+  app.get<{ Querystring: { period?: string; pilotId?: string } }>('/leaderboard', async (req): Promise<LeaderboardResponse> => {
+    const period = req.query.period === 'all' ? 'all' : req.query.period === 'day' ? 'day' : 'week';
+    return (await computeBoard(db, period, req.query.pilotId)).response;
+  });
 };

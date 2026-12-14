@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import type { AircraftDetail, ChallengeState, LeaderboardResponse, LiveResponse, PilotHangarResponse, StatsResponse, LeaderboardPeriod } from '@tw/shared';
+import type { AircraftDetail, ChallengeState, LeaderboardResponse, LiveResponse, PerksResponse, PilotHangarResponse, StatsResponse, LeaderboardPeriod } from '@tw/shared';
 import { pilotId } from './pilot.ts';
 
 async function getJson<T>(path: string): Promise<T> {
@@ -67,5 +67,14 @@ export function useChallenge() {
     queryFn: () => getJson<ChallengeState>(`/api/pilots/${pilotId()}/challenge`),
     refetchInterval: 5 * 60_000,
     staleTime: 60_000,
+  });
+}
+
+/** Your record perks (Leaderboard): what you can use, and what's happened to you. */
+export function usePerks() {
+  return useQuery({
+    queryKey: ['perks', pilotId()],
+    queryFn: () => getJson<PerksResponse>(`/api/pilots/${pilotId()}/perks`),
+    refetchInterval: 60_000,
   });
 }
