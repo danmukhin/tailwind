@@ -532,11 +532,11 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
       );
   });
 
-  // Result: the way out slides in, and the catch is reported up once the stamp has settled.
+  // The catch is reported up once the stamp has settled. (Done fades in by itself once the card has
+  // turned over; it no longer slides up, which pushed past the dialog's bottom and flashed a scrollbar.)
   useGSAP(
     () => {
       if (phase !== 'won') return;
-      gsap.from('[data-anim=result]', { y: 12, opacity: 0, duration: 0.3, ease: 'power2.out' });
       gsap.delayedCall(reduceMotion ? 0.01 : 0.8, () => onCaught(earnedXp));
     },
     { scope: rootRef, dependencies: [phase] },
@@ -731,11 +731,14 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
         </HapticArea>
         </div>
 
-        {phase === 'won' ? (
-          // The scope already says it all ("Caught!" and the XP), so this is just the way out.
-          <div data-anim="result" className="px-5 pb-5 pt-3">
-            {sync !== 'pending' && sync !== 'counted' && <p className="mb-3 text-sm" style={{ color: DANGER }}>{sync}</p>}
-            {challengeBonus && (
+        {phase === 'reeling' || phase === 'won' ? (
+          // Reeling in, then caught: one space under the scope, already the height Done needs, so the
+          // dialog keeps still while the card flies and Done just fades into it once the card has turned
+          // over (the user, 2026-12-13: the dialog grew with white space, and a scrollbar flashed).
+          <div className="min-h-[80px] px-5 pb-5 pt-3">
+            <span className="sr-only" aria-live="polite">{message}</span>
+            {phase === 'won' && sync !== 'pending' && sync !== 'counted' && <p className="mb-3 text-sm" style={{ color: DANGER }}>{sync}</p>}
+            {phase === 'won' && challengeBonus && (
               <p className="mb-3 flex items-baseline gap-2 text-sm text-ink">
                 <Check className="size-4 shrink-0 translate-y-[3px] text-jade" strokeWidth={2.5} aria-hidden />
                 <span>
@@ -745,7 +748,7 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
                 </span>
               </p>
             )}
-            {reward.airportPct > 0 && (
+            {phase === 'won' && reward.airportPct > 0 && (
               <p className="mb-3 flex items-baseline gap-2 text-sm text-ink">
                 <Check className="size-4 shrink-0 translate-y-[3px] text-jade" strokeWidth={2.5} aria-hidden />
                 <span>
@@ -755,17 +758,13 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
                 </span>
               </p>
             )}
-            {/* Space kept for it, so the dialog doesn't jump when it fades in after the card turns over. */}
-            <div className={`transition-[opacity,visibility] duration-300 ${revealed ? 'visible opacity-100' : 'invisible opacity-0'}`}>
-              <Button variant="dark" size="lg" onClick={onClose} block>
-                Done
-              </Button>
-            </div>
-          </div>
-        ) : phase === 'reeling' ? (
-          // Reeling in: the scope says it all, so nothing below it.
-          <div className="h-5" aria-live="polite">
-            <span className="sr-only">{message}</span>
+            {phase === 'won' && (
+              <div className={`transition-[opacity,visibility] duration-300 ${revealed ? 'visible opacity-100' : 'invisible opacity-0'}`}>
+                <Button variant="dark" size="lg" onClick={onClose} block>
+                  Done
+                </Button>
+              </div>
+            )}
           </div>
         ) : phase === 'lost' || phase === 'failed' ? (
           // The scope's stamp says "Lost contact"; this is just when you can retry, and the way out.
