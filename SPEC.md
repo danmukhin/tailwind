@@ -902,6 +902,10 @@ scripts/
   `apps/web/dist` with an index.html fallback for app routes), `collector`, Postgres and Redis.
   The app runs `drizzle-kit push` on start. The state before this lives on the
   `backup/before-coolify` branch.
+- **Run with Docker only** (2026-12-14, the user: "make sure my professor can open it if the server
+  link doesnt work"): `docker compose -f docker-compose.standalone.yml up --build` builds the same
+  image as the live site and serves it at http://localhost:8080, with its own project name,
+  volumes and a fixed local database password. No Node.js needed.
 
 ### Leaderboard
 Today, last 7 days or all time (Today added 2026-12-13, the user: "add a daily leaderboard"; it
