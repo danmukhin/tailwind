@@ -1,13 +1,13 @@
 import { useGSAP } from '@gsap/react';
 import { Button } from './Button.tsx';
 import { Crosshair, Volume2, VolumeX, X } from 'lucide-react';
-import { CATCH_RADIUS_KM, PERKS, RARITY_TIERS, TYPE_SPECS, type CatchXp, type NearbyAircraft } from '@tw/shared';
+import { CATCH_RADIUS_KM, missesFor, PERKS, RARITY_TIERS, wobblePaceFor, TYPE_SPECS, type CatchXp, type NearbyAircraft } from '@tw/shared';
 import { useToast } from './Toaster.tsx';
 import gsap from 'gsap';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { catchPlane } from '../lib/catches.ts';
+import { catchPlane, usePilot } from '../lib/catches.ts';
 import { JADE, JADE_DARK, INK, DANGER, planePath, SKY_200, TIER_HEX, TIER_INK } from '../lib/format.ts';
 import { gameSfx } from '../lib/gameSound.ts';
 import { hasSeenGame, markGameSeen } from '../lib/gamesSeen.ts';
@@ -23,7 +23,6 @@ import {
   DRIFT_SECONDS,
   judgeTap,
   LOCK_RULES,
-  MAX_MISSES,
   polar,
   SPEEDUP,
   STRUGGLE,
@@ -125,6 +124,11 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
   phaseRef.current = phase;
   const [locks, setLocks] = useState(0);
   const [misses, setMisses] = useState(0);
+  // Level perks (levels.ts), fixed for this game: Steady hands (a 4th miss from level 14) and the
+  // Wobble shield (a friend's wobble speeds you up less from level 18).
+  const { level } = usePilot();
+  const [maxMisses] = useState(() => missesFor(level));
+  const [wobblePace] = useState(() => wobblePaceFor(level));
   const [dir, setDir] = useState<1 | -1>(1);
   // Feedback only (locks, misses, reeling): the how-to sits once, under the plane's name.
   const [message, setMessage] = useState('');
@@ -248,7 +252,7 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
     void startWobble().then((by) => {
       if (!live || !by) return;
       wobbledRef.current = true;
-      setGamePace(PERKS.wobblePace);
+      setGamePace(wobblePace);
       setWobbleBy(by);
     });
     return () => {
@@ -376,7 +380,7 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
     if (!reduceMotion) {
       gsap.fromTo(radarRef.current, { x: 0 }, { keyframes: { x: [-8, 7, -5, 3, 0] }, duration: 0.3, ease: 'none' });
     }
-    if (g.misses >= MAX_MISSES) return lose();
+    if (g.misses >= maxMisses) return lose();
     setMessage(result === 'early' ? 'Early. Wait for the sweep to reach the zone.' : 'Late. Try on the next pass.');
   });
 
@@ -712,11 +716,11 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
     if (g.busy) return;
     g.misses += 1;
     setMisses(g.misses);
-    if (g.misses >= MAX_MISSES) {
+    if (g.misses >= maxMisses) {
       setGameOver(true);
       return lose();
     }
-    setMessage(`Missed. ${MAX_MISSES - g.misses} ${MAX_MISSES - g.misses === 1 ? 'miss' : 'misses'} left before it gets away.`);
+    setMessage(`Missed. ${maxMisses - g.misses} ${maxMisses - g.misses === 1 ? 'miss' : 'misses'} left before it gets away.`);
   });
 
   return createPortal(
@@ -770,7 +774,7 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
             {wobbleBy && (phase === 'intro' || phase === 'playing') && (
               <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-muted">
                 <span style={{ backgroundColor: DANGER }} className="rounded-[3px] px-1.5 py-1 font-display text-[11px] font-bold uppercase leading-none tracking-[0.08em] text-white">Wobbled by {wobbleBy}</span>
-                This game runs {Math.round((PERKS.wobblePace - 1) * 100)}% faster. Win for +{PERKS.shrugXp} XP; lose or close it and you pay {wobbleBy} {PERKS.wobbleLoss}.
+                This game runs {Math.round((wobblePace - 1) * 100)}% faster. Win for +{PERKS.shrugXp} XP; lose or close it and you pay {wobbleBy} {PERKS.wobbleLoss}.
               </p>
             )}
           </div>
@@ -947,7 +951,7 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
               ) : (
                 <span className="tabular font-display text-base font-semibold text-ink">{reward.xp} XP</span>
               )}
-              <Tally label="Misses" count={MAX_MISSES} filled={misses} color={DANGER} />
+              <Tally label="Misses" count={maxMisses} filled={misses} color={DANGER} />
             </div>
             {/* The perfect bonus you're still on for, struck through after a miss. */}
             <p className={`mt-1 text-right font-mono text-[11px] uppercase tracking-[0.06em] ${misses === 0 ? 'text-jade' : 'text-ink-faint line-through'}`}>

@@ -17,7 +17,7 @@ import {
   type RarityTier,
 } from '@tw/shared';
 import { and, inArray, isNotNull, sql } from 'drizzle-orm';
-import { coverageZonesOf, pilotCoverage } from './zones.ts';
+import { coverageZonesOf, pilotCoverage, pilotLevel } from './zones.ts';
 import { users } from '@tw/db';
 import { eq } from 'drizzle-orm';
 import type { FastifyPluginAsync } from 'fastify';
@@ -42,10 +42,11 @@ export const liveRoutes: FastifyPluginAsync<{ db: Db; redis: Redis }> = async (a
     // catches a plane once it has settled and, for rarer planes, taken root (`zoneReadyAt`).
     const now = Date.now();
     const inCoverage = pilotId ? await coverageZonesOf(db, redis, pilotId) : [];
-    const ready = (tier: RarityTier) => inCoverage.filter((z) => zoneReadyAt(z.activeAt, tier) <= now);
+    const level = pilotId ? await pilotLevel(db, pilotId) : 1;
+    const ready = (tier: RarityTier) => inCoverage.filter((z) => zoneReadyAt(z.activeAt, tier, level) <= now);
     /** If the plane is only in zones not yet ready for its rarity, when the first one will be. */
     const startsAt = (p: { lat: number; lon: number }, tier: RarityTier) => {
-      const t = inCoverage.filter((z) => insideZone(z, p.lat, p.lon)).map((z) => zoneReadyAt(z.activeAt, tier));
+      const t = inCoverage.filter((z) => insideZone(z, p.lat, p.lon)).map((z) => zoneReadyAt(z.activeAt, tier, level));
       return t.length ? new Date(Math.min(...t)).toISOString() : null;
     };
     const yourCoverage = async () => {

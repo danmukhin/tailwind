@@ -1,4 +1,4 @@
-import { PERK_NAME, PERK_OF, PERKS, REACH_BY_LEVEL_KM, ZONE_SETTLE_MS, ZONES_BY_LEVEL, type RecordKey } from '@tw/shared';
+import { PERK_NAME, PERK_OF, PERKS, ZONE_SETTLE_MS, type RecordKey } from '@tw/shared';
 import { Crosshair, Trophy } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
@@ -7,7 +7,9 @@ import { usePerks } from './api.ts';
 import { usePilot } from './catches.ts';
 import { useZones } from './zones.ts';
 
-const LEVEL_KEY = 'tailwind.lastLevel.v1';
+// v2: levels were renumbered (12 → 30, 2026-12-14); a new key so the renumbering isn't shown as a
+// level-up. The first load with it just stores your level.
+const LEVEL_KEY = 'tailwind.lastLevel.v2';
 /** The Last 7 days records you held last time we looked, to say when you take a new one. */
 const RECORDS_KEY = 'tailwind.records.v1';
 
@@ -19,20 +21,9 @@ const PERK_LINE: Record<RecordKey, string> = {
   mostCatches: `Snipe friends ${PERKS.snipesPerDay} times a day: half of their next catch's XP comes to you.`,
   mostTypes: `Make friends' catch games run ${Math.round((PERKS.wobblePace - 1) * 100)}% faster, ${PERKS.wobblesPerDay} a day. If they lose, they pay you ${PERKS.wobbleLoss}.`,
 };
-const ordinal = (n: number) => `${n}${n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th'}`;
 
 /** "a, b and c" */
 export const listText = (items: string[]) => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`);
-
-/** What reaching a level adds, from the real unlock tables. */
-export function unlocksAt(level: number): string[] {
-  const i = level - 1;
-  if (i <= 0) return [];
-  const out: string[] = [];
-  if (ZONES_BY_LEVEL[i]! > ZONES_BY_LEVEL[i - 1]!) out.push(`a ${ordinal(ZONES_BY_LEVEL[i]!)} detection zone`);
-  if (REACH_BY_LEVEL_KM[i]! > REACH_BY_LEVEL_KM[i - 1]!) out.push(`zones up to ${REACH_BY_LEVEL_KM[i]} km from home`);
-  return out;
-}
 
 export interface LevelUp {
   from: number;

@@ -211,6 +211,52 @@ html.no-select * {
     repeating-linear-gradient(118deg, transparent 0%, rgb(255 224 138 / 0.6) 4%, rgb(255 246 208 / 0.6) 7%, rgb(224 164 16 / 0.55) 10%, transparent 14%, transparent 22%),
     repeating-linear-gradient(45deg, rgb(255 255 255 / 0) 0 2px, rgb(255 255 255 / 0.05) 2px 3px);
 }
+/* Level card edges (levels.ts `cardFinishFor`): a metal band round the card, cut out of the middle
+   with a mask so only the rim shows. */
+.card-edge {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  border-radius: inherit;
+  padding: 4px;
+  pointer-events: none;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+.card-edge-silver {
+  background: linear-gradient(135deg, #f7f9fb, #9ba6b3 28%, #eef2f6 50%, #8994a2 72%, #f7f9fb);
+}
+.card-edge-gold {
+  background: linear-gradient(135deg, #fff3c4, #c9971c 28%, #ffe48a 50%, #a67812 72%, #fff3c4);
+}
+.card-edge-prism {
+  background: linear-gradient(120deg, #ff5e7e, #ffcf5c, #7cf0b0, #56c8f5, #b48cff, #ff5e7e, #ffcf5c, #7cf0b0);
+  background-size: 300% 300%;
+  animation: card-prism 6s linear infinite;
+}
+@keyframes card-prism {
+  to {
+    background-position: 300% 0;
+  }
+}
+/* Tailwind Legend: a wide black frame with a gold line inside it. */
+.card-edge-legend {
+  padding: 7px;
+  background: linear-gradient(135deg, #ffe48a, #c9971c 50%, #ffe48a);
+}
+.card-edge-legend::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  border: 5px solid #0c0c0e;
+}
+@media (prefers-reduced-motion: reduce) {
+  .card-edge-prism {
+    animation: none;
+  }
+}
 /* White words over a photo: a soft shadow so they hold on a pale sky. */
 .card-words {
   text-shadow: 0 1px 2px rgb(10 18 40 / 0.55), 0 0 10px rgb(10 18 40 / 0.25);

@@ -1,4 +1,4 @@
-import { RANKS, reachForLevel, zonesForLevel } from '@tw/shared';
+import { RANKS, reachForLevel, unlocksAt, zonesForLevel } from '@tw/shared';
 import { useState } from 'react';
 import { usePilot } from '../lib/catches.ts';
 import { usePilotName } from '../lib/pilot.ts';
@@ -11,8 +11,8 @@ import { bigSize } from './SmallCard.tsx';
  * You, as a trading card (decided 2026-12-10): the Hangar's pilot card, kept apart from the plane
  * carousel. Front, in the planes' "big numbers" style on navy: your level on top, your shoulder board
  * where a plane's photo would be with a bar to the next rank, your name, rank and XP, then your
- * zones, reach and what the next rank unlocks. Click or tap it (or Enter) to turn it over: every rank,
- * the XP it takes and how many zones it gives.
+ * zones, reach and what the next rank unlocks. Click or tap it (or Enter) to turn it over: your rank
+ * and the next six, the XP each takes and what it unlocks (30 ranks don't fit on a card).
  */
 export function PilotCard() {
   const { xp, level, rank, next, progress, xpToNext } = usePilot();
@@ -64,17 +64,24 @@ export function PilotCard() {
 
         {/* Back: the whole ladder */}
         <div className="card-face card-back flex flex-col overflow-hidden rounded-[15px] bg-[#1D2A50] px-3.5 pb-3 pt-3.5 text-white shadow-float" aria-hidden={!flipped}>
-          <p className="font-mono text-[10px] uppercase tracking-[0.08em] text-white/80">Every rank</p>
+          {/* 30 ranks don't fit on a card: yours and the next six, each with what it unlocks */}
+          <p className="font-mono text-[10px] uppercase tracking-[0.08em] text-white/80">
+            Next ranks <span className="text-white/50">· {level} of {RANKS.length}</span>
+          </p>
           <ol className="mt-2 font-mono text-[9.5px] uppercase leading-none tracking-[0.03em]">
-            {RANKS.map((r, i) => {
-              const l = i + 1;
+            {RANKS.slice(Math.max(0, Math.min(level - 1, RANKS.length - 7)), Math.max(0, Math.min(level - 1, RANKS.length - 7)) + 7).map((r) => {
+              const l = RANKS.indexOf(r) + 1;
+              const tags = unlocksAt(l).map((u) => u.tag);
               return (
-                <li key={r.title} className={`flex justify-between gap-2 border-t border-white/20 py-[5px] ${l > level ? 'text-white/45' : l === level ? 'text-white' : 'text-white/75'}`}>
-                  <span className="min-w-0 truncate">
-                    {l === level && '▸ '}
-                    {r.title}
+                <li key={r.title} className={`border-t border-white/20 py-[5px] ${l > level ? 'text-white/55' : 'text-white'}`}>
+                  <span className="flex justify-between gap-2">
+                    <span className="min-w-0 truncate">
+                      {l === level && '▸ '}
+                      {r.title}
+                    </span>
+                    <span className="shrink-0">{r.minXp.toLocaleString()} XP</span>
                   </span>
-                  <span className="shrink-0">{r.minXp.toLocaleString()} XP</span>
+                  {l > level && tags.length > 0 && <span className="mt-[3px] block truncate text-[8.5px] text-jade-soft">{tags.join(' · ')}</span>}
                 </li>
               );
             })}

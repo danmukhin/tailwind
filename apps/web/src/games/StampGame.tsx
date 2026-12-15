@@ -27,6 +27,8 @@ interface Stamp {
   need: number;
   slam: number;
   cool: number;
+  /** Seconds left of the 3-2-1 before the belt starts (2026-12-14, the user: "stamp it also needs a 3 2 1"). */
+  count: number;
 }
 
 const SX = 160;
@@ -48,8 +50,17 @@ const nextSpeed = (s: Stamp) => {
 
 const def: CanvasGameDef<Stamp> = {
   label: 'Stamp it. Tap to stamp the empty box on each passport as it passes under the stamp. Not the photo.',
-  init: () => ({ pp: [], v: L(160, 185, 210), vt: L(160, 185, 210), belt: 0, ok: 0, need: Li(6, 7, 8), slam: -1, cool: 0 }),
+  init: () => ({ pp: [], v: L(160, 185, 210), vt: L(160, 185, 210), belt: 0, ok: 0, need: Li(6, 7, 8), slam: -1, cool: 0, count: 3 }),
   step(s, dt, api) {
+    if (s.count > 0) {
+      // A beep on each number, a higher one as the belt starts.
+      const before = Math.ceil(s.count);
+      s.count -= dt;
+      const after = Math.ceil(s.count);
+      if (after !== before) sfx.beep(after > 0 ? 660 : 990, after > 0 ? 0.08 : 0.14, 0.06);
+      if (s.pp.length === 0) s.pp.push(make(220));
+      return;
+    }
     s.cool = Math.max(0, s.cool - dt);
     if (s.slam >= 0) {
       s.slam += dt;
@@ -72,7 +83,7 @@ const def: CanvasGameDef<Stamp> = {
     s.pp = s.pp.filter((p) => p.x + PW > -20);
   },
   down(s, _x, _y, api) {
-    if (s.cool > 0) return;
+    if (s.count > 0 || s.cool > 0) return;
     s.cool = 0.2;
     s.slam = 0;
     sfx.thud(0.45);
@@ -202,6 +213,25 @@ const def: CanvasGameDef<Stamp> = {
       }
     }
     text(g, 'TAP TO STAMP THE EMPTY BOX', 12, 212, 8, C.ink);
+    if (s.count > 0) {
+      // 3, 2, 1 over the belt, each number popping in big and settling.
+      const n = Math.ceil(s.count);
+      const u = n - s.count; // 0 as the number appears, 1 as it ends
+      g.fillStyle = 'rgba(238,241,247,.72)';
+      g.fillRect(0, 0, W, H);
+      g.save();
+      g.translate(W / 2, 112);
+      const k = 1.35 - Math.min(1, u * 4) * 0.35;
+      g.scale(k, k);
+      g.globalAlpha = u > 0.8 ? (1 - u) / 0.2 : 1;
+      g.font = '700 64px "Barlow Semi Condensed", system-ui, sans-serif';
+      g.fillStyle = C.ink;
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillText(String(n), 0, 0);
+      g.restore();
+      text(g, 'GET READY', W / 2, 160, 9, C.muted, 'center');
+    }
   },
 };
 

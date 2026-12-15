@@ -28,11 +28,13 @@ export const zoneInCoverage = (z: ZoneCenter, c: { lat: number; lon: number; rad
 export const ZONE_RADIUS_KM = CATCH_RADIUS_KM;
 
 /** Zones allowed at each level (index 0 = level 1). */
-// One entry per level (RANKS). Never less than the original 8-level tables gave at the same XP.
-export const ZONES_BY_LEVEL = [1, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7] as const;
+// One entry per level (RANKS). Never less than the old 12-level tables gave at the same XP; from
+// level 23 the count goes past the old top of 7, up to 10 at Tailwind Legend.
+export const ZONES_BY_LEVEL = [1, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 6, 6, 6, 6, 7, 7, 7, 7, 8, 8, 8, 8, 9, 9, 9, 10] as const;
 
 /** How far a zone's center may be from your home, km, at each level. */
-export const REACH_BY_LEVEL_KM = [30, 60, 100, 150, 200, 275, 350, 380, 410, 440, 440, 440] as const;
+// Grows a little at every level up to 440 km (level 17); a coverage area is 463 km across its radius.
+export const REACH_BY_LEVEL_KM = [30, 60, 100, 125, 150, 175, 200, 240, 275, 310, 350, 365, 380, 395, 410, 425, 440, 440, 440, 440, 440, 440, 440, 440, 440, 440, 440, 440, 440, 440] as const;
 
 /** A new or moved zone starts catching after this long, so zones can't chase planes. */
 export const ZONE_SETTLE_MS = 5 * 60 * 1000;
@@ -50,9 +52,29 @@ export const ZONE_ROOT_MS: Record<RarityTier, number> = {
   legendary: 12 * 3600 * 1000,
 };
 
+/**
+ * Higher levels root faster (2026-12-14, levels.ts): [level, rarity, hours]. Rare 45 min from level
+ * 12 and 30 min from 22; epic 2 h from 16 and 1.5 h from 25; legendary 8 h from 20 and 6 h from 26.
+ */
+export const FASTER_ROOTS: readonly (readonly [number, RarityTier, number])[] = [
+  [12, 'rare', 0.75],
+  [16, 'epic', 2],
+  [20, 'legendary', 8],
+  [22, 'rare', 0.5],
+  [25, 'epic', 1.5],
+  [26, 'legendary', 6],
+];
+
+/** How long a zone takes to root for a rarity at a level, ms. */
+export function rootMsFor(tier: RarityTier, level = 1): number {
+  let ms = ZONE_ROOT_MS[tier];
+  for (const [l, t, h] of FASTER_ROOTS) if (t === tier && level >= l) ms = Math.min(ms, h * 3600 * 1000);
+  return ms;
+}
+
 /** When a zone (activeAt = end of its 5-minute settle) starts catching planes of this rarity, ms. */
-export const zoneReadyAt = (activeAt: number | string | Date, tier: RarityTier) =>
-  new Date(activeAt).getTime() - ZONE_SETTLE_MS + ZONE_ROOT_MS[tier];
+export const zoneReadyAt = (activeAt: number | string | Date, tier: RarityTier, level = 1) =>
+  new Date(activeAt).getTime() - ZONE_SETTLE_MS + rootMsFor(tier, level);
 
 /** activeAt for a zone that counts as fully rooted from now (a brand-new pilot's first zone at home). */
 export const rootedActiveAt = (now = Date.now()) => new Date(now - ZONE_ROOT_MS.legendary + ZONE_SETTLE_MS);

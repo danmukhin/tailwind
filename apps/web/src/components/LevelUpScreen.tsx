@@ -1,17 +1,25 @@
 import { useGSAP } from '@gsap/react';
-import { RANKS } from '@tw/shared';
+import { RANKS, unlocksAt, type Unlock } from '@tw/shared';
 import gsap from 'gsap';
-import { Crosshair, Expand, X } from 'lucide-react';
+import { CalendarCheck, Crosshair, Expand, Hand, Shield, Sparkles, Sprout, X } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { levelUpSounds } from '../lib/catchSound.ts';
-import { unlocksAt } from '../lib/milestones.tsx';
 import { Button } from './Button.tsx';
 import { ShoulderBoard } from './ShoulderBoard.tsx';
 
 gsap.registerPlugin(useGSAP);
 
 const BURST = 22;
+const UNLOCK_ICON: Record<Unlock['kind'], typeof X> = {
+  zone: Crosshair,
+  reach: Expand,
+  root: Sprout,
+  challenge: CalendarCheck,
+  misses: Hand,
+  wobble: Shield,
+  finish: Sparkles,
+};
 const BURST_COLORS = ['#0F7A68', '#E0A410', '#2A8C95', '#55A69C', '#1E2A4A'];
 
 /**
@@ -24,7 +32,7 @@ export function LevelUpScreen({ from, to, onClose, onPlaceZone }: { from: number
   const [pinned, setPinned] = useState(false);
   const rank = RANKS[to - 1]!;
   const unlocked = Array.from({ length: Math.max(0, to - from) }, (_, k) => unlocksAt(from + k + 1)).flat();
-  const zoneUnlocked = unlocked.some((u) => u.includes('detection zone'));
+  const zoneUnlocked = unlocked.some((u) => u.kind === 'zone');
 
   // Entrance: the panel drops in, the old board bobs, waiting for the tap.
   const { contextSafe } = useGSAP(
@@ -136,20 +144,17 @@ export function LevelUpScreen({ from, to, onClose, onPlaceZone }: { from: number
             <ul className="mx-auto mt-3 max-w-[300px] space-y-2 text-left">
               {unlocked.length ? (
                 unlocked.map((u) => {
-                  const Icon = u.includes('detection zone') ? Crosshair : Expand;
+                  const Icon = UNLOCK_ICON[u.kind];
                   return (
-                    <li key={u} data-anim="unlock" className="flex items-center gap-3 border-t border-cloud-200 pt-2 opacity-0">
+                    <li key={u.text} data-anim="unlock" className="flex items-center gap-3 border-t border-cloud-200 pt-2 opacity-0">
                       <Icon size={20} className="shrink-0 text-jade" aria-hidden />
-                      <span>
-                        <span className="text-ink-muted">Unlocked </span>
-                        {u}
-                      </span>
+                      <span>{u.text}</span>
                     </li>
                   );
                 })
               ) : (
                 <li data-anim="unlock" className="border-t border-cloud-200 pt-2 text-center text-ink-muted opacity-0">
-                  Keep catching to unlock more zones.
+                  Keep catching to unlock more.
                 </li>
               )}
             </ul>

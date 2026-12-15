@@ -13,6 +13,7 @@ import {
 import { ChevronDown, Move, X } from 'lucide-react';
 import { useState } from 'react';
 import { DANGER } from '../lib/format.ts';
+import { usePilot } from '../lib/catches.ts';
 import { isActive, useRooting, useZoneStatus } from '../lib/zones.ts';
 import { ZonesAway } from './ZonesAway.tsx';
 import { Button } from './Button.tsx';
@@ -167,7 +168,7 @@ function NextReach({ xp }: { xp: number }) {
 
 function ZoneRow({ zone, n, busy, onMove, onRemove }: { zone: Zone; n: number; busy: boolean; onMove: () => void; onRemove: () => void }) {
   const status = useZoneStatus(zone);
-  const rooting = useRooting(zone);
+  const rooting = useRooting(zone, usePilot().level);
   const [open, setOpen] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const pending = status !== 'Active';

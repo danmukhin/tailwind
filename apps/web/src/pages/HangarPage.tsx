@@ -65,7 +65,7 @@ function cardInfo(t: TypeEntry, catches: LocalCatch[]): CardInfo {
  * XP) apart from them. Nothing else (the sets and logbook were taken off 2026-12-10). Rank and XP live in the profile menu.
  */
 export function HangarPage() {
-  const { catches } = usePilot();
+  const { catches, level } = usePilot();
   const { hash } = useLocation();
   const navigate = useNavigate();
   const [order, setOrder] = useState<Order>('most');
@@ -135,7 +135,7 @@ export function HangarPage() {
                   label="Your cards"
                   renderCard={(i, isFront) => {
                     const c = cards[i]!;
-                    return <PlaneCard plane={c.plane} metrics={c.metrics} flipped={isFront && flipped} inHangar={c.t.count} ribbons={c.t.ribbons} />;
+                    return <PlaneCard plane={c.plane} metrics={c.metrics} flipped={isFront && flipped} inHangar={c.t.count} ribbons={c.t.ribbons} level={level} />;
                   }}
                 />
               </div>

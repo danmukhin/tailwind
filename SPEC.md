@@ -106,16 +106,36 @@ Living next to an airport would mean endless easy catches, so (`packages/shared/
 - Same airline + type caught again the same day: ×0.5 for the 2nd, ×0.25 for the 3rd+.
 
 ### Progression
-12 levels by total XP (`RANKS` in progression.ts): Cadet 0, Student Pilot 100, Private Pilot 300,
-Instrument Rated 700, Commercial Pilot 1,400, First Officer 2,300, Senior First Officer 3,600,
-Captain 5,500, Senior Captain 8,000, Chief Pilot 11,500, Sky Ace 16,000, Tailwind Legend 22,000.
-(A 25-level ladder was tried and felt like too many.) Levels unlock zones and reach, nothing else.
+30 levels by total XP (`RANKS` in progression.ts; 2026-12-14, the user: "ive played for like a few
+days and im already almost at tailwind legend" and "30 levels is good, but i also want to get things
+at different levels that would make the game more interesting"). It replaced a 12-level ladder (Cadet
+to Tailwind Legend at 22,000); every old threshold is still a boundary, so nobody loses zones or
+reach. Plane Spotter 0, Ramp Rookie 100, Student Pilot 300, First Solo 500, Private Pilot 700, Night
+Rated 1,000, Instrument Rated 1,400, Multi-Engine 1,800, Commercial Pilot 2,300, Flight Instructor
+2,900, Bush Pilot 3,600, Regional First Officer 4,500, Regional Captain 5,500, First Officer 6,700,
+Senior First Officer 8,000, Captain 9,600, Senior Captain 11,500, Widebody Captain 13,600, Long-Haul
+Captain 16,000, Check Captain 19,000, Chief Pilot 22,000, Test Pilot 26,000, Airshow Pilot 31,000,
+Record Breaker 37,000, Flying Ace 44,000, Ace of Aces 52,000, Sky Master 62,000, Stratosphere 75,000,
+Living Legend 95,000, Tailwind Legend 120,000.
+Every level unlocks something (`unlocksAt` in `packages/shared/src/levels.ts`, shown on the level-up
+screen and as tags on the level ladder):
+- Zones (`ZONES_BY_LEVEL`): 1, 2, 3 at level 3, then one more at 7, 11, 15, 19, 23, 27 and 30 (10).
+- Reach (`REACH_BY_LEVEL_KM`): 30 km rising to 440 km at level 17.
+- Faster rooting (`FASTER_ROOTS`, server-checked): moved zones catch rare planes after 45 min (12)
+  then 30 min (22), epic after 2 h (16) then 1.5 h (25), legendary after 8 h (20) then 6 h (26).
+- Daily challenge bonus (server-paid): +25% XP from level 10, +50% from 24.
+- Steady hands: 4 misses before a plane gets away in a real catch, from level 14 (Practice keeps 3).
+- Wobble shield: a friend's wobble speeds your game up 25% instead of 50% from level 18, 10% from 29.
+- Card finishes on your plane cards (main card and Hangar): silver edge (6), gold edge (13), prism
+  edge (21), full shine on every card (28), black and gold Legend cards (30).
+- Shoulder boards: stripes up to 4 (Captain, 16), then silver stars; gold stripes and stars from
+  Flying Ace (25); Tailwind Legend wears a black board.
 Reaching a level opens the level-up screen (`components/LevelUpScreen.tsx`, 2026-12-11, the user:
 "more exciting, like a minigame screen"; it replaced a toast): it waits until any catch screen has
 closed, then shows your old shoulder board; you tap "Pin it on" and the new one punches in with a
 burst and a shake, the level number rolls over, and the rank and what it unlocked drop in, with
-"Place a zone" when a zone was unlocked. The last level seen stays in `tailwind.lastLevel.v1`, so
-nobody gets a stale one after a deploy. In dev, `?levelup=1-2` shows it.
+"Place a zone" when a zone was unlocked. The last level seen stays in `tailwind.lastLevel.v2` (v2 since the
+30-level renumbering, so it isn't shown as a level-up), so nobody gets a stale one after a deploy. In dev, `?levelup=1-2` shows it.
 Level-up sounds (2026-12-13, the user: "add sound animations for reaching a new level",
 `levelUpSounds` in `lib/catchSound.ts`): a two-note call as the screen appears; pinning the stripe on
 plays a thump and metal clink, confetti crackle, ticks as the number rolls and a bell as it lands, a
@@ -389,7 +409,8 @@ Selecting a plane shows `GET /api/aircraft/:hex`: a ~30 min track (collector kee
     - Stack the cans: a crane swings a ULD; tap to drop it on the stack. Overhang is cut off, a
       dead-on drop grows it back a little; missing or too thin is a miss. 6 to 8 cans.
     - Stamp it: passports ride a belt under a stamp; tap to stamp the empty box, not the photo
-      (either page). The belt changes speed for each passport. 6 to 8 stamps.
+      (either page). The belt changes speed for each passport. 6 to 8 stamps. Starts with a 3-2-1
+      countdown over a frozen belt (2026-12-14, the user: "stamp it also needs a 3 2 1").
     - Loop the loop: drag the plane along a painted course, one loop on commons, two on rare,
       three tighter ones on legendary (the user: "10 is too many loops"). Leaving the green is a
       miss and goes back to the last quarter checkpoint; time running out is a miss (+4 s). A new
@@ -483,7 +504,8 @@ this on every catch (`POST /api/catches`), so a client can't fake a location.
   plane", then picked this from an options page): a new or moved zone catches common and uncommon
   planes after the 5-minute settle, rare after 1 hour, epic after 3 hours and legendary after 12
   (`ZONE_ROOT_MS`, `zoneReadyAt`), counted from when it was placed or moved. No flight lasts long
-  enough to wait out a legendary, so you can't chase one. The server applies it to catches, the
+  enough to wait out a legendary, so you can't chase one. Higher levels root sooner (`FASTER_ROOTS`, down
+  to rare 30 min, epic 1.5 h, legendary 6 h; `zoneReadyAt(activeAt, tier, level)`). The server applies it to catches, the
   live list (`catchable`, `zoneStartsAt` = when a zone can catch that plane) and alerts (a zone
   counts only if it's ready by the time the plane arrives). The Zones panel shows "Taking root:
   epic in 2 h 20 min · legendary in 11 h 20 min" under a zone until it's done. A pilot's first zone

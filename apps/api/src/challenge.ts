@@ -1,5 +1,5 @@
 import { catches, challengeCompletions, users, type Db } from '@tw/db';
-import { challengeProgress, type ChallengeCatch, type ChallengeState, type RarityTier } from '@tw/shared';
+import { challengeBonusFor, challengeProgress, rankFor, type ChallengeCatch, type ChallengeState, type RarityTier } from '@tw/shared';
 import { and, eq, sql } from 'drizzle-orm';
 import { config } from './config.ts';
 
@@ -42,7 +42,10 @@ export async function challengeState(db: Db, pilotId: string): Promise<Challenge
       .where(and(eq(challengeCompletions.userId, pilotId), eq(challengeCompletions.day, day))),
   ]);
   const p = challengeProgress(pilotId, day, rows.map((r) => ({ ...r, tier: r.tier as RarityTier }) satisfies ChallengeCatch));
-  return { day, ...p, done: Boolean(done), endsAt: new Date(clock!.ends).toISOString() };
+  // Higher levels earn more from it (levels.ts `challengeBonusFor`: +25% from level 10, +50% from 24).
+  const [u] = await db.select({ xp: users.xp }).from(users).where(eq(users.id, pilotId));
+  const reward = Math.round(p.reward * challengeBonusFor(rankFor(u?.xp ?? 0).level));
+  return { day, ...p, reward, done: Boolean(done), endsAt: new Date(clock!.ends).toISOString() };
 }
 
 /** After a catch: if it finished today's challenge, pay the bonus once. */

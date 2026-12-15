@@ -68,20 +68,46 @@ export interface Rank {
   minXp: number;
 }
 
-/** 12 levels. Each adds a zone or more reach (see zones.ts). */
+/**
+ * 30 levels (2026-12-14, the user: "ive played for like a few days and im already almost at tailwind
+ * legend", then "reorganize names overall", "30 levels is good, but i also want to get things at
+ * different levels"). A pilot's career from the spotters' fence to Tailwind Legend. Every level
+ * unlocks something (levels.ts): zones and reach (zones.ts), faster rooting, card finishes, a bigger
+ * daily bonus, an extra miss, a wobble shield. The old 12 thresholds (100, 300, 700, 1,400, 2,300,
+ * 3,600, 5,500, 8,000, 11,500, 16,000, 22,000 XP) are all still level boundaries, so at any XP you
+ * have at least the zones and reach you had before.
+ */
 export const RANKS: Rank[] = [
-  { title: 'Cadet', minXp: 0 },
-  { title: 'Student Pilot', minXp: 100 },
-  { title: 'Private Pilot', minXp: 300 },
-  { title: 'Instrument Rated', minXp: 700 },
-  { title: 'Commercial Pilot', minXp: 1400 },
-  { title: 'First Officer', minXp: 2300 },
-  { title: 'Senior First Officer', minXp: 3600 },
-  { title: 'Captain', minXp: 5500 },
-  { title: 'Senior Captain', minXp: 8000 },
-  { title: 'Chief Pilot', minXp: 11500 },
-  { title: 'Sky Ace', minXp: 16000 },
-  { title: 'Tailwind Legend', minXp: 22000 },
+  { title: 'Plane Spotter', minXp: 0 },
+  { title: 'Ramp Rookie', minXp: 100 },
+  { title: 'Student Pilot', minXp: 300 },
+  { title: 'First Solo', minXp: 500 },
+  { title: 'Private Pilot', minXp: 700 },
+  { title: 'Night Rated', minXp: 1000 },
+  { title: 'Instrument Rated', minXp: 1400 },
+  { title: 'Multi-Engine', minXp: 1800 },
+  { title: 'Commercial Pilot', minXp: 2300 },
+  { title: 'Flight Instructor', minXp: 2900 },
+  { title: 'Bush Pilot', minXp: 3600 },
+  { title: 'Regional First Officer', minXp: 4500 },
+  { title: 'Regional Captain', minXp: 5500 },
+  { title: 'First Officer', minXp: 6700 },
+  { title: 'Senior First Officer', minXp: 8000 },
+  { title: 'Captain', minXp: 9600 },
+  { title: 'Senior Captain', minXp: 11500 },
+  { title: 'Widebody Captain', minXp: 13600 },
+  { title: 'Long-Haul Captain', minXp: 16000 },
+  { title: 'Check Captain', minXp: 19000 },
+  { title: 'Chief Pilot', minXp: 22000 },
+  { title: 'Test Pilot', minXp: 26000 },
+  { title: 'Airshow Pilot', minXp: 31000 },
+  { title: 'Record Breaker', minXp: 37000 },
+  { title: 'Flying Ace', minXp: 44000 },
+  { title: 'Ace of Aces', minXp: 52000 },
+  { title: 'Sky Master', minXp: 62000 },
+  { title: 'Stratosphere', minXp: 75000 },
+  { title: 'Living Legend', minXp: 95000 },
+  { title: 'Tailwind Legend', minXp: 120000 },
 ];
 
 export interface RankProgress {
@@ -102,30 +128,40 @@ export function rankFor(xp: number): RankProgress {
   return { level: i + 1, rank, next, progress, xpToNext: next ? next.minXp - xp : 0 };
 }
 
-/** Shoulder-board stripes for each level: stripes up to Captain (four), then a star per level above. */
-const STRIPES_BY_LEVEL = [0, 1, 1, 1, 2, 2, 3, 4, 4, 4, 4, 4];
+/**
+ * Shoulder boards for 30 levels: stripes up to Captain (level 16, four), then silver stars (levels
+ * 21–24), then gold stripes and stars (25–29), and at the top a gold board (Tailwind Legend).
+ */
+const STRIPES_BY_LEVEL = [0, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4];
+const STARS_BY_LEVEL = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 3, 4, 1, 2, 3, 4, 5, 5];
 
 export interface Insignia {
   stripes: number;
   stars: number;
+  /** Gold stripes and stars (levels 25 and up). */
+  gold: boolean;
+  /** The gold board itself (the top level). */
+  goldBoard: boolean;
 }
 
 export function insigniaFor(level: number): Insignia {
   const l = Math.min(Math.max(level, 1), RANKS.length);
-  return { stripes: STRIPES_BY_LEVEL[l - 1]!, stars: Math.max(0, l - 8) };
+  return { stripes: STRIPES_BY_LEVEL[l - 1]!, stars: STARS_BY_LEVEL[l - 1]!, gold: l >= 25, goldBoard: l >= RANKS.length };
 }
 
-const ORDINALS = ['first', 'second', 'third', 'fourth'];
+const ORDINALS = ['first', 'second', 'third', 'fourth', 'fifth'];
 
 /**
  * What the next level adds to your shoulder board, in words: "your fourth stripe", "your first star",
- * or just the rank's name when the board stays the same. Null at the top rank.
+ * "gold stripes", or just the rank's name when the board stays the same. Null at the top rank.
  */
 export function nextInsigniaText(level: number): string | null {
   if (level >= RANKS.length) return null;
   const now = insigniaFor(level);
   const then = insigniaFor(level + 1);
-  if (then.stars > now.stars) return `your ${ORDINALS[then.stars - 1]} star`;
+  if (then.goldBoard && !now.goldBoard) return 'the gold board';
+  if (then.gold && !now.gold) return 'gold stripes and your first gold star';
+  if (then.stars > now.stars) return `your ${ORDINALS[then.stars - 1]} ${then.gold ? 'gold ' : ''}star`;
   if (then.stripes > now.stripes) return `your ${ORDINALS[then.stripes - 1]} stripe`;
   return RANKS[level]!.title;
 }

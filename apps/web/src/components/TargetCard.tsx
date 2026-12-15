@@ -1,4 +1,4 @@
-import { ZONE_ROOT_MS, ZONE_SETTLE_MS, type NearbyAircraft } from '@tw/shared';
+import { rootMsFor, ZONE_SETTLE_MS, type NearbyAircraft } from '@tw/shared';
 import { GAME_INFO, gameFor, gameSummary } from '../games/index.ts';
 import { useGSAP } from '@gsap/react';
 import gsap from 'gsap';
@@ -6,7 +6,7 @@ import { ArrowLeft, RotateCw } from 'lucide-react';
 import { useNavigate } from 'react-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { CatchTicket, CaughtTicket, OutOfRangeTicket } from './CatchTicket.tsx';
-import { useCatches } from '../lib/catches.ts';
+import { useCatches, usePilot } from '../lib/catches.ts';
 import { useCatch } from '../lib/useCatch.tsx';
 import { Button } from './Button.tsx';
 import { CardHand, type HandCard } from './CardHand.tsx';
@@ -43,6 +43,7 @@ export function TargetCard({ plane, queue, hovered, onHover, onPick, direction, 
   const caught = c.status === 'caught' || c.status === 'just-caught';
   // How many of this type are in your Hangar (the Hangar collects aircraft types).
   const catches = useCatches();
+  const { level } = usePilot();
   const inHangar = plane.typeCode == null ? 0 : catches.filter((x) => x.typeCode === plane.typeCode).length;
   // What's special about it (NEW TYPE, CAUGHT, …): bookmark tabs on the card.
   const ribbons = useMemo(() => planeRibbons(plane, catches, caught), [plane, catches, caught]);
@@ -130,6 +131,7 @@ export function TargetCard({ plane, queue, hovered, onHover, onPick, direction, 
           flipped={flipped}
           inHangar={inHangar}
           ribbons={ribbons}
+          level={level}
           photoAction={
             <button
               type="button"
@@ -203,8 +205,8 @@ export function TargetCard({ plane, queue, hovered, onHover, onPick, direction, 
         ) : (
           <p className={`${note}text-center text-sm text-ink-muted`}>
             {c.status === 'settling'
-                ? ZONE_ROOT_MS[plane.tier] > ZONE_SETTLE_MS
-                  ? `It's in one of your zones, but that zone was placed or moved recently. It can catch ${plane.tier} planes in ${c.startsIn}. Moved zones catch rare planes after 1 hour, epic after 3 and legendary after 12, so zones can't chase planes.`
+                ? rootMsFor(plane.tier, level) > ZONE_SETTLE_MS
+                  ? `It's in one of your zones, but that zone was placed or moved recently. It can catch ${plane.tier} planes in ${c.startsIn}. Moved zones take a while to catch rarer planes (you get there faster as you level up), so zones can't chase planes.`
                   : `It's in one of your zones, but that zone was just placed or moved. It starts catching in ${c.startsIn} (zones settle for ${ZONE_SETTLE_MS / 60_000} minutes so they can't chase planes).`
                 : c.status === 'escaped'
                   ? 'Got away. Try again after it leaves your zone and comes back.'

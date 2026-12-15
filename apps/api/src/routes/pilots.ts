@@ -80,21 +80,23 @@ export const pilotRoutes: FastifyPluginAsync<{ db: Db; redis: Redis }> = async (
     if (!parsed.success) return reply.code(400).send({ ok: false, error: 'Invalid catch' });
     const c = parsed.data;
 
-    const [pilot] = await db.select({ id: users.id }).from(users).where(eq(users.id, c.pilotId));
+    const [pilot] = await db.select({ id: users.id, xp: users.xp }).from(users).where(eq(users.id, c.pilotId));
     if (!pilot) return reply.code(404).send({ ok: false, error: 'Unknown pilot' });
 
     const plane = await findLive(redis, c.hex);
     if (!plane) return reply.code(409).send({ ok: false, error: 'That plane is no longer in live data' });
     if (plane.onGround) return reply.code(409).send({ ok: false, error: 'Planes on the ground can’t be caught' });
     // It has to be inside one of your zones that has settled and, for rarer planes, taken root
-    // (moved zones catch rare planes after 1 h, epic 3 h, legendary 12 h); the best one counts.
+    // (moved zones catch rare planes after 1 h, epic 3 h, legendary 12 h, sooner at higher levels:
+    // `FASTER_ROOTS`); the best one counts.
+    const level = rankFor(pilot.xp).level;
     const tier = (await tierResolver(db, redis))(plane);
     const now = Date.now();
     const factorOf = (z: { fairness: unknown }) => planeZoneFactor(z.fairness as FairnessReport, plane.altitudeFt);
     const around = (await catchingZonesOf(db, redis, c.pilotId)).filter((z) => insideZone(z, plane.lat, plane.lon, ZONE_SLACK_KM));
-    const zone = around.filter((z) => zoneReadyAt(z.activeAt, tier) <= now).sort((a, b) => factorOf(b) - factorOf(a))[0];
+    const zone = around.filter((z) => zoneReadyAt(z.activeAt, tier, level) <= now).sort((a, b) => factorOf(b) - factorOf(a))[0];
     if (!zone) {
-      const soonest = Math.min(...around.map((z) => zoneReadyAt(z.activeAt, tier)));
+      const soonest = Math.min(...around.map((z) => zoneReadyAt(z.activeAt, tier, level)));
       const error = around.length
         ? `That zone was moved too recently to catch a ${tier} plane. It can catch it ${untilText(new Date(soonest).toISOString())}.`
         : 'That plane is not inside one of your active zones';

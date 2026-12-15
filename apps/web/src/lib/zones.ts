@@ -78,20 +78,21 @@ export function waitText(ms: number) {
 const ROOTING: readonly RarityTier[] = ['rare', 'epic', 'legendary'];
 
 /**
- * Zones take root by rarity: after a move, rare planes need 1 h, epic 3 h, legendary 12 h.
+ * Zones take root by rarity: after a move, rare planes need 1 h, epic 3 h, legendary 12 h (sooner at
+ * higher levels: `FASTER_ROOTS`).
  * "Taking root: rare in 20 min · epic in 2 h 20 min · legendary in 11 h 20 min", or null once fully rooted.
  * Ticks every 30 s while something is still waiting.
  */
-export function useRooting(z: Zone) {
+export function useRooting(z: Zone, level: number) {
   const [now, setNow] = useState(() => Date.now());
-  const waiting = ROOTING.filter((t) => zoneReadyAt(z.activeAt, t) > now);
+  const waiting = ROOTING.filter((t) => zoneReadyAt(z.activeAt, t, level) > now);
   useEffect(() => {
     if (waiting.length === 0) return;
     const id = setInterval(() => setNow(Date.now()), 30_000);
     return () => clearInterval(id);
   }, [waiting.length]);
   if (waiting.length === 0) return null;
-  return `Taking root: ${waiting.map((t) => `${t} in ${waitText(zoneReadyAt(z.activeAt, t) - now)}`).join(' · ')}`;
+  return `Taking root: ${waiting.map((t) => `${t} in ${waitText(zoneReadyAt(z.activeAt, t, level) - now)}`).join(' · ')}`;
 }
 
 /** "Active" or "Starts in 7 min", ticking every 15 s. */

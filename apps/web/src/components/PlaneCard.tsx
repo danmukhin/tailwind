@@ -1,4 +1,4 @@
-import { AIRCRAFT_TYPES, CARD_SET_SIZE, cardNumber, splitModel, TYPE_SPECS, type NearbyAircraft, type RarityTier } from '@tw/shared';
+import { AIRCRAFT_TYPES, CARD_SET_SIZE, cardFinishFor, cardNumber, splitModel, TYPE_SPECS, type NearbyAircraft, type RarityTier } from '@tw/shared';
 import { Check, Flag, Hourglass, Sparkles, Trophy, type LucideIcon } from 'lucide-react';
 import { memo, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { ageYears, planePath, TIER_HEX, TIER_INK } from '../lib/format.ts';
@@ -50,6 +50,8 @@ interface PlaneCardProps {
   ribbons: RibbonId[];
   /** Small controls laid over the photo's bottom-right corner (the ride-along button). */
   photoAction?: ReactNode;
+  /** Your level: higher levels give your cards a finish (levels.ts `cardFinishFor`). */
+  level?: number;
 }
 
 const MPH_PER_KT = 1.15078;
@@ -67,7 +69,7 @@ export const FRAME: Record<RarityTier, string> = {
 };
 
 // Memoised: the Hangar's carousel re-renders as it spins, and its cards' props don't change.
-export const PlaneCard = memo(function PlaneCard({ plane, metrics, flipped, inHangar, ribbons, photoAction }: PlaneCardProps) {
+export const PlaneCard = memo(function PlaneCard({ plane, metrics, flipped, inHangar, ribbons, photoAction, level = 1 }: PlaneCardProps) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const tiltRef = useRef<HTMLDivElement>(null);
 
@@ -99,7 +101,7 @@ export const PlaneCard = memo(function PlaneCard({ plane, metrics, flipped, inHa
     <div ref={wrapRef} className="relative mx-auto w-full max-w-[340px] [perspective:1100px]" onPointerMove={onPointerMove} onPointerLeave={onPointerLeave}>
       <div ref={tiltRef} className="card-tilt">
         <div className={`card-flip relative aspect-[5/7] ${flipped ? 'is-flipped' : ''}`}>
-          <CardFront plane={plane} metrics={metrics} inHangar={inHangar} ribbons={ribbons} photoAction={photoAction} hidden={flipped} />
+          <CardFront plane={plane} metrics={metrics} inHangar={inHangar} ribbons={ribbons} photoAction={photoAction} level={level} hidden={flipped} />
           <CardBack plane={plane} hidden={!flipped} />
         </div>
       </div>
@@ -116,7 +118,7 @@ const FOIL: Record<RarityTier, number> = { common: 0.4, uncommon: 0.6, rare: 0.8
  * runs edge to edge across the middle in its own 3:2 shape, so the whole plane is on the card. The
  * rarity and airline beside the lower number, the card number and three figures along the bottom. Foil over the whole card, stronger the rarer it is.
  */
-function CardFront({ plane, metrics, inHangar, ribbons, photoAction, hidden }: Omit<PlaneCardProps, 'flipped'> & { hidden: boolean }) {
+function CardFront({ plane, metrics, inHangar, ribbons, photoAction, level, hidden }: Omit<PlaneCardProps, 'flipped'> & { hidden: boolean }) {
   const [photoFailed, setPhotoFailed] = useState(false);
   // Planespotters' image server can be slow: show the silhouette until the photo has arrived.
   const [photoLoaded, setPhotoLoaded] = useState(false);
@@ -150,6 +152,7 @@ function CardFront({ plane, metrics, inHangar, ribbons, photoAction, hidden }: O
   const lowerRef = useFitWidth(lower, 0, (w) => ({ max: (w - 32) * 0.62, cap: w * 0.17 }));
   const upperRef = useFitWidth(upper, tabCount, (w) => ({ max: w - 32 - (tabCount ? tabCount * 52 + 6 : 0), cap: w * 0.37 }), true);
   const no = cardNumber(plane.typeCode);
+  const finish = cardFinishFor(level ?? 1);
   const airline = plane.airlineName ?? plane.airlineIcao ?? 'Unknown airline';
 
   return (
@@ -211,7 +214,9 @@ function CardFront({ plane, metrics, inHangar, ribbons, photoAction, hidden }: O
         ))}
       </dl>
 
-      <div aria-hidden className={`card-holo ${plane.tier === 'legendary' ? 'card-holo-gold' : ''}`} style={{ opacity: FOIL[plane.tier] }} />
+      <div aria-hidden className={`card-holo ${plane.tier === 'legendary' ? 'card-holo-gold' : ''}`} style={{ opacity: finish.fullShine ? 1 : FOIL[plane.tier] }} />
+      {/* Your level's edge: silver, gold, prism, then black and gold (levels.ts) */}
+      {finish.edge !== 'none' && <div aria-hidden className={`card-edge card-edge-${finish.edge}`} />}
       <Bookmarks typeCode={plane.typeCode} inHangar={inHangar} ribbons={ribbons} />
       {(plane.tier === 'epic' || plane.tier === 'legendary') && <div aria-hidden className="foil-sparkle" />}
     </div>

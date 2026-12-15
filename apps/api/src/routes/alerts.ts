@@ -16,7 +16,7 @@ import { tierResolver } from '../localRarity.ts';
 import type { Redis } from 'ioredis';
 import { z } from 'zod';
 import { readSnapshot } from '../snapshot.ts';
-import { catchingZonesOf, zonesOf } from './zones.ts';
+import { catchingZonesOf, pilotLevel, zonesOf } from './zones.ts';
 
 const querySchema = z.object({
   lat: z.coerce.number().min(-90).max(90),
@@ -44,6 +44,7 @@ export const alertRoutes: FastifyPluginAsync<{ db: Db; redis: Redis }> = async (
       ? pilotZones.map((z) => ({ id: z.id as number | null, lat: z.lat, lon: z.lon, radiusKm: z.radiusKm, activeAt: z.activeAt as Date | null }))
       : [{ id: null as number | null, lat, lon, radiusKm: CATCH_RADIUS_KM, activeAt: null as Date | null }];
     const now = Date.now();
+    const level = pilotId ? await pilotLevel(db, pilotId) : 1;
     const minRank = RARITY_TIERS.indexOf(minTier);
 
     const snap = await readSnapshot(redis);
@@ -60,7 +61,7 @@ export const alertRoutes: FastifyPluginAsync<{ db: Db; redis: Redis }> = async (
       const best = targets
         .map((t) => ({ t, eta: etaIntoCircle(p, t, HORIZON_S) }))
         // Zones that haven't taken root for its rarity by the time it gets there don't count.
-        .filter((x) => x.eta != null && (!x.t.activeAt || zoneReadyAt(x.t.activeAt, tier) <= now + x.eta * 1000))
+        .filter((x) => x.eta != null && (!x.t.activeAt || zoneReadyAt(x.t.activeAt, tier, level) <= now + x.eta * 1000))
         .sort((x, y) => x.eta! - y.eta!)[0];
       if (!best) continue;
       const a = { etaS: best.eta!, minKm: predictApproach(p, best.t, HORIZON_S)?.minKm ?? 0, nowKm: haversineKm(best.t.lat, best.t.lon, p.lat, p.lon) };
