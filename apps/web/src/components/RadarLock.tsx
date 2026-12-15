@@ -33,6 +33,7 @@ import { useSpot } from '../lib/spot.tsx';
 import { GAME_INFO, gameFor, type GameKind } from '../games/index.ts';
 import { GAME_COMPONENTS } from '../games/all.ts';
 import { armGameKeys } from '../lib/gameKeys.ts';
+import { holdSelection, noContextMenu } from '../lib/gameTouch.ts';
 import { flourishRoomWanted, FlourishCard, FlourishSky, GLOW, ORNATE, playFlourish } from './CatchFlourish.tsx';
 
 gsap.registerPlugin(useGSAP);
@@ -718,7 +719,10 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
   return createPortal(
     // Phones (redesigned 2026-12-13): a bottom sheet the full width of the screen, so the game is as
     // big as it can be and right under your thumb, with the dark room above it for the catch's ripples.
-    <div ref={rootRef} className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4" role="dialog" aria-modal aria-label={`Catch ${plane.callsign}`} onPointerDownCapture={primeAudio} onKeyDownCapture={primeAudio}>
+    <div ref={rootRef} className="game-surface fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4" role="dialog" aria-modal aria-label={`Catch ${plane.callsign}`} onPointerDownCapture={(e) => {
+        primeAudio();
+        holdSelection(e);
+      }} onKeyDownCapture={primeAudio} onContextMenu={noContextMenu}>
       {/* The room goes dark while you play, so everything else falls away. When you catch the
           plane, pings in its rarity colour ripple out from the scope across the room. */}
       <div data-anim="backdrop" className="absolute inset-0 bg-ink/80 backdrop-blur-md" onClick={onClose} />
@@ -782,7 +786,7 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
           </div>
         </div>
 
-        <div ref={scopeWrapRef} className="relative mx-auto mt-3 w-full max-w-[420px] sm:max-w-[360px]">
+        <div ref={scopeWrapRef} className="relative mx-auto mt-3 w-full max-w-[420px] touch-none sm:max-w-[360px]">
         {/* Non-radar games play here, over the scope; the scope shows again for the reel-in */}
         {kind !== 'radar' && !gameOver && (phase === 'intro' || phase === 'playing') && (
           <div className="absolute inset-0 z-10 mx-3 bg-white sm:mx-5">

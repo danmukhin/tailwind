@@ -4,6 +4,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router';
 import { Button, buttonClass } from '../components/Button.tsx';
 import { RarityMark } from '../components/RarityMark.tsx';
 import { RadarGame } from '../games/RadarGame.tsx';
+import { holdSelection, noContextMenu } from '../lib/gameTouch.ts';
 import { GAME_INFO } from '../games/index.ts';
 import { INK, JADE, PLANE_PATH, SCOPE_BG, SCOPE_LINE } from '../lib/format.ts';
 import { markWelcomed } from '../lib/welcome.ts';
@@ -69,7 +70,13 @@ export function WelcomePage() {
           {i === 0 && <Scope zone={false} />}
           {i === 1 && <Scope zone />}
           {i === 2 && (
-            <div className="relative aspect-square w-full max-w-[360px] overflow-hidden rounded-xl bg-white">
+            <div
+              onPointerDownCapture={(e) => {
+                if (!caught) holdSelection(e);
+              }}
+              onContextMenu={noContextMenu}
+              className={`game-surface relative aspect-square w-full max-w-[360px] overflow-hidden rounded-xl bg-white ${caught ? '' : 'touch-none'}`}
+            >
               {caught ? (
                 <div className="flex size-full flex-col items-center justify-center gap-2 p-6 text-center">
                   <p className="font-display text-4xl font-semibold">Caught!</p>

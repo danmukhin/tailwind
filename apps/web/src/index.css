@@ -48,6 +48,25 @@ h3 {
     @apply mx-auto w-full max-w-[1200px] px-4 pb-[calc(3rem+env(safe-area-inset-bottom))] pt-5 sm:pt-8 md:pb-24 lg:px-8;
   }
 
+  /* Where games are played (lib/gameTouch.ts): no text selection, long-press callout, tap flash or
+     double-tap zoom. */
+  .game-surface,
+  .game-surface * {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .game-surface {
+    touch-action: manipulation;
+  }
+}
+
+/* While a finger that started in a game is down, nothing on the page can be selected. */
+html.no-select,
+html.no-select * {
+  -webkit-user-select: none !important;
+  user-select: none !important;
 }
 
 /* Visible keyboard focus everywhere. */

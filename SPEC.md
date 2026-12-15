@@ -25,6 +25,11 @@ Tapping Catch opens a radar (`apps/web/src/components/RadarLock.tsx`, animated w
 held at the top of the app (`lib/catchHost.tsx`), not inside the row or card that started it, so the
 catch animation always plays to the end even when that row goes away (2026-12-12).
 Tap / click / Space while the sweep line is inside the magenta zone around the plane.
+Phones (2026-12-14, the user: "you like accidentally select text when doing different games"): the
+catch dialog, the Practice game box and the welcome's game are a `.game-surface` (`lib/gameTouch.ts`):
+no text selection, long-press callout or menu, tap flash or double-tap zoom, and the game area itself
+never scrolls the page. A press that starts in a game clears any selection and turns selection off on
+the whole page until the finger lifts, so dragging off the edge selects nothing.
 A Space or Enter held when any game ends can't press anything (`lib/gameKeys.ts`, 2026-12-14, the
 user: winning while holding Space reopened the catch, already caught): each game stops listening as it
 ends, and the held key's repeats and release used to land on the focused Catch button behind the

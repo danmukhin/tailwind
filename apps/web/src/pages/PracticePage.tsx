@@ -9,6 +9,7 @@ import { primeAudio } from '../lib/catchSound.ts';
 import { markGameSeen } from '../lib/gamesSeen.ts';
 import { MAX_MISSES } from '../lib/radarLock.ts';
 import { armGameKeys } from '../lib/gameKeys.ts';
+import { holdSelection, noContextMenu } from '../lib/gameTouch.ts';
 
 /**
  * Try the catch games without catching anything: pick a game and a rarity and play. Same rules as
@@ -131,7 +132,15 @@ export function PracticePage() {
             </div>
 
             {/* Taps here wake the audio so the game sounds can play. */}
-            <div onPointerDownCapture={primeAudio} onKeyDownCapture={primeAudio} className="relative order-2 mt-3 aspect-square w-full max-w-[440px] overflow-hidden rounded-xl bg-white sm:order-none sm:mt-5">
+            <div
+              onPointerDownCapture={(e) => {
+                primeAudio();
+                if (!result) holdSelection(e);
+              }}
+              onKeyDownCapture={primeAudio}
+              onContextMenu={noContextMenu}
+              className={`game-surface relative order-2 mt-3 aspect-square w-full max-w-[440px] overflow-hidden rounded-xl bg-white sm:order-none sm:mt-5 ${result ? '' : 'touch-none'}`}
+            >
               {result ? (
                 <div className="flex size-full flex-col items-center justify-center gap-2 p-6 text-center">
                   <p className="font-display text-4xl font-semibold">{result === 'won' ? 'Locked on' : 'It got away'}</p>
