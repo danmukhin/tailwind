@@ -13,18 +13,20 @@ import { gamePace } from '../lib/gamePace.ts';
  * geese: chance a bird is a goose (bigger, slower, needs two taps), zig: chance a bird is a swallow
  * that zigzags hard on its way in, hawk: the airport's hawk circles the plane, and tapping it is a
  * miss. (Swallows and the hawk added 2026-12-13, the user: "add something more to bird strike".)
+ * pelican: legendary only, one big pelican flies in partway through: slow, but it takes PELICAN_HP
+ * taps, each knocking it back a little (2026-12-14, the user: "add a bigger bird for legendary").
  */
-export const BIRDS: Record<RarityTier, { count: number; speed: number; together: number; gap: number; geese: number; zig: number; hawk: boolean }> = {
-  common: { count: 7, speed: 17.5, together: 2, gap: 1, geese: 0, zig: 0.25, hawk: false },
-  uncommon: { count: 8, speed: 18.5, together: 3, gap: 0.95, geese: 0, zig: 0.3, hawk: true },
-  rare: { count: 9, speed: 20, together: 3, gap: 0.9, geese: 0.15, zig: 0.35, hawk: true },
-  epic: { count: 10, speed: 21.5, together: 4, gap: 0.85, geese: 0.25, zig: 0.4, hawk: true },
-  legendary: { count: 11, speed: 23, together: 4, gap: 0.8, geese: 0.3, zig: 0.45, hawk: true },
+export const BIRDS: Record<RarityTier, { count: number; speed: number; together: number; gap: number; geese: number; zig: number; hawk: boolean; pelican: boolean }> = {
+  common: { count: 7, speed: 17.5, together: 2, gap: 1, geese: 0, zig: 0.25, hawk: false, pelican: false },
+  uncommon: { count: 8, speed: 18.5, together: 3, gap: 0.95, geese: 0, zig: 0.3, hawk: true, pelican: false },
+  rare: { count: 9, speed: 20, together: 3, gap: 0.9, geese: 0.15, zig: 0.35, hawk: true, pelican: false },
+  epic: { count: 10, speed: 21.5, together: 4, gap: 0.85, geese: 0.25, zig: 0.4, hawk: true, pelican: false },
+  legendary: { count: 11, speed: 23, together: 4, gap: 0.8, geese: 0.3, zig: 0.45, hawk: true, pelican: true },
 };
 
 export function birdsSummary(tier: RarityTier): string {
   const p = BIRDS[tier];
-  return `Scatter ${p.count} birds${p.together > 2 ? `, up to ${p.together} at once` : ''}.${p.geese ? ' Geese take two taps.' : ''}${p.hawk ? ' Leave the hawk alone.' : ''}`;
+  return `Scatter ${p.count} birds${p.together > 2 ? `, up to ${p.together} at once` : ''}.${p.geese ? ' Geese take two taps.' : ''}${p.pelican ? ` A pelican takes ${PELICAN_HP}.` : ''}${p.hawk ? ' Leave the hawk alone.' : ''}`;
 }
 
 /** The plane is drawn this many times its 24-unit box, centred in the panel. */
@@ -68,6 +70,12 @@ const STRIKE_R = 2.5;
 const MIN_RUN = 44;
 const BIRD_SCALE = 1.15;
 const GOOSE_SCALE = 1.7;
+/** The legendary pelican: how big, how many taps, how fast next to the others, when it comes. */
+const PELICAN_SCALE = 3;
+const PELICAN_HP = 4;
+const PELICAN_SPEED = 0.6;
+const PELICAN_AFTER = 3;
+const PELICAN_BEAK = '#E0A410';
 const FLEE_SPEED = 80;
 /** The airport's hawk: how far out it circles, how fast (radians a second), its tap radius. */
 const HAWK_R = 33;
@@ -107,6 +115,8 @@ interface Bird {
   t: number;
   phase: number;
   goose: boolean;
+  /** The legendary pelican. */
+  pelican: boolean;
   /** A swallow: zigzags hard on the way in. */
   zig: boolean;
   hp: number;
@@ -118,7 +128,7 @@ interface Bird {
   tickX: number;
   tickY: number;
 }
-const freshBird = (): Bird => ({ state: 'off', x: 0, y: 0, dx: 0, dy: 0, tx: 0, ty: 0, vx: 0, vy: 0, speed: 0, t: 0, phase: 0, goose: false, zig: false, hp: 1, startleT: 99, sx: 0, sy: 0, tickT: 99, tickX: 0, tickY: 0 });
+const freshBird = (): Bird => ({ state: 'off', x: 0, y: 0, dx: 0, dy: 0, tx: 0, ty: 0, vx: 0, vy: 0, speed: 0, t: 0, phase: 0, goose: false, pelican: false, zig: false, hp: 1, startleT: 99, sx: 0, sy: 0, tickT: 99, tickX: 0, tickY: 0 });
 
 const circle = (cx: number, cy: number, r: number) =>
   `M${(cx - r).toFixed(2)} ${cy.toFixed(2)}a${r.toFixed(2)} ${r.toFixed(2)} 0 1 0 ${(2 * r).toFixed(2)} 0a${r.toFixed(2)} ${r.toFixed(2)} 0 1 0 ${(-2 * r).toFixed(2)} 0Z`;
@@ -146,6 +156,9 @@ export function BirdsGame({ tier, plane, onMiss, onWin }: MiniGameProps) {
   const wingRefs = useRef<(SVGPathElement | null)[]>([]);
   const tickRefs = useRef<(SVGPathElement | null)[]>([]);
   const puffRefs = useRef<(SVGPathElement | null)[]>([]);
+  const hitRefs = useRef<(SVGCircleElement | null)[]>([]);
+  const pelicanRefs = useRef<(SVGGElement | null)[]>([]);
+  const pipRefs = useRef<(SVGCircleElement | null)[][]>([]);
   const stateRef = useRef({
     birds: Array.from({ length: SLOTS }, freshBird),
     scattered: 0,
@@ -155,6 +168,8 @@ export function BirdsGame({ tier, plane, onMiss, onWin }: MiniGameProps) {
     /** Seconds since you tapped the hawk, and where it is on its circle. */
     hawkT: 99,
     hawkA: Math.random() * Math.PI * 2,
+    /** The pelican still to come (legendary). */
+    pelicanDue: p.pelican,
     done: false,
   });
   const cb = useRef({ onMiss, onWin });
@@ -178,7 +193,16 @@ export function BirdsGame({ tier, plane, onMiss, onWin }: MiniGameProps) {
     if (g.done || !b || b.state !== 'fly') return;
     b.tickT = 0;
     b.tickX = b.dx;
-    b.tickY = b.dy - (b.goose ? 6 : 4.5);
+    b.tickY = b.dy - (b.pelican ? 11 : b.goose ? 6 : 4.5);
+    if (b.hp > 1 && b.pelican) {
+      // The pelican soaks up taps: a short shove back each time, and it keeps coming.
+      b.hp -= 1;
+      const d = Math.hypot(b.x - b.tx, b.y - b.ty) || 1;
+      b.x += ((b.x - b.tx) / d) * 6;
+      b.y += ((b.y - b.ty) / d) * 6;
+      gameSfx.thud(0.35 + (PELICAN_HP - b.hp) * 0.1);
+      return;
+    }
     if (b.hp > 1) {
       // A goose shrugs off the first tap: knocked back, a little slower.
       b.hp -= 1;
@@ -250,8 +274,10 @@ export function BirdsGame({ tier, plane, onMiss, onWin }: MiniGameProps) {
         if (g.birds.every((o) => o.state !== 'fly' || Math.hypot(o.x - x, o.y - y) > 28)) break;
       }
       const target = nearest(x, y);
-      const goose = Math.random() < p.geese;
-      const zig = !goose && Math.random() < p.zig;
+      const pelican = g.pelicanDue && g.scattered >= PELICAN_AFTER;
+      if (pelican) g.pelicanDue = false;
+      const goose = !pelican && Math.random() < p.geese;
+      const zig = !goose && !pelican && Math.random() < p.zig;
       Object.assign(b, freshBird(), {
         state: 'fly',
         x,
@@ -260,14 +286,16 @@ export function BirdsGame({ tier, plane, onMiss, onWin }: MiniGameProps) {
         dy: y,
         tx: target.x,
         ty: target.y,
-        speed: p.speed * (goose ? 0.85 : 1) * (0.9 + Math.random() * 0.2),
+        speed: p.speed * (pelican ? PELICAN_SPEED : goose ? 0.85 : 1) * (0.9 + Math.random() * 0.2),
         phase: Math.random() * 6,
         goose,
+        pelican,
         zig,
-        hp: goose ? 2 : 1,
+        hp: pelican ? PELICAN_HP : goose ? 2 : 1,
       });
-      // A quiet tweet as a bird flies in (a low honk for a goose).
-      if (goose) gameSfx.beep(330, 0.09, 0.05);
+      // A quiet tweet as a bird flies in (a low honk for a goose, a deep one for the pelican).
+      if (pelican) gameSfx.beep(165, 0.22, 0.07);
+      else if (goose) gameSfx.beep(330, 0.09, 0.05);
       else gameSfx.tap(1.7);
     };
 
@@ -360,7 +388,9 @@ export function BirdsGame({ tier, plane, onMiss, onWin }: MiniGameProps) {
               b.y += b.sy * (1 - calm) * dt;
             }
             // A gentle side-to-side wobble that settles as it closes in; swallows zigzag hard.
-            const w = b.zig
+            const w = b.pelican
+              ? Math.sin(b.t * 1.4 + b.phase) * 2 * Math.min(1, d / 14)
+              : b.zig
               ? Math.sin(b.t * 5.2 + b.phase) * 6 * Math.min(1, d / 10)
               : Math.sin(b.t * 2.4 + b.phase) * 1.4 * Math.min(1, d / 12);
             b.dx = b.x - (ddy / d) * w;
@@ -384,12 +414,20 @@ export function BirdsGame({ tier, plane, onMiss, onWin }: MiniGameProps) {
           if (shown) {
             // A startled bird flinches: a quick tilt away that settles.
             const flinch = b.state === 'fly' && calm < 1 && !reduce ? Math.sin(calm * Math.PI * 3) * (1 - calm) * 28 * (b.sx >= 0 ? 1 : -1) : 0;
-            el.setAttribute('transform', `translate(${b.dx.toFixed(2)} ${b.dy.toFixed(2)}) rotate(${flinch.toFixed(1)}) scale(${b.goose ? GOOSE_SCALE : BIRD_SCALE})`);
+            el.setAttribute('transform', `translate(${b.dx.toFixed(2)} ${b.dy.toFixed(2)}) rotate(${flinch.toFixed(1)}) scale(${b.pelican ? PELICAN_SCALE : b.goose ? GOOSE_SCALE : BIRD_SCALE})`);
             el.style.opacity = b.state === 'flee' ? String(Math.max(0, 1 - b.t / FX_S)) : '1';
             el.style.pointerEvents = b.state === 'fly' ? '' : 'none';
+            // The pelican's tap circle is smaller inside, since the whole bird is drawn bigger.
+            const r = String(b.pelican ? 5 : HIT_R);
+            const hc = hitRefs.current[i];
+            if (hc && hc.getAttribute('r') !== r) hc.setAttribute('r', r);
+            const pel = pelicanRefs.current[i];
+            if (pel) pel.style.display = b.pelican ? '' : 'none';
+            wingRefs.current[i]?.setAttribute('stroke-width', b.pelican ? '0.85' : '1.3');
+            if (b.pelican) pipRefs.current[i]?.forEach((pip, k) => pip?.setAttribute('fill', k < b.hp ? DANGER : 'none'));
           }
         }
-        const flaps = b.state === 'flee' || (b.state === 'fly' && calm < 1 && !reduce) ? 14 : reduce ? 3 : 6.5;
+        const flaps = b.state === 'flee' || (b.state === 'fly' && calm < 1 && !reduce) ? 14 : b.pelican ? (reduce ? 2 : 3.5) : reduce ? 3 : 6.5;
         wingRefs.current[i]?.setAttribute('d', Math.floor(b.t * flaps + b.phase) % 2 ? WING_DOWN : WING_UP);
         const tk = tickRefs.current[i];
         if (tk) {
@@ -499,7 +537,39 @@ export function BirdsGame({ tier, plane, onMiss, onWin }: MiniGameProps) {
                   }
                 }}
               >
-                <circle r={HIT_R} fill="transparent" strokeWidth="0.5" />
+                <circle
+                  ref={(el) => {
+                    hitRefs.current[i] = el;
+                  }}
+                  r={HIT_R}
+                  fill="transparent"
+                  strokeWidth="0.5"
+                />
+                {/* The pelican's beak and its taps left, shown only on the pelican. */}
+                <g
+                  ref={(el) => {
+                    pelicanRefs.current[i] = el;
+                  }}
+                  style={{ display: 'none' }}
+                  pointerEvents="none"
+                >
+                  <ellipse cx={0} cy={0.9} rx={0.9} ry={1.5} fill="#FFFFFF" stroke={INK} strokeWidth={0.3} />
+                  <circle cx={0} cy={-0.1} r={0.65} fill="#FFFFFF" stroke={INK} strokeWidth={0.3} />
+                  <path d="M-0.45 0.2L0.45 0.2L0 2.9Z" fill={PELICAN_BEAK} stroke={INK} strokeWidth={0.15} strokeLinejoin="round" />
+                  {Array.from({ length: PELICAN_HP }, (_, k) => (
+                    <circle
+                      key={k}
+                      ref={(el) => {
+                        (pipRefs.current[i] ??= [])[k] = el;
+                      }}
+                      cx={(k - (PELICAN_HP - 1) / 2) * 1.4}
+                      cy={-3.2}
+                      r={0.45}
+                      stroke={DANGER}
+                      strokeWidth={0.2}
+                    />
+                  ))}
+                </g>
                 <path
                   ref={(el) => {
                     wingRefs.current[i] = el;

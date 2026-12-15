@@ -338,7 +338,10 @@ Selecting a plane shows `GET /api/aircraft/:hex`: a ~30 min track (collector kee
   - Harder pass, 2026-12-13 (the user went through the list): Park it and Refuel removed (the user: didn't like Park it, Refuel "dumb"),
     leaving 14 games; the rest made harder, Tune in, Glide slope, Taxi and Dodge a little, Crosswind,
     Bag drop, Baggage claim more. Bird strike adds swallows that zigzag and, from uncommon, an
-    airport hawk circling the middle that you must not tap. TSA shows banned things red only on
+    airport hawk circling the middle that you must not tap. Legendary also brings one pelican
+    (2026-12-14, the user: "add a bigger bird for legendary"), after your third bird: three times
+    the size, white body and yellow beak, slower (0.6×), and it takes 4 taps (red dots show what's
+    left), each shoving it back a little; it counts as one bird. TSA shows banned things red only on
     commons; from uncommon you spot them by shape, with a "BANNED" key under the belt. De-ice gets a
     smaller brush and grow-back on every plane. All numbers are in each game's table.
   - Baggage claim harder again, 2026-12-14 (the user: "make baggage claim harder"): a faster belt
