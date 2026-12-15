@@ -8,6 +8,7 @@ import { TIER_LABEL } from '../lib/format.ts';
 import { primeAudio } from '../lib/catchSound.ts';
 import { markGameSeen } from '../lib/gamesSeen.ts';
 import { MAX_MISSES } from '../lib/radarLock.ts';
+import { armGameKeys } from '../lib/gameKeys.ts';
 
 /**
  * Try the catch games without catching anything: pick a game and a rarity and play. Same rules as
@@ -24,6 +25,12 @@ export function PracticePage() {
   const Game = GAME_COMPONENTS[kind];
   // Practice shows the full directions, so the catch dialog can skip to the short cue for this game.
   useEffect(() => markGameSeen(kind), [kind]);
+
+  // A Space held when a round ends can't press Start over or the game list (see gameKeys.ts).
+  useEffect(() => {
+    armGameKeys(result === null);
+    return () => armGameKeys(false);
+  }, [result]);
 
   const restart = () => {
     setRun((r) => r + 1);

@@ -32,6 +32,7 @@ import {
 import { useSpot } from '../lib/spot.tsx';
 import { GAME_INFO, gameFor, type GameKind } from '../games/index.ts';
 import { GAME_COMPONENTS } from '../games/all.ts';
+import { armGameKeys } from '../lib/gameKeys.ts';
 import { flourishRoomWanted, FlourishCard, FlourishSky, GLOW, ORNATE, playFlourish } from './CatchFlourish.tsx';
 
 gsap.registerPlugin(useGSAP);
@@ -674,6 +675,13 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
     },
     { scope: rootRef, dependencies: [phase] },
   );
+
+  // A Space or Enter held while you play can't press anything after the game ends (see gameKeys.ts).
+  const inPlay = (phase === 'intro' || phase === 'playing') && !gameOver;
+  useEffect(() => {
+    armGameKeys(inPlay);
+    return () => armGameKeys(false);
+  }, [inPlay]);
 
   // Keyboard: Space/Enter to lock, Escape to close.
   const tapRef = useRef(onTap);

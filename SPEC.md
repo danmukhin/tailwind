@@ -25,6 +25,10 @@ Tapping Catch opens a radar (`apps/web/src/components/RadarLock.tsx`, animated w
 held at the top of the app (`lib/catchHost.tsx`), not inside the row or card that started it, so the
 catch animation always plays to the end even when that row goes away (2026-12-12).
 Tap / click / Space while the sweep line is inside the magenta zone around the plane.
+A Space or Enter held when any game ends can't press anything (`lib/gameKeys.ts`, 2026-12-14, the
+user: winning while holding Space reopened the catch, already caught): each game stops listening as it
+ends, and the held key's repeats and release used to land on the focused Catch button behind the
+dialog. Keys pressed during play are now swallowed until let go, in catches and Practice.
 Every way to lock counts the moment it's pressed: the scope and the **Lock on** button on pointer
 down, Space/Enter on key down (held keys don't repeat). The button used to lock on click, which fires
 when you let go, 80–150 ms after the press on a window only 75–150 ms wide, so good taps came out
