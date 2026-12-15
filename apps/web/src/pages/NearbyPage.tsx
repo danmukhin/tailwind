@@ -83,7 +83,15 @@ export function NearbyPage() {
   useSmoothScroll(scrollRef, spot != null, [airborne.length]);
 
   // The target: what you picked, else the best plane in range. Nothing in range: a countdown instead.
-  const target = planes.find((p) => p.hex === targetHex) ?? zonePlanes[0] ?? null;
+  // Nothing picked: the best plane in your zones, held while it stays in them, so the card doesn't
+  // swap every time two planes trade places by distance (that also rebuilt the hand of cards and
+  // threw it back to its first page, 2026-12-15). A rarer plane flying in still takes over.
+  const autoRef = useRef<string | null>(null);
+  const held = zonePlanes.find((p) => p.hex === autoRef.current);
+  const best = zonePlanes[0];
+  const auto = held && !(best && TIER_RANK[best.tier] > TIER_RANK[held.tier]) && !caughtSet.has(held.hex) ? held : best;
+  autoRef.current = auto?.hex ?? null;
+  const target = planes.find((p) => p.hex === targetHex) ?? auto ?? null;
   // Forecasts feed the countdown (zones empty) and the list's SOON rows.
   const nextQuery = useNextIntoZones(true);
   // Includes planes the forecast already sees inside (etaS 0): the live positions can be a few

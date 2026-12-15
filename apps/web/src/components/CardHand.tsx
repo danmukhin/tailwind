@@ -1,9 +1,9 @@
 import { AIRCRAFT_TYPES, splitModel, type NearbyAircraft } from '@tw/shared';
 import { Check, RotateCcw } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { NoPhoto } from './NoPhoto.tsx';
 import { bigSize } from './SmallCard.tsx';
-import { TIER_INK } from '../lib/format.ts';
+import { TIER_INK, TIER_RANK } from '../lib/format.ts';
 import { cockpitPosition, useNoseFix } from '../lib/noseSide.ts';
 
 export type HandCard = Pick<NearbyAircraft, 'hex' | 'callsign' | 'tier' | 'typeCode' | 'typeName' | 'photo' | 'airlineName' | 'distanceKm'> & { caught?: boolean };
@@ -21,6 +21,22 @@ const PEEK = 22; // with a lot of planes, at least this much of each card still 
 const SHOW = 5;
 
 /**
+ * The hand keeps a steady order so pages don't reshuffle as planes move (2026-12-15, the user: "i dont
+ * think the stacking works on mobile"; live updates re-sorted by distance every few seconds): planes
+ * you can still catch first, rarest first, then in the order they showed up. Kept outside the
+ * component, along with the page you're on, because the hand is rebuilt whenever the big card
+ * changes plane.
+ */
+const firstSeen = new Map<string, number>();
+let seenCount = 0;
+let lastPage = 0;
+function steadyOrder(cards: HandCard[]): HandCard[] {
+  for (const q of cards) if (!firstSeen.has(q.hex)) firstSeen.set(q.hex, seenCount++);
+  if (firstSeen.size > 500) firstSeen.clear(); // a long session: start over rather than grow forever
+  return [...cards].sort((a, b) => Number(!!a.caught) - Number(!!b.caught) || TIER_RANK[b.tier] - TIER_RANK[a.tier] || (firstSeen.get(a.hex) ?? 0) - (firstSeen.get(b.hex) ?? 0));
+}
+
+/**
  * The planes in your zones as a fanned hand of small trading cards above the big one (decided
  * 2026-12-09), each like the big card in miniature: solid rarity colour, the model's first number
  * above the whole photo, the callsign and the rest of the model below it. The one you're looking
@@ -28,7 +44,7 @@ const SHOW = 5;
  * card rings its plane on the radar, and pointing at a plane there lifts its card.
  */
 export function CardHand({
-  cards,
+  cards: incoming,
   selected,
   onPick,
   hovered,
@@ -42,18 +58,31 @@ export function CardHand({
   /** Pointing at a card here rings its plane on the radar. */
   onHover?: (hex: string | null) => void;
 }) {
-  const [pageWanted, setPage] = useState(0);
+  const cards = useMemo(() => steadyOrder(incoming), [incoming]);
+  const [pageWanted, setPageState] = useState(() => lastPage);
+  const setPage = (next: number | ((p: number) => number)) =>
+    setPageState((p) => {
+      const v = typeof next === 'function' ? next(p) : next;
+      lastPage = v;
+      return v;
+    });
   const pages = Math.max(1, Math.ceil(cards.length / SHOW));
   const page = Math.min(pageWanted, pages - 1);
   const shown = cards.slice(page * SHOW, page * SHOW + SHOW);
   const after = cards.length - (page + 1) * SHOW; // planes on the pages after this one
   const paged = pages > 1;
-  const turn = (by: number) => setPage((p) => (Math.min(p, pages - 1) + by + pages) % pages);
-  // A plane picked elsewhere (the radar) turns the hand to its page. Only when the pick changes, so
-  // paging past the plane you're looking at doesn't snap back.
+  // The deal animation plays only when you turn a page, not when the hand is rebuilt for another
+  // plane (the user, 2026-12-15: "everytime i press a card on desktop it does a reshuffling animation").
+  const [dealing, setDealing] = useState(false);
+  const turn = (by: number) => {
+    setDealing(true);
+    setPage((p) => (Math.min(p, pages - 1) + by + pages) % pages);
+  };
+  // A plane picked elsewhere (the radar) turns the hand to its page, if it isn't on this one. Only
+  // when the pick changes, so paging past the plane you're looking at doesn't snap back.
   useEffect(() => {
     const i = cards.findIndex((q) => q.hex === selected);
-    if (i >= 0) setPage(Math.floor(i / SHOW));
+    if (i >= 0 && Math.floor(i / SHOW) !== page) setPage(Math.floor(i / SHOW));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selected]);
   // Swipe the hand left or right to page (a swipe isn't also a tap on the card under it).
@@ -113,7 +142,7 @@ export function CardHand({
             }}
           >
             <span
-              className={`hand-deal relative flex aspect-[5/7] flex-col overflow-hidden rounded-[7px] [container-type:inline-size] transition-transform duration-200 ${hovered === q.hex && !on ? '-translate-y-2' : ''} ${on ? 'ring-2 ring-ink ring-offset-2 ring-offset-cloud' : ''} ${q.caught && !on ? 'opacity-60' : ''}`}
+              className={`${dealing ? 'hand-deal ' : ''}relative flex aspect-[5/7] flex-col overflow-hidden rounded-[7px] [container-type:inline-size] transition-transform duration-200 ${hovered === q.hex && !on ? '-translate-y-2' : ''} ${on ? 'ring-2 ring-ink ring-offset-2 ring-offset-cloud' : ''} ${q.caught && !on ? 'opacity-60' : ''}`}
               style={{ background: TIER_INK[q.tier], animationDelay: `${i * 35}ms` }}
             >
               <span aria-hidden className="whitespace-nowrap px-1.5 pt-1.5 font-display font-bold leading-[0.8] tracking-[-0.02em] text-white" style={{ fontSize: bigSize(parts(q)[0], 86, 30) }}>

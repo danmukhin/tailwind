@@ -786,7 +786,11 @@ Brand identity: **jade with the departure-board font** (decided 2026-12-02, afte
   menu it opens up underneath"; it replaced a list under the hand). A "+N" card drawn as a little
   pile ends the fan and deals the next five (they slide in from it); on the last page it reads
   First and goes back. Swiping the hand pages too, short bars under it show the page, and picking a
-  plane on the radar turns to its page.
+  plane on the radar turns to its page. The hand keeps a steady order (catchable first, rarest first, then the
+  order planes showed up) and remembers its page, so live updates don't reshuffle it (2026-12-15,
+  the user: "i dont think the stacking works on mobile"); the deal animation plays only when you
+  turn a page ("everytime i press a card ... it does a reshuffling animation"). With nothing picked,
+  the Radar page holds the plane it shows while it stays in your zones; only a rarer one takes over.
 - **Plane card:** the plane as a **trading card** (no distance line above it; the radar shows where it is)
   On wide screens the big card's middle is level with the radar's middle (`useCentreOn` in
   `NearbyPage.tsx` measures both and shifts the column), so the hand of cards above it and Catch
