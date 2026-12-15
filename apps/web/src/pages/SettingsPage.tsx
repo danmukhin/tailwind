@@ -8,6 +8,10 @@ import { setSoundOn, useSoundOn } from '../lib/catchSound.ts';
 import { hapticsSupported, iosHaptics, setHapticsOn, useHapticsOn } from '../lib/haptics.ts';
 import { useProfile } from '../lib/profile.ts';
 import { useZones } from '../lib/zones.ts';
+import { RADAR_SKINS, radarSkinUnlocked } from '@tw/shared';
+import { Lock } from 'lucide-react';
+import { usePilot } from '../lib/catches.ts';
+import { RADAR_SKIN_NAME, SCOPE_PALETTES, setRadarSkin, useRadarSkin } from '../lib/radarSkin.ts';
 
 /** Your name, photo, home, notifications, sound and tutorials. Reached from the Hangar and the profile menu. */
 export function SettingsPage() {
@@ -36,6 +40,7 @@ export function SettingsPage() {
           <div data-tour="settings-alerts">
             <AlertPreferences />
           </div>
+          <RadarSkinSettings />
           <SoundSettings />
           <VibrationSettings />
           <DeviceSettings />
@@ -43,6 +48,54 @@ export function SettingsPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+/** Radar skins, unlocked by level (levels.ts): a little scope for each, locked ones show their level. */
+function RadarSkinSettings() {
+  const { level } = usePilot();
+  const current = useRadarSkin();
+  return (
+    <section>
+      <p className="font-display text-lg font-semibold tracking-tight">Radar</p>
+      <p className="mb-3 text-sm text-ink-muted">How the radar on the Radar page looks. More skins unlock as you rank up.</p>
+      <div role="radiogroup" aria-label="Radar skin" className="flex flex-wrap gap-5">
+        {RADAR_SKINS.map(([at, skin]) => {
+          const open = radarSkinUnlocked(skin, level);
+          const on = current === skin;
+          const p = SCOPE_PALETTES[skin];
+          return (
+            <button
+              key={skin}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              disabled={!open}
+              onClick={() => setRadarSkin(skin)}
+              aria-label={open ? RADAR_SKIN_NAME[skin] : `${RADAR_SKIN_NAME[skin]}, unlocks at level ${at}`}
+              className="group flex w-[76px] flex-col items-center gap-2 rounded-[3px] focus-visible:outline-none disabled:cursor-not-allowed"
+            >
+              <span className={`relative block size-16 rounded-full ${on ? 'ring-2 ring-ink ring-offset-2 ring-offset-cloud' : 'group-hover:ring-1 group-hover:ring-ink-faint group-hover:ring-offset-2 group-hover:ring-offset-cloud'} group-focus-visible:ring-2 group-focus-visible:ring-jade-dark group-focus-visible:ring-offset-2`}>
+                <svg viewBox="-34 -34 68 68" className={`size-full ${open ? '' : 'opacity-40 grayscale'}`} aria-hidden>
+                  <circle r="32" fill={p.bg} stroke={p.line} strokeWidth="1.2" />
+                  <circle r="21" fill="none" stroke={p.line} strokeWidth="1" />
+                  <circle r="10.5" fill="none" stroke={p.line} strokeWidth="1" />
+                  <path d="M0 0 L0 -32 A32 32 0 0 0 -22.6 -22.6 Z" fill={p.accent} fillOpacity="0.35" />
+                  <line x1="0" y1="0" x2="0" y2="-32" stroke={p.accent} strokeWidth="1.2" />
+                  <circle cx="13" cy="9" r="7" fill={p.accent} fillOpacity="0.15" stroke={p.accent} strokeWidth="1" />
+                  <circle r="2" fill={p.ink} />
+                </svg>
+                {!open && <Lock size={16} strokeWidth={2.25} className="absolute inset-0 m-auto text-ink" aria-hidden />}
+              </span>
+              <span className="text-center text-sm leading-tight">
+                {RADAR_SKIN_NAME[skin]}
+                {!open && <span className="block font-mono text-[10px] uppercase tracking-wide text-ink-faint">Level {at}</span>}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </section>
   );
 }
 

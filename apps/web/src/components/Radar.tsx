@@ -1,7 +1,8 @@
 import { bearingDeg, haversineKm, projectPosition, type NearbyAircraft } from '@tw/shared';
 import gsap from 'gsap';
 import { useEffect, useId, useRef } from 'react';
-import { JADE, INK, planePath, SCOPE_BG, SCOPE_LINE, SCOPE_TEXT, TIER_HEX, TIER_INK } from '../lib/format.ts';
+import { planePath, TIER_HEX, TIER_INK } from '../lib/format.ts';
+import { SCOPE_PALETTES, useRadarSkin } from '../lib/radarSkin.ts';
 import { useCaughtToday } from '../lib/catches.ts';
 import { useGlide } from '../lib/glide.ts';
 import { CAUGHT } from './CaughtMark.tsx';
@@ -32,6 +33,8 @@ export function Radar({ planes: live, center, radiusKm, selected, onSelect, hove
   const sweepId = `sweep-${uid}`;
   const clipId = `clip-${uid}`;
   const reduceMotion = useReducedMotion();
+  // Your radar skin (unlocked by level, picked in Settings).
+  const pal = SCOPE_PALETTES[useRadarSkin()];
   // Planes glide between updates; only the scope re-renders each second, not the whole page.
   const planes = useGlide(live);
   const caught = useCaughtToday();
@@ -71,25 +74,25 @@ export function Radar({ planes: live, center, radiusKm, selected, onSelect, hove
     <svg viewBox="-100 -100 200 200" className={`size-full ${compact ? 'pointer-events-none' : ''}`} role="img" aria-label={`${planes.filter((p) => haversineKm(center.lat, center.lon, p.lat, p.lon) <= radiusKm).length} airliners within ${radiusKm} km`}>
       <defs>
         <linearGradient id={sweepId} x1="1" y1="0" x2="0" y2="0.4">
-          <stop offset="0%" stopColor={JADE} stopOpacity="0.42" />
-          <stop offset="100%" stopColor={JADE} stopOpacity="0" />
+          <stop offset="0%" stopColor={pal.accent} stopOpacity="0.42" />
+          <stop offset="100%" stopColor={pal.accent} stopOpacity="0" />
         </linearGradient>
         <clipPath id={clipId}>
           <circle r={R} />
         </clipPath>
       </defs>
 
-      <circle r={R} fill={SCOPE_BG} stroke={SCOPE_LINE} strokeWidth={compact ? 3 : 0.8} />
+      <circle r={R} fill={pal.bg} stroke={pal.line} strokeWidth={compact ? 3 : 0.8} />
       {rings.map((km) => (
         <g key={km}>
-          <circle r={scale(km)} fill="none" stroke={SCOPE_LINE} strokeWidth={compact ? 2 : 0.8} />
-          {!compact && <text x={scale(km) * 0.7071 + 1.5} y={-scale(km) * 0.7071 - 1.5} fill={SCOPE_TEXT} fontSize="5" fontFamily="Barlow Semi Condensed">
+          <circle r={scale(km)} fill="none" stroke={pal.line} strokeWidth={compact ? 2 : 0.8} />
+          {!compact && <text x={scale(km) * 0.7071 + 1.5} y={-scale(km) * 0.7071 - 1.5} fill={pal.text} fontSize="5" fontFamily="Barlow Semi Condensed">
             {km} km
           </text>}
         </g>
       ))}
-      <line x1={-R} y1="0" x2={R} y2="0" stroke={SCOPE_LINE} strokeWidth="0.5" />
-      <line x1="0" y1={-R} x2="0" y2={R} stroke={SCOPE_LINE} strokeWidth="0.5" />
+      <line x1={-R} y1="0" x2={R} y2="0" stroke={pal.line} strokeWidth="0.5" />
+      <line x1="0" y1={-R} x2="0" y2={R} stroke={pal.line} strokeWidth="0.5" />
       <g clipPath={`url(#${clipId})`}>
         {zones.map((z) => {
           const p = place(z.lat, z.lon);
@@ -99,9 +102,9 @@ export function Radar({ planes: live, center, radiusKm, selected, onSelect, hove
               cx={p.x}
               cy={p.y}
               r={scale(z.radiusKm)}
-              fill={JADE}
+              fill={pal.accent}
               fillOpacity={z.active ? 0.12 : 0.05}
-              stroke={JADE}
+              stroke={pal.accent}
               strokeWidth={compact ? 3.5 : 1.2}
               strokeDasharray={z.active ? undefined : '3 2'}
             />
@@ -115,7 +118,7 @@ export function Radar({ planes: live, center, radiusKm, selected, onSelect, hove
         const y = p.y - scale(z.radiusKm) - 2.5;
         if (Math.hypot(p.x, y) > R - 4) return null;
         return (
-          <text key={`label-${z.id}`} x={p.x} y={y} textAnchor="middle" fill={INK} fontSize="6" fontWeight="700" fontFamily="Barlow Semi Condensed" className="pointer-events-none">
+          <text key={`label-${z.id}`} x={p.x} y={y} textAnchor="middle" fill={pal.ink} fontSize="6" fontWeight="700" fontFamily="Barlow Semi Condensed" className="pointer-events-none">
             Zone {z.label}
           </text>
         );
@@ -128,11 +131,11 @@ export function Radar({ planes: live, center, radiusKm, selected, onSelect, hove
         <g>
         <animateTransform attributeName="transform" type="rotate" from="0 0 0" to="360 0 0" dur="5s" repeatCount="indefinite" />
         <path d={`M0 0 L0 ${-R} A${R} ${R} 0 0 0 ${(-R * Math.sin(Math.PI / 4)).toFixed(2)} ${(-R * Math.cos(Math.PI / 4)).toFixed(2)} Z`} fill={`url(#${sweepId})`} />
-        <line x1="0" y1="0" x2="0" y2={-R} stroke={JADE} strokeOpacity="0.55" strokeWidth="0.8" />
+        <line x1="0" y1="0" x2="0" y2={-R} stroke={pal.accent} strokeOpacity="0.55" strokeWidth="0.8" />
         </g>
       </g>
       )}
-      {!compact && <text x="0" y={-R + 9} textAnchor="middle" fill={SCOPE_TEXT} fontSize="6.5" fontWeight="600" fontFamily="Barlow Semi Condensed">
+      {!compact && <text x="0" y={-R + 9} textAnchor="middle" fill={pal.text} fontSize="6.5" fontWeight="600" fontFamily="Barlow Semi Condensed">
         N
       </text>}
 
@@ -147,7 +150,7 @@ export function Radar({ planes: live, center, radiusKm, selected, onSelect, hove
         return (
           <g className="pointer-events-none" clipPath={`url(#${clipId})`} aria-hidden>
             <line x1={from.x} y1={from.y} x2={to.x} y2={to.y} stroke={TIER_INK[w.tier]} strokeWidth="1" strokeDasharray="2.5 2" strokeLinecap="round" />
-            <circle cx={to.x} cy={to.y} r="2.2" fill={SCOPE_BG} stroke={TIER_INK[w.tier]} strokeWidth="1" />
+            <circle cx={to.x} cy={to.y} r="2.2" fill={pal.bg} stroke={TIER_INK[w.tier]} strokeWidth="1" />
           </g>
         );
       })()}
@@ -175,7 +178,7 @@ export function Radar({ planes: live, center, radiusKm, selected, onSelect, hove
             <circle r="6" fill="transparent" />
             <g transform={`scale(${k})`}>
             {p.catchable && !caught.has(p.hex) && !reduceMotion && (
-              <circle r="5" fill="none" stroke={JADE} strokeWidth="1.2">
+              <circle r="5" fill="none" stroke={pal.accent} strokeWidth="1.2">
                 <animate attributeName="r" values="5;13" dur="1.8s" repeatCount="indefinite" />
                 <animate attributeName="opacity" values="0.8;0" dur="1.8s" repeatCount="indefinite" />
               </circle>
@@ -191,13 +194,13 @@ export function Radar({ planes: live, center, radiusKm, selected, onSelect, hove
                 style={{ transformBox: 'fill-box', transformOrigin: 'center' }}
               >
                 <circle r="8.5" fill={p.hex === selected ? '#FFFFFF' : 'none'} stroke={FRAME[p.tier]} strokeWidth="2.4" />
-                <circle r="10.2" fill="none" stroke={INK} strokeWidth="0.6" />
+                <circle r="10.2" fill="none" stroke={pal.ink} strokeWidth="0.6" />
               </g>
             )}
             <path
               d={planePath(p.typeCode)}
               transform={`rotate(${p.trackDeg ?? 0}) translate(${-size / 2} ${-size / 2}) scale(${size / 24})`}
-              fill={p.tier === 'common' ? INK : TIER_HEX[p.tier]}
+              fill={p.tier === 'common' ? pal.ink : TIER_HEX[p.tier]}
               fillOpacity={p.onGround || caught.has(p.hex) ? 0.4 : 1}
             />
             {caught.has(p.hex) && (
@@ -211,14 +214,14 @@ export function Radar({ planes: live, center, radiusKm, selected, onSelect, hove
         );
       })}
 
-      <circle r="2.6" fill={INK} />
-      <circle r="5.5" fill="none" stroke={INK} strokeOpacity="0.3" strokeWidth="0.8" />
+      <circle r="2.6" fill={pal.ink} />
+      <circle r="5.5" fill="none" stroke={pal.ink} strokeOpacity="0.3" strokeWidth="0.8" />
 
       {/* The lock-on ring in flight between targets */}
       <g ref={transitRef} opacity="0" className="pointer-events-none" aria-hidden>
         <g transform={`scale(${k})`}>
-          <circle r="9" fill="none" stroke={INK} strokeWidth="1.4" />
-          <path d="M-13 -5 V-13 H-5 M5 -13 H13 V-5 M13 5 V13 H5 M-5 13 H-13 V5" fill="none" stroke={INK} strokeWidth="1.4" strokeLinecap="round" />
+          <circle r="9" fill="none" stroke={pal.ink} strokeWidth="1.4" />
+          <path d="M-13 -5 V-13 H-5 M5 -13 H13 V-5 M13 5 V13 H5 M-5 13 H-13 V5" fill="none" stroke={pal.ink} strokeWidth="1.4" strokeLinecap="round" />
         </g>
       </g>
 

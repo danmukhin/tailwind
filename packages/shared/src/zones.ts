@@ -52,29 +52,9 @@ export const ZONE_ROOT_MS: Record<RarityTier, number> = {
   legendary: 12 * 3600 * 1000,
 };
 
-/**
- * Higher levels root faster (2026-12-14, levels.ts): [level, rarity, hours]. Rare 45 min from level
- * 12 and 30 min from 22; epic 2 h from 16 and 1.5 h from 25; legendary 8 h from 20 and 6 h from 26.
- */
-export const FASTER_ROOTS: readonly (readonly [number, RarityTier, number])[] = [
-  [12, 'rare', 0.75],
-  [16, 'epic', 2],
-  [20, 'legendary', 8],
-  [22, 'rare', 0.5],
-  [25, 'epic', 1.5],
-  [26, 'legendary', 6],
-];
-
-/** How long a zone takes to root for a rarity at a level, ms. */
-export function rootMsFor(tier: RarityTier, level = 1): number {
-  let ms = ZONE_ROOT_MS[tier];
-  for (const [l, t, h] of FASTER_ROOTS) if (t === tier && level >= l) ms = Math.min(ms, h * 3600 * 1000);
-  return ms;
-}
-
 /** When a zone (activeAt = end of its 5-minute settle) starts catching planes of this rarity, ms. */
-export const zoneReadyAt = (activeAt: number | string | Date, tier: RarityTier, level = 1) =>
-  new Date(activeAt).getTime() - ZONE_SETTLE_MS + rootMsFor(tier, level);
+export const zoneReadyAt = (activeAt: number | string | Date, tier: RarityTier) =>
+  new Date(activeAt).getTime() - ZONE_SETTLE_MS + ZONE_ROOT_MS[tier];
 
 /** activeAt for a zone that counts as fully rooted from now (a brand-new pilot's first zone at home). */
 export const rootedActiveAt = (now = Date.now()) => new Date(now - ZONE_ROOT_MS.legendary + ZONE_SETTLE_MS);

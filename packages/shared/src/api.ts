@@ -273,16 +273,29 @@ export interface PerkNewsResponse {
   }[];
 }
 
-/** GET /api/pilots/:id/challenge: today's challenge for one pilot. */
+/** One of today's challenges for one pilot. */
 export interface ChallengeState {
   /** Local date, "YYYY-MM-DD". */
   day: string;
+  /** 1, or 2 for the second challenge (level 29+). */
+  slot: number;
+  /** This one was rerolled today. */
+  rerolled: boolean;
   id: string;
   text: string;
   need: number;
   have: number;
   reward: number;
   done: boolean;
+  /** When today ends (local midnight), ISO. */
+  endsAt: string;
+}
+
+/** GET /api/pilots/:id/challenge: today's challenges (one, or two from level 29). */
+export interface ChallengeDay {
+  challenges: ChallengeState[];
+  /** Level 18+ and today's reroll is still unused. */
+  canReroll: boolean;
   /** When today ends (local midnight), ISO. */
   endsAt: string;
 }

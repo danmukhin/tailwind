@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import type { AircraftDetail, ChallengeState, LeaderboardResponse, LiveResponse, PerksResponse, PilotHangarResponse, StatsResponse, LeaderboardPeriod } from '@tw/shared';
+import type { AircraftDetail, ChallengeDay, LeaderboardResponse, LiveResponse, PerksResponse, PilotHangarResponse, StatsResponse, LeaderboardPeriod } from '@tw/shared';
 import { pilotId } from './pilot.ts';
 
 async function getJson<T>(path: string): Promise<T> {
@@ -64,7 +64,7 @@ export function useStats() {
 export function useChallenge() {
   return useQuery({
     queryKey: ['challenge', pilotId()],
-    queryFn: () => getJson<ChallengeState>(`/api/pilots/${pilotId()}/challenge`),
+    queryFn: () => getJson<ChallengeDay>(`/api/pilots/${pilotId()}/challenge`),
     refetchInterval: 5 * 60_000,
     staleTime: 60_000,
   });

@@ -1,4 +1,4 @@
-import { cardFinishFor, challengeBonusFor, insigniaFor, missesFor, RANKS, REACH_BY_LEVEL_KM, rankFor, rootMsFor, unlocksAt, wobblePaceFor, ZONES_BY_LEVEL } from '@tw/shared';
+import { canRerollChallenge, cardFinishFor, challengeBonusFor, challengesFor, insigniaFor, RADAR_SKINS, RANKS, REACH_BY_LEVEL_KM, rankFor, rankMarkFor, unlocksAt, ZONES_BY_LEVEL } from '@tw/shared';
 import { useState } from 'react';
 import { ShoulderBoard } from './ShoulderBoard.tsx';
 
@@ -47,11 +47,8 @@ function levelTags(l: number): string[] {
   return tags.length ? tags : ['NEW TITLE'];
 }
 
-const hoursText = (ms: number) => {
-  const min = Math.round(ms / 60_000);
-  return min < 60 ? `${min} min` : `${min / 60} h`;
-};
 const EDGE_NAME = { none: 'Plain', silver: 'Silver edge', gold: 'Gold edge', prism: 'Prism edge', legend: 'Black and gold' } as const;
+const BACK_NAME = { plain: 'plain back', logbook: 'logbook back', gold: 'gold back' } as const;
 
 /**
  * Every rank as a stop on a climb: a thin line with each rank's shoulder board on it, jade up to
@@ -152,10 +149,10 @@ function RankDetails({ level: l, xp, you }: { level: number; xp: number; you: nu
     ['Detection zones', prevZones != null && zones > prevZones ? `${zones}, one more than ${RANKS[l - 2]!.title}` : `${zones}`],
     ['Zone reach', `Up to ${reach} km from home${prevReach != null && reach > prevReach ? ` (was ${prevReach} km)` : ''}`],
     ['Shoulder board', `${gold ? 'Gold: ' : ''}${stripes} ${stripes === 1 ? 'stripe' : 'stripes'}${stars ? `, ${stars} ${stars === 1 ? 'star' : 'stars'}` : ''}`],
-    ['Moved zones', `Rare after ${hoursText(rootMsFor('rare', l))}, epic ${hoursText(rootMsFor('epic', l))}, legendary ${hoursText(rootMsFor('legendary', l))}`],
-    ['Daily challenge', challengeBonusFor(l) > 1 ? `+${Math.round((challengeBonusFor(l) - 1) * 100)}% XP` : 'Base XP'],
-    ['Catch games', `${missesFor(l)} misses; wobbles make them ${Math.round((wobblePaceFor(l) - 1) * 100)}% faster`],
-    ['Your cards', `${EDGE_NAME[finish.edge]}${finish.fullShine ? ', full shine' : ''}`],
+    ['Daily challenge', [`${challengesFor(l) > 1 ? 'Two a day' : 'One a day'}`, challengeBonusFor(l) > 1 ? `+${Math.round((challengeBonusFor(l) - 1) * 100)}% XP` : '', canRerollChallenge(l) ? 'one reroll' : ''].filter(Boolean).join(', ')],
+    ['Radar skins', RADAR_SKINS.filter(([at]) => l >= at).map(([, , name]) => name).join(', ')],
+    ['Leaderboard', rankMarkFor(l) === 'none' ? 'Your name' : `${rankMarkFor(l)[0]!.toUpperCase()}${rankMarkFor(l).slice(1)} wings by your name`],
+    ['Your cards', `${EDGE_NAME[finish.edge]}, ${BACK_NAME[finish.back]}${finish.fullShine ? ', full shine' : ''}`],
   ];
   const status = l < you ? 'You reached this rank.' : l === you ? 'Your rank now.' : `Starts at ${r.minXp.toLocaleString()} XP: ${(r.minXp - xp).toLocaleString()} XP to go.`;
   return (

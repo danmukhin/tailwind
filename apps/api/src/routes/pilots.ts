@@ -10,7 +10,7 @@ import {
   type FairnessReport,
   ZONE_SLACK_KM,
   type CatchResponse,
-  type ChallengeState,
+  type ChallengeDay,
   type LeaderboardResponse,
   type PilotHangarResponse,
   type RarityTier,
@@ -24,7 +24,7 @@ import type { Redis } from 'ioredis';
 import { z } from 'zod';
 import { computeBoard, pilotKey } from '../board.ts';
 import { tierResolver } from '../localRarity.ts';
-import { caughtToday, challengeState, settleChallenge, timeZoneOf, validTimeZone } from '../challenge.ts';
+import { caughtToday, challengeDay, rerollChallenge, settleChallenge, timeZoneOf, validTimeZone } from '../challenge.ts';
 import { findLive } from '../snapshot.ts';
 import { expireCallouts, payTip, settleCallouts, settleSnipe, settleWobble } from '../perks.ts';
 import { loadLayouts } from './airport.ts';
@@ -80,23 +80,21 @@ export const pilotRoutes: FastifyPluginAsync<{ db: Db; redis: Redis }> = async (
     if (!parsed.success) return reply.code(400).send({ ok: false, error: 'Invalid catch' });
     const c = parsed.data;
 
-    const [pilot] = await db.select({ id: users.id, xp: users.xp }).from(users).where(eq(users.id, c.pilotId));
+    const [pilot] = await db.select({ id: users.id }).from(users).where(eq(users.id, c.pilotId));
     if (!pilot) return reply.code(404).send({ ok: false, error: 'Unknown pilot' });
 
     const plane = await findLive(redis, c.hex);
     if (!plane) return reply.code(409).send({ ok: false, error: 'That plane is no longer in live data' });
     if (plane.onGround) return reply.code(409).send({ ok: false, error: 'Planes on the ground can’t be caught' });
     // It has to be inside one of your zones that has settled and, for rarer planes, taken root
-    // (moved zones catch rare planes after 1 h, epic 3 h, legendary 12 h, sooner at higher levels:
-    // `FASTER_ROOTS`); the best one counts.
-    const level = rankFor(pilot.xp).level;
+    // (moved zones catch rare planes after 1 h, epic 3 h, legendary 12 h); the best one counts.
     const tier = (await tierResolver(db, redis))(plane);
     const now = Date.now();
     const factorOf = (z: { fairness: unknown }) => planeZoneFactor(z.fairness as FairnessReport, plane.altitudeFt);
     const around = (await catchingZonesOf(db, redis, c.pilotId)).filter((z) => insideZone(z, plane.lat, plane.lon, ZONE_SLACK_KM));
-    const zone = around.filter((z) => zoneReadyAt(z.activeAt, tier, level) <= now).sort((a, b) => factorOf(b) - factorOf(a))[0];
+    const zone = around.filter((z) => zoneReadyAt(z.activeAt, tier) <= now).sort((a, b) => factorOf(b) - factorOf(a))[0];
     if (!zone) {
-      const soonest = Math.min(...around.map((z) => zoneReadyAt(z.activeAt, tier, level)));
+      const soonest = Math.min(...around.map((z) => zoneReadyAt(z.activeAt, tier)));
       const error = around.length
         ? `That zone was moved too recently to catch a ${tier} plane. It can catch it ${untilText(new Date(soonest).toISOString())}.`
         : 'That plane is not inside one of your active zones';
@@ -145,7 +143,7 @@ export const pilotRoutes: FastifyPluginAsync<{ db: Db; redis: Redis }> = async (
     });
     await db.update(users).set({ xp: sql`${users.xp} + ${total}` }).where(eq(users.id, c.pilotId));
     // The daily challenge counts this catch; a failure there must not lose the catch itself.
-    const challenge = await settleChallenge(db, c.pilotId).catch((err: unknown) => {
+    const challenge = await settleChallenge(db, redis, c.pilotId).catch((err: unknown) => {
       req.log.warn({ err }, 'daily challenge check failed');
       return undefined;
     });
@@ -165,11 +163,21 @@ export const pilotRoutes: FastifyPluginAsync<{ db: Db; redis: Redis }> = async (
     return { ok: true, xp: total, challenge, ...extra };
   });
 
-  /** Today's challenge for a pilot (the header's Today item). */
-  app.get<{ Params: { id: string } }>('/pilots/:id/challenge', async (req, reply): Promise<ChallengeState | void> => {
+  /** Today's challenges for a pilot (the profile menu's Today). */
+  app.get<{ Params: { id: string } }>('/pilots/:id/challenge', async (req, reply): Promise<ChallengeDay | void> => {
     const id = z.string().uuid().safeParse(req.params.id);
     if (!id.success) return reply.code(400).send({ error: 'Invalid pilot id' });
-    return challengeState(db, id.data);
+    return challengeDay(db, redis, id.data);
+  });
+
+  /** Reroll one of today's challenges (level 18+, once a day). */
+  app.post<{ Params: { id: string }; Body: unknown }>('/pilots/:id/challenge/reroll', async (req, reply) => {
+    const id = z.string().uuid().safeParse(req.params.id);
+    const body = z.object({ slot: z.number().int().min(1).max(2) }).safeParse(req.body);
+    if (!id.success || !body.success) return reply.code(400).send({ ok: false, error: 'Invalid reroll' });
+    const r = await rerollChallenge(db, redis, id.data, body.data.slot);
+    if (!r.ok) return reply.code(409).send(r);
+    return r;
   });
 
   /**

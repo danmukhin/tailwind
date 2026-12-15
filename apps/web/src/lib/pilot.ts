@@ -148,3 +148,16 @@ export async function sendPerk(perk: 'wobble' | 'callout' | 'snipe', friendKey: 
     return 'Server unreachable. Try again.';
   }
 }
+
+/**
+ * Swap one of today's challenges for another (level 18+, once a day). Returns an error message, or
+ * null when it's done (with the XP if the new one was already finished by today's catches).
+ */
+export async function rerollChallenge(slot: number): Promise<{ error: string | null; paidXp: number | null }> {
+  try {
+    const { status, data } = await postJson<{ error?: string; justDone?: { reward: number } | null }>(`/api/pilots/${pilotId()}/challenge/reroll`, { slot });
+    return status === 200 ? { error: null, paidXp: data.justDone?.reward ?? null } : { error: data.error ?? 'That didn’t work. Try again.', paidXp: null };
+  } catch {
+    return { error: 'Server unreachable. Try again.', paidXp: null };
+  }
+}

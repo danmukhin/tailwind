@@ -66,13 +66,30 @@ function hash(s: string): number {
   return h >>> 0;
 }
 
-/** Today's challenge for one pilot. `day` is the local date, "YYYY-MM-DD". */
-export function dailyChallenge(pilotId: string, day: string): ChallengeDef {
-  return CHALLENGES[hash(`${pilotId}|${day}`) % CHALLENGES.length]!;
+/**
+ * Today's challenges for one pilot. `day` is the local date, "YYYY-MM-DD". The first is the same one
+ * every pilot has always had for the day; from level 29 there's a second, never the same goal
+ * (levels.ts). From level 18 one of them can be rerolled once a day: `rerolled` is its slot (1 or 2,
+ * 0 for none), and it gets a goal different from both of today's.
+ */
+export function dailyChallenges(pilotId: string, day: string, count = 1, rerolled = 0): ChallengeDef[] {
+  const n = CHALLENGES.length;
+  const at = (salt: string) => hash(`${pilotId}|${day}${salt}`) % n;
+  const picks = [at('')];
+  if (count > 1) {
+    let i = at('|2');
+    while (picks.includes(i)) i = (i + 1) % n;
+    picks.push(i);
+  }
+  if (rerolled >= 1 && rerolled <= picks.length) {
+    let i = at(`|r${rerolled}`);
+    while (picks.includes(i)) i = (i + 1) % n;
+    picks[rerolled - 1] = i;
+  }
+  return picks.map((i) => CHALLENGES[i]!);
 }
 
-/** How far along today's challenge is, from today's catches. */
-export function challengeProgress(pilotId: string, day: string, catches: ChallengeCatch[]) {
-  const c = dailyChallenge(pilotId, day);
+/** How far along a challenge is, from today's catches. */
+export function challengeProgress(c: ChallengeDef, catches: ChallengeCatch[]) {
   return { id: c.id, text: c.text, need: c.need, reward: c.reward, have: Math.min(c.need, c.progress(catches)) };
 }

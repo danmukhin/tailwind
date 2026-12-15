@@ -1,4 +1,5 @@
 import { PERK_NAME, PERK_OF, PERKS, RANKS, RARITY_TIERS, type RecordKey, type LeaderboardEntry, type LeaderboardPeriod, type LeaderboardResponse, type PerksResponse, type RarityTier, type TieBreak } from '@tw/shared';
+import { RankWings } from '../components/RankWings.tsx';
 import { Crosshair, Wind, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -194,6 +195,7 @@ function Podium({
             <p className="mt-2 w-full truncate font-display text-lg font-semibold leading-tight">
               {e.displayName}
               {isYou && <span className="font-sans text-base font-normal text-ink-muted"> (you)</span>}
+              {e.level >= 14 && <span className="ml-1.5"><RankWings level={e.level} size={14} /></span>}
             </p>
             <p className="w-full truncate text-sm text-ink-muted">
               Lvl {e.level} {title(e.level)}
@@ -255,7 +257,10 @@ function PilotPeek({ peek, onClose }: { peek: Peek; onClose: () => void }) {
             <Avatar src={d?.avatar} seed={peek.key} size={48} />
             <div className="min-w-0">
               <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-ink-muted">{isYou ? 'Your hangar' : 'Hangar'}</p>
-              <h2 className="truncate font-display text-2xl font-semibold leading-tight">{d?.displayName ?? '…'}</h2>
+              <h2 className="truncate font-display text-2xl font-semibold leading-tight">
+                {d?.displayName ?? '…'}
+                {d && d.level >= 14 && <span className="ml-2"><RankWings level={d.level} size={16} /></span>}
+              </h2>
               {d && (
                 <p className="text-sm text-ink-muted">
                   Lvl {d.level} {title(d.level)}
@@ -382,6 +387,7 @@ function Row({ entry, status, onOpen }: { entry: LeaderboardEntry; status: Statu
           <p className="truncate font-semibold leading-tight">
             {entry.displayName}
             {isYou && <span className="font-normal text-ink-muted"> (you)</span>}
+            {entry.level >= 14 && <span className="ml-1.5"><RankWings level={entry.level} size={12} /></span>}
           </p>
           <p className="truncate text-sm text-ink-muted">
             Lvl {entry.level} {title(entry.level)}

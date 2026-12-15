@@ -1,7 +1,7 @@
 import { useGSAP } from '@gsap/react';
 import { RANKS, unlocksAt, type Unlock } from '@tw/shared';
 import gsap from 'gsap';
-import { CalendarCheck, Crosshair, Expand, Hand, Shield, Sparkles, Sprout, X } from 'lucide-react';
+import { Award, CalendarCheck, Crosshair, Expand, Layers, Radar, Sparkles, X } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { levelUpSounds } from '../lib/catchSound.ts';
@@ -14,11 +14,11 @@ const BURST = 22;
 const UNLOCK_ICON: Record<Unlock['kind'], typeof X> = {
   zone: Crosshair,
   reach: Expand,
-  root: Sprout,
   challenge: CalendarCheck,
-  misses: Hand,
-  wobble: Shield,
+  radar: Radar,
+  mark: Award,
   finish: Sparkles,
+  back: Layers,
 };
 const BURST_COLORS = ['#0F7A68', '#E0A410', '#2A8C95', '#55A69C', '#1E2A4A'];
 

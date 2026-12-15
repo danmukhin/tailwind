@@ -102,7 +102,7 @@ export const PlaneCard = memo(function PlaneCard({ plane, metrics, flipped, inHa
       <div ref={tiltRef} className="card-tilt">
         <div className={`card-flip relative aspect-[5/7] ${flipped ? 'is-flipped' : ''}`}>
           <CardFront plane={plane} metrics={metrics} inHangar={inHangar} ribbons={ribbons} photoAction={photoAction} level={level} hidden={flipped} />
-          <CardBack plane={plane} hidden={!flipped} />
+          <CardBack plane={plane} level={level} hidden={!flipped} />
         </div>
       </div>
     </div>
@@ -333,7 +333,11 @@ const FRONT_VIEW =
   'M12 9.2 a2.6 2.6 0 1 1 0 5.2 a2.6 2.6 0 1 1 0-5.2Z M1 12.6 L9.5 11.6 L9.5 12.6 L1 13.3Z M23 12.6 L14.5 11.6 L14.5 12.6 L23 13.3Z M11.6 4 L12.4 4 L12.4 9.4 L11.6 9.4Z M6.6 13.2 a1.1 1.1 0 1 1 0 2.2 a1.1 1.1 0 1 1 0-2.2Z M17.4 13.2 a1.1 1.1 0 1 1 0 2.2 a1.1 1.1 0 1 1 0-2.2Z';
 
 /** The back: the type as an engineering drawing, with its specs in a title block. */
-function CardBack({ plane, hidden }: { plane: CardPlane; hidden: boolean }) {
+/** The back's look by your level (levels.ts `CARD_BACKS`): blueprint, then logbook (16), then gold (25). */
+const BACK_CLASS = { plain: 'blueprint text-white', logbook: 'back-logbook text-[#2A2620]', gold: 'back-gold text-[#F1CC63]' } as const;
+
+function CardBack({ plane, level, hidden }: { plane: CardPlane; level: number; hidden: boolean }) {
+  const back = cardFinishFor(level).back;
   const specs = plane.typeCode ? TYPE_SPECS[plane.typeCode] : undefined;
   const no = cardNumber(plane.typeCode);
   // Where the top view's wingtips actually are, so the wingspan line meets them.
@@ -346,37 +350,37 @@ function CardBack({ plane, hidden }: { plane: CardPlane; hidden: boolean }) {
 
   return (
     <div className="card-face card-back overflow-hidden rounded-[15px] shadow-float" aria-hidden={hidden}>
-      <div className="blueprint absolute inset-0 flex flex-col px-4 pb-4 pt-4 text-white">
+      <div className={`${BACK_CLASS[back]} absolute inset-0 flex flex-col px-4 pb-4 pt-4`}>
         {specs ? (
           <>
             <svg viewBox="0 0 256 200" className="w-full overflow-visible" aria-hidden>
               <defs>
                 <marker id="bp-arrow" viewBox="0 0 6 6" refX="3" refY="3" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
-                  <path d="M0 0 6 3 0 6z" fill="#fff" />
+                  <path d="M0 0 6 3 0 6z" fill="currentColor" />
                 </marker>
               </defs>
-              <line x1={span.x1} y1="10" x2={span.x2} y2="10" stroke="#fff" strokeWidth=".8" markerStart="url(#bp-arrow)" markerEnd="url(#bp-arrow)" />
-              <text x="128" y="6" textAnchor="middle" className="fill-white font-mono text-[9px] tracking-[0.06em]">
+              <line x1={span.x1} y1="10" x2={span.x2} y2="10" stroke="currentColor" strokeWidth=".8" markerStart="url(#bp-arrow)" markerEnd="url(#bp-arrow)" />
+              <text x="128" y="6" textAnchor="middle" className="fill-current font-mono text-[9px] tracking-[0.06em]">
                 WINGSPAN {specs.wingspanFt} FT
               </text>
               <svg x="58" y="14" width="140" height="120" viewBox="0 0 24 24">
-                <path ref={topRef} d={planePath(plane.typeCode)} fill="none" stroke="#fff" strokeWidth=".22" />
+                <path ref={topRef} d={planePath(plane.typeCode)} fill="none" stroke="currentColor" strokeWidth=".22" />
               </svg>
               <svg x="20" y="138" width="150" height="62" viewBox="0 5 24 11">
-                <path d={SIDE_VIEW} fill="none" stroke="#fff" strokeWidth=".22" />
+                <path d={SIDE_VIEW} fill="none" stroke="currentColor" strokeWidth=".22" />
               </svg>
-              <line x1="33" y1="198" x2="163" y2="198" stroke="#fff" strokeWidth=".8" markerStart="url(#bp-arrow)" markerEnd="url(#bp-arrow)" />
-              <text x="98" y="207" textAnchor="middle" className="fill-white font-mono text-[9px] tracking-[0.06em]">
+              <line x1="33" y1="198" x2="163" y2="198" stroke="currentColor" strokeWidth=".8" markerStart="url(#bp-arrow)" markerEnd="url(#bp-arrow)" />
+              <text x="98" y="207" textAnchor="middle" className="fill-current font-mono text-[9px] tracking-[0.06em]">
                 LENGTH {specs.lengthFt} FT
               </text>
               <svg x="180" y="146" width="66" height="44" viewBox="0 3 24 14">
-                <path d={FRONT_VIEW} fill="none" stroke="#fff" strokeWidth=".3" />
+                <path d={FRONT_VIEW} fill="none" stroke="currentColor" strokeWidth=".3" />
               </svg>
-              <text x="213" y="140" textAnchor="middle" className="fill-white font-mono text-[9px] tracking-[0.06em]">
+              <text x="213" y="140" textAnchor="middle" className="fill-current font-mono text-[9px] tracking-[0.06em]">
                 HEIGHT {specs.heightFt} FT
               </text>
             </svg>
-            <dl className="mt-auto border border-white/70 font-mono text-[10px] uppercase">
+            <dl className="mt-auto border back-line-70 font-mono text-[10px] uppercase">
               <TitleRow label="Type" value={plane.typeName} />
               <TitleRow label="Engines" value={specs.engines} />
               <TitleRow label="Seats" value={specs.seats} />
@@ -386,8 +390,8 @@ function CardBack({ plane, hidden }: { plane: CardPlane; hidden: boolean }) {
           </>
         ) : (
           <div className="m-auto max-w-[80%] text-center">
-            <p className="font-mono text-xs uppercase tracking-[0.08em] text-white/60">No blueprint on file</p>
-            <p className="mt-2 text-sm text-white/85">
+            <p className="font-mono text-xs uppercase tracking-[0.08em] opacity-60">No blueprint on file</p>
+            <p className="mt-2 text-sm opacity-85">
               {plane.typeCode ? `We don't have specs for the ${plane.typeName} yet.` : "This plane isn't broadcasting its model, so there's no drawing for it."}
             </p>
           </div>
@@ -399,8 +403,8 @@ function CardBack({ plane, hidden }: { plane: CardPlane; hidden: boolean }) {
 
 function TitleRow({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex justify-between gap-2 border-t border-white/35 px-[7px] py-[3px] first:border-t-0">
-      <dt className="shrink-0 text-white/60">{label}</dt>
+    <div className="back-line-35 flex justify-between gap-2 border-t px-[7px] py-[3px] first:border-t-0">
+      <dt className="shrink-0 opacity-60">{label}</dt>
       <dd className="truncate text-right">{value}</dd>
     </div>
   );

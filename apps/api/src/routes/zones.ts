@@ -61,12 +61,6 @@ export async function pilotCoverage(db: Db, redis: Redis, u: Pick<User, 'areaId'
 const isNewPilot = (u: { createdAt: Date }) => Date.now() - u.createdAt.getTime() < NEW_PILOT_MS;
 
 /** A pilot's zones, as stored rows. */
-/** A pilot's level from their XP (1 for an unknown pilot); faster rooting depends on it. */
-export async function pilotLevel(db: Db, id: string): Promise<number> {
-  const [u] = await db.select({ xp: users.xp }).from(users).where(eq(users.id, id));
-  return u ? rankFor(u.xp).level : 1;
-}
-
 export async function zonesOf(db: Db, id: string) {
   return db.select().from(zones).where(eq(zones.userId, id)).orderBy(zones.id);
 }

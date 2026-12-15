@@ -121,13 +121,18 @@ Every level unlocks something (`unlocksAt` in `packages/shared/src/levels.ts`, s
 screen and as tags on the level ladder):
 - Zones (`ZONES_BY_LEVEL`): 1, 2, 3 at level 3, then one more at 7, 11, 15, 19, 23, 27 and 30 (10).
 - Reach (`REACH_BY_LEVEL_KM`): 30 km rising to 440 km at level 17.
-- Faster rooting (`FASTER_ROOTS`, server-checked): moved zones catch rare planes after 45 min (12)
-  then 30 min (22), epic after 2 h (16) then 1.5 h (25), legendary after 8 h (20) then 6 h (26).
-- Daily challenge bonus (server-paid): +25% XP from level 10, +50% from 24.
-- Steady hands: 4 misses before a plane gets away in a real catch, from level 14 (Practice keeps 3).
-- Wobble shield: a friend's wobble speeds your game up 25% instead of 50% from level 18, 10% from 29.
-- Card finishes on your plane cards (main card and Hangar): silver edge (6), gold edge (13), prism
-  edge (21), full shine on every card (28), black and gold Legend cards (30).
+- Daily challenge (server-paid): +25% XP from level 10, +50% from 24; a reroll once a day from 18;
+  a second challenge every day from 29.
+- Radar skins (`lib/radarSkin.ts`): Amber (12), Night vision (20), Blueprint (26), picked under Radar
+  in Settings (kept on the device; one above your level falls back to Classic). Only the Radar
+  page's scope changes, not the catch games.
+- Wings by your name on the leaderboard (`components/RankWings.tsx`), seen by friends: bronze (14),
+  silver (22), gold (30), from the level the board already sends.
+- Card edges on your plane cards (main card and Hangar): silver (6), gold (13), prism (21), full
+  shine on every card (28), black and gold Legend cards (30). Card backs: logbook page (16), black
+  and gold (25), in place of the blueprint.
+Nothing changes how catching works: an extra miss, a wobble shield and faster rooting for moved
+zones were tried and taken out the same day (the user: "the moved zones is there for a reason").
 - Shoulder boards: stripes up to 4 (Captain, 16), then silver stars; gold stripes and stars from
   Flying Ace (25); Tailwind Legend wears a black board.
 Where to see it all (2026-12-14, the user: "can you figure out a way where i can see what each
@@ -135,7 +140,7 @@ level unlocks somewhere in the game"): the Ranks page (`/ranks`, `pages/RanksPag
 "Ranks and unlocks" from the profile menu and under the Hangar's pilot card. It's the level ladder
 (`RankClimb`): each rank with its unlock tags, opening on your next rank; tap a rank for what's new
 at it and everything you'd have there. The profile menu's foot names the next rank that unlocks
-something ("Test Pilot in 851 XP: rare 30 min"), and the pilot card's back shows your rank and the
+something ("Test Pilot in 851 XP: silver wings"), and the pilot card's back shows your rank and the
 next six with their tags.
 Reaching a level opens the level-up screen (`components/LevelUpScreen.tsx`, 2026-12-11, the user:
 "more exciting, like a minigame screen"; it replaced a toast): it waits until any catch screen has
@@ -170,6 +175,13 @@ challenge, and the catch that finished it stamps "DAILY +N XP" in the scope (see
   your profile"; it was a header item, then briefly a line on the Radar page): "TODAY +120 XP" and
   "ENDS IN 6 H 42 M", the goal, a segmented progress bar and 1/3 (a jade tick and DONE when
   finished, then "NEXT IN …"). A new one at local midnight. `GET /api/pilots/:id/challenge`.
+- Level extras (2026-12-15, levels.ts): rewards +25% from level 10, +50% from 24. From 18, a Reroll
+  button swaps a challenge that isn't done for a different goal, once a day
+  (`POST /api/pilots/:id/challenge/reroll` with its slot; the reroll is a Redis key per pilot and
+  day, set NX, kept 3 days); if today's catches already finish the new goal it's paid at once. From
+  29 there's a second challenge every day, never the same goal as the first (its completion row's
+  day is "YYYY-MM-DD#2", since the table's key is pilot + day). The endpoint returns
+  `{ challenges, canReroll, endsAt }`; the catch response's `challenge` is the one just finished.
 
 ### Competition
 Leaderboard (`/leaderboard`, today, last 7 days or all time). DRAFT identity: the browser generates a
@@ -511,8 +523,7 @@ this on every catch (`POST /api/catches`), so a client can't fake a location.
   plane", then picked this from an options page): a new or moved zone catches common and uncommon
   planes after the 5-minute settle, rare after 1 hour, epic after 3 hours and legendary after 12
   (`ZONE_ROOT_MS`, `zoneReadyAt`), counted from when it was placed or moved. No flight lasts long
-  enough to wait out a legendary, so you can't chase one. Higher levels root sooner (`FASTER_ROOTS`, down
-  to rare 30 min, epic 1.5 h, legendary 6 h; `zoneReadyAt(activeAt, tier, level)`). The server applies it to catches, the
+  enough to wait out a legendary, so you can't chase one. The server applies it to catches, the
   live list (`catchable`, `zoneStartsAt` = when a zone can catch that plane) and alerts (a zone
   counts only if it's ready by the time the plane arrives). The Zones panel shows "Taking root:
   epic in 2 h 20 min · legendary in 11 h 20 min" under a zone until it's done. A pilot's first zone
@@ -770,10 +781,12 @@ Brand identity: **jade with the departure-board font** (decided 2026-12-02, afte
   first, each in "big numbers" like the big card: the model's first number on top, the whole photo, then the rest of the model with the callsign on its own line under it (2026-12-12, so a long callsign is never cut short). The one you're looking at is
   lifted and outlined in ink; tap another to play it. Caught ones are faded with a check. The hand
   overlaps more as it grows and is never wider than the card. At most 5 cards (2026-12-14, the user:
-  "theres too many planes", picked "Top 5 + more" from four options): from 6 planes, the first 5
-  (the rarest you can still catch) keep cards and a plain "+N more" card ends the fan. It opens a
-  list under the hand on hairlines: rarity diamond, model, rarity and airline, then distance or
-  CAUGHT. Tap a row to look at that plane; it takes the fifth card. Escape or Close shuts the list.
+  "theres too many planes", picked "Top 5 + more" from four options): from 6 planes the hand is a
+  deck you page through five at a time (2026-12-15, the user: "i like the stack but i dont like the
+  menu it opens up underneath"; it replaced a list under the hand). A "+N" card drawn as a little
+  pile ends the fan and deals the next five (they slide in from it); on the last page it reads
+  First and goes back. Swiping the hand pages too, short bars under it show the page, and picking a
+  plane on the radar turns to its page.
 - **Plane card:** the plane as a **trading card** (no distance line above it; the radar shows where it is)
   On wide screens the big card's middle is level with the radar's middle (`useCentreOn` in
   `NearbyPage.tsx` measures both and shifts the column), so the hand of cards above it and Catch
