@@ -62,7 +62,10 @@ const EDGE_NAME = { none: 'Plain', silver: 'Silver edge', gold: 'Gold edge', pri
  */
 export function RankClimb({ xp }: { xp: number }) {
   const { level } = rankFor(xp);
-  const [open, setOpen] = useState<number | null>(null);
+  // Opens on the next rank, so what's coming is spelled out straight away.
+  // (until you tap another; worked out each render, as your XP may arrive after the first one).
+  const [picked, setOpen] = useState<number | null | undefined>(undefined);
+  const open = picked === undefined ? (level < RANKS.length ? level + 1 : null) : picked;
   return (
     <ol>
       {RANKS.map((r, i) => {
@@ -143,7 +146,9 @@ function RankDetails({ level: l, xp, you }: { level: number; xp: number; you: nu
   const prevReach = l > 1 ? REACH_BY_LEVEL_KM[l - 2]! : null;
   const { stripes, stars, gold } = insigniaFor(l);
   const finish = cardFinishFor(l);
+  const fresh = unlocksAt(l).map((u) => u.text);
   const lines: [string, string][] = [
+    ...(fresh.length ? [['New at this rank', fresh.join('. ')] as [string, string]] : []),
     ['Detection zones', prevZones != null && zones > prevZones ? `${zones}, one more than ${RANKS[l - 2]!.title}` : `${zones}`],
     ['Zone reach', `Up to ${reach} km from home${prevReach != null && reach > prevReach ? ` (was ${prevReach} km)` : ''}`],
     ['Shoulder board', `${gold ? 'Gold: ' : ''}${stripes} ${stripes === 1 ? 'stripe' : 'stripes'}${stars ? `, ${stars} ${stars === 1 ? 'star' : 'stars'}` : ''}`],

@@ -120,6 +120,9 @@ export function HangarPage() {
             <div data-tour="hangar-pilot" className={`mx-auto w-full max-w-[250px] shrink-0 ${front ? 'order-last lg:order-first lg:mx-0 lg:mt-2' : ''}`}>
               <p className="mb-2 font-mono text-xs uppercase tracking-wide text-ink-faint">Your pilot card</p>
               <PilotCard />
+              <Link to="/ranks" className={buttonClass('secondary', 'sm', 'mt-3 w-full justify-center')}>
+                Ranks and unlocks
+              </Link>
             </div>
             <div className="min-w-0 flex-1">
           {!front ? (

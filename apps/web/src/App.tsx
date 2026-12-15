@@ -20,6 +20,7 @@ import { NearbyPage } from './pages/NearbyPage.tsx';
 import { PracticePage } from './pages/PracticePage.tsx';
 import { HangarPage } from './pages/HangarPage.tsx';
 import { SettingsPage } from './pages/SettingsPage.tsx';
+import { RanksPage } from './pages/RanksPage.tsx';
 import { RidePage } from './ride/RidePage.tsx';
 import { WelcomePage } from './pages/WelcomePage.tsx';
 import { hasWelcomed } from './lib/welcome.ts';
@@ -114,6 +115,7 @@ export function App() {
           <Route path="/hangar" element={<HangarPage />} />
           <Route path="/airport" element={<AirportPage />} />
           <Route path="/settings" element={<SettingsPage />} />
+          <Route path="/ranks" element={<RanksPage />} />
           <Route path="/leaderboard" element={<LeaderboardPage />} />
           <Route path="/practice" element={<PracticePage />} />
           {/* Old profile links land in the Hangar, keeping their section. */}

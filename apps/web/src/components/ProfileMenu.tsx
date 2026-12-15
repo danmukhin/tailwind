@@ -1,3 +1,4 @@
+import { nextUnlockAfter, rankFor, RANKS } from '@tw/shared';
 import { useLayoutEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { usePilot } from '../lib/catches.ts';
@@ -5,7 +6,6 @@ import { usePilotName } from '../lib/pilot.ts';
 import { useZones } from '../lib/zones.ts';
 import { InviteDialog } from './InviteDialog.tsx';
 import { PhoneLinkDialog } from './PhoneLinkDialog.tsx';
-import { nextUnlock } from './LevelLadder.tsx';
 import { focusFirst, HEADER_PANEL, MENU_ITEM, MenuItemLabel, useHeaderMenu } from './menu.tsx';
 import { RarityGuide } from './RarityGuide.tsx';
 import { TodayChallenge } from './TodayChallenge.tsx';
@@ -26,7 +26,9 @@ export function ProfileMenu() {
   const [inviting, setInviting] = useState(false);
   const [linking, setLinking] = useState(false);
   const { open, setOpen, rootRef, buttonRef, menuProps } = useHeaderMenu();
-  const next = zones ? nextUnlock(zones.verifiedXp) : null;
+  // The next rank that unlocks something, of any kind ("Test Pilot in 851 XP: rare 30 min"), by server XP.
+  const unlock = zones ? nextUnlockAfter(rankFor(zones.verifiedXp).level) : null;
+  const next = zones && unlock ? { title: RANKS[unlock.level - 1]!.title, tags: unlock.unlocks.map((u) => u.tag).join(' · '), xpNeeded: RANKS[unlock.level - 1]!.minXp - zones.verifiedXp } : null;
   const [view, setView] = useState<'list' | 'rarity'>('list');
   // Opening always starts at the list; switching views keeps the keyboard inside the menu.
   useLayoutEffect(() => {
@@ -88,6 +90,11 @@ export function ProfileMenu() {
                     once-in-a-while things (reordered 2026-12-13). */}
                 <ul className="py-1">
                   <li>
+                    <Link to="/ranks" role="menuitem" onClick={() => setOpen(false)} className={MENU_ITEM}>
+                      <MenuItemLabel>Ranks and unlocks</MenuItemLabel>
+                    </Link>
+                  </li>
+                  <li className="border-t border-cloud-100">
                     <Link to="/practice" role="menuitem" onClick={() => setOpen(false)} className={MENU_ITEM}>
                       <MenuItemLabel>Practice catches</MenuItemLabel>
                     </Link>
@@ -142,7 +149,7 @@ export function ProfileMenu() {
             )}
             {next && (
               <p className={PASS_FOOT}>
-                {next.moreZones ? `Zone ${next.zones}` : `${next.reachKm} km reach`} in <span className="text-jade">{next.xpNeeded.toLocaleString()} XP</span>
+                {next.title} in <span className="text-jade">{next.xpNeeded.toLocaleString()} XP</span>: {next.tags}
               </p>
             )}
           </div>

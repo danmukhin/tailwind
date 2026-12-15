@@ -130,6 +130,13 @@ screen and as tags on the level ladder):
   edge (21), full shine on every card (28), black and gold Legend cards (30).
 - Shoulder boards: stripes up to 4 (Captain, 16), then silver stars; gold stripes and stars from
   Flying Ace (25); Tailwind Legend wears a black board.
+Where to see it all (2026-12-14, the user: "can you figure out a way where i can see what each
+level unlocks somewhere in the game"): the Ranks page (`/ranks`, `pages/RanksPage.tsx`), linked as
+"Ranks and unlocks" from the profile menu and under the Hangar's pilot card. It's the level ladder
+(`RankClimb`): each rank with its unlock tags, opening on your next rank; tap a rank for what's new
+at it and everything you'd have there. The profile menu's foot names the next rank that unlocks
+something ("Test Pilot in 851 XP: rare 30 min"), and the pilot card's back shows your rank and the
+next six with their tags.
 Reaching a level opens the level-up screen (`components/LevelUpScreen.tsx`, 2026-12-11, the user:
 "more exciting, like a minigame screen"; it replaced a toast): it waits until any catch screen has
 closed, then shows your old shoulder board; you tap "Pin it on" and the new one punches in with a
