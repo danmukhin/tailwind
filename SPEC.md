@@ -741,7 +741,7 @@ Brand identity: **jade with the departure-board font** (decided 2026-12-02, afte
   first, each in "big numbers" like the big card: the model's first number on top, the whole photo, then the rest of the model with the callsign on its own line under it (2026-12-12, so a long callsign is never cut short). The one you're looking at is
   lifted and outlined in ink; tap another to play it. Caught ones are faded with a check. The hand
   overlaps more as it grows and is never wider than the card. At most 5 cards (2026-12-14, the user:
-  "theres too many planes", picked "Top 5 + more" from four options): from 7 planes, the first 5
+  "theres too many planes", picked "Top 5 + more" from four options): from 6 planes, the first 5
   (the rarest you can still catch) keep cards and a plain "+N more" card ends the fan. It opens a
   list under the hand on hairlines: rarity diamond, model, rarity and airline, then distance or
   CAUGHT. Tap a row to look at that plane; it takes the fifth card. Escape or Close shuts the list.

@@ -169,6 +169,7 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
   const shockRef = useRef<SVGCircleElement>(null);
   const caughtStampRef = useRef<SVGGElement>(null);
   const xpFloatRef = useRef<SVGTextElement>(null);
+  const centreDotRef = useRef<SVGCircleElement>(null);
 
   // Mutable game state read inside GSAP callbacks (no re-render per frame).
   const game = useRef({
@@ -511,6 +512,8 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
     setMessage('Caught!');
     const xpText = xpFloatRef.current;
     if (xpText) xpText.textContent = reduceMotion ? `+${xp} XP` : '+0 XP';
+    // The scope's centre dot would sit in the middle of the XP (the user, 2026-12-14: "the dot is in the way").
+    gsap.to(centreDotRef.current, { opacity: 0, duration: reduceMotion ? 0.01 : 0.2 });
     const d = reduceMotion ? 0.01 : 1;
     // Sounds on each beat of the animation (just the "Caught!" chime when motion is reduced).
     const sfx = catchSounds(size, plane.tier);
@@ -820,7 +823,7 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
           </g>
 
           <circle ref={flashRef} r={R} fill={DANGER} opacity="0" pointerEvents="none" />
-          <circle r="2.4" fill={INK} />
+          <circle ref={centreDotRef} r="2.4" fill={INK} />
 
           {/* Reel-in: ripples pulling toward the middle, the line to the plane, the catch shockwave */}
           <g pointerEvents="none">

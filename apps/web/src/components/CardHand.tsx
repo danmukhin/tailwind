@@ -41,8 +41,9 @@ export function CardHand({
   onHover?: (hex: string | null) => void;
 }) {
   const [listOpen, setListOpen] = useState(false);
-  // Six planes still fit as cards; from seven, five cards and the rest in the list.
-  const crowded = cards.length > SHOW + 1;
+  // More than five planes: five cards, the rest in the list (the user, 2026-12-14: "i thought it was
+  // supposed to stack when theres more than 5").
+  const crowded = cards.length > SHOW;
   let shown = crowded ? cards.slice(0, SHOW) : cards;
   if (crowded && !shown.some((q) => q.hex === selected)) {
     const pick = cards.find((q) => q.hex === selected);
