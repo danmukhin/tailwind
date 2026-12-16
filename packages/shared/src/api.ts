@@ -381,8 +381,8 @@ export interface LogbookResponse {
   wobbles: { beaten: number; lost: number };
   /**
    * By game, most caught first. won: earlier catches plus tracked wins; played, lost: tracked games;
-   * bestStreak: most tracked wins in a row in that game (replaced the quickest win 2026-12-16: most
-   * games run a set time, so everyone's quickest was the same).
+   * bestStreak: most perfect games (won, no misses) in a row in that game, tracked games only
+   * (replaced the quickest win 2026-12-16: most games run a set time, so everyone's was the same).
    */
   games: { game: string; won: number; played: number; lost: number; bestStreak: number }[];
   perks: {
@@ -402,7 +402,7 @@ export interface LogbookResponse {
 
 /**
  * The Leaderboard's game streaks (2026-12-16, the user: "make a leaderboard on the leaderboard page
- * for the games"): for each catch game, the best win streak anyone has, who has it (opaque board
+ * for the games"): for each catch game, the best perfect streak (won with no misses) anyone has, who has it (opaque board
  * keys, never pilot ids; more than one on a tie), and yours. All time, tracked games only.
  */
 export interface GameStreaksResponse {

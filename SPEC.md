@@ -653,7 +653,8 @@ trimmed (the user: "remove this and then also remove total caught ... say win ra
 many got away ... show how often you get each game"): no explainer and no caught counts; the strip is
 Win rate and No misses, and the table is Game, How often (its share of your catch games: every catch
 plus tracked losses, with a thin bar), Win rate since tracking ("67% 2/3"), Best streak (most wins
-in a row in that game; replaced Quickest 2026-12-16, since most games run a set time and everyone's
+in a row in that game, perfect games only from the same day: won with no misses, the user: "the
+streak should be for perfect games"; labelled Perfect streak; replaced Quickest 2026-12-16, since most games run a set time and everyone's
 quickest was the same; the user picked it from an options page).
 Nothing else: **Sets** and the old **Logbook** were taken off the Hangar on 2026-12-10, and sets were removed
 entirely on 2026-12-11. Dropped earlier: the pilot's licence and the rank climb (rank and XP are in
@@ -1087,8 +1088,9 @@ page, 2026-12-11, because the old page "looked very AI": generic icons, a podium
   rarity, airline and type, the photographer's credit on the photo (2026-12-13, the user asked for
   it there). Read-only; `GET /api/pilots/peek/:key/hangar`.
 - **Game streaks** (2026-12-16, the user: "do streaks and make a leaderboard on the leaderboard page
-  for the games"): under the board, each catch game's best win streak (most tracked games of that
-  kind won in a row; a loss in that game ends it, other games in between don't), who holds it (ties:
+  for the games"; then "the streak should be for perfect games"): under the board, each catch game's
+  best perfect streak (most tracked games of that kind won with no misses in a row; a miss or a loss
+  in that game ends it, other games in between don't), who holds it (ties:
   first there first, "+1 tied"), and yours. All time whatever the period; tap the holder to peek.
   `GET /api/leaderboard/streaks?pilotId` (opaque keys); computed in `apps/api/src/streaks.ts`.
 - **Ties** (2026-12-14, the user picked "fewer catches wins" from an options page, for the records

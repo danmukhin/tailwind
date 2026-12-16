@@ -498,7 +498,7 @@ const TIE_BY: Record<TieBreak, string> = { catches: 'fewer catches', xp: 'more X
 
 /**
  * Game streaks (2026-12-16, the user: "do streaks and make a leaderboard on the leaderboard page for
- * the games"): each catch game's best win streak, who holds it, and yours. All time, from when games
+ * the games", then "the streak should be for perfect games"): each catch game's best perfect streak, who holds it, and yours. All time, from when games
  * started being tracked; whatever period the board above shows. Tap a holder to peek at their hangar.
  */
 function GameStreaks({ onOpen }: { onOpen: (peek: Peek) => void }) {
@@ -511,7 +511,7 @@ function GameStreaks({ onOpen }: { onOpen: (peek: Peek) => void }) {
       <h2 id="game-streaks" className="text-3xl leading-none">
         Game streaks
       </h2>
-      <p className="mt-2 text-sm text-ink-muted">Most catch games won in a row. A loss in that game ends the run.</p>
+      <p className="mt-2 text-sm text-ink-muted">Most perfect games in a row: won with no misses. A miss or a loss in that game ends the run.</p>
       {games.length === 0 ? (
         <p className="mt-5 text-ink-muted">No streaks yet. Win a catch game to start one.</p>
       ) : (
@@ -522,7 +522,7 @@ function GameStreaks({ onOpen }: { onOpen: (peek: Peek) => void }) {
             <span>Pilot</span>
             <span className="text-right">You</span>
           </div>
-          <ol aria-label="Best win streak in each catch game">
+          <ol aria-label="Best perfect streak in each catch game">
             {games.map((g) => {
               const name = GAME_INFO[g.game as GameKind]?.name ?? g.game;
               const [first, ...others] = g.holders;
@@ -536,7 +536,7 @@ function GameStreaks({ onOpen }: { onOpen: (peek: Peek) => void }) {
                         type="button"
                         onClick={() => onOpen({ key: first.key, mine: first.mine })}
                         className="max-w-full truncate rounded-[2px] text-left hover:text-jade-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
-                        aria-label={`${first.mine ? 'Your' : `${first.displayName}'s`} hangar: best ${name} streak, ${g.best} in a row`}
+                        aria-label={`${first.mine ? 'Your' : `${first.displayName}'s`} hangar: best ${name} streak, ${g.best} perfect in a row`}
                       >
                         {first.mine ? <span className="rounded-[2px] bg-jade-soft px-1 font-mono text-[12px] uppercase text-jade-dark">You</span> : first.displayName}
                       </button>
