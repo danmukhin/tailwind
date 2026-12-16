@@ -1,11 +1,11 @@
-import { Crosshair, Megaphone, Wind, type LucideIcon } from 'lucide-react';
+import { Crosshair, Gauge, Megaphone, Wind, type LucideIcon } from 'lucide-react';
 import { Link } from 'react-router';
 import { usePerks } from '../lib/api.ts';
 import { perksLeft } from './PerkLog.tsx';
 
 /**
  * The header's perk counter (2026-12-16, the user picked "counter in the header"): how many wobbles,
- * snipes and call-outs you have left today, for the records you hold. Nothing shows without a record.
+ * snipes, call-outs and pressures you have left today, for the records you hold. Nothing shows without a record.
  * Words on a wide screen, an icon and a number on smaller ones. Opens the Leaderboard, where you use
  * them.
  */
@@ -17,6 +17,7 @@ export function PerksLeft() {
       { n: left.wobble, one: 'wobble', many: 'wobbles', icon: Wind },
       { n: left.snipe, one: 'snipe', many: 'snipes', icon: Crosshair },
       { n: left.callout, one: 'call-out', many: 'call-outs', icon: Megaphone },
+      { n: left.pressure, one: 'pressure', many: 'pressures', icon: Gauge },
     ] satisfies { n: number | null; one: string; many: string; icon: LucideIcon }[]
   ).filter((p): p is typeof p & { n: number } => p.n !== null);
   if (!shown.length) return null;

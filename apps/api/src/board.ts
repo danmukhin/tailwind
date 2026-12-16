@@ -13,6 +13,7 @@ import {
 } from '@tw/shared';
 import { and, asc, count, countDistinct, desc, eq, gt, inArray, max, sql } from 'drizzle-orm';
 import { config } from './config.ts';
+import { streakLeader } from './streaks.ts';
 
 /**
  * A pilot's public key on the leaderboard: a short hash of their id, like chat's author keys and
@@ -135,6 +136,23 @@ export async function computeBoard(db: Db, period: LeaderboardPeriod, me?: strin
         .limit(1)
     : [];
 
+  // Streaks (2026-12-16): whoever tops the most games on the Game streaks board, all time, so the
+  // same whatever the period (they needn't be on this period's board).
+  const streaks = await streakLeader(db);
+  const streakNames = streaks
+    ? new Map((await db.select({ id: users.id, n: users.displayName }).from(users).where(inArray(users.id, [streaks.userId, ...streaks.level]))).map((u) => [u.id, u.n ?? 'Unnamed pilot']))
+    : new Map<string, string>();
+  const mostStreaks = streaks
+    ? {
+        key: pilotKey(streaks.userId),
+        mine: streaks.userId === me,
+        displayName: streakNames.get(streaks.userId) ?? 'Unnamed pilot',
+        value: `${streaks.games} ${streaks.games === 1 ? 'game' : 'games'}`,
+        detail: '',
+        tie: streaks.level.length ? { with: streaks.level.map((uid) => ({ displayName: streakNames.get(uid) ?? 'Unnamed pilot', mine: uid === me })), by: 'first' as const } : null,
+      }
+    : null;
+
   const you = all.find((e) => e.mine) ?? null;
   const aboveRow = you && you.rank > 1 ? all[you.rank - 2]! : null;
   const idFor = (h: ReturnType<typeof holder>) => (h ? idOf.get(h.win.key)! : null);
@@ -151,9 +169,17 @@ export async function computeBoard(db: Db, period: LeaderboardPeriod, me?: strin
         mostTypes: record(mostTypes, (e) => `${e.types} types`),
         mostAirlines: record(mostAirlines, (e) => `${e.airlines} airlines`),
         biggest: bigCatch ? record(biggest, () => `+${bigCatch.xp} XP`, () => `${bigCatch.airline ?? ''} ${aircraftTypeName(bigCatch.typeCode)}`.trim()) : null,
+        mostStreaks,
       },
     },
-    holders: { rarest: idFor(rarest), mostCatches: idFor(mostCatches), mostTypes: idFor(mostTypes), biggest: bigCatch ? idFor(biggest) : null, mostAirlines: idFor(mostAirlines) },
+    holders: {
+      rarest: idFor(rarest),
+      mostCatches: idFor(mostCatches),
+      mostTypes: idFor(mostTypes),
+      biggest: bigCatch ? idFor(biggest) : null,
+      mostAirlines: idFor(mostAirlines),
+      mostStreaks: streaks?.userId ?? null,
+    },
     pilots: new Map(all.map((e) => [idOf.get(e.key)!, { key: e.key, displayName: e.displayName }])),
   };
 }

@@ -132,6 +132,19 @@ export async function startWobble(): Promise<string | null> {
   }
 }
 
+/**
+ * Record perks: a catch game is starting, so a pressure someone sent you is used on it now (one miss
+ * and the plane gets away). Returns who sent it, or null. Never throws.
+ */
+export async function startPressure(): Promise<string | null> {
+  try {
+    const { data } = await postJson<{ by?: string | null }>('/api/perks/pressure/start', { pilotId: pilotId() });
+    return data.by ?? null;
+  } catch {
+    return null;
+  }
+}
+
 /** Record perks: the wobbled game just ended without a catch, so the pilot pays the wobbler. Never throws. */
 export async function loseWobble(): Promise<void> {
   try {
@@ -145,7 +158,7 @@ export async function loseWobble(): Promise<void> {
  * Record perks: wobble a friend's next catch game, or call them out. Returns an error message, or
  * null when it's sent.
  */
-export async function sendPerk(perk: 'wobble' | 'callout' | 'snipe' | 'ground', friendKey: string, airline?: string): Promise<string | null> {
+export async function sendPerk(perk: 'wobble' | 'callout' | 'snipe' | 'ground' | 'pressure', friendKey: string, airline?: string): Promise<string | null> {
   try {
     const { status, data } = await postJson<{ error?: string }>(`/api/perks/${perk}`, { pilotId: pilotId(), friendKey, ...(airline ? { airline } : {}) });
     return status === 200 ? null : (data.error ?? 'That didn’t work. Try again.');

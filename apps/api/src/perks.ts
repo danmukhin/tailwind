@@ -30,6 +30,7 @@ import { timeZoneOf } from './challenge.ts';
 const slots = (perk: string, n: number) => Array.from({ length: n }, (_, i) => (i ? `${perk}${i + 1}` : perk));
 const WOBBLES = slots('wobble', PERKS.wobblesPerDay);
 const SNIPES = slots('snipe', PERKS.snipesPerDay);
+const PRESSURES = slots('pressure', PERKS.pressuresPerDay);
 
 /** A wobble started this long ago still counts when its game ends in a catch. */
 const WOBBLE_GAME_MS = 15 * 60_000;
@@ -292,6 +293,7 @@ export const perkRoutes: FastifyPluginAsync<{ db: Db }> = async (app, { db }) =>
       tipsToday: tips,
       wobbledToday: usedToday(WOBBLES),
       snipedToday: usedToday(SNIPES),
+      pressuredToday: usedToday(PRESSURES),
       calloutToday: callout ? nameFor(callout.friendId) : null,
       calloutTier: records.includes('rarest') && rarestTier && (RARITY_TIERS as readonly string[]).includes(rarestTier) ? (rarestTier as RarityTier) : null,
       friends: [...board.pilots]
@@ -361,6 +363,7 @@ export const perkRoutes: FastifyPluginAsync<{ db: Db }> = async (app, { db }) =>
     ['snipe', 'sent_snipe'],
     ['callout', 'sent_callout'],
     ['ground', 'sent_ground'],
+    ['pressure', 'sent_pressure'],
   ];
   app.get<{ Params: { id: string } }>('/pilots/:id/perk-log', async (req, reply): Promise<PerkLogResponse | void> => {
     const id = pilotId.safeParse(req.params.id);
@@ -398,20 +401,21 @@ export const perkRoutes: FastifyPluginAsync<{ db: Db }> = async (app, { db }) =>
     return { items: items.slice(0, 120) };
   });
 
-  const RECORD_FOR = { callout: 'rarest', wobble: 'mostTypes', snipe: 'mostCatches', ground: 'mostAirlines' } as const;
-  const RECORD_LABEL = { rarest: 'Rarest', mostTypes: 'Types', mostCatches: 'Catches', mostAirlines: 'Airlines' } as const;
-  const USES = { callout: ['callout'], wobble: WOBBLES, snipe: SNIPES, ground: ['ground'] } as const;
+  const RECORD_FOR = { callout: 'rarest', wobble: 'mostTypes', snipe: 'mostCatches', ground: 'mostAirlines', pressure: 'mostStreaks' } as const;
+  const RECORD_LABEL = { rarest: 'Rarest', mostTypes: 'Types', mostCatches: 'Catches', mostAirlines: 'Airlines', mostStreaks: 'Streaks' } as const;
+  const USES = { callout: ['callout'], wobble: WOBBLES, snipe: SNIPES, ground: ['ground'], pressure: PRESSURES } as const;
 
   /**
    * Use a perk on a friend: the record it needs, a friend who played this week, a free use today
    * (call-outs: one a day, never the same friend two days running; wobbles and snipes: five a day,
    * any friends, the same one more than once too).
    */
-  async function useOnFriend(me: string, friendKey: string, perk: 'wobble' | 'callout' | 'snipe' | 'ground', airline?: string) {
+  async function useOnFriend(me: string, friendKey: string, perk: 'wobble' | 'callout' | 'snipe' | 'ground' | 'pressure', airline?: string) {
     const board = await weekBoard(db);
     const need = RECORD_FOR[perk];
     if (board.holders[need] !== me) {
-      return { code: 403, error: `${PERK_NAME[perk]} comes with the ${RECORD_LABEL[need]} record on the Last 7 days board.` };
+      // Streaks is all time (the Game streaks board), the others the Last 7 days board.
+      return { code: 403, error: `${PERK_NAME[perk]} comes with the ${RECORD_LABEL[need]} record${need === 'mostStreaks' ? '' : ' on the Last 7 days board'}.` };
     }
     const friend = [...board.pilots].find(([uid, p]) => p.key === friendKey && uid !== me);
     if (!friend) return { code: 404, error: 'They haven’t played this week.' };
@@ -438,8 +442,8 @@ export const perkRoutes: FastifyPluginAsync<{ db: Db }> = async (app, { db }) =>
     };
   }
 
-  for (const perk of ['callout', 'wobble', 'snipe'] as const) {
-    /** Call out, wobble or snipe a friend (each needs its record). */
+  for (const perk of ['callout', 'wobble', 'snipe', 'pressure'] as const) {
+    /** Call out, wobble, snipe or pressure a friend (each needs its record). */
     app.post(`/perks/${perk}`, async (req, reply) => {
       const body = z.object({ pilotId, friendKey: z.string().regex(/^[0-9a-f]{12}$/) }).safeParse(req.body);
       if (!body.success) return reply.code(400).send({ error: 'Invalid request' });
@@ -494,6 +498,29 @@ export const perkRoutes: FastifyPluginAsync<{ db: Db }> = async (app, { db }) =>
       )
       .returning({ by: perkUses.userId });
     return { by: w ? await nameOf(db, w.by) : null };
+  });
+
+  /**
+   * Pressure (Streaks record, 2026-12-16): a catch game is starting, so the oldest pressure on you is
+   * used on it now: one miss and the plane gets away. Returns who sent it, or null.
+   */
+  app.post('/perks/pressure/start', async (req, reply) => {
+    const body = z.object({ pilotId }).safeParse(req.body);
+    if (!body.success) return reply.code(400).send({ error: 'Invalid request' });
+    const me = body.data.pilotId;
+    const [p] = await db
+      .update(perkUses)
+      .set({ usedAt: new Date() })
+      .where(
+        and(
+          eq(perkUses.friendId, me),
+          inArray(perkUses.perk, PRESSURES),
+          isNull(perkUses.usedAt),
+          sql`(${perkUses.userId}, ${perkUses.perk}, ${perkUses.day}) = (select p2.user_id, p2.perk, p2.day from perk_uses p2 where p2.friend_id = ${me} and p2.perk like 'pressure%' and p2.used_at is null order by p2.created_at limit 1)`,
+        ),
+      )
+      .returning({ by: perkUses.userId });
+    return { by: p ? await nameOf(db, p.by) : null };
   });
 
   /** The wobbled game just ended without a catch: the pilot pays the wobbler. */

@@ -1,6 +1,6 @@
-import { PERK_NAME, PERK_OF, PERKS, RANKS, RARITY_TIERS, type RecordKey, type LeaderboardEntry, type LeaderboardPeriod, type LeaderboardResponse, type PerksResponse, type RarityTier, type TieBreak } from '@tw/shared';
+import { PERK_NAME, PERK_OF, PERKS, RANKS, RARITY_TIERS, STREAK_BONUS, type RecordKey, type LeaderboardEntry, type LeaderboardPeriod, type LeaderboardResponse, type PerksResponse, type RarityTier, type TieBreak } from '@tw/shared';
 import { RankWings } from '../components/RankWings.tsx';
-import { Crosshair, PlaneLanding, Wind, X } from 'lucide-react';
+import { Crosshair, Gauge, PlaneLanding, Wind, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router';
@@ -511,7 +511,10 @@ function GameStreaks({ onOpen }: { onOpen: (peek: Peek) => void }) {
       <h2 id="game-streaks" className="text-3xl leading-none">
         Game streaks
       </h2>
-      <p className="mt-2 text-sm text-ink-muted">Most perfect games in a row: won with no misses. A miss or a loss in that game ends the run.</p>
+      <p className="mt-2 text-sm text-ink-muted">
+        Most perfect games in a row: won with no misses. A miss or a loss in that game ends the run. From the {STREAK_BONUS.from}rd in a row, a catch in that game earns +{Math.round(STREAK_BONUS.first * 100)}% XP, rising{' '}
+        {Math.round(STREAK_BONUS.step * 100)}% each time to +{Math.round(STREAK_BONUS.max * 100)}%. Top the most games to hold the Streaks record.
+      </p>
       {games.length === 0 ? (
         <p className="mt-5 text-ink-muted">No streaks yet. Win a catch game to start one.</p>
       ) : (
@@ -561,6 +564,7 @@ const PERK_WHAT: Record<RecordKey, string> = {
   mostCatches: `${PERKS.snipesPerDay} a day: half of a friend's next catch XP comes to you. They only find out when they catch it.`,
   mostTypes: `Make friends' catch games two rarities harder, ${PERKS.wobblesPerDay} a day. They lose: +${PERKS.wobbleLoss} to you. They win anyway: +${PERKS.shrugXp} to them.`,
   mostAirlines: `Once a day, pick a friend and an airline: they can't catch that airline for ${PERKS.groundHours} hours. They find out when one flies by.`,
+  mostStreaks: `${PERKS.pressuresPerDay} a day: a friend's next catch game allows one miss instead of three. They find out when it starts.`,
 };
 
 function Records({ records, period }: { records: LeaderboardResponse['records']; period: LeaderboardPeriod }) {
@@ -591,6 +595,8 @@ function Records({ records, period }: { records: LeaderboardResponse['records'];
     records.mostCatches && { key: 'Catches', record: 'mostCatches' as const, value: count(records.mostCatches.value), title: 'Most catches', tier: null, who: who(records.mostCatches), tie: records.mostCatches.tie },
     records.mostTypes && { key: 'Types', record: 'mostTypes' as const, value: count(records.mostTypes.value), title: 'Most aircraft types', tier: null, who: who(records.mostTypes), tie: records.mostTypes.tie },
     records.mostAirlines && { key: 'Airlines', record: 'mostAirlines' as const, value: count(records.mostAirlines.value), title: 'Most different airlines', tier: null, who: who(records.mostAirlines), tie: records.mostAirlines.tie },
+    // Streaks: tops the most games on the Game streaks board (all time, whatever the period).
+    records.mostStreaks && { key: 'Streaks', record: 'mostStreaks' as const, value: records.mostStreaks.value, title: 'Tops the most games on Game streaks (all time)', tier: null, who: who(records.mostStreaks), tie: records.mostStreaks.tie },
   ].filter((x) => x != null);
   // Click a record to see what it's worth (2026-12-16, the user: "click on each record ... itll open up
   // a small menu next to it telling it what it does"). One open at a time; a click elsewhere or Escape closes it.
@@ -668,7 +674,7 @@ function Records({ records, period }: { records: LeaderboardResponse['records'];
  * in that record's popover in Records (2026-12-16: the separate Record perks panel under it was
  * removed, the user: "find a way to remove this"); call-outs aimed at you are in Alerts.
  */
-type FriendPerk = 'wobble' | 'callout' | 'snipe' | 'ground';
+type FriendPerk = 'wobble' | 'callout' | 'snipe' | 'ground' | 'pressure';
 /** Why a friend can't get this perk today (only call-outs have a rule: not the same friend two days running). */
 const blockedFor = (f: PerksResponse['friends'][number], perk: FriendPerk) => (perk === 'callout' ? f.blocked.callout : undefined);
 /** "dandan ×2 and Sam": names, one per use, counted. */
@@ -705,6 +711,11 @@ function PerkControls({ record }: { record: RecordKey }) {
           title: `You grounded ${p.groundAirlines.find((a) => a.icao === airline)?.name ?? airline} for ${name}`,
           body: `They can't catch it for ${PERKS.groundHours} hours. They'll find out when one flies by.`,
           icon: PlaneLanding,
+        },
+        pressure: {
+          title: `You put the pressure on ${name}`,
+          body: `Their next catch game allows one miss instead of three. They'll find out when it starts.`,
+          icon: Gauge,
         },
         wobble: { title: `You wobbled ${name}`, body: `Their next catch game plays two rarities harder, and they won't know until it starts. They lose it: +${PERKS.wobbleLoss} to you. They win anyway: +${PERKS.shrugXp} to them.`, icon: Wind },
       }[perk];
@@ -810,6 +821,14 @@ function PerkControls({ record }: { record: RecordKey }) {
           {airline && onFriend('ground', [], PERKS.groundsPerDay, 'Grounded')}
         </>
       ),
+    mostStreaks: (
+      <>
+        {p.pressuredToday.length === 0 && (
+          <span className="mt-0.5 block text-ink-muted">Pick a friend: their next catch game allows one miss instead of three. {PERKS.pressuresPerDay} a day, on anyone.</span>
+        )}
+        {onFriend('pressure', p.pressuredToday, PERKS.pressuresPerDay, 'Pressured')}
+      </>
+    ),
   };
   if (!mine(record)) return null;
   return (

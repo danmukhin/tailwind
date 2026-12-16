@@ -12,7 +12,7 @@ import { JADE, JADE_DARK, INK, DANGER, planePath, SKY_200, TIER_HEX, TIER_INK } 
 import { gameSfx } from '../lib/gameSound.ts';
 import { hasSeenGame, markGameSeen } from '../lib/gamesSeen.ts';
 import { gamePace, setGamePace } from '../lib/gamePace.ts';
-import { loseWobble, recordAttempt, startWobble, submitCatch } from '../lib/pilot.ts';
+import { loseWobble, recordAttempt, startPressure, startWobble, submitCatch } from '../lib/pilot.ts';
 import { markEscaped } from '../lib/escapes.ts';
 import { catchSounds, primeAudio, setSoundOn, useSoundOn } from '../lib/catchSound.ts';
 import { catchHaptics } from '../lib/haptics.ts';
@@ -116,6 +116,10 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
   const queryClient = useQueryClient();
   // Record perk "Wobble" (set below, once the server says who wobbled this game).
   const [wobbleBy, setWobbleBy] = useState<string | null>(null);
+  // Record perk "Pressure" (Streaks, 2026-12-16): a friend made this game allow one miss, not three.
+  const [pressureBy, setPressureBy] = useState<string | null>(null);
+  const missLimitRef = useRef<number>(MAX_MISSES);
+  const missLimit = pressureBy ? PERKS.pressureMisses : MAX_MISSES;
   const rules = lockRules(plane.tier, !!wobbleBy);
   /** The rules for the sweep and drift tweens, which outlive a render (a wobble can land mid-game). */
   const rulesRef = useRef(rules);
@@ -161,7 +165,14 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
    * half to a snipe, tipped the Top XP holder.
    */
   const wobbledRef = useRef(false);
-  const [perkNews, setPerkNews] = useState<{ shrug?: { xp: number; by: string }; callout?: { xp: number; by: string }; sniped?: { xp: number; by: string }; tip?: { to: string; xp: number } }>({});
+  const [perkNews, setPerkNews] = useState<{
+    shrug?: { xp: number; by: string };
+    callout?: { xp: number; by: string };
+    sniped?: { xp: number; by: string };
+    tip?: { to: string; xp: number };
+    /** Perfect streak bonus: this catch was the nth perfect game in a row in its game. */
+    streak?: { n: number; pct: number; xp: number };
+  }>({});
   const birdRef = useRef<SVGSVGElement>(null);
   const { show: toast } = useToast();
   const soundIsOn = useSoundOn();
@@ -228,6 +239,7 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
   // holder (it isn't yours).
   const bonuses = [
     perfect && { id: 'perfect', text: `PERFECT ×${CLEAN_BONUS}`, color: JADE },
+    perkNews.streak && { id: 'streak', text: `STREAK ×${perkNews.streak.n} +${Math.round(perkNews.streak.pct * 100)}%`, color: JADE },
     reward.airportPct > 0 && { id: 'airport', text: `AIRPORT +${reward.airportPct}%`, color: JADE },
     challengeBonus && { id: 'daily', text: `DAILY +${challengeBonus.xp} XP`, color: JADE },
     perkNews.shrug && { id: 'shrug', text: `SHRUGGED OFF +${perkNews.shrug.xp} XP`, color: JADE },
@@ -271,9 +283,11 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
   // games/index.ts: two rarities harder, a twist, and its own speed-up). The other games remount
   // with the harder rules (keyed on it below); radar lock picks them up here. The dialog gives a
   // little wobble and a bird flaps across the top, never over the game itself.
+  // One call per game: the server uses the wobble up when asked, and dev mode runs effects twice.
+  const wobbleCall = useRef<Promise<string | null> | null>(null);
   useEffect(() => {
     let live = true;
-    void startWobble().then((by) => {
+    void (wobbleCall.current ??= startWobble()).then((by) => {
       if (!live || !by) return;
       wobbledRef.current = true;
       setGamePace(WOBBLE[kind].pace);
@@ -282,6 +296,19 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
     return () => {
       live = false;
       setGamePace(1);
+    };
+  }, []);
+  // Record perk "Pressure": a friend who holds the Streaks record made this game allow one miss.
+  const pressureCall = useRef<Promise<string | null> | null>(null);
+  useEffect(() => {
+    let live = true;
+    void (pressureCall.current ??= startPressure()).then((by) => {
+      if (!live || !by) return;
+      missLimitRef.current = PERKS.pressureMisses;
+      setPressureBy(by);
+    });
+    return () => {
+      live = false;
     };
   }, []);
   // Lose a wobbled game (the plane gets away, or you close it mid-game) and you pay the wobbler
@@ -440,7 +467,7 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
     if (!reduceMotion) {
       gsap.fromTo(radarRef.current, { x: 0 }, { keyframes: { x: [-8, 7, -5, 3, 0] }, duration: 0.3, ease: 'none' });
     }
-    if (g.misses >= MAX_MISSES) return lose();
+    if (g.misses >= missLimitRef.current) return lose();
     setMessage(result === 'early' ? 'Early. Wait for the sweep to reach the zone.' : 'Late. Try on the next pass.');
   });
 
@@ -466,7 +493,7 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
       flushSync(() => {
         setPerfect(misses === 0);
         if (r.ok && r.challenge?.justDone) setChallengeBonus({ text: r.challenge.text, xp: r.challenge.reward });
-        if (r.ok) setPerkNews({ shrug: r.shrug, callout: r.callout, sniped: r.sniped, tip: r.tip });
+        if (r.ok) setPerkNews({ shrug: r.shrug, callout: r.callout, sniped: r.sniped, tip: r.tip, streak: r.streak });
       });
       // Perks follow every catch: it may have won you a record (or the perk news above).
       if (r.ok) void queryClient.invalidateQueries({ queryKey: ['perks'] });
@@ -776,11 +803,12 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
     if (g.busy) return;
     g.misses += 1;
     setMisses(g.misses);
-    if (g.misses >= MAX_MISSES) {
+    if (g.misses >= missLimitRef.current) {
       setGameOver(true);
       return lose();
     }
-    setMessage(`Missed. ${MAX_MISSES - g.misses} ${MAX_MISSES - g.misses === 1 ? 'miss' : 'misses'} left before it gets away.`);
+    const left = missLimitRef.current - g.misses;
+    setMessage(`Missed. ${left} ${left === 1 ? 'miss' : 'misses'} left before it gets away.`);
   });
 
   return createPortal(
@@ -835,6 +863,12 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
               <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-muted">
                 <span style={{ backgroundColor: DANGER }} className="rounded-[3px] px-1.5 py-1 font-display text-[11px] font-bold uppercase leading-none tracking-[0.08em] text-white">Wobbled by {wobbleBy}</span>
                 This game plays two rarities harder, with {WOBBLE[kind].twist}{WOBBLE[kind].pace > 1 ? `, and runs ${Math.round((WOBBLE[kind].pace - 1) * 100)}% faster` : ''}. Win for +{PERKS.shrugXp} XP; lose or close it and you pay {wobbleBy} {PERKS.wobbleLoss}.
+              </p>
+            )}
+            {pressureBy && (phase === 'intro' || phase === 'playing') && (
+              <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-muted">
+                <span style={{ backgroundColor: DANGER }} className="rounded-[3px] px-1.5 py-1 font-display text-[11px] font-bold uppercase leading-none tracking-[0.08em] text-white">Pressure from {pressureBy}</span>
+                One miss and it gets away.
               </p>
             )}
           </div>
@@ -972,6 +1006,7 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
             {phase === 'won' && (
               <span className="sr-only">
                 {perfect && `Perfect, ×${CLEAN_BONUS} XP. `}
+                {perkNews.streak && `${perkNews.streak.n} perfect in a row in this game: +${Math.round(perkNews.streak.pct * 100)}%, +${perkNews.streak.xp} XP (already in this catch's XP). `}
                 {reward.airportPct > 0 && `My Airport boost, +${reward.airportPct}% (already in this catch's XP). `}
                 {challengeBonus && `Today's challenge done: ${challengeBonus.text}, +${challengeBonus.xp} XP. `}
                 {perkNews.shrug && `You shrugged off ${perkNews.shrug.by}'s wobble, +${perkNews.shrug.xp} XP. `}
@@ -1011,7 +1046,7 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
               ) : (
                 <span className="tabular font-display text-base font-semibold text-ink">{reward.xp} XP</span>
               )}
-              <Tally label="Misses" count={MAX_MISSES} filled={misses} color={DANGER} />
+              <Tally label="Misses" count={missLimit} filled={misses} color={DANGER} />
             </div>
             {/* The perfect bonus you're still on for, struck through after a miss. */}
             <p className={`mt-1 text-right font-mono text-[11px] uppercase tracking-[0.06em] ${misses === 0 ? 'text-jade' : 'text-ink-faint line-through'}`}>

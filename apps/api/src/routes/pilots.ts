@@ -3,6 +3,7 @@ import {
   airportBoost,
   aircraftTypeName,
   catchXp,
+  gameFor,
   haversineKm,
   insideZone,
   MAX_LOCK_BONUS,
@@ -24,7 +25,7 @@ import type { FastifyPluginAsync } from 'fastify';
 import type { Redis } from 'ioredis';
 import { z } from 'zod';
 import { computeBoard, pilotKey } from '../board.ts';
-import { bestStreaks } from '../streaks.ts';
+import { bestStreaks, gameTops, streakOnCatch } from '../streaks.ts';
 import { tierResolver } from '../localRarity.ts';
 import { caughtToday, challengeDay, rerollChallenge, settleChallenge, timeZoneOf, validTimeZone } from '../challenge.ts';
 import { findLive } from '../snapshot.ts';
@@ -136,7 +137,12 @@ export const pilotRoutes: FastifyPluginAsync<{ db: Db; redis: Redis }> = async (
     const maxXp = Math.round(catchXp({ ...plane, tier }, repeats?.n ?? 0, factorOf(zone), boost).xp * MAX_LOCK_BONUS);
     const xp = Math.min(c.xp, maxXp);
 
-    const total = xp;
+    // Perfect streak bonus (2026-12-16): the 3rd perfect game in a row in this plane's catch game on
+    // earns +10%, rising to +50%. A failure here must not lose the catch.
+    const game = gameFor(c.hex);
+    const run = c.misses === 0 ? await streakOnCatch(db, c.pilotId, game).catch(() => null) : null;
+    const streakXp = run && run.pct > 0 ? Math.max(1, Math.round(xp * run.pct)) : 0;
+    const total = xp + streakXp;
 
     // A catch points at its airframe row. The collector writes one for every plane it watches, but
     // make sure here too, so a plane seen only outside the home region can never fail the catch.
@@ -176,7 +182,7 @@ export const pilotRoutes: FastifyPluginAsync<{ db: Db; redis: Redis }> = async (
       req.log.warn({ err }, 'record perks failed');
       return {};
     });
-    return { ok: true, xp: total, challenge, ...extra };
+    return { ok: true, xp: total, challenge, ...extra, ...(run && streakXp ? { streak: { n: run.n, pct: run.pct, xp: streakXp, game } } : {}) };
   });
 
   /** Today's challenges for a pilot (the profile menu's Today). */
@@ -262,19 +268,13 @@ export const pilotRoutes: FastifyPluginAsync<{ db: Db; redis: Redis }> = async (
     const me = z.string().uuid().safeParse(req.query.pilotId).data;
     const [rows, names] = await Promise.all([bestStreaks(db), db.select({ id: users.id, displayName: users.displayName }).from(users)]);
     const nameOf = new Map(names.map((u) => [u.id, u.displayName ?? 'Unnamed pilot']));
-    const byGame = new Map<string, typeof rows>();
-    for (const r of rows) byGame.set(r.game, [...(byGame.get(r.game) ?? []), r]);
-    const games = [...byGame].map(([game, rs]) => {
-      const best = Math.max(...rs.map((r) => r.best));
-      // Tied: whoever got there first goes first.
-      const top = rs.filter((r) => r.best === best).sort((a, b) => a.at.localeCompare(b.at));
-      return {
-        game,
-        best,
-        holders: top.map((r) => ({ key: pilotKey(r.userId), displayName: nameOf.get(r.userId) ?? 'Unnamed pilot', mine: r.userId === me })),
-        you: rs.find((r) => r.userId === me)?.best ?? 0,
-      };
-    });
+    // Tied: whoever got there first goes first (gameTops).
+    const games = gameTops(rows).map(({ game, best, top, all }) => ({
+      game,
+      best,
+      holders: top.map((r) => ({ key: pilotKey(r.userId), displayName: nameOf.get(r.userId) ?? 'Unnamed pilot', mine: r.userId === me })),
+      you: all.find((r) => r.userId === me)?.best ?? 0,
+    }));
     return { games: games.sort((a, b) => b.best - a.best || a.game.localeCompare(b.game)) };
   });
 };

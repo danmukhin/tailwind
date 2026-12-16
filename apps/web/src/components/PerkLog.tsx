@@ -42,6 +42,8 @@ export function perkLogText(i: Item): string {
       return `You called out ${i.who}`;
     case 'sent_ground':
       return `You grounded an airline for ${i.who}`;
+    case 'sent_pressure':
+      return `You put the pressure on ${i.who}`;
   }
 }
 
@@ -67,8 +69,9 @@ const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0');
 
 /** Uses left today of each perk you hold; null where you don't hold its record. */
 export function perksLeft(p: PerksResponse | undefined) {
-  if (!p) return { wobble: null, snipe: null, callout: null };
+  if (!p) return { wobble: null, snipe: null, callout: null, pressure: null };
   return {
+    pressure: p.records.includes('mostStreaks') ? Math.max(0, PERKS.pressuresPerDay - p.pressuredToday.length) : null,
     wobble: p.records.includes('mostTypes') ? Math.max(0, PERKS.wobblesPerDay - p.wobbledToday.length) : null,
     snipe: p.records.includes('mostCatches') ? Math.max(0, PERKS.snipesPerDay - p.snipedToday.length) : null,
     callout: p.records.includes('rarest') ? (p.calloutToday ? 0 : 1) : null,

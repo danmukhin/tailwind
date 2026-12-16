@@ -168,6 +168,8 @@ export interface LeaderboardResponse {
     biggest: LeaderboardRecord | null;
     /** Most different airlines (2026-12-16). */
     mostAirlines: LeaderboardRecord | null;
+    /** Tops the most games on the Game streaks board (2026-12-16; all time, whatever the period). */
+    mostStreaks: LeaderboardRecord | null;
   };
 }
 
@@ -198,6 +200,11 @@ export interface CatchResponse {
   tip?: { to: string; xp: number };
   /** Record perks: this catch beat a Rarest holder's call-out (XP paid on top). */
   callout?: { xp: number; by: string };
+  /**
+   * Perfect streak bonus (2026-12-16): this catch was the `n`th perfect game in a row in its catch
+   * game (`game`, a GameKind), so its XP got `pct` more (`xp`, already in the catch's XP). From the 3rd.
+   */
+  streak?: { n: number; pct: number; xp: number; game: string };
 }
 
 /**
@@ -240,17 +247,37 @@ export const PERKS = {
    */
   groundsPerDay: 1,
   groundHours: 24,
+  /**
+   * Pressure (Streaks, 2026-12-16, the user: "do pressure but 5 times a day"): this many a day; each
+   * makes a friend's next catch game allow one miss instead of three. They find out when it starts.
+   */
+  pressuresPerDay: 5,
+  pressureMisses: 1,
 } as const;
+
+/**
+ * Perfect streak bonus (2026-12-16, the user: "for perfect streaks you should start adding a little
+ * bonus after 3 games", then picked same game in a row and a percentage): a perfect game is a catch
+ * game won with no misses. From the 3rd perfect game in a row in the same catch game, that catch
+ * earns +10%, then 5% more each time, up to +50% (the 11th on). A miss or a loss in that game ends it.
+ */
+export const STREAK_BONUS = { from: 3, first: 0.1, step: 0.05, max: 0.5 } as const;
+export const streakBonusPct = (n: number) => (n < STREAK_BONUS.from ? 0 : Math.round(Math.min(STREAK_BONUS.max, STREAK_BONUS.first + STREAK_BONUS.step * (n - STREAK_BONUS.from)) * 100) / 100);
 
 /** A Tip jar tip on a catch worth `xp`, before the daily cap. */
 export const tipFor = (xp: number) => Math.max(1, Math.round(xp * PERKS.tipShare));
 
-export type RecordKey = 'rarest' | 'mostCatches' | 'mostTypes' | 'biggest' | 'mostAirlines';
-export type PerkKind = 'tip' | 'callout' | 'snipe' | 'wobble' | 'ground';
+/**
+ * mostStreaks (2026-12-16, the user: "the person who has the most streak records in individual
+ * minigames ... if im top of the leaderboard in most of the games i would get the perk"): whoever
+ * tops the most games on the Game streaks board (all time, not the board's period).
+ */
+export type RecordKey = 'rarest' | 'mostCatches' | 'mostTypes' | 'biggest' | 'mostAirlines' | 'mostStreaks';
+export type PerkKind = 'tip' | 'callout' | 'snipe' | 'wobble' | 'ground' | 'pressure';
 
 /** Which perk each record gives (2026-12-14, the user picked this split). */
-export const PERK_OF: Record<RecordKey, PerkKind> = { biggest: 'tip', rarest: 'callout', mostCatches: 'snipe', mostTypes: 'wobble', mostAirlines: 'ground' };
-export const PERK_NAME: Record<PerkKind, string> = { tip: 'Tip jar', callout: 'Call-out', snipe: 'Snipe', wobble: 'Wobble', ground: 'Ground stop' };
+export const PERK_OF: Record<RecordKey, PerkKind> = { biggest: 'tip', rarest: 'callout', mostCatches: 'snipe', mostTypes: 'wobble', mostAirlines: 'ground', mostStreaks: 'pressure' };
+export const PERK_NAME: Record<PerkKind, string> = { tip: 'Tip jar', callout: 'Call-out', snipe: 'Snipe', wobble: 'Wobble', ground: 'Ground stop', pressure: 'Pressure' };
 
 /** GET /api/pilots/:id/perks: your record perks and what's happened to you. */
 export interface PerksResponse {
@@ -262,6 +289,8 @@ export interface PerksResponse {
   wobbledToday: string[];
   /** Snipe: who you sniped today, one name per snipe (up to PERKS.snipesPerDay). */
   snipedToday: string[];
+  /** Pressure: who you pressured today, one name per use (up to PERKS.pressuresPerDay). */
+  pressuredToday: string[];
   /** Call-out: who you called out today (null: still free, if you hold Rarest). */
   calloutToday: string | null;
   /** Your rarest catch's tier this week: what a call-out dares a friend to match. */
@@ -324,7 +353,8 @@ export type PerkLogKind =
   | 'sent_wobble'
   | 'sent_snipe'
   | 'sent_callout'
-  | 'sent_ground';
+  | 'sent_ground'
+  | 'sent_pressure';
 export interface PerkLogResponse {
   items: {
     id: string;

@@ -13,13 +13,14 @@ const LEVEL_KEY = 'tailwind.lastLevel.v2';
 /** The Last 7 days records you held last time we looked, to say when you take a new one. */
 const RECORDS_KEY = 'tailwind.records.v1';
 
-const RECORD_NAME: Record<RecordKey, string> = { rarest: 'Rarest', biggest: 'Top XP', mostCatches: 'Catches', mostTypes: 'Types', mostAirlines: 'Airlines' };
+const RECORD_NAME: Record<RecordKey, string> = { rarest: 'Rarest', biggest: 'Top XP', mostCatches: 'Catches', mostTypes: 'Types', mostAirlines: 'Airlines', mostStreaks: 'Streaks' };
 /** What each record's perk does, in a line. */
 const PERK_LINE: Record<RecordKey, string> = {
   biggest: `${Math.round(PERKS.tipShare * 100)}% of every friend's catch XP comes to you, up to ${PERKS.tipCap} a day.`,
   rarest: `Dare a friend to catch a plane as rare as your rarest, once a day. Miss it and they lose ${PERKS.calloutLoss}.`,
   mostCatches: `Snipe friends ${PERKS.snipesPerDay} times a day: half of their next catch's XP comes to you.`,
   mostTypes: `Make friends' catch games two rarities harder, ${PERKS.wobblesPerDay} a day. If they lose, they pay you ${PERKS.wobbleLoss}.`,
+  mostStreaks: `Put the pressure on friends ${PERKS.pressuresPerDay} times a day: their next catch game allows one miss instead of three.`,
   mostAirlines: `Once a day, pick a friend and an airline they can't catch for ${PERKS.groundHours} hours.`,
 };
 

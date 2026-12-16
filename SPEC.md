@@ -1093,6 +1093,12 @@ page, 2026-12-11, because the old page "looked very AI": generic icons, a podium
   in that game ends it, other games in between don't), who holds it (ties:
   first there first, "+1 tied"), and yours. All time whatever the period; tap the holder to peek.
   `GET /api/leaderboard/streaks?pilotId` (opaque keys); computed in `apps/api/src/streaks.ts`.
+  - **Streak bonus** (2026-12-16; the user: "for perfect streaks you should start adding a little
+    bonus after 3 games", then picked same game in a row and a percentage from an options page): the
+    3rd perfect game in a row in a plane's catch game (`gameFor(hex)`) earns +10% on that catch, then
+    5% more each time, up to +50% from the 11th (`STREAK_BONUS`, `streakBonusPct`). Worked out on the
+    server at the catch from `catch_attempts` (the game's own attempt may land first or after;
+    `streakOnCatch`), added to the catch's XP and shown as a "Streak ×n +x%" stamp.
 - **Ties** (2026-12-14, the user picked "fewer catches wins" from an options page, for the records
   too): level on XP, fewer catches ranks higher (more XP a catch), then whoever got there first
   (earlier last catch). A note under the board says so when there's a tie, and your line says why
@@ -1156,6 +1162,14 @@ page, 2026-12-11, because the old page "looked very AI": generic icons, a podium
     planes of that airline show a greyed "Ground stop" ticket with who did it instead of Catch
     (`GET /api/pilots/:id/grounded`, `useCatch` status `stopped`), and `POST /api/catches` refuses
     them.
+  - **Streaks, Pressure** (2026-12-16; the user: "the person who has the most streak records in
+    individual minigames ... if im top of the leaderboard in most of the games i would get the perk",
+    and "do pressure but 5 times a day"): a sixth record, whoever tops the most games on the Game
+    streaks board (all time, so the same in every period; level: the longer streaks added up, then
+    first there). Its perk, 5 a day: a friend's next catch game allows one miss instead of three
+    (`PERKS.pressuresPerDay`, `pressureMisses`). Kept as `perk_uses` rows `pressure`…`pressure5`; used
+    up when their next catch game starts (`POST /api/perks/pressure/start`), which shows "Pressure
+    from X: one miss and it gets away". Used from the Streaks record's popover; counted in the header.
   Click a record on the Records board (any period) to see what it's worth: a small note beside it
   (under it on phones) with the perk's name and what it does (2026-12-16, the user: "click on each
   record ... itll open up a small menu next to it telling it what it does").
