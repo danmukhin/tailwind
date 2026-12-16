@@ -114,7 +114,7 @@ export const GAME_INFO: Record<GameKind, { name: string; how: string; cue: strin
   glide: { name: 'Glide slope', how: 'Keep the diamond where the two lines cross.', cue: 'Stay on the cross' },
   crosswind: { name: 'Crosswind landing', how: 'Steer left and right to stay on the center line.', cue: 'Stay on the line' },
   flare: { name: 'Flare', how: 'Hold to lift the nose, then land softly on the markers.', cue: 'Hold, then land soft' },
-  taxi: { name: 'Taxi', how: 'Steer along the yellow line. Stay off the grass.', cue: 'Follow the yellow line' },
+  taxi: { name: 'Taxi', how: 'Hold left or right (the arrow keys, or the buttons on a phone) to steer along the yellow line. Stay off the grass.', cue: 'Follow the yellow line' },
   birds: { name: 'Bird strike', how: 'Tap the birds before they reach the engines. Leave the airport hawk alone.', cue: 'Tap the birds, not the hawk' },
   deice: { name: 'De-ice', how: 'Rub the ice off the wings.', cue: 'Rub off the ice' },
   bags: { name: 'Bag drop', how: 'Slide the cart to catch the falling bags.', cue: 'Catch the bags' },

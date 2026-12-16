@@ -583,7 +583,7 @@ function Records({ records, period }: { records: LeaderboardResponse['records'];
                 role="note"
                 className="absolute left-0 right-0 top-full z-20 border border-t-2 border-cloud-300 border-t-ink bg-paper px-3.5 pb-3 pt-2.5 font-sans normal-case tracking-normal lg:left-auto lg:right-full lg:top-0 lg:mr-3 lg:w-72"
               >
-                <p className="font-mono text-[11px] uppercase tracking-[0.06em] text-ink-faint">{r.title}</p>
+                <p className="font-mono text-[11px] uppercase tracking-[0.06em] text-ink-faint">Perk</p>
                 <p className="mt-1.5 font-display text-lg font-semibold leading-tight">
                   {PERK_NAME[PERK_OF[r.record]]}
                   {held.includes(r.record) && <span className="ml-1.5 align-[2px] rounded-[2px] bg-jade-soft px-1 font-mono text-[11px] font-normal uppercase text-jade-dark">Yours</span>}
@@ -594,10 +594,7 @@ function Records({ records, period }: { records: LeaderboardResponse['records'];
                     <PerkControls record={r.record} />
                   </div>
                 ) : (
-                  <>
-                    <p className="mt-1 text-sm leading-snug text-ink-muted">{PERK_WHAT[r.record]}</p>
-                    <p className="mt-2 text-xs leading-snug text-ink-faint">Whoever holds this on the Last 7 days board gets it.</p>
-                  </>
+                  <p className="mt-1 text-sm leading-snug text-ink-muted">{PERK_WHAT[r.record]}</p>
                 )}
               </div>
             )}

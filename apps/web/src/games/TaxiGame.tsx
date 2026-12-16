@@ -1,9 +1,11 @@
 import type { RarityTier } from '@tw/shared';
 import gsap from 'gsap';
+import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useEffect, useMemo, useRef } from 'react';
 import { DANGER, INK, planePath } from '../lib/format.ts';
 import { gameLoop, gameSfx } from '../lib/gameSound.ts';
 import type { MiniGameProps } from './index.ts';
+import { buttonClass } from '../components/Button.tsx';
 import { gamePace, wobbleRules } from '../lib/gamePace.ts';
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
@@ -91,7 +93,8 @@ const headingOf = (a: Pt, b: Pt) => Math.atan2(b.x - a.x, -(b.y - a.y)) / RAD;
 /**
  * Taxi. Seen from just above and behind the plane: the view turns with it, so its nose always
  * points up, and the taxiway comes toward you. The plane rolls on its own; hold left or right (the
- * arrow keys, or press that side of the panel) to turn the nose wheel, and follow the yellow line
+ * arrow keys, the Left / Right buttons on touch screens, or press that side of the panel) to turn
+ * the nose wheel, and follow the yellow line
  * round the corners to the runway's hold-short bars. Leaving the taxiway is a miss and it starts
  * again from the last straight.
  */
@@ -118,12 +121,25 @@ export function TaxiGame({ tier, wobbled, plane, onMiss, onWin }: MiniGameProps)
     heading: 0,
     turn: 0,
     keys: { left: false, right: false },
+    /** The on-screen Left / Right buttons (touch screens). */
+    btn: { left: false, right: false },
     ptr: 0,
     pause: 0,
     /** Furthest straight reached, so each corner chimes once. */
     seg: 0,
     done: false,
   });
+  /** The arrow keycaps (laptops) and the Left / Right buttons (phones), lit while that way is held. */
+  const capRefs = useRef<Record<'left' | 'right', HTMLElement | null>>({ left: null, right: null });
+  const btnRefs = useRef<Record<'left' | 'right', HTMLElement | null>>({ left: null, right: null });
+  /** The keycaps nudge until the first arrow press, so it's clear the keys steer (2026-12-16). */
+  const nudgeRef = useRef<gsap.core.Timeline | null>(null);
+  const light = (side: 'left' | 'right') => {
+    const g = stateRef.current;
+    const on = String(g.keys[side] || g.btn[side]);
+    capRefs.current[side]?.setAttribute('data-on', on);
+    btnRefs.current[side]?.setAttribute('data-on', on);
+  };
   const cb = useRef({ onMiss, onWin });
   cb.current = { onMiss, onWin };
 
@@ -164,7 +180,7 @@ export function TaxiGame({ tier, wobbled, plane, onMiss, onWin }: MiniGameProps)
           say('Follow the line');
         }
       } else {
-        const steer = clamp((g.keys.right ? 1 : 0) - (g.keys.left ? 1 : 0) + g.ptr, -1, 1);
+        const steer = clamp((g.keys.right || g.btn.right ? 1 : 0) - (g.keys.left || g.btn.left ? 1 : 0) + g.ptr, -1, 1);
         g.turn += (steer * TURN_RATE - g.turn) * Math.min(1, dt / TURN_LAG);
         g.heading += g.turn * dt;
         g.x += Math.sin(g.heading * RAD) * speed * dt;
@@ -211,15 +227,31 @@ export function TaxiGame({ tier, wobbled, plane, onMiss, onWin }: MiniGameProps)
     const set = (e: KeyboardEvent, on: boolean) => {
       if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
       if (on) e.preventDefault();
-      stateRef.current.keys[e.key === 'ArrowLeft' ? 'left' : 'right'] = on;
+      const side = e.key === 'ArrowLeft' ? 'left' : 'right';
+      stateRef.current.keys[side] = on;
+      light(side);
+      if (on && nudgeRef.current) {
+        nudgeRef.current.progress(1).kill();
+        nudgeRef.current = null;
+      }
     };
     const down = (e: KeyboardEvent) => set(e, true);
     const up = (e: KeyboardEvent) => set(e, false);
     const blur = () => {
-      stateRef.current.keys.left = false;
-      stateRef.current.keys.right = false;
-      stateRef.current.ptr = 0;
+      const g = stateRef.current;
+      g.keys.left = g.keys.right = g.btn.left = g.btn.right = false;
+      g.ptr = 0;
+      light('left');
+      light('right');
     };
+    // Laptops: the ← → keycaps on the taxiway take turns nudging until you press one.
+    const caps = [capRefs.current.left, capRefs.current.right];
+    if (caps[0] && caps[1] && !window.matchMedia('(prefers-reduced-motion: reduce)').matches && window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
+      nudgeRef.current = gsap
+        .timeline({ repeat: -1, repeatDelay: 0.5, delay: 0.4 })
+        .to(caps[0], { x: -3, duration: 0.12, yoyo: true, repeat: 1, ease: 'power1.inOut' })
+        .to(caps[1], { x: 3, duration: 0.12, yoyo: true, repeat: 1, ease: 'power1.inOut' }, '+=0.1');
+    }
     window.addEventListener('keydown', down);
     window.addEventListener('keyup', up);
     window.addEventListener('blur', blur);
@@ -227,8 +259,33 @@ export function TaxiGame({ tier, wobbled, plane, onMiss, onWin }: MiniGameProps)
       window.removeEventListener('keydown', down);
       window.removeEventListener('keyup', up);
       window.removeEventListener('blur', blur);
+      nudgeRef.current?.kill();
+      nudgeRef.current = null;
     };
+    // `light` only touches refs.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  /** The phone buttons: hold one to turn that way. */
+  const hold = (side: 'left' | 'right') => ({
+    onPointerDown: (e: React.PointerEvent<HTMLButtonElement>) => {
+      stateRef.current.btn[side] = true;
+      light(side);
+      // Keep holding even if the thumb slides off the button.
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch {
+        /* no live pointer to capture */
+      }
+    },
+    onPointerUp: () => ((stateRef.current.btn[side] = false), light(side)),
+    onPointerCancel: () => ((stateRef.current.btn[side] = false), light(side)),
+    onLostPointerCapture: () => ((stateRef.current.btn[side] = false), light(side)),
+    onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
+  });
+  const KEYCAP =
+    'inline-flex size-7 items-center justify-center rounded-[3px] bg-paper text-ink ring-1 ring-inset ring-ink transition-colors duration-75 data-[on=true]:bg-ink data-[on=true]:text-paper';
+  const HOLD_BTN = buttonClass('secondary', 'lg', 'flex-1 touch-none data-[on=true]:bg-ink data-[on=true]:text-paper');
 
   /** Held pointer: left or right of the middle turns that way, harder the further out. */
   const steerFrom = (el: HTMLElement, clientX: number) => {
@@ -253,7 +310,7 @@ export function TaxiGame({ tier, wobbled, plane, onMiss, onWin }: MiniGameProps)
       <div
         role="group"
         tabIndex={0}
-        aria-label="Taxiway. Hold the left or right arrow key, or press the left or right side, to turn."
+        aria-label="Taxiway. Hold the left or right arrow key, the Left or Right button, or press the left or right side, to turn."
         className="relative min-h-0 flex-1 cursor-pointer touch-none select-none overflow-hidden rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
         style={{ background: GRASS }}
         onPointerDown={(e) => {
@@ -288,6 +345,19 @@ export function TaxiGame({ tier, wobbled, plane, onMiss, onWin }: MiniGameProps)
           </g>
         </svg>
         <p ref={statusRef} className="pointer-events-none absolute left-2 top-1.5 font-mono text-xs uppercase tracking-wide" aria-live="polite" />
+        {/* Laptops: which keys steer, on the taxiway itself; each key lights while it's held. */}
+        <div className="pointer-events-none absolute inset-x-0 bottom-2 hidden justify-center [@media(hover:hover)_and_(pointer:fine)]:flex" aria-hidden>
+          <span className="flex items-center gap-1.5 rounded-[3px] bg-paper/85 px-2 py-1.5 font-mono text-[11px] uppercase tracking-[0.05em] text-ink">
+            Hold
+            <kbd ref={(el) => void (capRefs.current.left = el)} data-on="false" className={KEYCAP}>
+              <ArrowLeft className="size-4" strokeWidth={2.5} />
+            </kbd>
+            <kbd ref={(el) => void (capRefs.current.right = el)} data-on="false" className={KEYCAP}>
+              <ArrowRight className="size-4" strokeWidth={2.5} />
+            </kbd>
+            to steer
+          </span>
+        </div>
       </div>
 
       <div className="mt-3">
@@ -295,6 +365,19 @@ export function TaxiGame({ tier, wobbled, plane, onMiss, onWin }: MiniGameProps)
         <div className="mt-1 h-2.5 overflow-hidden rounded-sm bg-cloud-200">
           <div ref={meterRef} className="h-full origin-left bg-jade-dark" style={{ transform: 'scaleX(0)' }} />
         </div>
+      </div>
+
+      {/* Touch screens: two big keys to hold (2026-12-16, the user: "add buttons to taxi game cause
+          its not clear on mobile"). Pressing the sides of the taxiway still works too. */}
+      <div className="mt-3 flex gap-3 [@media(hover:hover)_and_(pointer:fine)]:hidden">
+        <button type="button" ref={(el) => void (btnRefs.current.left = el)} data-on="false" aria-label="Steer left" className={HOLD_BTN} {...hold('left')}>
+          <ChevronLeft className="size-6" strokeWidth={2.5} aria-hidden />
+          Left
+        </button>
+        <button type="button" ref={(el) => void (btnRefs.current.right = el)} data-on="false" aria-label="Steer right" className={HOLD_BTN} {...hold('right')}>
+          Right
+          <ChevronRight className="size-6" strokeWidth={2.5} aria-hidden />
+        </button>
       </div>
     </div>
   );
