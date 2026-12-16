@@ -11,6 +11,7 @@ import {
   ZONE_SLACK_KM,
   type CatchResponse,
   type ChallengeDay,
+  type GameStreaksResponse,
   type LeaderboardResponse,
   type PilotHangarResponse,
   type RarityTier,
@@ -23,6 +24,7 @@ import type { FastifyPluginAsync } from 'fastify';
 import type { Redis } from 'ioredis';
 import { z } from 'zod';
 import { computeBoard, pilotKey } from '../board.ts';
+import { bestStreaks } from '../streaks.ts';
 import { tierResolver } from '../localRarity.ts';
 import { caughtToday, challengeDay, rerollChallenge, settleChallenge, timeZoneOf, validTimeZone } from '../challenge.ts';
 import { findLive } from '../snapshot.ts';
@@ -253,5 +255,26 @@ export const pilotRoutes: FastifyPluginAsync<{ db: Db; redis: Redis }> = async (
   app.get<{ Querystring: { period?: string; pilotId?: string } }>('/leaderboard', async (req): Promise<LeaderboardResponse> => {
     const period = req.query.period === 'all' ? 'all' : req.query.period === 'day' ? 'day' : 'week';
     return (await computeBoard(db, period, req.query.pilotId)).response;
+  });
+
+  /** Best win streak in each catch game, and who has it (the Leaderboard's Game streaks). */
+  app.get<{ Querystring: { pilotId?: string } }>('/leaderboard/streaks', async (req): Promise<GameStreaksResponse> => {
+    const me = z.string().uuid().safeParse(req.query.pilotId).data;
+    const [rows, names] = await Promise.all([bestStreaks(db), db.select({ id: users.id, displayName: users.displayName }).from(users)]);
+    const nameOf = new Map(names.map((u) => [u.id, u.displayName ?? 'Unnamed pilot']));
+    const byGame = new Map<string, typeof rows>();
+    for (const r of rows) byGame.set(r.game, [...(byGame.get(r.game) ?? []), r]);
+    const games = [...byGame].map(([game, rs]) => {
+      const best = Math.max(...rs.map((r) => r.best));
+      // Tied: whoever got there first goes first.
+      const top = rs.filter((r) => r.best === best).sort((a, b) => a.at.localeCompare(b.at));
+      return {
+        game,
+        best,
+        holders: top.map((r) => ({ key: pilotKey(r.userId), displayName: nameOf.get(r.userId) ?? 'Unnamed pilot', mine: r.userId === me })),
+        you: rs.find((r) => r.userId === me)?.best ?? 0,
+      };
+    });
+    return { games: games.sort((a, b) => b.best - a.best || a.game.localeCompare(b.game)) };
   });
 };

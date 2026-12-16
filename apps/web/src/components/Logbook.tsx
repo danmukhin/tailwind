@@ -100,7 +100,7 @@ function Games({ b }: { b: LogbookResponse }) {
                 <th scope="col" className={`${LABEL} pb-2 text-left font-normal`}>Game</th>
                 <th scope="col" className={`${LABEL} pb-2 text-left font-normal`}>How often</th>
                 <th scope="col" className={`${LABEL} pb-2 text-right font-normal`}>Win rate</th>
-                <th scope="col" className={`${LABEL} pb-2 text-right font-normal`}>Quickest</th>
+                <th scope="col" className={`${LABEL} pb-2 text-right font-normal`}>Best streak</th>
               </tr>
             </thead>
             <tbody>
@@ -126,12 +126,14 @@ function Games({ b }: { b: LogbookResponse }) {
                       <span className="text-ink-faint">—</span>
                     )}
                   </td>
-                  <td className="tabular py-2.5 text-right font-mono text-ink-muted">{g.bestMs == null ? '—' : `${(g.bestMs / 1000).toFixed(1)} s`}</td>
+                  {/* Most wins in a row (replaced Quickest 2026-12-16: most games run a set time, so
+                      everyone's quickest was the same). */}
+                  <td className="tabular py-2.5 text-right font-mono">{g.bestStreak ? g.bestStreak : <span className="text-ink-faint">—</span>}</td>
                 </tr>
               ))}
             </tbody>
           </table>
-          <p className="mt-2 font-mono text-[11px] text-ink-faint">Win rate and quickest from {since}.</p>
+          <p className="mt-2 font-mono text-[11px] text-ink-faint">Win rate and streaks from {since}.</p>
         </>
       )}
     </section>

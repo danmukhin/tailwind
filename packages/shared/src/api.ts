@@ -381,9 +381,10 @@ export interface LogbookResponse {
   wobbles: { beaten: number; lost: number };
   /**
    * By game, most caught first. won: earlier catches plus tracked wins; played, lost: tracked games;
-   * bestMs: the quickest tracked win.
+   * bestStreak: most tracked wins in a row in that game (replaced the quickest win 2026-12-16: most
+   * games run a set time, so everyone's quickest was the same).
    */
-  games: { game: string; won: number; played: number; lost: number; bestMs: number | null }[];
+  games: { game: string; won: number; played: number; lost: number; bestStreak: number }[];
   perks: {
     snipes: CountXp;
     sniped: CountXp;
@@ -397,6 +398,15 @@ export interface LogbookResponse {
     /** Perks you've used on friends. */
     sent: { wobble: number; snipe: number; callout: number };
   };
+}
+
+/**
+ * The Leaderboard's game streaks (2026-12-16, the user: "make a leaderboard on the leaderboard page
+ * for the games"): for each catch game, the best win streak anyone has, who has it (opaque board
+ * keys, never pilot ids; more than one on a tie), and yours. All time, tracked games only.
+ */
+export interface GameStreaksResponse {
+  games: { game: string; best: number; holders: { key: string; displayName: string; mine: boolean }[]; you: number }[];
 }
 
 /** The Hangar's Airline passport: one stamp per airline you've caught. */

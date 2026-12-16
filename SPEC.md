@@ -652,7 +652,9 @@ as "+N before"), Catch rate and No misses (from 5 tracked games / catches). The 
 trimmed (the user: "remove this and then also remove total caught ... say win rate instead of how
 many got away ... show how often you get each game"): no explainer and no caught counts; the strip is
 Win rate and No misses, and the table is Game, How often (its share of your catch games: every catch
-plus tracked losses, with a thin bar), Win rate since tracking ("67% 2/3"), Quickest.
+plus tracked losses, with a thin bar), Win rate since tracking ("67% 2/3"), Best streak (most wins
+in a row in that game; replaced Quickest 2026-12-16, since most games run a set time and everyone's
+quickest was the same; the user picked it from an options page).
 Nothing else: **Sets** and the old **Logbook** were taken off the Hangar on 2026-12-10, and sets were removed
 entirely on 2026-12-11. Dropped earlier: the pilot's licence and the rank climb (rank and XP are in
 the profile menu), the five readouts, This week, and the collection/all-types/airlines lists.
@@ -1084,6 +1086,11 @@ page, 2026-12-11, because the old page "looked very AI": generic icons, a podium
   their XP, catches, types and airlines (airlines added 2026-12-16), and their six best airframes (rarest, then newest) with photo,
   rarity, airline and type, the photographer's credit on the photo (2026-12-13, the user asked for
   it there). Read-only; `GET /api/pilots/peek/:key/hangar`.
+- **Game streaks** (2026-12-16, the user: "do streaks and make a leaderboard on the leaderboard page
+  for the games"): under the board, each catch game's best win streak (most tracked games of that
+  kind won in a row; a loss in that game ends it, other games in between don't), who holds it (ties:
+  first there first, "+1 tied"), and yours. All time whatever the period; tap the holder to peek.
+  `GET /api/leaderboard/streaks?pilotId` (opaque keys); computed in `apps/api/src/streaks.ts`.
 - **Ties** (2026-12-14, the user picked "fewer catches wins" from an options page, for the records
   too): level on XP, fewer catches ranks higher (more XP a catch), then whoever got there first
   (earlier last catch). A note under the board says so when there's a tie, and your line says why
@@ -1150,7 +1157,8 @@ page, 2026-12-11, because the old page "looked very AI": generic icons, a podium
   Click a record on the Records board (any period) to see what it's worth: a small note beside it
   (under it on phones) with the perk's name and what it does (2026-12-16, the user: "click on each
   record ... itll open up a small menu next to it telling it what it does").
-  Your own perks are used from that same popover: it marks the perk Yours and has what's left today
+  Your own perks are used from that same popover (labelled Perk; no Yours tag, the row already says
+  You): it has what's left today
   and the friend picker (and the airline for a Ground stop). The separate "Record perks" panel under
   Records was removed (2026-12-16, the user: "find a way to remove this"); call-outs on you are in
   Alerts. Wobbles and snipes on you are never listed: you

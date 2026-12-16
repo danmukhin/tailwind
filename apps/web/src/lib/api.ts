@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import type { AircraftDetail, ChallengeDay, LeaderboardResponse, LiveResponse, GroundedResponse, LogbookResponse, PassportResponse, PerkLogResponse, PerksResponse, PilotHangarResponse, StatsResponse, LeaderboardPeriod } from '@tw/shared';
+import type { AircraftDetail, ChallengeDay, GameStreaksResponse, LeaderboardResponse, LiveResponse, GroundedResponse, LogbookResponse, PassportResponse, PerkLogResponse, PerksResponse, PilotHangarResponse, StatsResponse, LeaderboardPeriod } from '@tw/shared';
 import { pilotId } from './pilot.ts';
 import { escapeCount } from './escapes.ts';
 
@@ -41,6 +41,15 @@ export function usePilotHangar(key: string | null) {
     queryKey: ['pilot-hangar', key],
     queryFn: () => getJson<PilotHangarResponse>(`/api/pilots/peek/${key}/hangar`),
     enabled: key != null,
+    staleTime: 60_000,
+  });
+}
+
+/** Best win streak in each catch game and who has it (the Leaderboard's Game streaks). */
+export function useGameStreaks(pilotId: string) {
+  return useQuery({
+    queryKey: ['game-streaks', pilotId],
+    queryFn: () => getJson<GameStreaksResponse>(`/api/leaderboard/streaks?pilotId=${pilotId}`),
     staleTime: 60_000,
   });
 }

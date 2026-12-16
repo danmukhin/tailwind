@@ -3,6 +3,7 @@ import { gameFor, RARITY_TIERS, type LogbookResponse, type PassportResponse, typ
 import { eq, sql } from 'drizzle-orm';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
+import { bestStreaks } from '../streaks.ts';
 
 /**
  * The Hangar's Logbook (2026-12-16): every real catch game, won or lost, goes in catch_attempts, and
@@ -89,9 +90,9 @@ export const logbookRoutes: FastifyPluginAsync<{ db: Db }> = async (app, { db })
     const deviceEscaped = Math.min(100_000, Math.max(0, Math.floor(Number(req.query.escaped) || 0)));
     const since = await trackingStart(db);
     const cutoff = new Date(since).toISOString();
-    const [games, totals, earlier, ledger, sent] = await Promise.all([
-      db.execute<{ game: string; played: string; won: string; lost: string; best: number | null }>(sql`
-        select game, count(*) as played, count(*) filter (where won) as won, count(*) filter (where not won) as lost, min(ms) filter (where won) as best
+    const [games, totals, earlier, ledger, sent, streaks] = await Promise.all([
+      db.execute<{ game: string; played: string; won: string; lost: string }>(sql`
+        select game, count(*) as played, count(*) filter (where won) as won, count(*) filter (where not won) as lost
         from catch_attempts where user_id = ${me} group by game`),
       db.execute<{ played: string; won: string; clean: string }>(sql`
         select count(*) as played, count(*) filter (where won) as won, count(*) filter (where won and misses = 0) as clean
@@ -104,6 +105,7 @@ export const logbookRoutes: FastifyPluginAsync<{ db: Db }> = async (app, { db })
         select count(*) filter (where perk like 'wobble%') as wobble, count(*) filter (where perk like 'snipe%') as snipe,
                count(*) filter (where perk = 'callout') as callout
         from perk_uses where user_id = ${me}`),
+      bestStreaks(db, me),
     ]);
     const t = totals[0];
     const lostTracked = n(t?.played) - n(t?.won);
@@ -121,10 +123,11 @@ export const logbookRoutes: FastifyPluginAsync<{ db: Db }> = async (app, { db })
       return { n: n(r?.n), xp: n(r?.xp) };
     };
     const s = sent[0];
-    const perGame = new Map<string, { won: number; played: number; lost: number; bestMs: number | null }>();
-    for (const g of games) perGame.set(g.game, { won: n(g.won), played: n(g.played), lost: n(g.lost), bestMs: g.best == null ? null : n(g.best) });
+    const streakOf = new Map(streaks.map((r) => [r.game, r.best]));
+    const perGame = new Map<string, { won: number; played: number; lost: number; bestStreak: number }>();
+    for (const g of games) perGame.set(g.game, { won: n(g.won), played: n(g.played), lost: n(g.lost), bestStreak: streakOf.get(g.game) ?? 0 });
     for (const c of earlier) {
-      const g = perGame.get(gameFor(c.hex)) ?? { won: 0, played: 0, lost: 0, bestMs: null };
+      const g = perGame.get(gameFor(c.hex)) ?? { won: 0, played: 0, lost: 0, bestStreak: 0 };
       g.won += 1;
       perGame.set(gameFor(c.hex), g);
     }

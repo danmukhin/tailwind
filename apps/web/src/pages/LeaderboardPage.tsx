@@ -8,7 +8,8 @@ import { AirportBoard } from '../components/AirportBoard.tsx';
 import { Avatar } from '../components/Avatar.tsx';
 import { Button, buttonClass, Segmented } from '../components/Button.tsx';
 import { InviteDialog } from '../components/InviteDialog.tsx';
-import { useLeaderboard, usePerks, usePilotHangar } from '../lib/api.ts';
+import { useGameStreaks, useLeaderboard, usePerks, usePilotHangar } from '../lib/api.ts';
+import { GAME_INFO, type GameKind } from '../games/index.ts';
 import { useQueryClient } from '@tanstack/react-query';
 import { TierTag } from '../components/TierTag.tsx';
 import { useToast } from '../components/Toaster.tsx';
@@ -129,6 +130,7 @@ export function LeaderboardPage() {
               </div>
             </>
           )}
+          <GameStreaks onOpen={setPeek} />
           </>
           )}
         </section>
@@ -494,6 +496,64 @@ const shortPlane = (s: string) => {
 /** Why a record went to its holder in a tie. */
 const TIE_BY: Record<TieBreak, string> = { catches: 'fewer catches', xp: 'more XP', first: 'got there first' };
 
+/**
+ * Game streaks (2026-12-16, the user: "do streaks and make a leaderboard on the leaderboard page for
+ * the games"): each catch game's best win streak, who holds it, and yours. All time, from when games
+ * started being tracked; whatever period the board above shows. Tap a holder to peek at their hangar.
+ */
+function GameStreaks({ onOpen }: { onOpen: (peek: Peek) => void }) {
+  const q = useGameStreaks(pilotId());
+  const games = q.data?.games;
+  if (!games) return null;
+  const cols = 'grid grid-cols-[minmax(0,1.2fr)_3.5rem_minmax(0,1fr)_3rem] items-baseline gap-x-3';
+  return (
+    <section aria-labelledby="game-streaks" className="mt-14">
+      <h2 id="game-streaks" className="text-3xl leading-none">
+        Game streaks
+      </h2>
+      <p className="mt-2 text-sm text-ink-muted">Most catch games won in a row. A loss in that game ends the run.</p>
+      {games.length === 0 ? (
+        <p className="mt-5 text-ink-muted">No streaks yet. Win a catch game to start one.</p>
+      ) : (
+        <div className="mt-5">
+          <div className={`${cols} border-b border-ink pb-2 font-mono text-[10px] uppercase tracking-[0.08em] text-ink-muted`} aria-hidden>
+            <span>Game</span>
+            <span className="text-right">Best</span>
+            <span>Pilot</span>
+            <span className="text-right">You</span>
+          </div>
+          <ol aria-label="Best win streak in each catch game">
+            {games.map((g) => {
+              const name = GAME_INFO[g.game as GameKind]?.name ?? g.game;
+              const [first, ...others] = g.holders;
+              return (
+                <li key={g.game} className={`${cols} border-b border-cloud-200 py-2.5`}>
+                  <span className="min-w-0 truncate font-medium">{name}</span>
+                  <span className="tabular text-right font-mono text-lg leading-none">{g.best}</span>
+                  <span className="min-w-0 truncate text-sm">
+                    {first && (
+                      <button
+                        type="button"
+                        onClick={() => onOpen({ key: first.key, mine: first.mine })}
+                        className="max-w-full truncate rounded-[2px] text-left hover:text-jade-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
+                        aria-label={`${first.mine ? 'Your' : `${first.displayName}'s`} hangar: best ${name} streak, ${g.best} in a row`}
+                      >
+                        {first.mine ? <span className="rounded-[2px] bg-jade-soft px-1 font-mono text-[12px] uppercase text-jade-dark">You</span> : first.displayName}
+                      </button>
+                    )}
+                    {others.length > 0 && <span className="text-ink-faint"> +{others.length} tied</span>}
+                  </span>
+                  <span className={`tabular text-right font-mono ${g.you === g.best && g.you > 0 ? 'text-jade-dark' : 'text-ink-muted'}`}>{g.you || '—'}</span>
+                </li>
+              );
+            })}
+          </ol>
+        </div>
+      )}
+    </section>
+  );
+}
+
 /** What each record's perk does, in a sentence, for the Records popover when it isn't yours. */
 const PERK_WHAT: Record<RecordKey, string> = {
   rarest: `Dare a friend to catch a plane as rare as yours within ${PERKS.calloutHours} h: +${PERKS.calloutWin} to them if they do; if not, they lose ${PERKS.calloutLoss} and you get +${PERKS.calloutHold}.`,
@@ -584,10 +644,7 @@ function Records({ records, period }: { records: LeaderboardResponse['records'];
                 className="absolute left-0 right-0 top-full z-20 border border-t-2 border-cloud-300 border-t-ink bg-paper px-3.5 pb-3 pt-2.5 font-sans normal-case tracking-normal lg:left-auto lg:right-full lg:top-0 lg:mr-3 lg:w-72"
               >
                 <p className="font-mono text-[11px] uppercase tracking-[0.06em] text-ink-faint">Perk</p>
-                <p className="mt-1.5 font-display text-lg font-semibold leading-tight">
-                  {PERK_NAME[PERK_OF[r.record]]}
-                  {held.includes(r.record) && <span className="ml-1.5 align-[2px] rounded-[2px] bg-jade-soft px-1 font-mono text-[11px] font-normal uppercase text-jade-dark">Yours</span>}
-                </p>
+                <p className="mt-1.5 font-display text-lg font-semibold leading-tight">{PERK_NAME[PERK_OF[r.record]]}</p>
                 {held.includes(r.record) ? (
                   // Yours: use it right here (what's left today, pick a friend, the airline to ground).
                   <div className="text-sm leading-snug">
