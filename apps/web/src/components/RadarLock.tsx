@@ -793,7 +793,7 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
       }} onKeyDownCapture={primeAudio} onContextMenu={noContextMenu}>
       {/* The room goes dark while you play, so everything else falls away. When you catch the
           plane, pings in its rarity colour ripple out from the scope across the room. */}
-      <div data-anim="backdrop" className="absolute inset-0 bg-ink/80 backdrop-blur-md" onClick={onClose} />
+      <div data-anim="backdrop" className="absolute inset-0 bg-ink/80 backdrop-blur-md dark:bg-black/80" onClick={onClose} />
       <div data-anim="flash" aria-hidden className="pointer-events-none absolute inset-0 opacity-0" style={{ background: GLOW[plane.tier] }} />
       <FlourishSky tier={plane.tier} />
       <svg aria-hidden className="pointer-events-none absolute inset-0 h-full w-full">

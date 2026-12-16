@@ -85,7 +85,7 @@ export function LevelUpScreen({ from, to, onClose, onPlaceZone }: { from: number
 
   return createPortal(
     <div ref={rootRef} className="fixed inset-0 z-[60] flex items-center justify-center p-4" role="dialog" aria-modal aria-label={`Level ${to}: ${rank.title}`}>
-      <div data-anim="backdrop" className="absolute inset-0 bg-ink/40" onClick={pinned ? onClose : undefined} />
+      <div data-anim="backdrop" className="absolute inset-0 bg-ink/40 dark:bg-black/65" onClick={pinned ? onClose : undefined} />
 
       <div data-anim="panel" className="relative w-full max-w-[400px] overflow-hidden rounded-xl bg-paper px-6 pb-6 pt-5 text-center">
         <Button variant="ghost" size="sm" icon={X} onClick={onClose} aria-label="Close" className="absolute right-3 top-3 !px-2" />

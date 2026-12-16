@@ -641,8 +641,11 @@ already playing". Checked: before tracking no loss ever reached the server (the 
 rebuilt. Rates now come only from tracked games, wins and losses alike (old wins with no losses
 beside them made everyone 100%): Caught (all time), Got away (since tracking, plus the device count
 as "+N before"), Catch rate and No misses (from 5 tracked games / catches). The table shows Caught
-(all time) and, since tracking, caught out of played ("2 of 3"; — if not played since). The page
-says plainly that only catches were kept before then.
+(all time) and, since tracking, caught out of played ("2 of 3"; — if not played since). Then
+trimmed (the user: "remove this and then also remove total caught ... say win rate instead of how
+many got away ... show how often you get each game"): no explainer and no caught counts; the strip is
+Win rate and No misses, and the table is Game, How often (its share of your catch games: every catch
+plus tracked losses, with a thin bar), Win rate since tracking ("67% 2/3"), Quickest.
 Nothing else: **Sets** and the old **Logbook** were taken off the Hangar on 2026-12-10, and sets were removed
 entirely on 2026-12-11. Dropped earlier: the pilot's licence and the rank climb (rank and XP are in
 the profile menu), the five readouts, This week, and the collection/all-types/airlines lists.

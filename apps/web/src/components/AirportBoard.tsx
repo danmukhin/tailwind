@@ -108,7 +108,7 @@ function AirportPeekDialog({ entry, onClose }: { entry: AirportBoardEntry; onClo
 
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4" role="dialog" aria-modal aria-label={`${entry.displayName}'s airport`}>
-      <div className="absolute inset-0 bg-ink/30" onClick={onClose} />
+      <div className="absolute inset-0 bg-ink/30 dark:bg-black/60" onClick={onClose} />
       <div className="relative max-h-[92dvh] w-full max-w-[760px] overflow-y-auto rounded-t-xl bg-paper px-5 pb-6 pt-5 sm:rounded-xl">
         <div className="flex items-start justify-between gap-4">
           <div className="flex min-w-0 items-center gap-3">
