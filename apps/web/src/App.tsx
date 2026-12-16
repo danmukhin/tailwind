@@ -6,6 +6,7 @@ import { PageMenu, PAGES } from './components/PageMenu.tsx';
 import { HereMark } from './components/HereMark.tsx';
 import { OutageBanner } from './components/OutageBanner.tsx';
 import { ProfileMenu } from './components/ProfileMenu.tsx';
+import { PerksLeft } from './components/PerksLeft.tsx';
 import { useCalloutToasts, useRareAlertToasts } from './lib/alerts.tsx';
 import { usePerkNewsToasts } from './lib/perkNews.tsx';
 import { useMilestones } from './lib/milestones.tsx';
@@ -98,6 +99,8 @@ export function App() {
           {/* Alerts, chat and your badge (simplified 2026-12-13; chat added the same day): Today and
               Help are in your badge's menu. */}
           <div className="ml-auto flex items-center gap-1 sm:gap-3">
+            {/* Perks left today, for record holders (2026-12-16). */}
+            <PerksLeft />
             <div data-tour="header-alerts">
               <AlertBell />
             </div>

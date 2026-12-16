@@ -423,3 +423,29 @@ export const perkUses = pgTable(
   },
   (t) => [primaryKey({ columns: [t.userId, t.perk, t.day] }), index('perk_uses_friend_idx').on(t.friendId)],
 );
+
+/**
+ * Every catch game played for real (2026-12-16, the user picked the Hangar's Logbook: "a summary of
+ * how succesful you were or some history"). Catches only keep wins, so this is the one place a lost
+ * game is kept: which game, the plane's rarity, whether it was wobbled, won or not (closing the
+ * game once it's started counts as not), misses, and how long it took. Practice isn't counted.
+ */
+export const catchAttempts = pgTable(
+  'catch_attempts',
+  {
+    id: serial('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    /** The minigame (GameKind in apps/web/src/games/index.ts). */
+    game: text('game').notNull(),
+    tier: rarityTier('tier').notNull(),
+    wobbled: boolean('wobbled').notNull().default(false),
+    won: boolean('won').notNull(),
+    misses: integer('misses').notNull().default(0),
+    /** From the game starting to the win or the loss, milliseconds. */
+    ms: integer('ms').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('catch_attempts_user_idx').on(t.userId)],
+);

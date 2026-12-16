@@ -611,10 +611,18 @@ redirects here. Top to bottom:
   planes' big-numbers style on navy: "LV 5" on top, your shoulder board on a light band with a jade
   bar and "460 XP TO FIRST OFFICER", your name and rank beside your XP, then zones, reach and the
   next unlock. Click it to turn it over: every rank with its XP and zones, yours marked.
-Nothing else: **Sets** and **Logbook** were taken off the Hangar on 2026-12-10, and sets were removed
+**Logbook** tab (2026-12-16, a new one; the user picked it from a brainstorm about "a summary of how
+succesful you were or some history"): Cards | Logbook beside the title (`/hangar#logbook` opens it).
+Catch games: caught %, no-miss %, wobbles beaten, got away, then a table by game (caught, rate,
+quickest win). Record perks, all time: perk XP, perks used on friends, and each kind of perk event
+with its count and XP. Games come from `catch_attempts` (additive table, 2026-12-16): the catch
+dialog posts every real game when it's won or lost (`POST /api/attempts`; closing a started game
+counts as lost, closing during the intro doesn't count, Practice never counts), so it only counts
+from then. `GET /api/pilots/:id/logbook`, `apps/api/src/routes/logbook.ts`, `components/Logbook.tsx`.
+Nothing else: **Sets** and the old **Logbook** were taken off the Hangar on 2026-12-10, and sets were removed
 entirely on 2026-12-11. Dropped earlier: the pilot's licence and the rank climb (rank and XP are in
 the profile menu), the five readouts, This week, and the collection/all-types/airlines lists.
-Old anchors (`#badges`, `#logbook`, …) just land on the cards. Settings (photo, name, home, rare-plane alerts, sounds, tutorials) are their own page,
+Old anchors (`#badges`, …) just land on the cards. Settings (photo, name, home, rare-plane alerts, sounds, tutorials) are their own page,
 `/settings`; `/hangar#settings` redirects there.
 
 Header: your shoulder board, rank and XP to the next rank open a menu shaped like a boarding pass
@@ -1090,8 +1098,8 @@ page, 2026-12-11, because the old page "looked very AI": generic icons, a podium
   The Leaderboard's "Record perks" panel lists all four, marks yours, and has the friend pickers
   (with what's left today) and the call-outs on you. Wobbles and snipes on you are never listed: you
   find out at your catch (the wobbled game's label, the snipe on the catch card; the user: "dont tell
-  the person when theyre wobbled or sniped till they catch"). No list of what happened: that
-  comes as notifications instead (2026-12-14, the user: "you should get a notification when you get
+  the person when theyre wobbled or sniped till they catch"). Nothing about it goes under the
+  Leaderboard: it comes as notifications (2026-12-14, the user: "you should get a notification when you get
   xp from someone you sniped ... for the tip jar send a notification everytime you get xp from other
   people ... dont add anything underneath leaderboard or record to keep track"). The app asks
   `GET /pilots/:id/perk-news?after=` every 15 s (a `bonus_xp` id kept per pilot in the browser;
@@ -1100,7 +1108,13 @@ page, 2026-12-11, because the old page "looked very AI": generic icons, a podium
   wobble or matched your call-out. Several
   at once become one summary toast (the toaster keeps only a few, one on phones). Your own catch's
   perks stay on its card, and calling out, sniping or wobbling someone shows a toast saying it went
-  out. Code:
+  out. Since 2026-12-16 (the user picked these from a brainstorm): a **Perks tab in Alerts** (Planes |
+  Perks) lists the last 7 days by day, newest first, with today's and the week's net XP and wobbles
+  and snipes left on the pass (`GET /pilots/:id/perk-log`, `components/PerkLog.tsx`): every perk XP
+  to or from you, friends who beat your wobble or matched your call-out ("+15 them"), and the perks
+  you used. And a **counter in the header** for record holders: "4 wobbles · 5 snipes left" on wide
+  screens, an icon and a number each on smaller ones, linking to the Leaderboard
+  (`components/PerksLeft.tsx`). Code:
   `apps/api/src/perks.ts`, with the board itself in `apps/api/src/board.ts` (cached 20 s for
   perks). Routes: `GET /pilots/:id/perks`, `GET /pilots/:id/perk-news`, `POST /perks/callout`, `POST /perks/wobble`,
   `POST /perks/snipe`, `POST /perks/wobble/start`, `POST /perks/wobble/lost`.

@@ -10,6 +10,10 @@ import { Segmented } from './Button.tsx';
 import { IncomingList } from './IncomingList.tsx';
 import { HEADER_PANEL, MENU_ITEM, MenuItemLabel } from './menu.tsx';
 import { PASS_BOTTOM, PASS_FOOT, PASS_TOP, PassField, Perforation } from './Pass.tsx';
+import { PerksPass } from './PerkLog.tsx';
+
+/** Under the tabs, the pass's top half loses its rounded top (the tabs sit on it). */
+const PASS_TOP_UNDER_TABS = PASS_TOP.replace('rounded-t-[4px] ', '');
 
 gsap.registerPlugin(useGSAP);
 
@@ -37,6 +41,8 @@ export function AlertBell() {
   const count = (enabled ? alerts.filter((a) => !(a.hex in seen)).length : 0) + callouts.filter((c) => !(c.key in seen)).length;
   const seenKeys = () => [...alerts.map((a) => a.hex), ...callouts.map((c) => c.key)];
   const [open, setOpen] = useState(false);
+  // Planes coming your way, or what your record perks did (2026-12-16, the user: "perk log in alerts").
+  const [tab, setTab] = useState<'planes' | 'perks'>('planes');
   const rootRef = useRef<HTMLDivElement>(null);
   const reduce = useReducedMotion();
 
@@ -102,43 +108,61 @@ export function AlertBell() {
       </button>
 
       {open && (
-        <div data-panel role="dialog" aria-label="Rare plane alerts" className={`${HEADER_PANEL} sm:w-[360px]`}>
-          <dl className={PASS_TOP}>
-            <PassField label="Alerts">{enabled ? 'On' : 'Off'}</PassField>
-            <PassField label="Alert me for">{enabled ? MIN_TIER_OPTIONS.find((o) => o.value === minTier)?.label : '—'}</PassField>
-            <PassField label="Incoming">{enabled ? alerts.length : '—'}</PassField>
-            <PassField label="Rarest">{enabled && rarest ? TIER_LABEL[rarest] : '—'}</PassField>
-          </dl>
-          <Perforation />
-          <div className={PASS_BOTTOM}>
-            {/* Call-outs on you: a friend holding the Rarest record dared you (record perks). */}
-            {callouts.length > 0 && (
-              <ul className="border-b border-cloud-100 px-4 pb-3 pt-2 text-sm">
-                {callouts.map((c) => (
-                  <li key={c.key} className="py-1.5">
-                    <span className="block font-mono text-[11px] uppercase tracking-[0.05em] text-ink-muted">Call-out · {c.by}</span>
-                    {calloutText(c)}
-                  </li>
-                ))}
-              </ul>
-            )}
-            {enabled && (
-              <div className="px-4 pb-3 pt-2">
-                <MinTierPicker />
-                <div className="mt-3">
-                  <IncomingList compact onNavigate={() => setOpen(false)} />
-                </div>
-              </div>
-            )}
-            <button
-              type="button"
-              onClick={() => setAlertSettings({ enabled: !enabled })}
-              className={`${MENU_ITEM} ${enabled ? 'border-t border-cloud-100' : ''}`}
-            >
-              <MenuItemLabel>{enabled ? 'Turn alerts off' : 'Turn alerts on'}</MenuItemLabel>
-            </button>
-            <p className={PASS_FOOT}>Shown while Tailwind is open</p>
+        <div data-panel role="dialog" aria-label="Alerts" className={`${HEADER_PANEL} sm:w-[360px]`}>
+          <div className="rounded-t-[4px] border border-b-0 border-cloud-300 bg-paper px-4 pt-3">
+            <Segmented<'planes' | 'perks'>
+              label="Show"
+              size="sm"
+              value={tab}
+              onChange={setTab}
+              options={[
+                { value: 'planes', label: 'Planes' },
+                { value: 'perks', label: 'Perks' },
+              ]}
+            />
           </div>
+          {tab === 'perks' ? (
+            <PerksPass passTop={PASS_TOP_UNDER_TABS} />
+          ) : (
+            <>
+              <dl className={PASS_TOP_UNDER_TABS}>
+                <PassField label="Alerts">{enabled ? 'On' : 'Off'}</PassField>
+                <PassField label="Alert me for">{enabled ? MIN_TIER_OPTIONS.find((o) => o.value === minTier)?.label : '—'}</PassField>
+                <PassField label="Incoming">{enabled ? alerts.length : '—'}</PassField>
+                <PassField label="Rarest">{enabled && rarest ? TIER_LABEL[rarest] : '—'}</PassField>
+              </dl>
+              <Perforation />
+              <div className={PASS_BOTTOM}>
+                {/* Call-outs on you: a friend holding the Rarest record dared you (record perks). */}
+                {callouts.length > 0 && (
+                  <ul className="border-b border-cloud-100 px-4 pb-3 pt-2 text-sm">
+                    {callouts.map((c) => (
+                      <li key={c.key} className="py-1.5">
+                        <span className="block font-mono text-[11px] uppercase tracking-[0.05em] text-ink-muted">Call-out · {c.by}</span>
+                        {calloutText(c)}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {enabled && (
+                  <div className="px-4 pb-3 pt-2">
+                    <MinTierPicker />
+                    <div className="mt-3">
+                      <IncomingList compact onNavigate={() => setOpen(false)} />
+                    </div>
+                  </div>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setAlertSettings({ enabled: !enabled })}
+                  className={`${MENU_ITEM} ${enabled ? 'border-t border-cloud-100' : ''}`}
+                >
+                  <MenuItemLabel>{enabled ? 'Turn alerts off' : 'Turn alerts on'}</MenuItemLabel>
+                </button>
+                <p className={PASS_FOOT}>Shown while Tailwind is open</p>
+              </div>
+            </>
+          )}
         </div>
       )}
     </div>

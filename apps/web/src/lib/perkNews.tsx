@@ -12,7 +12,8 @@ import { pilotId } from './pilot.ts';
  * from someone you sniped ... for the tip jar send a notification everytime you get xp from other
  * people ... dont add anything underneath leaderboard or record to keep track"). Every 15 s the app
  * asks for perk events since the last one it showed (a bonus_xp id kept per pilot in this browser)
- * and shows each as a toast; nothing is listed anywhere. The first time, it starts from now.
+ * and shows each as a toast. The first time, it starts from now. They all end up in the Perks tab
+ * in Alerts too (2026-12-16, PerkLog.tsx), never under the Leaderboard.
  */
 const CURSOR_KEY = 'tailwind.perkNews.v1';
 type Item = PerkNewsResponse['items'][number];
@@ -31,11 +32,11 @@ function single(i: Item) {
     case 'callout_lost':
       return { title: `You missed ${i.who}'s call-out`, body: `Time ran out: −${-i.xp} XP.`, accent: DANGER };
     case 'wobble_won':
-      return { title: `Wobble paid +${i.xp} XP`, body: `${i.who} lost the faster game.`, accent: JADE };
+      return { title: `Wobble paid +${i.xp} XP`, body: `${i.who} lost the wobbled game.`, accent: JADE };
     case 'wobble_lost':
-      return { title: `You lost ${i.who}'s wobble`, body: `The faster game got away: −${-i.xp} XP to you, +${-i.xp} to them.`, accent: DANGER };
+      return { title: `You lost ${i.who}'s wobble`, body: `The wobbled game got away: −${-i.xp} XP to you, +${-i.xp} to them.`, accent: DANGER };
     case 'shrug':
-      return { title: `${i.who} beat your wobble`, body: `They won the faster game anyway: +${i.xp} XP to them.`, accent: INK };
+      return { title: `${i.who} beat your wobble`, body: `They won the wobbled game anyway: +${i.xp} XP to them.`, accent: INK };
     case 'callout_won':
       return { title: `${i.who} matched your call-out`, body: `+${i.xp} XP to them.`, accent: INK };
   }

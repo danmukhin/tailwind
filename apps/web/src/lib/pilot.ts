@@ -1,4 +1,4 @@
-import type { CatchRequest, CatchResponse } from '@tw/shared';
+import type { AttemptBody, CatchRequest, CatchResponse } from '@tw/shared';
 import { useSyncExternalStore } from 'react';
 
 /**
@@ -50,6 +50,11 @@ export function usePilotName() {
 async function postJson<T>(path: string, body: unknown): Promise<{ status: number; data: T }> {
   const res = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   return { status: res.status, data: (await res.json().catch(() => ({}))) as T };
+}
+
+/** The Hangar's Logbook: one real catch game, won or lost. Fire and forget (it survives the dialog closing). */
+export function recordAttempt(a: AttemptBody): void {
+  void fetch('/api/attempts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pilotId: pilotId(), ...a }), keepalive: true }).catch(() => {});
 }
 
 /** Register (or rename) this pilot on the server. Returns an error message, or null on success. */

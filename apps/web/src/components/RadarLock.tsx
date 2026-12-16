@@ -12,7 +12,7 @@ import { JADE, JADE_DARK, INK, DANGER, planePath, SKY_200, TIER_HEX, TIER_INK } 
 import { gameSfx } from '../lib/gameSound.ts';
 import { hasSeenGame, markGameSeen } from '../lib/gamesSeen.ts';
 import { gamePace, setGamePace } from '../lib/gamePace.ts';
-import { loseWobble, pilotId, startWobble, submitCatch } from '../lib/pilot.ts';
+import { loseWobble, pilotId, recordAttempt, startWobble, submitCatch } from '../lib/pilot.ts';
 import { markEscaped } from '../lib/escapes.ts';
 import { catchSounds, primeAudio, setSoundOn, useSoundOn } from '../lib/catchSound.ts';
 import { catchHaptics } from '../lib/haptics.ts';
@@ -291,6 +291,28 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
     },
     [settleLostWobble],
   );
+  // The Hangar's Logbook: every real game, won or lost, from when it starts. Closing it once it's
+  // started counts as lost (like a wobble); closing during the intro doesn't count at all.
+  const playedAtRef = useRef(0);
+  const attemptLoggedRef = useRef(false);
+  const logAttempt = useCallback(
+    (won: boolean) => {
+      if (attemptLoggedRef.current || !playedAtRef.current) return;
+      attemptLoggedRef.current = true;
+      recordAttempt({ game: kind, tier: plane.tier, wobbled: wobbledRef.current, won, misses: game.current.misses, ms: Math.round(performance.now() - playedAtRef.current) });
+    },
+    [kind, plane.tier],
+  );
+  useEffect(() => {
+    if (phase === 'playing' && !playedAtRef.current) playedAtRef.current = performance.now();
+    if (phase === 'lost') logAttempt(false);
+  }, [phase, logAttempt]);
+  useEffect(
+    () => () => {
+      if (phaseRef.current === 'playing') logAttempt(false);
+    },
+    [logAttempt],
+  );
   useGSAP(
     () => {
       if (!wobbleBy || reduceMotion) return;
@@ -422,6 +444,7 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
     g.driftTween?.kill();
     g.busy = true;
     const misses = g.misses;
+    logAttempt(true);
     const claim = Math.round(reward.xp * (misses === 0 ? CLEAN_BONUS : 1));
     setPhase('reeling');
     setMessage(`Locked on. Reeling it in${misses === 0 ? ', with the perfect bonus' : ''}…`);

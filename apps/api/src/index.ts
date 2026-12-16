@@ -11,6 +11,7 @@ import { config } from './config.ts';
 import { aircraftRoutes } from './routes/aircraft.ts';
 import { alertRoutes } from './routes/alerts.ts';
 import { landmarkRoutes } from './routes/landmarks.ts';
+import { logbookRoutes } from './routes/logbook.ts';
 import { liveRoutes } from './routes/live.ts';
 import { photoRoutes } from './routes/photos.ts';
 import { deviceRoutes } from './routes/devices.ts';
@@ -50,6 +51,7 @@ await app.register(statsRoutes, { prefix: '/api', db });
 await app.register(aircraftRoutes, { prefix: '/api', db, redis });
 await app.register(pilotRoutes, { prefix: '/api', db, redis });
 await app.register(perkRoutes, { prefix: '/api', db });
+await app.register(logbookRoutes, { prefix: '/api', db });
 // One perk per record (2026-12-14): clear the old perks' uses once, keeping the XP they paid.
 await resetPerksOnce(db).catch((err: unknown) => app.log.warn({ err }, 'perk reset failed'));
 await markOldWobblesOnce(db).catch((err: unknown) => app.log.warn({ err }, 'wobble stakes mark failed'));

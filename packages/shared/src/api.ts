@@ -257,8 +257,8 @@ export interface PerksResponse {
 
 /**
  * GET /api/pilots/:id/perk-news?after=: record-perk events for you since `after` (a bonus_xp id), shown
- * as toasts, never as a list (2026-12-14, the user: notifications, "dont add anything underneath
- * leaderboard or record to keep track"). Without `after`: just `latest`, to start from now.
+ * as toasts (2026-12-14, the user: notifications, "dont add anything underneath leaderboard or record
+ * to keep track"); the list is GET /perk-log, in Alerts. Without `after`: just `latest`, to start from now.
  */
 export interface PerkNewsResponse {
   latest: number;
@@ -274,6 +274,86 @@ export interface PerkNewsResponse {
     who: string;
     xp: number;
   }[];
+}
+
+/**
+ * GET /api/pilots/:id/perk-log: your record-perk history for the last 7 days, newest first, for the
+ * Perks tab in Alerts (2026-12-16, the user picked a perk log there; the toasts still show each one as
+ * it happens). Wobbles and snipes on you only show once your catch has revealed them, as before.
+ */
+export type PerkLogKind =
+  | 'tip'
+  | 'snipe'
+  | 'sniped'
+  | 'wobble_won'
+  | 'wobble_lost'
+  | 'shrug'
+  | 'callout_won'
+  | 'callout_held'
+  | 'callout_lost'
+  | 'landing_fee'
+  | 'sent_wobble'
+  | 'sent_snipe'
+  | 'sent_callout';
+export interface PerkLogResponse {
+  items: {
+    id: string;
+    /** ISO time. */
+    at: string;
+    kind: PerkLogKind;
+    /** The other pilot. */
+    who: string;
+    /** XP to you (negative: from you); 0 for a perk you sent. With `mine` false, the XP went to them. */
+    xp: number;
+    /** False: about you, but the XP went to the other pilot (they beat your wobble or matched your call-out). */
+    mine: boolean;
+  }[];
+}
+
+/** POST /api/pilots/:id/attempts: one real catch game, won or lost (Practice doesn't count). */
+export interface AttemptBody {
+  game: string;
+  tier: RarityTier;
+  wobbled: boolean;
+  won: boolean;
+  misses: number;
+  ms: number;
+}
+
+/** A count and the XP it came to. */
+export interface CountXp {
+  n: number;
+  xp: number;
+}
+
+/**
+ * GET /api/pilots/:id/logbook: how you've done, for the Hangar's Logbook tab. The games come from
+ * catch_attempts, which started 2026-12-16 (`since`: your first game in it, or null); perks from
+ * the perk ledger, all time.
+ */
+export interface LogbookResponse {
+  since: string | null;
+  played: number;
+  won: number;
+  /** Won with no misses. */
+  clean: number;
+  /** Games a friend wobbled: played and won. */
+  wobbled: { played: number; won: number };
+  /** By game, most played first. bestMs: the quickest win. */
+  games: { game: string; played: number; won: number; bestMs: number | null }[];
+  perks: {
+    snipes: CountXp;
+    sniped: CountXp;
+    wobblesWon: CountXp;
+    wobblesLost: CountXp;
+    shrugs: CountXp;
+    tips: CountXp;
+    calloutsHeld: CountXp;
+    calloutsWon: CountXp;
+    calloutsLost: CountXp;
+    /** Perks you've used on friends. */
+    sent: { wobble: number; snipe: number; callout: number };
+  };
 }
 
 /** One of today's challenges for one pilot. */

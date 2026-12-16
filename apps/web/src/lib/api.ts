@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import type { AircraftDetail, ChallengeDay, LeaderboardResponse, LiveResponse, PerksResponse, PilotHangarResponse, StatsResponse, LeaderboardPeriod } from '@tw/shared';
+import type { AircraftDetail, ChallengeDay, LeaderboardResponse, LiveResponse, LogbookResponse, PerkLogResponse, PerksResponse, PilotHangarResponse, StatsResponse, LeaderboardPeriod } from '@tw/shared';
 import { pilotId } from './pilot.ts';
 
 async function getJson<T>(path: string): Promise<T> {
@@ -67,6 +67,25 @@ export function useChallenge() {
     queryFn: () => getJson<ChallengeDay>(`/api/pilots/${pilotId()}/challenge`),
     refetchInterval: 5 * 60_000,
     staleTime: 60_000,
+  });
+}
+
+/** Your perk history, last 7 days (the Perks tab in Alerts; only fetched while it's open). */
+export function usePerkLog(enabled: boolean) {
+  return useQuery({
+    queryKey: ['perk-log', pilotId()],
+    queryFn: () => getJson<PerkLogResponse>(`/api/pilots/${pilotId()}/perk-log`),
+    enabled,
+    refetchInterval: enabled ? 30_000 : false,
+  });
+}
+
+/** How you've done: games won and lost, and your perk record (the Hangar's Logbook). */
+export function useLogbook(enabled = true) {
+  return useQuery({
+    queryKey: ['logbook', pilotId()],
+    queryFn: () => getJson<LogbookResponse>(`/api/pilots/${pilotId()}/logbook`),
+    enabled,
   });
 }
 

@@ -1,5 +1,5 @@
 import { bonusXp, counters, perkUses, users, type Db } from '@tw/db';
-import { PERK_NAME, PERKS, RARITY_TIERS, tipFor, type PerkNewsResponse, type PerksResponse, type RarityTier } from '@tw/shared';
+import { PERK_NAME, PERKS, RARITY_TIERS, tipFor, type PerkLogKind, type PerkLogResponse, type PerkNewsResponse, type PerksResponse, type RarityTier } from '@tw/shared';
 import { and, eq, gt, inArray, isNull, lt, or, sql } from 'drizzle-orm';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
@@ -318,6 +318,54 @@ export const perkRoutes: FastifyPluginAsync<{ db: Db }> = async (app, { db }) =>
         xp: r.xp,
       })),
     };
+  });
+
+  /**
+   * Your perk history, last 7 days, newest first (the Perks tab in Alerts): every perk XP to or from
+   * you, friends who beat your wobble or matched your call-out, and the perks you used on friends.
+   * Everything here has already happened in the open: a wobble or snipe on you is only in the ledger
+   * once your catch has settled it.
+   */
+  const LOGGED = new Set<string>(['tip', 'snipe', 'sniped', 'wobble_won', 'wobble_lost', 'shrug', 'callout_won', 'callout_held', 'callout_lost', 'landing_fee']);
+  const SENT: [prefix: string, kind: PerkLogKind][] = [
+    ['wobble', 'sent_wobble'],
+    ['snipe', 'sent_snipe'],
+    ['callout', 'sent_callout'],
+  ];
+  app.get<{ Params: { id: string } }>('/pilots/:id/perk-log', async (req, reply): Promise<PerkLogResponse | void> => {
+    const id = pilotId.safeParse(req.params.id);
+    if (!id.success) return reply.code(400).send({ error: 'Invalid pilot id' });
+    const me = id.data;
+    await expireCallouts(db);
+    await expireWobbles(db);
+    const week = sql`now() - interval '7 days'`;
+    const [ledger, sent] = await Promise.all([
+      db
+        .select({ id: bonusXp.id, reason: bonusXp.reason, xp: bonusXp.xp, userId: bonusXp.userId, fromUserId: bonusXp.fromUserId, at: bonusXp.createdAt })
+        .from(bonusXp)
+        .where(and(sql`${bonusXp.createdAt} > ${week}`, or(eq(bonusXp.userId, me), and(eq(bonusXp.fromUserId, me), inArray(bonusXp.reason, ABOUT_ME)))))
+        .orderBy(sql`${bonusXp.createdAt} desc`)
+        .limit(150),
+      db
+        .select({ perk: perkUses.perk, day: perkUses.day, friendId: perkUses.friendId, at: perkUses.createdAt })
+        .from(perkUses)
+        .where(and(eq(perkUses.userId, me), sql`${perkUses.createdAt} > ${week}`)),
+    ]);
+    const others = [...new Set([...ledger.map((r) => (r.userId === me ? r.fromUserId : r.userId)), ...sent.map((u) => u.friendId)].filter((u): u is string => !!u))];
+    const names = new Map(others.length ? (await db.select({ id: users.id, n: users.displayName }).from(users).where(inArray(users.id, others))).map((u) => [u.id, u.n]) : []);
+    const who = (uid: string | null) => names.get(uid ?? '') ?? 'A pilot';
+    const items: PerkLogResponse['items'] = [];
+    for (const r of ledger) {
+      if (!LOGGED.has(r.reason)) continue;
+      const mine = r.userId === me;
+      items.push({ id: `x${r.id}`, at: r.at.toISOString(), kind: r.reason as PerkLogKind, who: who(mine ? r.fromUserId : r.userId), xp: r.xp, mine });
+    }
+    for (const u of sent) {
+      const kind = SENT.find(([prefix]) => u.perk.startsWith(prefix))?.[1];
+      if (kind) items.push({ id: `u${u.perk}:${u.day}`, at: u.at.toISOString(), kind, who: who(u.friendId), xp: 0, mine: true });
+    }
+    items.sort((a, b) => b.at.localeCompare(a.at));
+    return { items: items.slice(0, 120) };
   });
 
   const RECORD_FOR = { callout: 'rarest', wobble: 'mostTypes', snipe: 'mostCatches' } as const;
