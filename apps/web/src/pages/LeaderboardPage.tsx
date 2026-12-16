@@ -191,11 +191,18 @@ function Podium({
             aria-label={`${ordinal(idx + 1)}: ${e.displayName}, ${e.xp.toLocaleString()} XP. See their hangar.`}
             className="group flex min-w-0 flex-col items-center text-center outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-cloud"
           >
-            <Avatar src={e.avatar} seed={e.key} size={idx === 0 ? 64 : 52} />
-            <p className="mt-2 w-full truncate font-display text-lg font-semibold leading-tight">
+            {/* Wings pinned under the photo, so the narrow podium columns give the name their whole width */}
+            <span className="relative">
+              <Avatar src={e.avatar} seed={e.key} size={idx === 0 ? 64 : 52} />
+              {e.level >= 14 && (
+                <span className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 rounded-full bg-cloud px-1 leading-none">
+                  <RankWings level={e.level} size={13} />
+                </span>
+              )}
+            </span>
+            <p className="mt-2.5 w-full truncate font-display text-lg font-semibold leading-tight">
               {e.displayName}
               {isYou && <span className="font-sans text-base font-normal text-ink-muted"> (you)</span>}
-              {e.level >= 14 && <span className="ml-1.5"><RankWings level={e.level} size={14} /></span>}
             </p>
             <p className="w-full truncate text-sm text-ink-muted">
               Lvl {e.level} {title(e.level)}
@@ -257,9 +264,9 @@ function PilotPeek({ peek, onClose }: { peek: Peek; onClose: () => void }) {
             <Avatar src={d?.avatar} seed={peek.key} size={48} />
             <div className="min-w-0">
               <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-ink-muted">{isYou ? 'Your hangar' : 'Hangar'}</p>
-              <h2 className="truncate font-display text-2xl font-semibold leading-tight">
-                {d?.displayName ?? '…'}
-                {d && d.level >= 14 && <span className="ml-2"><RankWings level={d.level} size={16} /></span>}
+              <h2 className="flex items-center gap-2 font-display text-2xl font-semibold leading-tight">
+                <span className="min-w-0 truncate">{d?.displayName ?? '…'}</span>
+                {d && d.level >= 14 && <RankWings level={d.level} size={16} />}
               </h2>
               {d && (
                 <p className="text-sm text-ink-muted">
@@ -384,10 +391,12 @@ function Row({ entry, status, onOpen }: { entry: LeaderboardEntry; status: Statu
       <div className="flex min-w-0 items-center gap-2.5">
         <Avatar src={entry.avatar} seed={entry.key} size={28} />
         <div className="min-w-0">
-          <p className="truncate font-semibold leading-tight">
-            {entry.displayName}
-            {isYou && <span className="font-normal text-ink-muted"> (you)</span>}
-            {entry.level >= 14 && <span className="ml-1.5"><RankWings level={entry.level} size={12} /></span>}
+          <p className="flex items-center gap-1.5 font-semibold leading-tight">
+            <span className="min-w-0 truncate">
+              {entry.displayName}
+              {isYou && <span className="font-normal text-ink-muted"> (you)</span>}
+            </span>
+            {entry.level >= 14 && <RankWings level={entry.level} size={12} />}
           </p>
           <p className="truncate text-sm text-ink-muted">
             Lvl {entry.level} {title(entry.level)}
