@@ -73,7 +73,9 @@ export class Enricher {
         this.photoQueue.push(p.hex);
       }
     }
-    void this.run();
+    // Runs in the background: a failure here (a database or Redis hiccup) must not take the
+    // collector down with it; the next poll starts the queue again.
+    this.run().catch((e) => warn('queue', 'run', e));
   }
 
   get pending() {

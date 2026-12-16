@@ -8,6 +8,7 @@ services:
     build: .
     # Creates/updates the tables, then serves the API and the website on port 3001.
     command: sh -c "npm run db:push; exec ./node_modules/.bin/tsx apps/api/src/index.ts"
+    restart: unless-stopped
     environment:
       DATABASE_URL: postgres://tailwind:${SERVICE_PASSWORD_POSTGRES}@postgres:5432/tailwind
       REDIS_URL: redis://redis:6379
@@ -28,6 +29,8 @@ services:
   collector:
     build: .
     command: sh -c "exec ./node_modules/.bin/tsx apps/collector/src/index.ts"
+    # If it ever exits, start it again: without it there are no live planes for anyone.
+    restart: unless-stopped
     environment:
       DATABASE_URL: postgres://tailwind:${SERVICE_PASSWORD_POSTGRES}@postgres:5432/tailwind
       REDIS_URL: redis://redis:6379

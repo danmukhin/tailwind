@@ -42,6 +42,8 @@ async function dryRun() {
 }
 
 async function main() {
+  // A stray background failure is logged, not fatal: one dropped promise shouldn't stop live data.
+  process.on('unhandledRejection', (err) => console.error('[collector] unhandled rejection:', err instanceof Error ? err.message : err));
   const { db, close } = createDb(config.DATABASE_URL);
   const redis = new Redis(config.REDIS_URL, { maxRetriesPerRequest: 2 });
   const enricher = new Enricher(db, config, redis);
