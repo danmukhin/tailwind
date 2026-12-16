@@ -128,6 +128,12 @@ export const pilotRoutes: FastifyPluginAsync<{ db: Db; redis: Redis }> = async (
 
     const total = xp;
 
+    // A catch points at its airframe row. The collector writes one for every plane it watches, but
+    // make sure here too, so a plane seen only outside the home region can never fail the catch.
+    await db
+      .insert(aircraft)
+      .values({ hex: c.hex, registration: plane.registration, typeCode: plane.typeCode, airlineIcao: plane.airlineIcao, firstSeenAt: new Date(plane.seenAt), lastSeenAt: new Date(plane.seenAt) })
+      .onConflictDoNothing({ target: aircraft.hex });
     await db.insert(catches).values({
       userId: c.pilotId,
       hex: c.hex,

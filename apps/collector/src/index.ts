@@ -98,8 +98,8 @@ async function main() {
       const airliners = [...byHex.values()];
       const source = [...sources].join('+');
       await Promise.all([
-        // Sightings (and so rarity) stay about the home region; other areas only feed live play.
-        saveSightings(db, config, airliners.filter((p) => haversineKm(p.lat, p.lon, homeRegion.lat, homeRegion.lon) <= homeRegion.radiusKm)),
+        // Airframes for every area; sightings (and so rarity) only for the home region.
+        saveSightings(db, config, airliners, homeRegion),
         publishSnapshot(redis, airliners, fetchedAt, homeRegion, areas.map(({ lat, lon, radiusKm }) => ({ lat, lon, radiusKm }))),
         pushTrails(redis, airliners),
         recordTraffic(db, airliners),

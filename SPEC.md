@@ -499,7 +499,10 @@ Forecast per zone with `etaIntoCircle`: the countdown is the time until the plan
   coverage area: the home region or an existing area if its center is within 150 km, otherwise a
   new 250 nm area centered near the home (rounded to 0.25°) is created (`coverage_areas`).
 - The collector polls every area used in the last 7 days, ~1.1 s apart (adsb.fi's limit), and
-  merges the planes. Sightings (and so rarity) only record the home region.
+  merges the planes. Sightings (and so rarity) only record the home region, but every plane in
+  every area gets an airframe row (`aircraft`), which catches point at and photos fill in. (Fixed
+  2026-12-16: planes seen only outside the home region, e.g. in Dallas, had no row, so catching one
+  hit the foreign key and returned a 500. The catch route also writes the row if it's missing.)
 - Zones must fit inside your coverage area. If you move and a zone ends up outside your new area,
   it stops catching (and alerting) and is flagged "Out of coverage" until you move it.
 - Bring my zones home (2026-12-13, for friends going home across the US for break): when any zone

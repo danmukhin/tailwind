@@ -25,8 +25,12 @@ function chunks<T>(items: T[], size: number): T[][] {
   return out;
 }
 
-/** Upsert airframes and today's sightings for one poll. */
-export async function saveSightings(db: Db, cfg: Config, planes: LiveAircraft[]): Promise<void> {
+/**
+ * Upsert airframes and today's sightings for one poll. Every plane in every coverage area gets an
+ * airframe row (catches point at it, and the photo lookup fills it in), but sightings, and so
+ * rarity, stay about the home region.
+ */
+export async function saveSightings(db: Db, cfg: Config, planes: LiveAircraft[], home: Coverage): Promise<void> {
   // Postgres rejects an upsert batch that touches the same row twice, so dedupe by hex.
   const unique = [...new Map(planes.map((p) => [p.hex, p])).values()];
   if (unique.length === 0) return;
@@ -54,10 +58,12 @@ export async function saveSightings(db: Db, cfg: Config, planes: LiveAircraft[])
         },
       });
 
+    const local = batch.filter((p) => haversineKm(p.lat, p.lon, home.lat, home.lon) <= home.radiusKm);
+    if (local.length === 0) continue;
     await db
       .insert(sightings)
       .values(
-        batch.map((p) => ({
+        local.map((p) => ({
           hex: p.hex,
           day: localDate(p.seenAt, cfg.REGION_TZ),
           callsign: p.callsign,
