@@ -13,8 +13,9 @@ export type ButtonSize = 'sm' | 'md' | 'lg';
 const VARIANTS: Record<ButtonVariant, string> = {
   primary: 'bg-jade text-on-jade hover:bg-jade-dark active:bg-jade-dark',
   secondary: 'bg-paper text-ink ring-1 ring-inset ring-ink hover:bg-cloud-100 active:bg-cloud-200',
-  // In the dark theme a soft grey key (a white one glared on the graphite page).
-  dark: 'bg-ink text-paper hover:bg-ink-hover active:bg-ink-press dark:bg-cloud-300 dark:text-ink dark:hover:bg-[#4B4E56] dark:active:bg-cloud-200',
+  // In the dark theme a mid-grey key with white text: a white one glared on the graphite page, a dark one
+  // hardly stood out (the user, 2026-12-16: "dark mode needs more contrast in the buttons").
+  dark: 'bg-ink text-paper hover:bg-ink-hover active:bg-ink-press dark:bg-[#5B5F6B] dark:text-white dark:hover:bg-[#686C79] dark:active:bg-[#4F535E]',
   ghost: 'bg-transparent text-ink-muted hover:bg-cloud-100 hover:text-ink active:bg-cloud-200',
 };
 
@@ -124,7 +125,7 @@ export function Segmented<T extends string>({
             onClick={() => onChange(o.value)}
             className={`inline-flex min-w-fit flex-1 select-none items-center justify-center whitespace-nowrap font-mono text-[11px] uppercase tracking-[0.02em] transition-colors duration-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-jade sm:flex-none sm:text-xs sm:tracking-[0.04em] ${
               size === 'sm' ? 'h-8 px-1.5 sm:px-3' : 'h-10 px-2 sm:px-4'
-            } ${i > 0 ? 'border-l border-ink' : ''} ${active ? 'bg-ink text-paper dark:bg-cloud-300 dark:text-ink' : 'bg-paper text-ink hover:bg-cloud-100'}`}
+            } ${i > 0 ? 'border-l border-ink' : ''} ${active ? 'bg-ink text-paper dark:bg-[#5B5F6B] dark:text-white' : 'bg-paper text-ink hover:bg-cloud-100'}`}
           >
             {o.label}
           </button>

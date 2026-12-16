@@ -714,7 +714,7 @@ export function MapPage() {
           {locating ? '…' : 'LOCATE'}
         </button>
         {/* Phones: the key folds away behind this, so the map gets the screen */}
-        <button type="button" onClick={() => setKeyOpen((v) => !v)} aria-pressed={keyOpen} aria-label="Map key" className={`${CORNER_BTN} sm:hidden ${keyOpen ? '!bg-ink text-paper dark:!bg-cloud-300 dark:text-ink' : ''}`}>
+        <button type="button" onClick={() => setKeyOpen((v) => !v)} aria-pressed={keyOpen} aria-label="Map key" className={`${CORNER_BTN} sm:hidden ${keyOpen ? '!bg-ink text-paper dark:!bg-[#5B5F6B] dark:text-white' : ''}`}>
           KEY
         </button>
         <button
@@ -723,7 +723,7 @@ export function MapPage() {
           onClick={() => setLayersOn((v) => !v)}
           aria-pressed={layersOn}
           title="Airports, approach corridors and traffic"
-          className={`${CORNER_BTN} ${layersOn ? '!bg-ink text-paper dark:!bg-cloud-300 dark:text-ink' : ''}`}
+          className={`${CORNER_BTN} ${layersOn ? '!bg-ink text-paper dark:!bg-[#5B5F6B] dark:text-white' : ''}`}
         >
           LAYERS
         </button>

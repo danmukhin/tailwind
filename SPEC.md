@@ -789,6 +789,12 @@ Brand identity: **jade with the departure-board font** (decided 2026-12-02, afte
   rarity inks lightened (7.5:1+); selected tabs and dark buttons are a soft grey key, not white;
   floating layers get a faint light edge. The catch games, plane and pilot cards, the catch radar, the
   outage strip and Ride Along keep their light colours (`.theme-light`, which `dark:` styles skip).
+  Later the same day (the user: amber "looks terribly on dark mode", "more contrast in the buttons",
+  "cards are a little too light and bright", the light "minigame box looks weird"): the catch games and
+  the catch radar are drawn dark by one filter (`.game-invert`: invert, then turn the hue back, so jade,
+  red and rarity colours stay themselves); dark buttons and selected tabs are a mid grey `#5B5F6B` with
+  white text; plane cards are dimmed a little (`brightness(0.86)`) and a plane with no photo sits on a
+  dark sky; Amber's dark version is an old amber screen (warm near-black, honey-gold rings and sweep).
   The map switches to CARTO's dark basemap with lightened planes and zones; the Radar page's scope
   uses each skin's dark version.
 - **Type:** seven sizes only (`theme.fontSize` maps every Tailwind size name onto them): label 12,

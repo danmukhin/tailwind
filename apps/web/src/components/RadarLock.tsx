@@ -844,7 +844,7 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
           </div>
         </div>
 
-        <div ref={scopeWrapRef} className="relative mx-auto mt-3 w-full max-w-[420px] touch-none sm:max-w-[360px]">
+        <div ref={scopeWrapRef} className="game-invert relative mx-auto mt-3 w-full max-w-[420px] touch-none sm:max-w-[360px]">
         {/* Non-radar games play here, over the scope; the scope shows again for the reel-in */}
         {kind !== 'radar' && !gameOver && (phase === 'intro' || phase === 'playing') && (
           <div className="absolute theme-light inset-0 z-10 mx-3 bg-white sm:mx-5">

@@ -39,6 +39,8 @@
   --jade-text: 15 122 104;
   /* Text on a jade fill: white in the light theme, near-black on the dark theme's lighter jade. */
   --on-jade: 255 255 255;
+  /* The sky behind a plane with no photo. */
+  --nophoto: 234 242 251;
   --common: 182 199 198;
   --common-soft: 243 246 246;
   --common-ink: 96 113 117;
@@ -60,6 +62,16 @@
 /* Text in a light part of a dark page (any text colour class still wins). */
 :where(.theme-light) {
   color: rgb(var(--ink));
+}
+
+/*
+ * The catch games and the catch radar in the dark theme (2026-12-16, the user: the light "minigame box
+ * looks weird" on the dark page). They're drawn in the light colours, so the dark theme flips their
+ * lightness and turns the hue back round: the panel goes dark, ink lines go light, and jade, red and
+ * the rarity colours stay roughly themselves. One rule instead of redrawing twenty games.
+ */
+html.dark .game-invert {
+  filter: invert(0.9) hue-rotate(180deg);
 }
 
 /* Jade text on the dark page: the jade text colour, so it reads (7.5:1). */
@@ -92,6 +104,7 @@ html.dark {
   --jade-dark: 107 205 182;
   --jade-soft: 35 52 51;
   --on-jade: 10 31 26;
+  --nophoto: 32 36 44;
   --caught: 31 128 109;
   --jade-text: 79 191 165;
   --common: 182 199 198;
@@ -267,6 +280,12 @@ html.no-select * {
 }
 .card-back {
   transform: rotateY(180deg);
+}
+/* Dark theme: cards a touch dimmer, so photos and foil don't glare off the graphite page (the user,
+   2026-12-16: "the cards are a little too light and bright"). Small cards too. */
+html.dark .card-face,
+html.dark .card-dim {
+  filter: brightness(0.86) saturate(0.95);
 }
 /* Rainbow foil: a band of colour that sits where the light hits, over fine diagonal grain. */
 .foil {

@@ -70,10 +70,10 @@ export function PracticePage() {
                   aria-checked={k === kind}
                   onClick={() => choose(setKind)(k)}
                   className={`flex h-10 w-full select-none items-center gap-3 border-b border-cloud-200 px-3 text-left transition-colors duration-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-jade ${
-                    k === kind ? 'bg-ink text-paper dark:bg-cloud-300 dark:text-ink' : 'text-ink hover:bg-paper'
+                    k === kind ? 'bg-ink text-paper dark:bg-[#5B5F6B] dark:text-white' : 'text-ink hover:bg-paper'
                   }`}
                 >
-                  <span className={`tabular w-5 font-mono text-[11px] ${k === kind ? 'text-paper/60' : 'text-ink-faint'}`}>{String(i + 1).padStart(2, '0')}</span>
+                  <span className={`tabular w-5 font-mono text-[11px] ${k === kind ? 'text-paper/60 dark:text-white/60' : 'text-ink-faint'}`}>{String(i + 1).padStart(2, '0')}</span>
                   <span className="truncate font-medium">{GAME_INFO[k].name}</span>
                 </button>
               ))}
@@ -139,7 +139,7 @@ export function PracticePage() {
               }}
               onKeyDownCapture={primeAudio}
               onContextMenu={noContextMenu}
-              className={`theme-light game-surface relative order-2 mt-3 aspect-square w-full max-w-[440px] overflow-hidden rounded-xl bg-white sm:order-none sm:mt-5 ${result ? '' : 'touch-none'}`}
+              className={`game-invert theme-light game-surface relative order-2 mt-3 aspect-square w-full max-w-[440px] overflow-hidden rounded-xl bg-white sm:order-none sm:mt-5 ${result ? '' : 'touch-none'}`}
             >
               {result ? (
                 <div className="flex size-full flex-col items-center justify-center gap-2 p-6 text-center">

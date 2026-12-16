@@ -80,7 +80,7 @@ export function SmallCard({
       className="group block w-full rounded-[11px] text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-jade-dark focus-visible:ring-offset-2 focus-visible:ring-offset-cloud"
     >
       <span
-        className={`relative flex aspect-[5/7] flex-col overflow-hidden rounded-[11px] [container-type:inline-size] transition-transform duration-200 group-hover:-translate-y-1 motion-reduce:transition-none ${selected ? 'ring-2 ring-ink ring-offset-2 ring-offset-cloud' : ''} ${caught ? 'opacity-60' : ''}`}
+        className={`card-dim relative flex aspect-[5/7] flex-col overflow-hidden rounded-[11px] [container-type:inline-size] transition-transform duration-200 group-hover:-translate-y-1 motion-reduce:transition-none ${selected ? 'ring-2 ring-ink ring-offset-2 ring-offset-cloud' : ''} ${caught ? 'opacity-60' : ''}`}
         style={{ background: TIER_INK[tier] }}
       >
         <span

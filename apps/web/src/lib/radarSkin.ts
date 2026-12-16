@@ -55,10 +55,12 @@ export const SCOPE_PALETTES: Record<RadarSkin, ScopePalette> = {
 
 /** The same skins in the dark theme. */
 export const SCOPE_PALETTES_DARK: Record<RadarSkin, ScopePalette> = {
-  // On the graphite page: Classic is a graphite disc with a faint jade tint, Amber the dark card with
-  // gold lines; Night vision and Blueprint are their own colours either way.
+  // On the graphite page: Classic is a graphite disc with a faint jade tint. Amber is an old amber
+  // screen: a warm near-black disc, honey-gold rings and sweep, warm white planes (redone again
+  // 2026-12-16, the user: "amber looks terribly on dark mode"; olive lines on grey looked muddy).
+  // Night vision and Blueprint are their own colours either way.
   classic: { bg: '#18201F', line: '#2C3A37', text: '#8FB3AA', accent: '#4FBFA5', ink: '#E6E7EA', tiers: DARK_TIERS },
-  amber: { bg: '#1C1D21', line: '#4A4230', text: '#D9B65A', accent: '#F0B82D', ink: '#E6E7EA', tiers: { ...DARK_TIERS, legendary: '#FFD064' } },
+  amber: { bg: '#17150F', line: '#3E3522', text: '#D8B560', accent: '#F2B630', ink: '#F4EBD6', tiers: { ...DARK_TIERS, legendary: '#FFD064' } },
   night: SCOPE_PALETTES.night,
   blueprint: SCOPE_PALETTES.blueprint,
 };
