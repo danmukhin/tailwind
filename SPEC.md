@@ -635,8 +635,14 @@ Planes that got away before tracking (the user, seeing 0 got away and a 100% cat
 no sense i definitely have lost"): they were only ever counted per device (`tailwind.escapeCount.v1`,
 since 2026-11-12), so the Logbook sends that count (`?escaped=N`); the server takes off the games it
 has tracked as lost and keeps the most any device has said (`counters`, `logbook:escaped:<id>`).
-The strip is now Caught, Got away, Catch rate (caught of caught + got away, all time) and No misses
-(shown from 5 tracked catches). The table's Got away shows — for games not played since tracking.
+The user then: "it says i never missed anything", "i want the catch rates to be accurate for those
+already playing". Checked: before tracking no loss ever reached the server (the catch request's
+`misses` was parsed and dropped; only wobbled losses are in the perk ledger), so old rates can't be
+rebuilt. Rates now come only from tracked games, wins and losses alike (old wins with no losses
+beside them made everyone 100%): Caught (all time), Got away (since tracking, plus the device count
+as "+N before"), Catch rate and No misses (from 5 tracked games / catches). The table shows Caught
+(all time) and, since tracking, caught out of played ("2 of 3"; — if not played since). The page
+says plainly that only catches were kept before then.
 Nothing else: **Sets** and the old **Logbook** were taken off the Hangar on 2026-12-10, and sets were removed
 entirely on 2026-12-11. Dropped earlier: the pilot's licence and the rank climb (rank and XP are in
 the profile menu), the five readouts, This week, and the collection/all-types/airlines lists.
@@ -809,8 +815,11 @@ Brand identity: **jade with the departure-board font** (decided 2026-12-02, afte
   outage strip and Ride Along keep their light colours (`.theme-light`, which `dark:` styles skip).
   Later the same day (the user: amber "looks terribly on dark mode", "more contrast in the buttons",
   "cards are a little too light and bright", the light "minigame box looks weird"): the catch games and
-  the catch radar are drawn dark by one filter (`.game-invert`: invert, then turn the hue back, so jade,
-  red and rarity colours stay themselves); dark buttons and selected tabs are a mid grey `#5B5F6B` with
+  the catch radar are drawn dark (first by an invert filter, which the user found muddy: "dark mode
+  minigame thing doesnt look good"; now every colour a game draws is remapped, `lib/gameDark.ts`:
+  near-greys and navy ink swap ends onto the graphite ramp, real colours stay, dark ones are lifted,
+  shadows stay shadows; SVG/HTML games through a MutationObserver on the game container, canvas games
+  through their drawing context; the Catch ticket is a deeper jade in dark); dark buttons and selected tabs are a mid grey `#5B5F6B` with
   white text; plane cards are dimmed a little (`brightness(0.86)`) and a plane with no photo sits on a
   dark sky; Amber's dark version is an old amber screen (warm near-black, honey-gold rings and sweep).
   The map switches to CARTO's dark basemap with lightened planes and zones; the Radar page's scope

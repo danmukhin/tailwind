@@ -55,31 +55,39 @@ function Stat({ label, value, sub }: { label: string; value: ReactNode; sub?: st
   );
 }
 
-/** Fewer tracked wins than this and the no-miss rate is just noise, so it waits. */
+/** Fewer tracked games than this and a rate is just noise (1 of 1 is "100%"), so it waits. */
 const MIN_FOR_RATE = 5;
 
+/**
+ * Rates only ever come from tracked games, wins and losses alike (the user, 2026-12-16: "it says i
+ * never missed anything like how"). Before tracking only catches were kept, so mixing those wins
+ * into a rate with no losses beside them made everyone look perfect.
+ */
 function Games({ b }: { b: LogbookResponse }) {
   const since = new Date(b.trackedSince).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
   const caught = b.earlier + b.won;
-  const lostTracked = b.played - b.won;
-  const gotAway = b.escapedEarlier + lostTracked;
-  const tried = caught + gotAway;
+  const lost = b.played - b.won;
   return (
     <section aria-labelledby="logbook-games" className={SECTION}>
       <h3 id="logbook-games" className="text-2xl leading-tight">
         Catch games
       </h3>
       <p className="mt-1 text-sm text-ink-muted">
-        Every plane you&rsquo;ve caught, and every one that got away. Practice doesn&rsquo;t count.
+        Until {since} Tailwind only kept the planes you caught, not the ones that got away or your misses. So everything but Caught
+        counts from {since}. Practice doesn&rsquo;t count.
       </p>
       <dl className="mt-4 grid grid-cols-2 border-y border-cloud-200 sm:grid-cols-4">
         <Stat label="Caught" value={caught} sub="all time" />
-        <Stat label="Got away" value={gotAway} sub={b.escapedEarlier ? `${b.escapedEarlier} earlier` : 'all time'} />
-        <Stat label="Catch rate" value={pct(caught, tried)} sub={tried ? `${caught} of ${tried}` : undefined} />
+        <Stat label="Got away" value={lost} sub={b.escapedEarlier ? `since ${since}, +${b.escapedEarlier} before` : `since ${since}`} />
+        <Stat
+          label="Catch rate"
+          value={b.played >= MIN_FOR_RATE ? pct(b.won, b.played) : '—'}
+          sub={b.played >= MIN_FOR_RATE ? `${b.won} of ${b.played} games` : `after ${MIN_FOR_RATE} games`}
+        />
         <Stat
           label="No misses"
           value={b.won >= MIN_FOR_RATE ? pct(b.clean, b.won) : '—'}
-          sub={b.won >= MIN_FOR_RATE ? `${b.clean} of ${b.won} since ${since}` : `needs ${MIN_FOR_RATE} catches`}
+          sub={b.won >= MIN_FOR_RATE ? `${b.clean} of ${b.won} catches` : `after ${MIN_FOR_RATE} catches`}
         />
       </dl>
       {b.games.length === 0 ? (
@@ -92,7 +100,7 @@ function Games({ b }: { b: LogbookResponse }) {
               <tr className="border-b border-ink">
                 <th scope="col" className={`${LABEL} pb-2 text-left font-normal`}>Game</th>
                 <th scope="col" className={`${LABEL} pb-2 text-right font-normal`}>Caught</th>
-                <th scope="col" className={`${LABEL} pb-2 text-right font-normal`}>Got away</th>
+                <th scope="col" className={`${LABEL} pb-2 text-right font-normal`}>Since {since}</th>
                 <th scope="col" className={`${LABEL} pb-2 text-right font-normal`}>Quickest</th>
               </tr>
             </thead>
@@ -103,15 +111,16 @@ function Games({ b }: { b: LogbookResponse }) {
                     {GAME_INFO[g.game as GameKind]?.name ?? g.game}
                   </th>
                   <td className="tabular py-2.5 text-right font-mono">{g.won}</td>
-                  <td className="tabular py-2.5 text-right font-mono">{g.played ? g.lost : <span className="text-ink-faint">—</span>}</td>
+                  <td className="tabular py-2.5 text-right font-mono">
+                    {g.played ? `${g.played - g.lost} of ${g.played}` : <span className="text-ink-faint">—</span>}
+                  </td>
                   <td className="tabular py-2.5 text-right font-mono text-ink-muted">{g.bestMs == null ? '—' : `${(g.bestMs / 1000).toFixed(1)} s`}</td>
                 </tr>
               ))}
             </tbody>
           </table>
           <p className="mt-2 font-mono text-[11px] text-ink-faint">
-            By game, got away and quickest start {since}
-            {b.escapedEarlier ? `; the ${b.escapedEarlier} that got away before then weren't kept by game` : ''}. — means not played since.
+            Caught is all time. Since {since}: caught out of games played, so a 2 of 3 lost one. — means not played since.
           </p>
         </>
       )}

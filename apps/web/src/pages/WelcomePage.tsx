@@ -5,6 +5,7 @@ import { Button, buttonClass } from '../components/Button.tsx';
 import { RarityMark } from '../components/RarityMark.tsx';
 import { RadarGame } from '../games/RadarGame.tsx';
 import { holdSelection, noContextMenu } from '../lib/gameTouch.ts';
+import { useDarkGame } from '../lib/gameDark.ts';
 import { GAME_INFO } from '../games/index.ts';
 import { INK, JADE, PLANE_PATH, SCOPE_BG, SCOPE_LINE } from '../lib/format.ts';
 import { markWelcomed } from '../lib/welcome.ts';
@@ -29,6 +30,7 @@ export function WelcomePage() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const [i, setI] = useState(0);
+  const darkGameRef = useDarkGame();
   const [caught, setCaught] = useState(false);
   const [run, setRun] = useState(0);
   const step = STEPS[i]!;
@@ -71,11 +73,12 @@ export function WelcomePage() {
           {i === 1 && <Scope zone />}
           {i === 2 && (
             <div
+              ref={darkGameRef}
               onPointerDownCapture={(e) => {
                 if (!caught) holdSelection(e);
               }}
               onContextMenu={noContextMenu}
-              className={`game-invert theme-light game-surface relative aspect-square w-full max-w-[360px] overflow-hidden rounded-xl bg-white ${caught ? '' : 'touch-none'}`}
+              className={`game-surface relative aspect-square w-full max-w-[360px] overflow-hidden rounded-xl bg-paper ${caught ? '' : 'touch-none'}`}
             >
               {caught ? (
                 <div className="flex size-full flex-col items-center justify-center gap-2 p-6 text-center">

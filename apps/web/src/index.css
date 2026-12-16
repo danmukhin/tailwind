@@ -64,15 +64,7 @@
   color: rgb(var(--ink));
 }
 
-/*
- * The catch games and the catch radar in the dark theme (2026-12-16, the user: the light "minigame box
- * looks weird" on the dark page). They're drawn in the light colours, so the dark theme flips their
- * lightness and turns the hue back round: the panel goes dark, ink lines go light, and jade, red and
- * the rarity colours stay roughly themselves. One rule instead of redrawing twenty games.
- */
-html.dark .game-invert {
-  filter: invert(0.9) hue-rotate(180deg);
-}
+/* The catch games in the dark theme: their colours are remapped as they draw (lib/gameDark.ts). */
 
 /* Jade text on the dark page: the jade text colour, so it reads (7.5:1). */
 html.dark .text-jade:not(.theme-light *),

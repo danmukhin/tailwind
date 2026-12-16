@@ -33,6 +33,7 @@ import { useSpot } from '../lib/spot.tsx';
 import { GAME_INFO, gameFor, WOBBLE, type GameKind } from '../games/index.ts';
 import { GAME_COMPONENTS } from '../games/all.ts';
 import { armGameKeys } from '../lib/gameKeys.ts';
+import { useDarkGame } from '../lib/gameDark.ts';
 import { holdSelection, noContextMenu } from '../lib/gameTouch.ts';
 import { flourishRoomWanted, FlourishCard, FlourishSky, GLOW, ORNATE, playFlourish } from './CatchFlourish.tsx';
 
@@ -169,6 +170,15 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
   const radarRef = useRef<SVGSVGElement>(null);
   /** Around the scope: shrinks after a catch when the card needs the room (celebrate). */
   const scopeWrapRef = useRef<HTMLDivElement>(null);
+  // Dark theme: the scope and the game draw in the dark palette (lib/gameDark.ts).
+  const darkGameRef = useDarkGame();
+  const setScopeWrap = useCallback(
+    (el: HTMLDivElement | null) => {
+      scopeWrapRef.current = el;
+      darkGameRef(el);
+    },
+    [darkGameRef],
+  );
   const sweepRef = useRef<SVGGElement>(null);
   const zoneRef = useRef<SVGGElement>(null);
   const zoneFillRef = useRef<SVGPathElement>(null);
@@ -844,10 +854,10 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
           </div>
         </div>
 
-        <div ref={scopeWrapRef} className="game-invert relative mx-auto mt-3 w-full max-w-[420px] touch-none sm:max-w-[360px]">
+        <div ref={setScopeWrap} className="relative mx-auto mt-3 w-full max-w-[420px] touch-none sm:max-w-[360px]">
         {/* Non-radar games play here, over the scope; the scope shows again for the reel-in */}
         {kind !== 'radar' && !gameOver && (phase === 'intro' || phase === 'playing') && (
-          <div className="absolute theme-light inset-0 z-10 mx-3 bg-white sm:mx-5">
+          <div className="absolute inset-0 z-10 mx-3 bg-paper sm:mx-5">
             <Game key={wobbleBy ? 'wobbled' : 'plain'} tier={plane.tier} wobbled={!!wobbleBy} plane={{ callsign: plane.callsign, typeCode: plane.typeCode }} onMiss={gameMiss} onWin={win} />
           </div>
         )}

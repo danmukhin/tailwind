@@ -9,6 +9,7 @@ import { primeAudio } from '../lib/catchSound.ts';
 import { markGameSeen } from '../lib/gamesSeen.ts';
 import { MAX_MISSES } from '../lib/radarLock.ts';
 import { armGameKeys } from '../lib/gameKeys.ts';
+import { useDarkGame } from '../lib/gameDark.ts';
 import { holdSelection, noContextMenu } from '../lib/gameTouch.ts';
 
 /**
@@ -17,6 +18,7 @@ import { holdSelection, noContextMenu } from '../lib/gameTouch.ts';
  */
 export function PracticePage() {
   const [kind, setKind] = useState<GameKind>('radar');
+  const darkGameRef = useDarkGame();
   const [tier, setTier] = useState<RarityTier>('common');
   const [run, setRun] = useState(0);
   const [misses, setMisses] = useState(0);
@@ -133,13 +135,14 @@ export function PracticePage() {
 
             {/* Taps here wake the audio so the game sounds can play. */}
             <div
+              ref={darkGameRef}
               onPointerDownCapture={(e) => {
                 primeAudio();
                 if (!result) holdSelection(e);
               }}
               onKeyDownCapture={primeAudio}
               onContextMenu={noContextMenu}
-              className={`game-invert theme-light game-surface relative order-2 mt-3 aspect-square w-full max-w-[440px] overflow-hidden rounded-xl bg-white sm:order-none sm:mt-5 ${result ? '' : 'touch-none'}`}
+              className={`game-surface relative order-2 mt-3 aspect-square w-full max-w-[440px] overflow-hidden rounded-xl bg-paper sm:order-none sm:mt-5 ${result ? '' : 'touch-none'}`}
             >
               {result ? (
                 <div className="flex size-full flex-col items-center justify-center gap-2 p-6 text-center">

@@ -1,6 +1,7 @@
 import gsap from 'gsap';
 import { useEffect, useRef } from 'react';
 import { DANGER, JADE } from '../../lib/format.ts';
+import { darkenCanvas, isDarkTheme } from '../../lib/gameDark.ts';
 import { gamePace } from '../../lib/gamePace.ts';
 import { useReducedMotion } from '../../lib/motion.ts';
 import type { MiniGameProps } from '../index.ts';
@@ -30,6 +31,8 @@ export function CanvasGame<S>({ def, tier, wobbled, onMiss, onWin }: MiniGamePro
     const canvas = canvasRef.current!;
     const box = boxRef.current!;
     const g = canvas.getContext('2d')!;
+    // Dark theme: every colour the game draws goes through the dark palette (lib/gameDark.ts).
+    if (isDarkTheme()) darkenCanvas(g);
     let scale = 1;
     // Fit the 320 x 220 scene in the panel, as big as it goes, drawn at the screen's pixel density.
     const fit = () => {
