@@ -2,7 +2,8 @@ import { useSyncExternalStore } from 'react';
 
 /**
  * Light or dark theme (2026-12-16, the user: "add a dark mode for the website"). Settings picks
- * Light, Dark or Device (follow the phone or computer). The choice is kept on this device. The theme
+ * Light, Dark or Device (follow the phone or computer). The choice is kept on this device; with none
+ * picked it's Light (the user, same day: "make default setting to light mode please"). The theme
  * is the `dark` class on <html>, which swaps the colour variables in index.css; index.html applies it
  * before the page draws, so a dark page never flashes white.
  */
@@ -15,9 +16,9 @@ const media = typeof window !== 'undefined' ? window.matchMedia('(prefers-color-
 function storedChoice(): ThemeChoice {
   try {
     const v = localStorage.getItem(KEY);
-    return v === 'light' || v === 'dark' ? v : 'system';
+    return v === 'system' || v === 'dark' ? v : 'light';
   } catch {
-    return 'system';
+    return 'light';
   }
 }
 
@@ -35,7 +36,7 @@ media?.addEventListener('change', apply);
 
 export function setTheme(choice: ThemeChoice) {
   try {
-    if (choice === 'system') localStorage.removeItem(KEY);
+    if (choice === 'light') localStorage.removeItem(KEY);
     else localStorage.setItem(KEY, choice);
   } catch {
     // Storage blocked: the choice lasts until the page reloads.

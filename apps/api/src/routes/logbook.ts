@@ -1,5 +1,5 @@
 import { catchAttempts, counters, users, type Db } from '@tw/db';
-import { gameFor, RARITY_TIERS, type LogbookResponse, type RarityTier } from '@tw/shared';
+import { gameFor, RARITY_TIERS, type LogbookResponse, type PassportResponse, type RarityTier } from '@tw/shared';
 import { eq, sql } from 'drizzle-orm';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
@@ -42,6 +42,30 @@ function trackingStart(db: Db): Promise<number> {
 }
 
 export const logbookRoutes: FastifyPluginAsync<{ db: Db }> = async (app, { db }) => {
+  /**
+   * The Airline passport (2026-12-16, the user picked it: "i like airline passport"): every airline
+   * you've caught, from your catches, so old accounts have theirs straight away.
+   */
+  app.get<{ Params: { id: string } }>('/pilots/:id/passport', async (req, reply): Promise<PassportResponse | void> => {
+    const id = pilotId.safeParse(req.params.id);
+    if (!id.success) return reply.code(400).send({ error: 'Invalid pilot id' });
+    const rows = await db.execute<{ icao: string; name: string | null; country: string | null; is_cargo: boolean | null; n: string; first: Date | string; best: RarityTier }>(sql`
+      select c.airline_icao as icao, a.name, a.country, a.is_cargo, count(*) as n, min(c.caught_at) as first, max(c.tier) as best
+      from catches c left join airlines a on a.icao = c.airline_icao
+      where c.user_id = ${id.data}
+      group by c.airline_icao, a.name, a.country, a.is_cargo`);
+    const airlines = rows.map((r) => ({
+      icao: r.icao,
+      name: r.name ?? r.icao,
+      country: r.country,
+      isCargo: !!r.is_cargo,
+      count: n(r.n),
+      firstAt: new Date(r.first).toISOString(),
+      best: r.best,
+    }));
+    return { airlines, countries: new Set(airlines.map((a) => a.country).filter(Boolean)).size };
+  });
+
   /** One real catch game, won or lost. Never anything to do with XP: that's the catch route. */
   app.post('/attempts', async (req, reply) => {
     const body = attempt.safeParse(req.body);

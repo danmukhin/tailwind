@@ -617,6 +617,13 @@ redirects here. Top to bottom:
   planes' big-numbers style on navy: "LV 5" on top, your shoulder board on a light band with a jade
   bar and "460 XP TO FIRST OFFICER", your name and rank beside your XP, then zones, reach and the
   next unlock. Click it to turn it over: every rank with its XP and zones, yours marked.
+**Airline passport** (2026-12-16, the user picked it from the airlines brainstorm: "i like airline
+passport"): a section under the cards, above the Logbook (`/hangar#passport`). One stamp per airline
+you've caught, on a hairline grid: the ICAO code big, the name, its country, "×2 · since Dec 13", and
+your rarest of theirs. "14 airlines · 6 countries" under the title; sort Newest / Most / A–Z; the first
+24, then Show all. Built from `catches` joined to `airlines` (`GET /api/pilots/:id/passport`, in
+`routes/logbook.ts`), so old accounts have theirs straight away. `components/Passport.tsx`. An
+Airlines record on the Leaderboard with its own spicy perk is being decided (brainstormed the same day).
 **Logbook** (2026-12-16, a new one; the user picked it from a brainstorm about "a summary of how
 succesful you were or some history"): a section under the cards (the user: "put logbook below the
 cards not as a seperate button"; `/hangar#logbook` scrolls to it). Catch games: caught, catch rate,
@@ -805,7 +812,8 @@ Brand identity: **jade with the departure-board font** (decided 2026-12-02, afte
   protan, deutan and tritan colour blindness (worst pair dE 7.3), so the rarity name is always shown
   too. Common planes draw in ink on the radar and map. Warnings use jade / gold / red.
 - **Dark theme** (2026-12-16, the user: "add a dark mode for the website"): Settings > Theme picks
-  Device (default, follows the phone or computer), Light or Dark, kept on the device (`lib/theme.ts`;
+  Device (follows the phone or computer), Light (the default since the same day: "make default
+  setting to light mode please") or Dark, kept on the device (`lib/theme.ts`;
   `index.html` sets it before the page draws, so no white flash). Every theme colour is a CSS variable
   (`index.css`, RGB channels so Tailwind opacity works); `html.dark` swaps them. First a navy
   version; redone the same day as graphite (the user: "dark mode doesnt look good ... maybe black gray

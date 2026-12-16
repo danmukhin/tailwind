@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import type { AircraftDetail, ChallengeDay, LeaderboardResponse, LiveResponse, LogbookResponse, PerkLogResponse, PerksResponse, PilotHangarResponse, StatsResponse, LeaderboardPeriod } from '@tw/shared';
+import type { AircraftDetail, ChallengeDay, LeaderboardResponse, LiveResponse, LogbookResponse, PassportResponse, PerkLogResponse, PerksResponse, PilotHangarResponse, StatsResponse, LeaderboardPeriod } from '@tw/shared';
 import { pilotId } from './pilot.ts';
 import { escapeCount } from './escapes.ts';
 
@@ -89,6 +89,14 @@ export function useLogbook(enabled = true) {
     // server can work out how many got away before games were tracked.
     queryFn: () => getJson<LogbookResponse>(`/api/pilots/${pilotId()}/logbook?escaped=${escapeCount()}`),
     enabled,
+  });
+}
+
+/** The Hangar's Airline passport. */
+export function usePassport() {
+  return useQuery({
+    queryKey: ['passport', pilotId()],
+    queryFn: () => getJson<PassportResponse>(`/api/pilots/${pilotId()}/passport`),
   });
 }
 

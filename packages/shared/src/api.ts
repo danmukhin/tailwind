@@ -369,6 +369,24 @@ export interface LogbookResponse {
   };
 }
 
+/** The Hangar's Airline passport: one stamp per airline you've caught. */
+export interface PassportResponse {
+  airlines: {
+    icao: string;
+    name: string;
+    country: string | null;
+    isCargo: boolean;
+    /** How many times you've caught it. */
+    count: number;
+    /** Your first catch of it (ISO). */
+    firstAt: string;
+    /** Your rarest catch of it. */
+    best: RarityTier;
+  }[];
+  /** Different countries among them (where the airline's country is known). */
+  countries: number;
+}
+
 /** One of today's challenges for one pilot. */
 export interface ChallengeState {
   /** Local date, "YYYY-MM-DD". */

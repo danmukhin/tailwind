@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { buttonClass, Segmented } from '../components/Button.tsx';
 import { Logbook } from '../components/Logbook.tsx';
+import { Passport } from '../components/Passport.tsx';
 import { CardCarousel } from '../components/CardCarousel.tsx';
 import { PilotCard } from '../components/PilotCard.tsx';
 import { PlaneCard, type CardMetric, type CardPlane } from '../components/PlaneCard.tsx';
@@ -151,6 +152,7 @@ export function HangarPage() {
           </div>
         </section>
 
+        <Passport />
         <Logbook />
       </div>
     </div>
