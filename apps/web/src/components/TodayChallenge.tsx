@@ -36,7 +36,7 @@ export function TodayChallenge() {
     return () => clearInterval(t);
   }, []);
 
-  if (!data?.challenges.length) return null;
+  if (!data?.challenges?.length) return null;
   const allDone = data.challenges.every((c) => c.done);
 
   const reroll = async (slot: number) => {

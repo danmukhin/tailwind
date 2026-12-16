@@ -12,7 +12,7 @@ import { JADE, JADE_DARK, INK, DANGER, planePath, SKY_200, TIER_HEX, TIER_INK } 
 import { gameSfx } from '../lib/gameSound.ts';
 import { hasSeenGame, markGameSeen } from '../lib/gamesSeen.ts';
 import { gamePace, setGamePace } from '../lib/gamePace.ts';
-import { loseWobble, pilotId, recordAttempt, startWobble, submitCatch } from '../lib/pilot.ts';
+import { loseWobble, recordAttempt, startWobble, submitCatch } from '../lib/pilot.ts';
 import { markEscaped } from '../lib/escapes.ts';
 import { catchSounds, primeAudio, setSoundOn, useSoundOn } from '../lib/catchSound.ts';
 import { catchHaptics } from '../lib/haptics.ts';
@@ -473,11 +473,10 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
       // No server: keep the catch in this browser only.
       if (r.unreachable) return land(() => caught(claim, r.error ?? 'Saved in this browser only.'));
       if (r.ok) {
-        // Today's challenge moved on: update the header now, and say so here if this catch finished it.
-        if (r.challenge) {
-          const { justDone: _, ...state } = r.challenge;
-          queryClient.setQueryData(['challenge', pilotId()], state);
-        }
+        // Today's challenges moved on: fetch them again. (This used to write the one challenge into
+        // the cache, where the profile menu keeps the whole day's list, and opening the menu after a
+        // catch crashed; 2026-12-16, the user: "when you click on your profile the screen goes white".)
+        if (r.challenge) void queryClient.invalidateQueries({ queryKey: ['challenge'] });
         return land(() => caught(r.xp ?? claim, 'counted'));
       }
       // Anything else (left your zone, already caught today): nothing was caught.
