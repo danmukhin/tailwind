@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router';
 import { AlertBell } from './components/AlertBell.tsx';
 import { ChatButton } from './components/ChatButton.tsx';
+import { ErrorBoundary } from './components/ErrorBoundary.tsx';
 import { PageMenu, PAGES } from './components/PageMenu.tsx';
 import { HereMark } from './components/HereMark.tsx';
 import { OutageBanner } from './components/OutageBanner.tsx';
@@ -114,6 +115,7 @@ export function App() {
       <OutageBanner />
 
       <main className="min-h-0 flex-1">
+        <ErrorBoundary resetKey={location.pathname}>
         <Routes>
           <Route path="/" element={<NearbyPage />} />
           <Route path="/map" element={<MapPage />} />
@@ -126,6 +128,7 @@ export function App() {
           {/* Old profile links land in the Hangar, keeping their section. */}
           <Route path="/profile" element={<ProfileRedirect />} />
         </Routes>
+        </ErrorBoundary>
       </main>
 
       {levelUp && <LevelUpScreen key={levelUp.to} from={levelUp.from} to={levelUp.to} onClose={dismissLevelUp} onPlaceZone={placeZone} />}

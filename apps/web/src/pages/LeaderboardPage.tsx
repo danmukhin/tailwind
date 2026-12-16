@@ -135,7 +135,6 @@ export function LeaderboardPage() {
 
         <aside className="flex flex-col gap-10 lg:pt-16">
           {!airports && data && entries.length > 0 && <Records records={data.records} period={period} />}
-          {!airports && <Perks />}
           <YouAre />
         </aside>
       </div>
@@ -282,11 +281,12 @@ function PilotPeek({ peek, onClose }: { peek: Peek; onClose: () => void }) {
         {!d && !q.isError && <p className="mt-5 text-ink-muted">Loading…</p>}
         {d && (
           <>
-            <dl className="mt-5 grid grid-cols-3 border-y border-cloud-200 py-3">
+            <dl className="mt-5 grid grid-cols-4 border-y border-cloud-200 py-3">
               {[
                 ['XP', d.xp.toLocaleString()],
                 ['Catches', d.catches.toLocaleString()],
                 ['Types', d.types.toLocaleString()],
+                ['Airlines', d.airlines.toLocaleString()],
               ].map(([k, v]) => (
                 <div key={k}>
                   <dt className="font-mono text-[10px] uppercase tracking-[0.08em] text-ink-muted">{k}</dt>
@@ -494,7 +494,7 @@ const shortPlane = (s: string) => {
 /** Why a record went to its holder in a tie. */
 const TIE_BY: Record<TieBreak, string> = { catches: 'fewer catches', xp: 'more XP', first: 'got there first' };
 
-/** What each record's perk does, in a sentence: the Records popover and the perks panel. */
+/** What each record's perk does, in a sentence, for the Records popover when it isn't yours. */
 const PERK_WHAT: Record<RecordKey, string> = {
   rarest: `Dare a friend to catch a plane as rare as yours within ${PERKS.calloutHours} h: +${PERKS.calloutWin} to them if they do; if not, they lose ${PERKS.calloutLoss} and you get +${PERKS.calloutHold}.`,
   biggest: `${Math.round(PERKS.tipShare * 100)}% of every friend's catch XP, up to ${PERKS.tipCap} a day. They keep all of theirs.`,
@@ -504,6 +504,8 @@ const PERK_WHAT: Record<RecordKey, string> = {
 };
 
 function Records({ records, period }: { records: LeaderboardResponse['records']; period: LeaderboardPeriod }) {
+  /** Records whose perk is yours (held on the Last 7 days board, whichever period is showing). */
+  const held = usePerks().data?.records ?? [];
   const who = (r: { mine: boolean; displayName: string }) => (r.mine ? 'You' : r.displayName);
   const rarestTier = records.rarest && (RARITY_TIERS as readonly string[]).includes(records.rarest.detail) ? (records.rarest.detail as RarityTier) : null;
   const count = (v: string) => v.replace(/\D+$/, '');
@@ -582,11 +584,21 @@ function Records({ records, period }: { records: LeaderboardResponse['records'];
                 className="absolute left-0 right-0 top-full z-20 border border-t-2 border-cloud-300 border-t-ink bg-paper px-3.5 pb-3 pt-2.5 font-sans normal-case tracking-normal lg:left-auto lg:right-full lg:top-0 lg:mr-3 lg:w-72"
               >
                 <p className="font-mono text-[11px] uppercase tracking-[0.06em] text-ink-faint">{r.title}</p>
-                <p className="mt-1.5 font-display text-lg font-semibold leading-tight">{PERK_NAME[PERK_OF[r.record]]}</p>
-                <p className="mt-1 text-sm leading-snug text-ink-muted">{PERK_WHAT[r.record]}</p>
-                <p className="mt-2 text-xs leading-snug text-ink-faint">
-                  {r.who === 'You' ? 'Yours while you hold it on the Last 7 days board.' : 'Whoever holds this on the Last 7 days board gets it.'}
+                <p className="mt-1.5 font-display text-lg font-semibold leading-tight">
+                  {PERK_NAME[PERK_OF[r.record]]}
+                  {held.includes(r.record) && <span className="ml-1.5 align-[2px] rounded-[2px] bg-jade-soft px-1 font-mono text-[11px] font-normal uppercase text-jade-dark">Yours</span>}
                 </p>
+                {held.includes(r.record) ? (
+                  // Yours: use it right here (what's left today, pick a friend, the airline to ground).
+                  <div className="text-sm leading-snug">
+                    <PerkControls record={r.record} />
+                  </div>
+                ) : (
+                  <>
+                    <p className="mt-1 text-sm leading-snug text-ink-muted">{PERK_WHAT[r.record]}</p>
+                    <p className="mt-2 text-xs leading-snug text-ink-faint">Whoever holds this on the Last 7 days board gets it.</p>
+                  </>
+                )}
               </div>
             )}
           </li>
@@ -598,8 +610,9 @@ function Records({ records, period }: { records: LeaderboardResponse['records'];
 
 /**
  * Record perks (2026-12-14): each Last 7 days record gives its holder a different, mild way to tease
- * friends (the user: "you should get different boosts from the different records"). All four show,
- * so everyone sees what each record is worth; yours are the ones you can use.
+ * friends (the user: "you should get different boosts from the different records"). Using one lives
+ * in that record's popover in Records (2026-12-16: the separate Record perks panel under it was
+ * removed, the user: "find a way to remove this"); call-outs aimed at you are in Alerts.
  */
 type FriendPerk = 'wobble' | 'callout' | 'snipe' | 'ground';
 /** Why a friend can't get this perk today (only call-outs have a rule: not the same friend two days running). */
@@ -611,7 +624,7 @@ function tally(names: string[]) {
   return listText([...counts].map(([n, c]) => (c > 1 ? `${n} ×${c}` : n)));
 }
 
-function Perks() {
+function PerkControls({ record }: { record: RecordKey }) {
   const perks = usePerks();
   const queryClient = useQueryClient();
   const { show: toast } = useToast();
@@ -682,13 +695,8 @@ function Perks() {
     );
   const pct = (x: number) => `${Math.round(x * 100)}%`;
   const aDare = (t: RarityTier | null) => (t ? dareText(t) : 'a plane as rare as your rarest');
-  // Same order as the Records list above it: Rarest, Top XP, Catches, Types, Airlines.
-  const rows: { record: RecordKey; label: string; what: string; body: React.ReactNode }[] = [
-    {
-      record: 'rarest',
-      label: 'Rarest',
-      what: PERK_WHAT.rarest,
-      body: (
+  const bodies: Record<RecordKey, React.ReactNode> = {
+    rarest: (
         <>
           {!p.calloutToday && (
             <span className="mt-0.5 block text-ink-muted">
@@ -698,22 +706,12 @@ function Perks() {
           {onFriend('callout', p.calloutToday ? [p.calloutToday] : [], 1, 'Called out')}
         </>
       ),
-    },
-    {
-      record: 'biggest',
-      label: 'Top XP',
-      what: PERK_WHAT.biggest,
-      body: (
+    biggest: (
         <span className="mt-0.5 block text-ink-muted">
           <span className="tabular font-display text-base font-semibold text-ink">{p.tipsToday}</span>/{PERKS.tipCap} XP today. {pct(PERKS.tipShare)} of every friend&rsquo;s catch.
         </span>
       ),
-    },
-    {
-      record: 'mostCatches',
-      label: 'Catches',
-      what: PERK_WHAT.mostCatches,
-      body: (
+    mostCatches: (
         <>
           {p.snipedToday.length === 0 && (
             <span className="mt-0.5 block text-ink-muted">
@@ -723,12 +721,7 @@ function Perks() {
           {onFriend('snipe', p.snipedToday, PERKS.snipesPerDay, 'Sniped')}
         </>
       ),
-    },
-    {
-      record: 'mostTypes',
-      label: 'Types',
-      what: PERK_WHAT.mostTypes,
-      body: (
+    mostTypes: (
         <>
           {p.wobbledToday.length === 0 && (
             <span className="mt-0.5 block text-ink-muted">
@@ -738,12 +731,7 @@ function Perks() {
           {onFriend('wobble', p.wobbledToday, PERKS.wobblesPerDay, 'Wobbled')}
         </>
       ),
-    },
-    {
-      record: 'mostAirlines',
-      label: 'Airlines',
-      what: PERK_WHAT.mostAirlines,
-      body: p.groundToday ? (
+    mostAirlines: p.groundToday ? (
         <span className="mt-0.5 block text-ink-muted">
           Grounded {p.groundToday.airline} for {p.groundToday.friend} today. One a day.
         </span>
@@ -768,41 +756,17 @@ function Perks() {
           {airline && onFriend('ground', [], PERKS.groundsPerDay, 'Grounded')}
         </>
       ),
-    },
-  ];
-  const row = 'grid grid-cols-[58px_minmax(0,1fr)] gap-x-2 border-b border-cloud-200 py-2.5';
-  const key = 'pt-0.5 font-mono text-[11px] uppercase tracking-[0.04em] text-ink-faint';
+  };
+  if (!mine(record)) return null;
   return (
-    <section>
-      <h2 className="border-b border-ink pb-2 font-mono text-[11px] uppercase tracking-[0.08em] text-ink-muted">Record perks · last 7 days</h2>
-      <ul className="text-sm">
-        {p.calledOut.map((c) => (
-          <li key={`${c.by}${c.endsAt}`} className={row}>
-            <span className={key}>Dare</span>
-            <span>
-              {c.by} called you out: catch {aDare(c.tier)} by {new Date(c.endsAt).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' })} for +{PERKS.calloutWin} XP, or lose {PERKS.calloutLoss}.
-            </span>
-          </li>
-        ))}
-        {rows.map((r) => (
-          <li key={r.record} className={row}>
-            <span className={key}>{r.label}</span>
-            <span className="min-w-0">
-              <span className="font-semibold">{PERK_NAME[PERK_OF[r.record]]}</span>
-              {mine(r.record) ? (
-                <>
-                  <span className="ml-1.5 rounded-[2px] bg-jade-soft px-1 font-mono text-[11px] uppercase text-jade-dark">Yours</span>
-                  {r.body}
-                  {error && PERK_OF[r.record] === error.perk && <span className="mt-1.5 block text-ink-muted" aria-live="polite">{error.text}</span>}
-                </>
-              ) : (
-                <span className="mt-0.5 block text-ink-faint">{r.what}</span>
-              )}
-            </span>
-          </li>
-        ))}
-      </ul>
-    </section>
+    <>
+      {bodies[record]}
+      {error && PERK_OF[record] === error.perk && (
+        <span className="mt-1.5 block text-sm text-ink-muted" aria-live="polite">
+          {error.text}
+        </span>
+      )}
+    </>
   );
 }
 

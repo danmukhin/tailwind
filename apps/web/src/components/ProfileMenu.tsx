@@ -4,6 +4,7 @@ import { Link } from 'react-router';
 import { usePilot } from '../lib/catches.ts';
 import { usePilotName } from '../lib/pilot.ts';
 import { useZones } from '../lib/zones.ts';
+import { ErrorBoundary } from './ErrorBoundary.tsx';
 import { InviteDialog } from './InviteDialog.tsx';
 import { PhoneLinkDialog } from './PhoneLinkDialog.tsx';
 import { focusFirst, HEADER_PANEL, MENU_ITEM, MenuItemLabel, useHeaderMenu } from './menu.tsx';
@@ -64,6 +65,7 @@ export function ProfileMenu() {
           aria-label="Your profile"
           className={`${HEADER_PANEL} sm:w-[320px]`}
         >
+          <ErrorBoundary compact>
           {/* Above the tear line: the parts of you the bar doesn't show */}
           <dl className={PASS_TOP}>
             <Field label="Pilot">{name}</Field>
@@ -153,6 +155,7 @@ export function ProfileMenu() {
               </p>
             )}
           </div>
+          </ErrorBoundary>
         </div>
       )}
       {inviting && <InviteDialog onClose={() => setInviting(false)} />}

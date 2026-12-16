@@ -137,6 +137,8 @@ export interface PilotHangarResponse {
   xp: number;
   catches: number;
   types: number;
+  /** Different airlines they've caught (2026-12-16). */
+  airlines: number;
   /** Their best airframes (rarest first, then newest), up to six. */
   planes: {
     hex: string;

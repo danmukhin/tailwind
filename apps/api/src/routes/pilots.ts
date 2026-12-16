@@ -207,7 +207,7 @@ export const pilotRoutes: FastifyPluginAsync<{ db: Db; redis: Redis }> = async (
     const [u] = await db.select({ displayName: users.displayName, avatar: users.avatar, xp: users.xp }).from(users).where(eq(users.id, id));
     if (!u) return reply.code(404).send({ error: 'Unknown pilot' });
     const [totals, rows] = await Promise.all([
-      db.select({ n: count(catches.id), types: countDistinct(catches.typeCode) }).from(catches).where(eq(catches.userId, id)),
+      db.select({ n: count(catches.id), types: countDistinct(catches.typeCode), airlines: countDistinct(catches.airlineIcao) }).from(catches).where(eq(catches.userId, id)),
       db
         .select({
           hex: catches.hex,
@@ -237,6 +237,7 @@ export const pilotRoutes: FastifyPluginAsync<{ db: Db; redis: Redis }> = async (
       xp: u.xp,
       catches: totals[0]?.n ?? 0,
       types: totals[0]?.types ?? 0,
+      airlines: totals[0]?.airlines ?? 0,
       planes: best.map((r) => ({
         hex: r.hex,
         callsign: r.callsign,

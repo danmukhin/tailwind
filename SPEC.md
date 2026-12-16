@@ -1081,7 +1081,7 @@ page, 2026-12-11, because the old page "looked very AI": generic icons, a podium
   and their XP, on a floor line, at most 600 px wide so the steps don't look squashed. An empty
   place is a dashed step that invites a friend. The board lists 4th down.
 - Tap any pilot (podium or row) to peek at their hangar (the user, 2026-12-11): a dialog with
-  their XP, catches and types, and their six best airframes (rarest, then newest) with photo,
+  their XP, catches, types and airlines (airlines added 2026-12-16), and their six best airframes (rarest, then newest) with photo,
   rarity, airline and type, the photographer's credit on the photo (2026-12-13, the user asked for
   it there). Read-only; `GET /api/pilots/peek/:key/hangar`.
 - **Ties** (2026-12-14, the user picked "fewer catches wins" from an options page, for the records
@@ -1137,8 +1137,7 @@ page, 2026-12-11, because the old page "looked very AI": generic icons, a podium
   user: "reset everyone's boosts", XP kept; `counters` key `perks:reset:per-record`).
   Holding a record is hard to miss: a toast the first time you hold each one, saying what its perk
   does. Under a plane's Catch button: the game and its first line only (the user: "theres too much
-  going on underneath the catch button"). The perks panel lists the records in the same order as
-  Records above it.
+  going on underneath the catch button").
   - **Airlines, Ground stop** (2026-12-16; the user: "i should get something for most amoutn of
     airlines", then "pick one person and one airline they cant catch for the day"): a fifth record,
     most different airlines in the period. Once a day the holder picks an airline (the 40 flying
@@ -1151,8 +1150,10 @@ page, 2026-12-11, because the old page "looked very AI": generic icons, a podium
   Click a record on the Records board (any period) to see what it's worth: a small note beside it
   (under it on phones) with the perk's name and what it does (2026-12-16, the user: "click on each
   record ... itll open up a small menu next to it telling it what it does").
-  The Leaderboard's "Record perks" panel lists all five, marks yours, and has the friend pickers
-  (with what's left today) and the call-outs on you. Wobbles and snipes on you are never listed: you
+  Your own perks are used from that same popover: it marks the perk Yours and has what's left today
+  and the friend picker (and the airline for a Ground stop). The separate "Record perks" panel under
+  Records was removed (2026-12-16, the user: "find a way to remove this"); call-outs on you are in
+  Alerts. Wobbles and snipes on you are never listed: you
   find out at your catch (the wobbled game's label, the snipe on the catch card; the user: "dont tell
   the person when theyre wobbled or sniped till they catch"). Nothing about it goes under the
   Leaderboard: it comes as notifications (2026-12-14, the user: "you should get a notification when you get

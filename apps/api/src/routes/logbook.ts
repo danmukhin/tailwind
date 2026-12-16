@@ -52,7 +52,7 @@ export const logbookRoutes: FastifyPluginAsync<{ db: Db }> = async (app, { db })
     const rows = await db.execute<{ icao: string; name: string | null; country: string | null; is_cargo: boolean | null; n: string; first: Date | string; best: RarityTier }>(sql`
       select c.airline_icao as icao, a.name, a.country, a.is_cargo, count(*) as n, min(c.caught_at) as first, max(c.tier) as best
       from catches c left join airlines a on a.icao = c.airline_icao
-      where c.user_id = ${id.data}
+      where c.user_id = ${id.data} and c.airline_icao is not null
       group by c.airline_icao, a.name, a.country, a.is_cargo`);
     const airlines = rows.map((r) => ({
       icao: r.icao,
