@@ -57,6 +57,7 @@ export async function computeBoard(db: Db, period: LeaderboardPeriod, me?: strin
         xp: periodXp.mapWith(Number),
         catches: count(catches.id),
         types: countDistinct(catches.typeCode),
+        airlines: countDistinct(catches.airlineIcao),
         bestTier: max(catches.tier),
         topXp: max(catches.xpEarned),
       })
@@ -97,6 +98,7 @@ export async function computeBoard(db: Db, period: LeaderboardPeriod, me?: strin
       avatar: r.avatar,
       level: rankFor(r.totalXp).level,
       types: r.types,
+      airlines: r.airlines,
       best: b ? { tier: b.tier as RarityTier, typeName: aircraftTypeName(b.typeCode), airlineName: airlineName(b.airlineIcao) } : null,
     };
   });
@@ -119,6 +121,8 @@ export async function computeBoard(db: Db, period: LeaderboardPeriod, me?: strin
   const rarest = holder((e) => RARITY_TIERS.indexOf(e.best!.tier), all.filter((e) => e.best));
   const mostCatches = holder((e) => e.catches);
   const mostTypes = holder((e) => e.types);
+  // Most different airlines (2026-12-16, the user: "i should get something for most amoutn of airlines").
+  const mostAirlines = holder((e) => e.airlines);
   const biggest = holder((e) => topXpOf.get(e.key) ?? 0);
   // The biggest single catch's plane: the holder's catch worth that much (their first, if more than one).
   const [bigCatch] = biggest
@@ -145,10 +149,11 @@ export async function computeBoard(db: Db, period: LeaderboardPeriod, me?: strin
         rarest: record(rarest, (e) => `${e.best!.airlineName ?? ''} ${e.best!.typeName}`.trim(), (e) => e.best!.tier),
         mostCatches: record(mostCatches, (e) => `${e.catches} catches`),
         mostTypes: record(mostTypes, (e) => `${e.types} types`),
+        mostAirlines: record(mostAirlines, (e) => `${e.airlines} airlines`),
         biggest: bigCatch ? record(biggest, () => `+${bigCatch.xp} XP`, () => `${bigCatch.airline ?? ''} ${aircraftTypeName(bigCatch.typeCode)}`.trim()) : null,
       },
     },
-    holders: { rarest: idFor(rarest), mostCatches: idFor(mostCatches), mostTypes: idFor(mostTypes), biggest: bigCatch ? idFor(biggest) : null },
+    holders: { rarest: idFor(rarest), mostCatches: idFor(mostCatches), mostTypes: idFor(mostTypes), biggest: bigCatch ? idFor(biggest) : null, mostAirlines: idFor(mostAirlines) },
     pilots: new Map(all.map((e) => [idOf.get(e.key)!, { key: e.key, displayName: e.displayName }])),
   };
 }

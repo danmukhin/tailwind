@@ -1139,7 +1139,19 @@ page, 2026-12-11, because the old page "looked very AI": generic icons, a podium
   does. Under a plane's Catch button: the game and its first line only (the user: "theres too much
   going on underneath the catch button"). The perks panel lists the records in the same order as
   Records above it.
-  The Leaderboard's "Record perks" panel lists all four, marks yours, and has the friend pickers
+  - **Airlines, Ground stop** (2026-12-16; the user: "i should get something for most amoutn of
+    airlines", then "pick one person and one airline they cant catch for the day"): a fifth record,
+    most different airlines in the period. Once a day the holder picks an airline (the 40 flying
+    around here most this week, from `area_sightings`) and a friend: that friend can't catch that
+    airline for 24 hours (`PERKS.groundHours`; "for the day" taken as 24 h so a late pick isn't
+    wasted). Kept as a `perk_uses` row `ground` with the airline in `detail`. The friend isn't told;
+    planes of that airline show a greyed "Ground stop" ticket with who did it instead of Catch
+    (`GET /api/pilots/:id/grounded`, `useCatch` status `stopped`), and `POST /api/catches` refuses
+    them.
+  Click a record on the Records board (any period) to see what it's worth: a small note beside it
+  (under it on phones) with the perk's name and what it does (2026-12-16, the user: "click on each
+  record ... itll open up a small menu next to it telling it what it does").
+  The Leaderboard's "Record perks" panel lists all five, marks yours, and has the friend pickers
   (with what's left today) and the call-outs on you. Wobbles and snipes on you are never listed: you
   find out at your catch (the wobbled game's label, the snipe on the catch card; the user: "dont tell
   the person when theyre wobbled or sniped till they catch"). Nothing about it goes under the

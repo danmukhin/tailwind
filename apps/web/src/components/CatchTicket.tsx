@@ -83,6 +83,22 @@ export function CaughtTicket({ xp, size = 'lg' }: { xp: number | null; size?: 's
 }
 
 /**
+ * A friend's Ground stop (Airlines record perk) on this airline: the ticket greyed and striped, with
+ * who did it on the stub. `sm` for lists.
+ */
+export function GroundedTicket({ by, size = 'lg' }: { by: string; size?: 'sm' | 'lg' }) {
+  const sm = size === 'sm';
+  return (
+    <div className={`${sm ? `${GREYED} inline-flex h-9 w-44 text-sm` : GREYED_LG} text-ink-faint`} style={STRIPES} title={`Ground stop by ${by}`}>
+      <span className="flex flex-1 items-center justify-center">Ground stop</span>
+      <span className={`flex min-w-0 items-center border-l-2 border-dashed border-cloud-300 font-mono font-normal ${sm ? 'max-w-[5.5rem] px-2' : 'max-w-[9rem] px-4'}`}>
+        <span className="truncate">{by}</span>
+      </span>
+    </div>
+  );
+}
+
+/**
  * The same ticket for a plane outside your zones: greyed and striped where Catch would be, and the
  * stub is the way out, a jade "Move zone" that opens your zones on the map.
  */

@@ -5,7 +5,7 @@ import gsap from 'gsap';
 import { ArrowLeft, RotateCw } from 'lucide-react';
 import { useNavigate } from 'react-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { CatchTicket, CaughtTicket, OutOfRangeTicket } from './CatchTicket.tsx';
+import { CatchTicket, CaughtTicket, GroundedTicket, OutOfRangeTicket } from './CatchTicket.tsx';
 import { useCatches, usePilot } from '../lib/catches.ts';
 import { useCatch } from '../lib/useCatch.tsx';
 import { Button } from './Button.tsx';
@@ -197,6 +197,14 @@ export function TargetCard({ plane, queue, hovered, onHover, onPick, direction, 
           <p className={`${note}animate-rise font-display text-2xl font-semibold`}>Caught, +{c.justCaught} XP</p>
         ) : c.status === 'caught' ? (
           <CaughtTicket xp={catches.find((x) => x.hex === plane.hex && new Date(x.caughtAt).toDateString() === new Date().toDateString())?.xp ?? null} />
+        ) : c.status === 'stopped' && c.stop ? (
+          <>
+            <GroundedTicket by={c.stop.by} />
+            <p className="mt-2 text-center text-sm text-ink-muted">
+              {c.stop.by} grounded {c.stop.airlineName} for you until{' '}
+              {new Date(c.stop.until).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' })}, with the Airlines record&rsquo;s perk.
+            </p>
+          </>
         ) : c.status === 'out-of-range' ? (
           // Where Catch would be: the ticket, greyed, and the way to change that.
           <>

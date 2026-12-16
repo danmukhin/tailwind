@@ -1,5 +1,5 @@
-import { bonusXp, counters, perkUses, users, type Db } from '@tw/db';
-import { PERK_NAME, PERKS, RARITY_TIERS, tipFor, type PerkLogKind, type PerkLogResponse, type PerkNewsResponse, type PerksResponse, type RarityTier } from '@tw/shared';
+import { airlines, bonusXp, counters, perkUses, users, type Db } from '@tw/db';
+import { PERK_NAME, PERKS, RARITY_TIERS, tipFor, type GroundedResponse, type PerkLogKind, type PerkLogResponse, type PerkNewsResponse, type PerksResponse, type RarityTier } from '@tw/shared';
 import { and, eq, gt, inArray, isNull, lt, or, sql } from 'drizzle-orm';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
@@ -58,6 +58,22 @@ async function tipsToday(db: Db, pilotId: string, tz: string) {
     .from(bonusXp)
     .where(and(eq(bonusXp.userId, pilotId), eq(bonusXp.reason, 'tip'), sql`(${bonusXp.createdAt} at time zone ${tz})::date = (now() at time zone ${tz})::date`));
   return r?.xp ?? 0;
+}
+
+/**
+ * Ground stop (Airlines record, 2026-12-16): the stop on this pilot catching this airline right now,
+ * if there is one (who set it and when it ends).
+ */
+export async function groundStopOn(db: Db, pilotId: string, airline: string): Promise<{ by: string; until: Date; airlineName: string } | undefined> {
+  const [g] = await db
+    .select({ by: users.displayName, at: perkUses.createdAt, name: airlines.name })
+    .from(perkUses)
+    .leftJoin(users, eq(users.id, perkUses.userId))
+    .leftJoin(airlines, eq(airlines.icao, perkUses.detail))
+    .where(and(eq(perkUses.friendId, pilotId), eq(perkUses.perk, 'ground'), eq(perkUses.detail, airline), sql`${perkUses.createdAt} > now() - make_interval(hours => ${PERKS.groundHours})`))
+    .orderBy(sql`${perkUses.createdAt} desc`)
+    .limit(1);
+  return g ? { by: g.by ?? 'A pilot', until: new Date(g.at.getTime() + PERKS.groundHours * 3_600_000), airlineName: g.name ?? airline } : undefined;
 }
 
 const nameOf = async (db: Db, id: string) => (await db.select({ n: users.displayName }).from(users).where(eq(users.id, id)))[0]?.n ?? 'A pilot';
@@ -260,6 +276,17 @@ export const perkRoutes: FastifyPluginAsync<{ db: Db }> = async (app, { db }) =>
     const usedToday = (names: string[]) => mine.filter((m) => m.day === today && names.includes(m.perk)).map((m) => nameFor(m.friendId));
     const records = recordsOf(board, me);
     const rarestTier = board.response.records.rarest?.detail;
+    const ground = todayUse('ground');
+    // The airlines to ground: the ones flying around here most this week (only the holder needs them).
+    const groundAirlines = records.includes('mostAirlines')
+      ? (
+          await db.execute<{ icao: string; name: string | null }>(sql`
+            select s.airline_icao as icao, a.name from area_sightings s left join airlines a on a.icao = s.airline_icao
+            where s.day >= to_char(now() - interval '7 days', 'YYYY-MM-DD')
+            group by s.airline_icao, a.name order by count(*) desc limit 40`)
+        ).map((r) => ({ icao: r.icao, name: r.name ?? r.icao }))
+      : [];
+    const groundName = ground?.detail ? ((await db.select({ n: airlines.name }).from(airlines).where(eq(airlines.icao, ground.detail)))[0]?.n ?? ground.detail) : null;
     return {
       records,
       tipsToday: tips,
@@ -274,6 +301,8 @@ export const perkRoutes: FastifyPluginAsync<{ db: Db }> = async (app, { db }) =>
           displayName: p.displayName,
           blocked: yesterdayOn('callout') === uid ? { callout: 'Called out yesterday' } : {},
         })),
+      groundToday: ground ? { friend: nameFor(ground.friendId), airline: groundName ?? '' } : null,
+      groundAirlines,
       calledOut: callouts.map((c) => ({ by: c.by ?? 'A pilot', tier: (c.tier ?? 'legendary') as RarityTier, endsAt: new Date(c.at.getTime() + PERKS.calloutHours * 3_600_000).toISOString() })),
     };
   });
@@ -331,6 +360,7 @@ export const perkRoutes: FastifyPluginAsync<{ db: Db }> = async (app, { db }) =>
     ['wobble', 'sent_wobble'],
     ['snipe', 'sent_snipe'],
     ['callout', 'sent_callout'],
+    ['ground', 'sent_ground'],
   ];
   app.get<{ Params: { id: string } }>('/pilots/:id/perk-log', async (req, reply): Promise<PerkLogResponse | void> => {
     const id = pilotId.safeParse(req.params.id);
@@ -368,16 +398,16 @@ export const perkRoutes: FastifyPluginAsync<{ db: Db }> = async (app, { db }) =>
     return { items: items.slice(0, 120) };
   });
 
-  const RECORD_FOR = { callout: 'rarest', wobble: 'mostTypes', snipe: 'mostCatches' } as const;
-  const RECORD_LABEL = { rarest: 'Rarest', mostTypes: 'Types', mostCatches: 'Catches' } as const;
-  const USES = { callout: ['callout'], wobble: WOBBLES, snipe: SNIPES } as const;
+  const RECORD_FOR = { callout: 'rarest', wobble: 'mostTypes', snipe: 'mostCatches', ground: 'mostAirlines' } as const;
+  const RECORD_LABEL = { rarest: 'Rarest', mostTypes: 'Types', mostCatches: 'Catches', mostAirlines: 'Airlines' } as const;
+  const USES = { callout: ['callout'], wobble: WOBBLES, snipe: SNIPES, ground: ['ground'] } as const;
 
   /**
    * Use a perk on a friend: the record it needs, a friend who played this week, a free use today
    * (call-outs: one a day, never the same friend two days running; wobbles and snipes: five a day,
    * any friends, the same one more than once too).
    */
-  async function useOnFriend(me: string, friendKey: string, perk: 'wobble' | 'callout' | 'snipe') {
+  async function useOnFriend(me: string, friendKey: string, perk: 'wobble' | 'callout' | 'snipe' | 'ground', airline?: string) {
     const board = await weekBoard(db);
     const need = RECORD_FOR[perk];
     if (board.holders[need] !== me) {
@@ -393,12 +423,19 @@ export const perkRoutes: FastifyPluginAsync<{ db: Db }> = async (app, { db }) =>
         .where(and(eq(perkUses.userId, me), eq(perkUses.perk, perk), eq(perkUses.day, yesterday)));
       if (last?.friendId === friend[0]) return { code: 409, error: `You picked ${friend[1].displayName} yesterday. Pick someone else today.` };
     }
-    const detail = perk === 'callout' ? (board.response.records.rarest?.detail ?? null) : null;
+    if (perk === 'ground') {
+      const [a] = airline ? await db.select({ icao: airlines.icao }).from(airlines).where(eq(airlines.icao, airline)) : [];
+      if (!a) return { code: 400, error: 'Pick an airline.' };
+    }
+    const detail = perk === 'callout' ? (board.response.records.rarest?.detail ?? null) : perk === 'ground' ? airline! : null;
     for (const name of USES[perk]) {
       const rows = await db.insert(perkUses).values({ userId: me, perk: name, day: today, friendId: friend[0], detail }).onConflictDoNothing().returning({ day: perkUses.day });
       if (rows.length) return { code: 200, friend: friend[1].displayName };
     }
-    return { code: 409, error: perk === 'callout' ? 'You’ve used your call-out today.' : `You’ve used all ${USES[perk].length} ${perk}s today.` };
+    return {
+      code: 409,
+      error: perk === 'callout' ? 'You’ve used your call-out today.' : perk === 'ground' ? 'You’ve used your ground stop today.' : `You’ve used all ${USES[perk].length} ${perk}s today.`,
+    };
   }
 
   for (const perk of ['callout', 'wobble', 'snipe'] as const) {
@@ -410,6 +447,31 @@ export const perkRoutes: FastifyPluginAsync<{ db: Db }> = async (app, { db }) =>
       return r.code === 200 ? { ok: true, friend: r.friend } : reply.code(r.code).send({ error: r.error });
     });
   }
+
+  /** Ground stop a friend: one airline they can't catch for PERKS.groundHours (needs the Airlines record). */
+  app.post('/perks/ground', async (req, reply) => {
+    const body = z.object({ pilotId, friendKey: z.string().regex(/^[0-9a-f]{12}$/), airline: z.string().regex(/^[A-Z0-9]{2,4}$/) }).safeParse(req.body);
+    if (!body.success) return reply.code(400).send({ error: 'Invalid request' });
+    const r = await useOnFriend(body.data.pilotId, body.data.friendKey, 'ground', body.data.airline);
+    return r.code === 200 ? { ok: true, friend: r.friend } : reply.code(r.code).send({ error: r.error });
+  });
+
+  /** Ground stops on you right now, so those planes show "Ground stop" instead of Catch. */
+  app.get<{ Params: { id: string } }>('/pilots/:id/grounded', async (req, reply): Promise<GroundedResponse | void> => {
+    const id = pilotId.safeParse(req.params.id);
+    if (!id.success) return reply.code(400).send({ error: 'Invalid pilot id' });
+    const rows = await db
+      .select({ airline: perkUses.detail, name: airlines.name, by: users.displayName, at: perkUses.createdAt })
+      .from(perkUses)
+      .leftJoin(users, eq(users.id, perkUses.userId))
+      .leftJoin(airlines, eq(airlines.icao, perkUses.detail))
+      .where(and(eq(perkUses.friendId, id.data), eq(perkUses.perk, 'ground'), sql`${perkUses.createdAt} > now() - make_interval(hours => ${PERKS.groundHours})`));
+    return {
+      items: rows
+        .filter((r) => r.airline)
+        .map((r) => ({ airline: r.airline!, airlineName: r.name ?? r.airline!, by: r.by ?? 'A pilot', until: new Date(r.at.getTime() + PERKS.groundHours * 3_600_000).toISOString() })),
+    };
+  });
 
   /**
    * A catch game is starting: if someone wobbled you, it's used now (the oldest first). Returns who

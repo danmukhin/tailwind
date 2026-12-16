@@ -1,5 +1,6 @@
 import { airportBoost, type NearbyAircraft } from '@tw/shared';
 import { useState } from 'react';
+import { useGrounded } from './api.ts';
 import { useAirport } from './airport.ts';
 import { useOpenCatch } from './catchHost.tsx';
 import { caughtToday, useCatches, xpFor } from './catches.ts';
@@ -15,17 +16,21 @@ export function useCatch(plane: NearbyAircraft) {
   const catches = useCatches();
   const caught = caughtToday(catches, plane.hex);
   const escaped = plane.hex in useEscapes();
+  // A friend's Ground stop (Airlines record perk) on this airline: no catching it for now.
+  const stop = useGrounded().data?.items.find((g) => g.airline === plane.airlineIcao && new Date(g.until).getTime() > Date.now()) ?? null;
   // Your airport boosts the catches that fit it (the server applies the same boost).
   const airport = useAirport().data;
   const reward = xpFor(catches, plane, airport ? airportBoost(airport.builds, airport.parked, plane).pct : 0);
   const [justCaught, setJustCaught] = useState<number | null>(null);
   const openCatch = useOpenCatch();
 
-  const status: 'just-caught' | 'caught' | 'escaped' | 'grounded' | 'settling' | 'out-of-range' | 'ready' =
+  const status: 'just-caught' | 'caught' | 'stopped' | 'escaped' | 'grounded' | 'settling' | 'out-of-range' | 'ready' =
     justCaught != null
       ? 'just-caught'
       : caught
         ? 'caught'
+        : stop && plane.catchable
+          ? 'stopped'
         : escaped && plane.catchable
           ? 'escaped'
         : !plane.catchable
@@ -47,6 +52,8 @@ export function useCatch(plane: NearbyAircraft) {
     startsIn,
     reward,
     justCaught,
+    /** The ground stop on this airline, when status is 'stopped'. */
+    stop,
     locks: LOCK_RULES[plane.tier].locks,
     // The plane and reward are snapshotted here, so they don't shift mid-game.
     start: () =>
@@ -63,6 +70,7 @@ export function useCatch(plane: NearbyAircraft) {
 
 export const statusLabel = {
   caught: 'Caught today',
+  stopped: 'Ground stop',
   escaped: 'Got away',
   grounded: 'On the ground',
   'out-of-range': 'Outside your zones',

@@ -40,6 +40,8 @@ export function perkLogText(i: Item): string {
       return `You sniped ${i.who}`;
     case 'sent_callout':
       return `You called out ${i.who}`;
+    case 'sent_ground':
+      return `You grounded an airline for ${i.who}`;
   }
 }
 

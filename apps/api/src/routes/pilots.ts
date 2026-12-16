@@ -26,7 +26,7 @@ import { computeBoard, pilotKey } from '../board.ts';
 import { tierResolver } from '../localRarity.ts';
 import { caughtToday, challengeDay, rerollChallenge, settleChallenge, timeZoneOf, validTimeZone } from '../challenge.ts';
 import { findLive } from '../snapshot.ts';
-import { expireCallouts, payTip, settleCallouts, settleSnipe, settleWobble } from '../perks.ts';
+import { expireCallouts, groundStopOn, payTip, settleCallouts, settleSnipe, settleWobble } from '../perks.ts';
 import { loadLayouts } from './airport.ts';
 import { catchingZonesOf } from './zones.ts';
 
@@ -86,6 +86,14 @@ export const pilotRoutes: FastifyPluginAsync<{ db: Db; redis: Redis }> = async (
     const plane = await findLive(redis, c.hex);
     if (!plane) return reply.code(409).send({ ok: false, error: 'That plane is no longer in live data' });
     if (plane.onGround) return reply.code(409).send({ ok: false, error: 'Planes on the ground can’t be caught' });
+    // Ground stop (Airlines record perk): a friend stopped you catching this airline for now.
+    const stop = await groundStopOn(db, c.pilotId, plane.airlineIcao);
+    if (stop) {
+      return reply.code(409).send({
+        ok: false,
+        error: `Ground stop: ${stop.by} grounded ${stop.airlineName} for you until ${stop.until.toLocaleString('en-US', { timeZone: await timeZoneOf(db, c.pilotId), weekday: 'short', hour: 'numeric', minute: '2-digit' })}.`,
+      });
+    }
     // It has to be inside one of your zones that has settled and, for rarer planes, taken root
     // (moved zones catch rare planes after 1 h, epic 3 h, legendary 12 h); the best one counts.
     const tier = (await tierResolver(db, redis))(plane);

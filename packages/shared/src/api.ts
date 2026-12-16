@@ -105,6 +105,8 @@ export interface LeaderboardEntry {
   level: number;
   /** Different aircraft types caught in the period. */
   types: number;
+  /** Different airlines caught in the period. */
+  airlines: number;
   /** Their rarest catch in the period. */
   best: { tier: RarityTier; typeName: string; airlineName: string | null } | null;
 }
@@ -157,7 +159,14 @@ export interface LeaderboardResponse {
   you: LeaderboardEntry | null;
   /** The pilot one place above you and the XP between you (null when you lead or aren't ranked). */
   above: { displayName: string; gap: number; /** Set when you're level on XP: what puts them ahead. */ tie: TieBreak | null } | null;
-  records: { rarest: LeaderboardRecord | null; mostCatches: LeaderboardRecord | null; mostTypes: LeaderboardRecord | null; biggest: LeaderboardRecord | null };
+  records: {
+    rarest: LeaderboardRecord | null;
+    mostCatches: LeaderboardRecord | null;
+    mostTypes: LeaderboardRecord | null;
+    biggest: LeaderboardRecord | null;
+    /** Most different airlines (2026-12-16). */
+    mostAirlines: LeaderboardRecord | null;
+  };
 }
 
 export interface CatchRequest {
@@ -223,17 +232,23 @@ export const PERKS = {
   calloutHold: 50,
   /** and they lose this. */
   calloutLoss: 50,
+  /**
+   * Ground stop (Airlines, 2026-12-16, the user: "pick one person and one airline they cant catch for
+   * the day"): this many a day; each stops one friend catching one airline for this long (hours).
+   */
+  groundsPerDay: 1,
+  groundHours: 24,
 } as const;
 
 /** A Tip jar tip on a catch worth `xp`, before the daily cap. */
 export const tipFor = (xp: number) => Math.max(1, Math.round(xp * PERKS.tipShare));
 
-export type RecordKey = 'rarest' | 'mostCatches' | 'mostTypes' | 'biggest';
-export type PerkKind = 'tip' | 'callout' | 'snipe' | 'wobble';
+export type RecordKey = 'rarest' | 'mostCatches' | 'mostTypes' | 'biggest' | 'mostAirlines';
+export type PerkKind = 'tip' | 'callout' | 'snipe' | 'wobble' | 'ground';
 
 /** Which perk each record gives (2026-12-14, the user picked this split). */
-export const PERK_OF: Record<RecordKey, PerkKind> = { biggest: 'tip', rarest: 'callout', mostCatches: 'snipe', mostTypes: 'wobble' };
-export const PERK_NAME: Record<PerkKind, string> = { tip: 'Tip jar', callout: 'Call-out', snipe: 'Snipe', wobble: 'Wobble' };
+export const PERK_OF: Record<RecordKey, PerkKind> = { biggest: 'tip', rarest: 'callout', mostCatches: 'snipe', mostTypes: 'wobble', mostAirlines: 'ground' };
+export const PERK_NAME: Record<PerkKind, string> = { tip: 'Tip jar', callout: 'Call-out', snipe: 'Snipe', wobble: 'Wobble', ground: 'Ground stop' };
 
 /** GET /api/pilots/:id/perks: your record perks and what's happened to you. */
 export interface PerksResponse {
@@ -253,6 +268,18 @@ export interface PerksResponse {
   friends: { key: string; displayName: string; blocked: { callout?: string } }[];
   /** Call-outs on you, still open: who, the rarity to match, and when it runs out (ISO). */
   calledOut: { by: string; tier: RarityTier; endsAt: string }[];
+  /** Ground stop: who and which airline you grounded today (null: still free, if you hold Airlines). */
+  groundToday: { friend: string; airline: string } | null;
+  /** Airlines to choose from for a ground stop: the ones flying around here most this week. */
+  groundAirlines: { icao: string; name: string }[];
+}
+
+/**
+ * GET /api/pilots/:id/grounded: ground stops on you right now (the Airlines holder picked you and an
+ * airline). Planes of that airline show "Ground stop" instead of Catch, and the server won't take them.
+ */
+export interface GroundedResponse {
+  items: { airline: string; airlineName: string; by: string; until: string }[];
 }
 
 /**
@@ -294,7 +321,8 @@ export type PerkLogKind =
   | 'landing_fee'
   | 'sent_wobble'
   | 'sent_snipe'
-  | 'sent_callout';
+  | 'sent_callout'
+  | 'sent_ground';
 export interface PerkLogResponse {
   items: {
     id: string;

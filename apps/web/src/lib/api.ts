@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import type { AircraftDetail, ChallengeDay, LeaderboardResponse, LiveResponse, LogbookResponse, PassportResponse, PerkLogResponse, PerksResponse, PilotHangarResponse, StatsResponse, LeaderboardPeriod } from '@tw/shared';
+import type { AircraftDetail, ChallengeDay, LeaderboardResponse, LiveResponse, GroundedResponse, LogbookResponse, PassportResponse, PerkLogResponse, PerksResponse, PilotHangarResponse, StatsResponse, LeaderboardPeriod } from '@tw/shared';
 import { pilotId } from './pilot.ts';
 import { escapeCount } from './escapes.ts';
 
@@ -97,6 +97,16 @@ export function usePassport() {
   return useQuery({
     queryKey: ['passport', pilotId()],
     queryFn: () => getJson<PassportResponse>(`/api/pilots/${pilotId()}/passport`),
+  });
+}
+
+/** Ground stops on you right now (a friend's Airlines perk): those airlines can't be caught. */
+export function useGrounded() {
+  return useQuery({
+    queryKey: ['grounded', pilotId()],
+    queryFn: () => getJson<GroundedResponse>(`/api/pilots/${pilotId()}/grounded`),
+    refetchInterval: 60_000,
+    staleTime: 30_000,
   });
 }
 

@@ -1,7 +1,7 @@
 import { PERK_NAME, PERK_OF, PERKS, RANKS, RARITY_TIERS, type RecordKey, type LeaderboardEntry, type LeaderboardPeriod, type LeaderboardResponse, type PerksResponse, type RarityTier, type TieBreak } from '@tw/shared';
 import { RankWings } from '../components/RankWings.tsx';
-import { Crosshair, Wind, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { Crosshair, PlaneLanding, Wind, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router';
 import { AirportBoard } from '../components/AirportBoard.tsx';
@@ -494,12 +494,23 @@ const shortPlane = (s: string) => {
 /** Why a record went to its holder in a tie. */
 const TIE_BY: Record<TieBreak, string> = { catches: 'fewer catches', xp: 'more XP', first: 'got there first' };
 
+/** What each record's perk does, in a sentence: the Records popover and the perks panel. */
+const PERK_WHAT: Record<RecordKey, string> = {
+  rarest: `Dare a friend to catch a plane as rare as yours within ${PERKS.calloutHours} h: +${PERKS.calloutWin} to them if they do; if not, they lose ${PERKS.calloutLoss} and you get +${PERKS.calloutHold}.`,
+  biggest: `${Math.round(PERKS.tipShare * 100)}% of every friend's catch XP, up to ${PERKS.tipCap} a day. They keep all of theirs.`,
+  mostCatches: `${PERKS.snipesPerDay} a day: half of a friend's next catch XP comes to you. They only find out when they catch it.`,
+  mostTypes: `Make friends' catch games two rarities harder, ${PERKS.wobblesPerDay} a day. They lose: +${PERKS.wobbleLoss} to you. They win anyway: +${PERKS.shrugXp} to them.`,
+  mostAirlines: `Once a day, pick a friend and an airline: they can't catch that airline for ${PERKS.groundHours} hours. They find out when one flies by.`,
+};
+
 function Records({ records, period }: { records: LeaderboardResponse['records']; period: LeaderboardPeriod }) {
   const who = (r: { mine: boolean; displayName: string }) => (r.mine ? 'You' : r.displayName);
   const rarestTier = records.rarest && (RARITY_TIERS as readonly string[]).includes(records.rarest.detail) ? (records.rarest.detail as RarityTier) : null;
+  const count = (v: string) => v.replace(/\D+$/, '');
   const rows = [
     records.rarest && {
       key: 'Rarest',
+      record: 'rarest' as const,
       value: shortPlane(records.rarest.value),
       title: `Rarest catch: ${records.rarest.value}${rarestTier ? `, ${TIER_LABEL[rarestTier]}` : ''}`,
       tier: rarestTier,
@@ -508,36 +519,75 @@ function Records({ records, period }: { records: LeaderboardResponse['records'];
     },
     records.biggest && {
       key: 'Top XP',
+      record: 'biggest' as const,
       value: records.biggest.value.replace(/\s*XP$/, ''),
       title: `Biggest single catch${records.biggest.detail ? `: ${records.biggest.detail}` : ''}`,
       tier: null,
       who: who(records.biggest),
       tie: records.biggest.tie,
     },
-    records.mostCatches && { key: 'Catches', value: records.mostCatches.value.replace(/\D+$/, ''), title: 'Most catches', tier: null, who: who(records.mostCatches), tie: records.mostCatches.tie },
-    records.mostTypes && { key: 'Types', value: records.mostTypes.value.replace(/\D+$/, ''), title: 'Most aircraft types', tier: null, who: who(records.mostTypes), tie: records.mostTypes.tie },
+    records.mostCatches && { key: 'Catches', record: 'mostCatches' as const, value: count(records.mostCatches.value), title: 'Most catches', tier: null, who: who(records.mostCatches), tie: records.mostCatches.tie },
+    records.mostTypes && { key: 'Types', record: 'mostTypes' as const, value: count(records.mostTypes.value), title: 'Most aircraft types', tier: null, who: who(records.mostTypes), tie: records.mostTypes.tie },
+    records.mostAirlines && { key: 'Airlines', record: 'mostAirlines' as const, value: count(records.mostAirlines.value), title: 'Most different airlines', tier: null, who: who(records.mostAirlines), tie: records.mostAirlines.tie },
   ].filter((x) => x != null);
+  // Click a record to see what it's worth (2026-12-16, the user: "click on each record ... itll open up
+  // a small menu next to it telling it what it does"). One open at a time; a click elsewhere or Escape closes it.
+  const [open, setOpen] = useState<string | null>(null);
+  const listRef = useRef<HTMLUListElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: PointerEvent) => !listRef.current?.contains(e.target as Node) && setOpen(null);
+    const key = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(null);
+    document.addEventListener('pointerdown', away);
+    document.addEventListener('keydown', key);
+    return () => {
+      document.removeEventListener('pointerdown', away);
+      document.removeEventListener('keydown', key);
+    };
+  }, [open]);
   return (
     <section className="font-mono uppercase tracking-[0.04em]">
       <h2 className="border-b border-ink pb-2 font-mono text-[11px] font-normal tracking-[0.08em] text-ink-muted">Records · {period === 'day' ? 'today' : period === 'week' ? 'this week' : 'all time'}</h2>
-      <ul>
+      <ul ref={listRef}>
         {rows.map((r) => (
           // Two lines, so nothing is cut off in the narrow column (the user, 2026-12-14: "why is it
           // cutoff"): the record across the top, its holder (and any tie) under it.
-          <li key={r.key} title={r.title} className="grid grid-cols-[58px_minmax(0,1fr)] items-baseline gap-x-2 border-b border-cloud-200 py-2.5 text-[13px]">
-            <span className="text-[11px] text-ink-faint">{r.key}</span>
-            <span className="flex min-w-0 items-baseline gap-1.5" style={{ color: r.tier ? TIER_TEXT[r.tier] : r.key === 'Top XP' ? 'rgb(var(--jade-text))' : undefined }}>
-              {r.tier && <span aria-hidden className="size-2 shrink-0 translate-y-[-1px] rounded-[1px]" style={{ backgroundColor: TIER_HEX[r.tier] }} />}
-              <span className="min-w-0 break-words">{r.value}</span>
-            </span>
-            <span className="col-start-2 mt-1 min-w-0 break-words text-[12px]">
-              {r.who === 'You' ? <span className="rounded-[2px] bg-jade-soft px-1 text-jade-dark">You</span> : <span className="text-ink-muted">{r.who}</span>}
-            </span>
-            {/* A tie: who else has it, and what gave it to the holder (fewer catches first). */}
-            {r.tie && (
-              <span className="col-start-2 mt-0.5 text-[10px] leading-snug tracking-[0.06em] text-ink-faint">
-                Tied with {r.tie.with.map(who).join(', ')} · {TIE_BY[r.tie.by]}
+          <li key={r.key} className="relative border-b border-cloud-200">
+            <button
+              type="button"
+              title={r.title}
+              aria-expanded={open === r.key}
+              onClick={() => setOpen((o) => (o === r.key ? null : r.key))}
+              className={`grid w-full grid-cols-[58px_minmax(0,1fr)] items-baseline gap-x-2 py-2.5 text-left text-[13px] uppercase tracking-[0.04em] transition-colors duration-100 hover:bg-cloud-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ink ${open === r.key ? 'bg-cloud-100' : ''}`}
+            >
+              <span className="text-[11px] text-ink-faint">{r.key}</span>
+              <span className="flex min-w-0 items-baseline gap-1.5" style={{ color: r.tier ? TIER_TEXT[r.tier] : r.key === 'Top XP' ? 'rgb(var(--jade-text))' : undefined }}>
+                {r.tier && <span aria-hidden className="size-2 shrink-0 translate-y-[-1px] rounded-[1px]" style={{ backgroundColor: TIER_HEX[r.tier] }} />}
+                <span className="min-w-0 break-words">{r.value}</span>
               </span>
+              <span className="col-start-2 mt-1 min-w-0 break-words text-[12px]">
+                {r.who === 'You' ? <span className="rounded-[2px] bg-jade-soft px-1 text-jade-dark">You</span> : <span className="text-ink-muted">{r.who}</span>}
+              </span>
+              {/* A tie: who else has it, and what gave it to the holder (fewer catches first). */}
+              {r.tie && (
+                <span className="col-start-2 mt-0.5 text-[10px] leading-snug tracking-[0.06em] text-ink-faint">
+                  Tied with {r.tie.with.map(who).join(', ')} · {TIE_BY[r.tie.by]}
+                </span>
+              )}
+            </button>
+            {open === r.key && (
+              // Beside the row on wide screens (the records sit in the right-hand column), under it on phones.
+              <div
+                role="note"
+                className="absolute left-0 right-0 top-full z-20 border border-t-2 border-cloud-300 border-t-ink bg-paper px-3.5 pb-3 pt-2.5 font-sans normal-case tracking-normal lg:left-auto lg:right-full lg:top-0 lg:mr-3 lg:w-72"
+              >
+                <p className="font-mono text-[11px] uppercase tracking-[0.06em] text-ink-faint">{r.title}</p>
+                <p className="mt-1.5 font-display text-lg font-semibold leading-tight">{PERK_NAME[PERK_OF[r.record]]}</p>
+                <p className="mt-1 text-sm leading-snug text-ink-muted">{PERK_WHAT[r.record]}</p>
+                <p className="mt-2 text-xs leading-snug text-ink-faint">
+                  {r.who === 'You' ? 'Yours while you hold it on the Last 7 days board.' : 'Whoever holds this on the Last 7 days board gets it.'}
+                </p>
+              </div>
             )}
           </li>
         ))}
@@ -551,7 +601,7 @@ function Records({ records, period }: { records: LeaderboardResponse['records'];
  * friends (the user: "you should get different boosts from the different records"). All four show,
  * so everyone sees what each record is worth; yours are the ones you can use.
  */
-type FriendPerk = 'wobble' | 'callout' | 'snipe';
+type FriendPerk = 'wobble' | 'callout' | 'snipe' | 'ground';
 /** Why a friend can't get this perk today (only call-outs have a rule: not the same friend two days running). */
 const blockedFor = (f: PerksResponse['friends'][number], perk: FriendPerk) => (perk === 'callout' ? f.blocked.callout : undefined);
 /** "dandan ×2 and Sam": names, one per use, counted. */
@@ -568,12 +618,14 @@ function Perks() {
   const [picking, setPicking] = useState<FriendPerk | null>(null);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<{ perk: FriendPerk; text: string } | null>(null);
+  /** Ground stop: the airline picked before the friend. */
+  const [airline, setAirline] = useState('');
   const p = perks.data;
   if (!p) return null;
   const mine = (r: RecordKey) => p.records.includes(r);
   const send = async (perk: FriendPerk, key: string, name: string) => {
     setSending(true);
-    const err = await sendPerk(perk, key);
+    const err = await sendPerk(perk, key, perk === 'ground' ? airline : undefined);
     setSending(false);
     setPicking(null);
     setError(err ? { perk, text: err } : null);
@@ -582,6 +634,11 @@ function Perks() {
       const t = {
         callout: { title: `You called out ${name}`, body: `They have ${PERKS.calloutHours} h to catch ${aDare(p.calloutTier)}: +${PERKS.calloutWin} to them, or −${PERKS.calloutLoss} to them and +${PERKS.calloutHold} to you.`, icon: Crosshair },
         snipe: { title: `You sniped ${name}`, body: `${pct(PERKS.snipeShare)} of their next catch's XP comes to you. They won't know until they catch it.`, icon: Crosshair },
+        ground: {
+          title: `You grounded ${p.groundAirlines.find((a) => a.icao === airline)?.name ?? airline} for ${name}`,
+          body: `They can't catch it for ${PERKS.groundHours} hours. They'll find out when one flies by.`,
+          icon: PlaneLanding,
+        },
         wobble: { title: `You wobbled ${name}`, body: `Their next catch game plays two rarities harder, and they won't know until it starts. They lose it: +${PERKS.wobbleLoss} to you. They win anyway: +${PERKS.shrugXp} to them.`, icon: Wind },
       }[perk];
       toast({ id: `perk-sent-${perk}-${Date.now()}`, title: t.title, body: t.body, icon: t.icon, accent: INK, durationMs: 7000 });
@@ -625,12 +682,12 @@ function Perks() {
     );
   const pct = (x: number) => `${Math.round(x * 100)}%`;
   const aDare = (t: RarityTier | null) => (t ? dareText(t) : 'a plane as rare as your rarest');
-  // Same order as the Records list above it: Rarest, Top XP, Catches, Types.
+  // Same order as the Records list above it: Rarest, Top XP, Catches, Types, Airlines.
   const rows: { record: RecordKey; label: string; what: string; body: React.ReactNode }[] = [
     {
       record: 'rarest',
       label: 'Rarest',
-      what: `Dare a friend to catch a plane as rare as yours within ${PERKS.calloutHours} h: +${PERKS.calloutWin} to them if they do; if not, they lose ${PERKS.calloutLoss} and you get +${PERKS.calloutHold}.`,
+      what: PERK_WHAT.rarest,
       body: (
         <>
           {!p.calloutToday && (
@@ -645,7 +702,7 @@ function Perks() {
     {
       record: 'biggest',
       label: 'Top XP',
-      what: `${pct(PERKS.tipShare)} of every friend's catch XP, up to ${PERKS.tipCap} a day. They keep all of theirs.`,
+      what: PERK_WHAT.biggest,
       body: (
         <span className="mt-0.5 block text-ink-muted">
           <span className="tabular font-display text-base font-semibold text-ink">{p.tipsToday}</span>/{PERKS.tipCap} XP today. {pct(PERKS.tipShare)} of every friend&rsquo;s catch.
@@ -655,7 +712,7 @@ function Perks() {
     {
       record: 'mostCatches',
       label: 'Catches',
-      what: `${PERKS.snipesPerDay} a day: half of a friend's next catch XP comes to you. They only find out when they catch it.`,
+      what: PERK_WHAT.mostCatches,
       body: (
         <>
           {p.snipedToday.length === 0 && (
@@ -670,7 +727,7 @@ function Perks() {
     {
       record: 'mostTypes',
       label: 'Types',
-      what: `Make friends' catch games two rarities harder, ${PERKS.wobblesPerDay} a day. They lose: +${PERKS.wobbleLoss} to you. They win anyway: +${PERKS.shrugXp} to them.`,
+      what: PERK_WHAT.mostTypes,
       body: (
         <>
           {p.wobbledToday.length === 0 && (
@@ -679,6 +736,36 @@ function Perks() {
             </span>
           )}
           {onFriend('wobble', p.wobbledToday, PERKS.wobblesPerDay, 'Wobbled')}
+        </>
+      ),
+    },
+    {
+      record: 'mostAirlines',
+      label: 'Airlines',
+      what: PERK_WHAT.mostAirlines,
+      body: p.groundToday ? (
+        <span className="mt-0.5 block text-ink-muted">
+          Grounded {p.groundToday.airline} for {p.groundToday.friend} today. One a day.
+        </span>
+      ) : (
+        <>
+          <span className="mt-0.5 block text-ink-muted">Pick an airline, then a friend: they can&rsquo;t catch it for {PERKS.groundHours} hours.</span>
+          {p.groundAirlines.length > 0 && (
+            <select
+              aria-label="Airline to ground"
+              value={airline}
+              onChange={(e) => (setAirline(e.target.value), setError(null))}
+              className="mt-2 h-8 w-full max-w-[16rem] rounded-[3px] bg-paper px-2 text-sm text-ink ring-1 ring-inset ring-ink focus-visible:outline-none focus-visible:ring-2"
+            >
+              <option value="">Choose an airline…</option>
+              {p.groundAirlines.map((a) => (
+                <option key={a.icao} value={a.icao}>
+                  {a.name}
+                </option>
+              ))}
+            </select>
+          )}
+          {airline && onFriend('ground', [], PERKS.groundsPerDay, 'Grounded')}
         </>
       ),
     },

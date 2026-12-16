@@ -4,7 +4,7 @@ import { compass, planePath } from '../lib/format.ts';
 import { useCatches } from '../lib/catches.ts';
 import { useCatch } from '../lib/useCatch.tsx';
 import { CallsignTag, PlaneName } from './CallsignTag.tsx';
-import { CatchTicket, CaughtTicket } from './CatchTicket.tsx';
+import { CatchTicket, CaughtTicket, GroundedTicket } from './CatchTicket.tsx';
 import { FlightData } from './FlightData.tsx';
 import { NoPhoto } from './NoPhoto.tsx';
 
@@ -45,6 +45,8 @@ export function PlaneRow({ plane, selected = false, onSelect }: PlaneRowProps) {
                 <CatchTicket size="sm" tier={plane.tier} typeCode={plane.typeCode} xp={c.reward.xp} onClick={c.start} />
               ) : c.status === 'just-caught' ? (
                 <FlightData size="md" tone="jade" className="animate-rise" text={`+${c.justCaught} XP`} />
+              ) : c.status === 'stopped' && c.stop ? (
+                <GroundedTicket size="sm" by={c.stop.by} />
               ) : c.status === 'caught' ? (
                 <CaughtTicket
                   size="sm"

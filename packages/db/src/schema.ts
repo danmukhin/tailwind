@@ -418,7 +418,10 @@ export const perkUses = pgTable(
     usedAt: timestamp('used_at', { withTimezone: true }),
     /** Wobble: the friend won that game anyway. Call-out: the friend matched it (else the holder kept it). */
     shrugged: boolean('shrugged').notNull().default(false),
-    /** Call-out: the rarity the friend has to match (the holder's rarest that week). Added 2026-12-14. */
+    /**
+     * Call-out: the rarity the friend has to match (the holder's rarest that week). Added 2026-12-14.
+     * Ground stop: the airline (ICAO) the friend can't catch.
+     */
     detail: text('detail'),
   },
   (t) => [primaryKey({ columns: [t.userId, t.perk, t.day] }), index('perk_uses_friend_idx').on(t.friendId)],
