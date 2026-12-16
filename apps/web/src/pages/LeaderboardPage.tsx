@@ -582,7 +582,7 @@ function Perks() {
       const t = {
         callout: { title: `You called out ${name}`, body: `They have ${PERKS.calloutHours} h to catch ${aDare(p.calloutTier)}: +${PERKS.calloutWin} to them, or −${PERKS.calloutLoss} to them and +${PERKS.calloutHold} to you.`, icon: Crosshair },
         snipe: { title: `You sniped ${name}`, body: `${pct(PERKS.snipeShare)} of their next catch's XP comes to you. They won't know until they catch it.`, icon: Crosshair },
-        wobble: { title: `You wobbled ${name}`, body: `Their next catch game runs ${pct(PERKS.wobblePace - 1)} faster, and they won't know until it starts. They lose it: +${PERKS.wobbleLoss} to you. They win anyway: +${PERKS.shrugXp} to them.`, icon: Wind },
+        wobble: { title: `You wobbled ${name}`, body: `Their next catch game plays two rarities harder, and they won't know until it starts. They lose it: +${PERKS.wobbleLoss} to you. They win anyway: +${PERKS.shrugXp} to them.`, icon: Wind },
       }[perk];
       toast({ id: `perk-sent-${perk}-${Date.now()}`, title: t.title, body: t.body, icon: t.icon, accent: INK, durationMs: 7000 });
     }
@@ -670,12 +670,12 @@ function Perks() {
     {
       record: 'mostTypes',
       label: 'Types',
-      what: `Speed up friends' catch games ${pct(PERKS.wobblePace - 1)}, ${PERKS.wobblesPerDay} a day. They lose: +${PERKS.wobbleLoss} to you. They win anyway: +${PERKS.shrugXp} to them.`,
+      what: `Make friends' catch games two rarities harder, ${PERKS.wobblesPerDay} a day. They lose: +${PERKS.wobbleLoss} to you. They win anyway: +${PERKS.shrugXp} to them.`,
       body: (
         <>
           {p.wobbledToday.length === 0 && (
             <span className="mt-0.5 block text-ink-muted">
-              Make a friend&rsquo;s next catch game run {pct(PERKS.wobblePace - 1)} faster. {PERKS.wobblesPerDay} a day, on anyone.
+              Make a friend&rsquo;s next catch game two rarities harder. {PERKS.wobblesPerDay} a day, on anyone.
             </span>
           )}
           {onFriend('wobble', p.wobbledToday, PERKS.wobblesPerDay, 'Wobbled')}

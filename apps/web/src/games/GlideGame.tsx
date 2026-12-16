@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react';
 import { INK, JADE, SKY_100 } from '../lib/format.ts';
 import { gameLoop, gameSfx } from '../lib/gameSound.ts';
 import type { MiniGameProps } from './index.ts';
-import { gamePace } from '../lib/gamePace.ts';
+import { gamePace, wobbleRules } from '../lib/gamePace.ts';
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
@@ -20,9 +20,11 @@ export const GLIDE: Record<RarityTier, { tol: number; speed: number; hold: numbe
   epic: { tol: 0.079, speed: 0.94, hold: 3.4, gust: 0.15, limit: 15 },
   legendary: { tol: 0.074, speed: 1.05, hold: 3.7, gust: 0.18, limit: 16 },
 };
+/** Wobbled (Record perk): two rarities harder (lib/gamePace.ts), plus gusts half as strong again. */
+export const glideRules = (tier: RarityTier, wobbled?: boolean) => wobbleRules(GLIDE, tier, wobbled, (r) => ({ gust: r.gust * 1.5 }));
 
-export function glideSummary(tier: RarityTier): string {
-  const p = GLIDE[tier];
+export function glideSummary(tier: RarityTier, wobbled?: boolean): string {
+  const p = glideRules(tier, wobbled);
   return `Hold it for ${p.hold} s.${p.gust ? ' Gusts on.' : ''}`;
 }
 
@@ -63,8 +65,8 @@ const KEYS: Record<string, Dir> = { ArrowLeft: 'left', ArrowRight: 'right', Arro
  * they cross and the lock meter fills; drift off and it drains. A miss: the meter drains to empty
  * after you'd got going, or time runs out. From rare up, gusts shove the diamond now and then.
  */
-export function GlideGame({ tier, onMiss, onWin }: MiniGameProps) {
-  const p = GLIDE[tier];
+export function GlideGame({ tier, wobbled, onMiss, onWin }: MiniGameProps) {
+  const p = glideRules(tier, wobbled);
   const rootRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const locRef = useRef<SVGLineElement>(null);

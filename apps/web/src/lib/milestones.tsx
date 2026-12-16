@@ -19,7 +19,7 @@ const PERK_LINE: Record<RecordKey, string> = {
   biggest: `${Math.round(PERKS.tipShare * 100)}% of every friend's catch XP comes to you, up to ${PERKS.tipCap} a day.`,
   rarest: `Dare a friend to catch a plane as rare as your rarest, once a day. Miss it and they lose ${PERKS.calloutLoss}.`,
   mostCatches: `Snipe friends ${PERKS.snipesPerDay} times a day: half of their next catch's XP comes to you.`,
-  mostTypes: `Make friends' catch games run ${Math.round((PERKS.wobblePace - 1) * 100)}% faster, ${PERKS.wobblesPerDay} a day. If they lose, they pay you ${PERKS.wobbleLoss}.`,
+  mostTypes: `Make friends' catch games two rarities harder, ${PERKS.wobblesPerDay} a day. If they lose, they pay you ${PERKS.wobbleLoss}.`,
 };
 
 /** "a, b and c" */

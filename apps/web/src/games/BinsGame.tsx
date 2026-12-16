@@ -1,7 +1,7 @@
 import type { RarityTier } from '@tw/shared';
 import type { MiniGameProps } from './index.ts';
 import { CanvasGame } from './canvas/CanvasGame.tsx';
-import { atTier, C, clamp, H, L, Li, lv, rnd, sfx, text, W, type CanvasGameDef } from './canvas/kit.ts';
+import { atTier, C, clamp, H, L, Li, lv, rnd, sfx, text, W, type CanvasGameDef, wobbling } from './canvas/kit.ts';
 
 /**
  * Overhead bins (2026-12-14, from the user's picks): looking up at a row of five overhead bins.
@@ -74,7 +74,7 @@ const def: CanvasGameDef<{ bins: Bin[]; fallen: Fallen[]; slammed: number; need:
   step(s, dt, api) {
     s.next -= dt;
     const open = s.bins.filter((b) => b.st !== 'shut').length;
-    if (s.next <= 0 && open < Li(2, 3, 3)) {
+    if (s.next <= 0 && open < Li(2, 3, 3) + (wobbling() ? 1 : 0)) {
       const shut = s.bins.filter((b) => b.st === 'shut' && b.door < 0.05);
       const b = shut[Math.floor(Math.random() * shut.length)];
       if (b) {
@@ -299,7 +299,7 @@ const def: CanvasGameDef<{ bins: Bin[]; fallen: Fallen[]; slammed: number; need:
   },
 };
 
-export const binsSummary = (tier: RarityTier) => atTier(tier, () => `Slam ${Li(8, 10, 12)} bins shut. Leave the hands alone.`);
+export const binsSummary = (tier: RarityTier, wobbled?: boolean) => atTier(tier, () => `Slam ${Li(8, 10, 12)} bins shut. Leave the hands alone.`, wobbled);
 
 export function BinsGame(props: MiniGameProps) {
   return <CanvasGame def={def} {...props} />;

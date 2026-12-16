@@ -5,7 +5,7 @@ import { DANGER, INK, INK_MUTED, PLANE_PATH, SKY_100, SKY_200 } from '../lib/for
 import { gameLoop, gameSfx } from '../lib/gameSound.ts';
 import { useReducedMotion } from '../lib/motion.ts';
 import type { MiniGameProps } from './index.ts';
-import { gamePace } from '../lib/gamePace.ts';
+import { gamePace, wobbleRules } from '../lib/gamePace.ts';
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
@@ -21,12 +21,14 @@ export const CROSSWIND: Record<RarityTier, { gust: number; every: number; flip: 
   epic: { gust: 1.07, every: 0.95, flip: 0.78, seconds: 9 },
   legendary: { gust: 1.13, every: 0.85, flip: 0.85, seconds: 9.5 },
 };
+/** Wobbled (Record perk): two rarities harder (lib/gamePace.ts), plus the wind changes a fifth more often. */
+export const crosswindRules = (tier: RarityTier, wobbled?: boolean) => wobbleRules(CROSSWIND, tier, wobbled, (r) => ({ every: r.every * 0.8, flip: Math.min(0.95, r.flip) }));
 
 /** Knots shown per unit of wind (display only). */
 const KT = 30;
 
-export function crosswindSummary(tier: RarityTier): string {
-  const p = CROSSWIND[tier];
+export function crosswindSummary(tier: RarityTier, wobbled?: boolean): string {
+  const p = crosswindRules(tier, wobbled);
   return `Wind up to ${Math.round(p.gust * KT)} kt${p.flip ? ', switching sides' : ''}. ${p.seconds} s to touchdown.`;
 }
 
@@ -84,8 +86,8 @@ function strip(d1: number, d2: number, a: number, b: number): string {
  * past an edge is a miss and the approach starts again. Rarer planes get stronger, more frequent
  * gusts that switch sides. A windsock and the rain show each gust a beat before it arrives.
  */
-export function CrosswindGame({ tier, onMiss, onWin }: MiniGameProps) {
-  const p = CROSSWIND[tier];
+export function CrosswindGame({ tier, wobbled, onMiss, onWin }: MiniGameProps) {
+  const p = crosswindRules(tier, wobbled);
   const rootRef = useRef<HTMLDivElement>(null);
   const dashRef = useRef<SVGPathElement>(null);
   const zoneRef = useRef<SVGPathElement>(null);

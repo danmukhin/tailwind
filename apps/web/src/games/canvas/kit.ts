@@ -29,19 +29,32 @@ export const C = {
  * plays at a time), read by the games through L().
  */
 let level = 0;
+let wobble = false;
 const LEVEL: Record<RarityTier, number> = { common: 0, uncommon: 0.25, rare: 0.5, epic: 0.75, legendary: 1 };
-export const setLevel = (tier: RarityTier) => {
-  level = LEVEL[tier];
+/**
+ * Record perk "Wobble": two rarities harder (0.5), and past legendary at most one step on (1.25; L()
+ * carries on from rare to legendary), like the other games (lib/gamePace.ts). Each canvas game adds
+ * its own twist where it reads wobbling().
+ */
+const levelOf = (tier: RarityTier, wobbled?: boolean) => (wobbled ? Math.min(1.25, LEVEL[tier] + 0.5) : LEVEL[tier]);
+export const setLevel = (tier: RarityTier, wobbled?: boolean) => {
+  level = levelOf(tier, wobbled);
+  wobble = !!wobbled;
 };
 export const lv = () => level;
+/** The running game is wobbled: the game's own twist goes on top of the higher level. */
+export const wobbling = () => wobble;
 /** Work something out at a given rarity (summaries), leaving the running game's level alone. */
-export function atTier<T>(tier: RarityTier, fn: () => T): T {
+export function atTier<T>(tier: RarityTier, fn: () => T, wobbled?: boolean): T {
   const was = level;
-  level = LEVEL[tier];
+  const wasWobble = wobble;
+  level = levelOf(tier, wobbled);
+  wobble = !!wobbled;
   try {
     return fn();
   } finally {
     level = was;
+    wobble = wasWobble;
   }
 }
 /** A value by rarity: `common`, `rare` and `legendary`, with uncommon and epic in between. */

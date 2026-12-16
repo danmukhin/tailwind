@@ -1043,9 +1043,17 @@ page, 2026-12-11, because the old page "looked very AI": generic icons, a podium
     and a first zone sits on that friend's home ("the catch one isnt good cause it lets you see your
     friends zones"); it's gone from the API and the map.
   - **Types, Wobble**: 5 a day, on any friends (the same one more than once too); each makes one of
-    their catch games run 50% faster (every game reads `gamePace()` from
-    `apps/web/src/lib/gamePace.ts`; 15%, then 30% until the user's "make the wobble worse, no one is
-    noticing it", 2026-12-14), and the whole game panel keeps swaying while you play (not with
+    their catch games much harder, each its own way (2026-12-16, the user: "the wobble needs to be
+    adjusted for each game please. but it needs to make it significantly harder"): the game plays two
+    rarities harder (`wobbleRules` in `apps/web/src/lib/gamePace.ts`; a wobbled epic or legendary
+    goes one step past legendary, the numbers carrying on from epic to legendary; the canvas games
+    play at level +0.5, at most 1.25, `canvas/kit.ts`), plus a twist of its own (one more lock, an
+    extra storm, the hawk always out, two more lookalikes...) and its own speed-up, 1× to 1.1×
+    (`WOBBLE` in `apps/web/src/games/index.ts`, which also words the banner: "This game plays two
+    rarities harder, with one more lock"). The wobble lands just after the dialog opens, so the game
+    remounts with the harder rules; radar lock restarts its sweep on them. It used to be the same
+    speed-up for every game (15%, 30%, then 50% after "make the wobble worse, no one is noticing it",
+    2026-12-14). The whole game panel keeps swaying while you play (not with
     reduced motion), a bird flaps across the top and a red "Wobbled by dan" label shows. Winning it anyway pays them +15 ("SHRUGGED OFF +15 XP" stamp). Losing it (the plane gets
     away, or they close the game) moves 15 from them to the wobbler (the user: "wobble should give
     something to the person wobbled", picked "Loser pays the wobbler"): the game calls

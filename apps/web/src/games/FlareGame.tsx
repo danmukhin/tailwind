@@ -5,7 +5,7 @@ import { DANGER, INK, INK_FAINT, INK_MUTED, JADE, SKY_100, SKY_200 } from '../li
 import { gameLoop, gameSfx } from '../lib/gameSound.ts';
 import { useReducedMotion } from '../lib/motion.ts';
 import type { MiniGameProps } from './index.ts';
-import { gamePace } from '../lib/gamePace.ts';
+import { gamePace, wobbleRules } from '../lib/gamePace.ts';
 
 /**
  * Flare, by rarity. slope: how steep the approach is (height lost per unit flown), zone: length
@@ -20,13 +20,15 @@ export const FLARE: Record<RarityTier, { slope: number; zone: number; hard: numb
   epic: { slope: 0.75, zone: 19, hard: 5, gust: 2, speed: 13.5 },
   legendary: { slope: 0.8, zone: 16, hard: 4.75, gust: 2.5, speed: 14 },
 };
+/** Wobbled (Record perk): two rarities harder (lib/gamePace.ts), plus a touchdown zone 15% shorter. */
+export const flareRules = (tier: RarityTier, wobbled?: boolean) => wobbleRules(FLARE, tier, wobbled, (r) => ({ zone: r.zone * 0.85 }));
 
 /** Feet per minute shown per unit of sink (display only). */
 const FPM = 60;
 const fpm = (vs: number) => Math.round((vs * FPM) / 10) * 10;
 
-export function flareSummary(tier: RarityTier): string {
-  const p = FLARE[tier];
+export function flareSummary(tier: RarityTier, wobbled?: boolean): string {
+  const p = flareRules(tier, wobbled);
   return `Touch down under ${fpm(p.hard)} fpm${p.gust ? ', with gusts near the ground' : ' in calm air'}.`;
 }
 
@@ -78,8 +80,8 @@ const AIRLINER = [
  * approach starts again. Rarer planes come in steeper and faster, with a shorter zone, a stricter
  * limit and (from rare) gusts near the ground.
  */
-export function FlareGame({ tier, onMiss, onWin }: MiniGameProps) {
-  const p = FLARE[tier];
+export function FlareGame({ tier, wobbled, onMiss, onWin }: MiniGameProps) {
+  const p = flareRules(tier, wobbled);
   const reduced = useReducedMotion();
   const reducedRef = useRef(reduced);
   reducedRef.current = reduced;

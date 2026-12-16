@@ -5,7 +5,7 @@ import { DANGER, INK, JADE, PLANE_PATHS, SKY_100 } from '../lib/format.ts';
 import { gameLoop, gameSfx } from '../lib/gameSound.ts';
 import { useReducedMotion } from '../lib/motion.ts';
 import type { MiniGameProps } from './index.ts';
-import { gamePace } from '../lib/gamePace.ts';
+import { gamePace, wobbleRules } from '../lib/gamePace.ts';
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
@@ -26,9 +26,11 @@ export const DEICE: Record<RarityTier, { patches: number; size: number; seconds:
   epic: { patches: 8, size: 5.5, seconds: 11.5, regrow: 1.7, snow: 3.6 },
   legendary: { patches: 9, size: 5.5, seconds: 12, regrow: 2, snow: 3 },
 };
+/** Wobbled (Record perk): two rarities harder (lib/gamePace.ts), plus a second less on the clock. */
+export const deiceRules = (tier: RarityTier, wobbled?: boolean) => wobbleRules(DEICE, tier, wobbled, (r) => ({ seconds: r.seconds - 1 }));
 
-export function deiceSummary(tier: RarityTier): string {
-  const p = DEICE[tier];
+export function deiceSummary(tier: RarityTier, wobbled?: boolean): string {
+  const p = deiceRules(tier, wobbled);
   return `${p.patches} icy patches in ${p.seconds} s.${p.snow ? ' It’s snowing: watch for flakes landing on cleared wing.' : ' Ice you leave grows back.'}`;
 }
 
@@ -114,8 +116,8 @@ function crystal(r: number): string {
  * partly back (every patch at least half its size). Patches you leave half-sprayed slowly grow
  * back, and from rare it snows on spots you've cleared (see DEICE).
  */
-export function DeiceGame({ tier, plane, onMiss, onWin }: MiniGameProps) {
-  const p = DEICE[tier];
+export function DeiceGame({ tier, wobbled, plane, onMiss, onWin }: MiniGameProps) {
+  const p = deiceRules(tier, wobbled);
   const shape = planeShapeFor(plane?.typeCode);
   const reduced = useReducedMotion();
   const reducedRef = useRef(reduced);

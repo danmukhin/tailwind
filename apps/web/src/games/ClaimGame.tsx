@@ -5,7 +5,7 @@ import { DANGER, INK, INK_FAINT, INK_MUTED, SKY_100, SKY_200 } from '../lib/form
 import { gameSfx } from '../lib/gameSound.ts';
 import { useReducedMotion } from '../lib/motion.ts';
 import type { MiniGameProps } from './index.ts';
-import { gamePace } from '../lib/gamePace.ts';
+import { gamePace, wobbleRules } from '../lib/gamePace.ts';
 
 /**
  * Baggage claim, by rarity. need: your bags to grab, bags: how many ride the carousel, speed:
@@ -22,9 +22,11 @@ export const CLAIM: Record<RarityTier, { need: number; bags: number; speed: numb
   epic: { need: 6, bags: 13, speed: 56, seconds: 12, lookalikes: 5 },
   legendary: { need: 6, bags: 14, speed: 60, seconds: 12, lookalikes: 5 },
 };
+/** Wobbled (Record perk): two rarities harder (lib/gamePace.ts), plus two more lookalikes. */
+export const claimRules = (tier: RarityTier, wobbled?: boolean) => wobbleRules(CLAIM, tier, wobbled, (r) => ({ lookalikes: r.lookalikes + 2 }));
 
-export function claimSummary(tier: RarityTier): string {
-  const p = CLAIM[tier];
+export function claimSummary(tier: RarityTier, wobbled?: boolean): string {
+  const p = claimRules(tier, wobbled);
   return `Grab your ${p.need} bags in ${p.seconds} s.${p.lookalikes ? ' Watch for lookalikes.' : ''}`;
 }
 
@@ -93,8 +95,8 @@ interface Look {
  * them all before the clock runs out (running out is a miss, and the clock starts again). Rarer
  * planes run the belt faster, with more bags and lookalikes in your colour without the ribbon.
  */
-export function ClaimGame({ tier, onMiss, onWin }: MiniGameProps) {
-  const p = CLAIM[tier];
+export function ClaimGame({ tier, wobbled, onMiss, onWin }: MiniGameProps) {
+  const p = claimRules(tier, wobbled);
   const reduced = useReducedMotion();
   const reducedRef = useRef(reduced);
   reducedRef.current = reduced;

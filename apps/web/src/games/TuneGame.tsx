@@ -1,7 +1,7 @@
 import gsap from 'gsap';
 import { useEffect, useRef } from 'react';
 import { gameLoop, gameSfx } from '../lib/gameSound.ts';
-import { TUNE, TUNE_LIMIT_S, type MiniGameProps } from './index.ts';
+import { tuneRules, TUNE_LIMIT_S, type MiniGameProps } from './index.ts';
 import { gamePace } from '../lib/gamePace.ts';
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
@@ -12,8 +12,8 @@ const POINTS = 64;
  * fills. Drift out and it drains. The waveform above goes from static to a clean signal the
  * closer you are. A miss: the meter drains to empty after you'd got going, or time runs out.
  */
-export function TuneGame({ tier, onMiss, onWin }: MiniGameProps) {
-  const p = TUNE[tier];
+export function TuneGame({ tier, wobbled, onMiss, onWin }: MiniGameProps) {
+  const p = tuneRules(tier, wobbled);
   const rootRef = useRef<HTMLDivElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
   const bandRef = useRef<HTMLDivElement>(null);

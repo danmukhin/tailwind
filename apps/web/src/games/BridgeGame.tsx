@@ -5,7 +5,7 @@ import { DANGER, INK, INK_MUTED, JADE, SKY_100, SKY_200 } from '../lib/format.ts
 import { gameLoop, gameSfx } from '../lib/gameSound.ts';
 import { useReducedMotion } from '../lib/motion.ts';
 import type { MiniGameProps } from './index.ts';
-import { gamePace } from '../lib/gamePace.ts';
+import { gamePace, wobbleRules } from '../lib/gamePace.ts';
 
 /**
  * Jet bridge, by rarity. sweep: how fast the cab slides up and down beside the plane (viewBox
@@ -20,9 +20,11 @@ export const BRIDGE: Record<RarityTier, { sweep: number; door: number; roll: num
   epic: { sweep: 32, door: 7.75, roll: 23, zone: 3.3 },
   legendary: { sweep: 35, door: 7.25, roll: 25, zone: 3 },
 };
+/** Wobbled (Record perk): two rarities harder (lib/gamePace.ts), plus a smaller door. */
+export const bridgeRules = (tier: RarityTier, wobbled?: boolean) => wobbleRules(BRIDGE, tier, wobbled, (r) => ({ door: r.door - 0.35 }));
 
-export function bridgeSummary(tier: RarityTier): string {
-  const b = BRIDGE[tier];
+export function bridgeSummary(tier: RarityTier, wobbled?: boolean): string {
+  const b = bridgeRules(tier, wobbled);
   const pace = b.sweep <= 23 ? 'A slow bridge' : b.sweep <= 30 ? 'A quicker bridge' : 'A fast bridge';
   const box = b.zone >= 4.5 ? 'a big stopping box' : b.zone >= 3.8 ? 'a smaller stopping box' : 'a small stopping box';
   return `${pace} and ${box}.`;
@@ -58,8 +60,8 @@ type Phase = 'aim' | 'wait' | 'roll' | 'back' | 'done';
  * is a miss and it pulls back to roll again; a tap that isn't level with the door is a miss too,
  * and it keeps sliding.
  */
-export function BridgeGame({ tier, onMiss, onWin }: MiniGameProps) {
-  const p = BRIDGE[tier];
+export function BridgeGame({ tier, wobbled, onMiss, onWin }: MiniGameProps) {
+  const p = bridgeRules(tier, wobbled);
   const reduced = useReducedMotion();
   const reducedRef = useRef(reduced);
   reducedRef.current = reduced;

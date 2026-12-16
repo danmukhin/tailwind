@@ -1,7 +1,7 @@
 import type { RarityTier } from '@tw/shared';
 import type { MiniGameProps } from './index.ts';
 import { CanvasGame } from './canvas/CanvasGame.tsx';
-import { atTier, C, H, L, Li, rnd, sfx, text, W, type CanvasGameDef } from './canvas/kit.ts';
+import { atTier, C, H, L, Li, rnd, sfx, text, W, type CanvasGameDef, wobbling } from './canvas/kit.ts';
 
 /**
  * Stack the cans (2026-12-14, from the user's picks): a crane swings a cargo can (a ULD) left and
@@ -77,7 +77,7 @@ const def: CanvasGameDef<Stack> = {
   label: 'Stack the cans. Tap to drop each cargo can right on top of the stack.',
   init() {
     const w0 = L(84, 78, 72);
-    return { stack: [{ x: 160 - w0 / 2, w: w0 }], w0, cx: 60, dir: 1, cw: w0, drop: null, bits: [], wait: 0.15, stacked: 0, need: Li(6, 7, 8), cam: 0, flash: 0 };
+    return { stack: [{ x: 160 - w0 / 2, w: w0 }], w0, cx: 60, dir: 1, cw: w0, drop: null, bits: [], wait: 0.15, stacked: 0, need: Li(6, 7, 8) + (wobbling() ? 2 : 0), cam: 0, flash: 0 };
   },
   step(s, dt, api) {
     s.flash = Math.max(0, s.flash - dt * 3);
@@ -222,7 +222,7 @@ const def: CanvasGameDef<Stack> = {
   },
 };
 
-export const stackSummary = (tier: RarityTier) => atTier(tier, () => `Stack ${Li(6, 7, 8)} cargo cans. Overhangs get cut off.`);
+export const stackSummary = (tier: RarityTier, wobbled?: boolean) => atTier(tier, () => `Stack ${Li(6, 7, 8) + (wobbling() ? 2 : 0)} cargo cans. Overhangs get cut off.`, wobbled);
 
 export function StackGame(props: MiniGameProps) {
   return <CanvasGame def={def} {...props} />;

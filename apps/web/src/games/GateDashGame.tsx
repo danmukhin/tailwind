@@ -1,7 +1,7 @@
 import type { RarityTier } from '@tw/shared';
 import type { MiniGameProps } from './index.ts';
 import { CanvasGame } from './canvas/CanvasGame.tsx';
-import { atTier, C, H, L, rnd, sfx, side, text, W, type CanvasGameDef } from './canvas/kit.ts';
+import { atTier, C, H, L, rnd, wobbling, sfx, side, text, W, type CanvasGameDef } from './canvas/kit.ts';
 
 /**
  * Gate dash (2026-12-14, from the user's picks; jump only, since swiping to slide was too hard): side
@@ -39,6 +39,8 @@ interface Dash {
 const SIZE: Record<Kind, { w: number; h: number }> = { bag: { w: 16, h: 20 }, stroller: { w: 26, h: 24 }, bucket: { w: 22, h: 14 } };
 const GY = 176;
 const base = () => L(140, 160, 180);
+/** Seconds to spare at a clean run. Wobbled (Record perk): one less. */
+const spare = () => L(6, 4.5, 3.5) - (wobbling() ? 1 : 0);
 const onWalk = (s: Dash) => s.walks.some(([a, b]) => s.dist + 60 >= a && s.dist + 60 <= b);
 const speed = (s: Dash) => base() * (onWalk(s) ? 1.5 : 1) * (s.sprint > 0 ? 1.18 : 1) * (s.stumble > 0 ? 0.3 : 1);
 const jump = (s: Dash) => {
@@ -53,7 +55,7 @@ const def: CanvasGameDef<Dash> = {
     // Moving walkways: stretches of the run that go 1.5 times as fast.
     const walks: [number, number][] = [];
     for (let x = 380; x < D - 300; x += rnd(560, 760)) walks.push([x, x + rnd(220, 300)]);
-    return { y: 0, vy: 0, dist: 0, D, T: D / (base() * 1.12) + L(6, 4.5, 3.5), obs: [], nextAt: 260, inv: 0, stumble: 0, t: 0, clock: 0, streak: 0, sprint: 0, walks, puffs: [], buffer: 0 };
+    return { y: 0, vy: 0, dist: 0, D, T: D / (base() * 1.12) + spare(), obs: [], nextAt: 260, inv: 0, stumble: 0, t: 0, clock: 0, streak: 0, sprint: 0, walks, puffs: [], buffer: 0 };
   },
   step(s, dt, api) {
     s.t += dt;
@@ -297,8 +299,8 @@ const def: CanvasGameDef<Dash> = {
   },
 };
 
-export const dashSummary = (tier: RarityTier) =>
-  atTier(tier, () => `Jump the bags and strollers and reach the gate in ${Math.ceil(L(1900, 2300, 2700) / (base() * 1.12) + L(6, 4.5, 3.5))} s.`);
+export const dashSummary = (tier: RarityTier, wobbled?: boolean) =>
+  atTier(tier, () => `Jump the bags and strollers and reach the gate in ${Math.ceil(L(1900, 2300, 2700) / (base() * 1.12) + spare())} s.`, wobbled);
 
 export function GateDashGame(props: MiniGameProps) {
   return <CanvasGame def={def} {...props} />;

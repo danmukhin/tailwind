@@ -5,7 +5,7 @@ import { DANGER, INK, INK_FAINT, INK_MUTED, JADE, SKY_100, SKY_200 } from '../li
 import { gameSfx } from '../lib/gameSound.ts';
 import { useReducedMotion } from '../lib/motion.ts';
 import type { MiniGameProps } from './index.ts';
-import { gamePace } from '../lib/gamePace.ts';
+import { gamePace, wobbleRules } from '../lib/gamePace.ts';
 
 /**
  * TSA screening, by rarity. need: bags with something banned to stop, speed: how fast the belt
@@ -21,9 +21,11 @@ export const TSA: Record<RarityTier, { need: number; speed: number; gap: number;
   epic: { need: 8, speed: 35, gap: 0.85, window: 26, red: false },
   legendary: { need: 9, speed: 38, gap: 0.8, window: 24, red: false },
 };
+/** Wobbled (Record perk): two rarities harder (lib/gamePace.ts), plus an X-ray window 3 narrower and one more bag to stop. */
+export const tsaRules = (tier: RarityTier, wobbled?: boolean) => wobbleRules(TSA, tier, wobbled, (r) => ({ window: r.window - 3, need: r.need + 1 }));
 
-export function tsaSummary(tier: RarityTier): string {
-  const p = TSA[tier];
+export function tsaSummary(tier: RarityTier, wobbled?: boolean): string {
+  const p = tsaRules(tier, wobbled);
   return `Stop ${p.need} bags with something banned.${p.red ? ' Banned things show red.' : ' Spot them by shape.'}`;
 }
 
@@ -96,8 +98,8 @@ interface Bag {
  * scissors, a knife) to pull it off the belt. Letting one through, or pulling a clean bag, is a
  * miss. Stop enough of them to win. Rarer planes run the belt faster with a narrower window.
  */
-export function TsaGame({ tier, onMiss, onWin }: MiniGameProps) {
-  const p = TSA[tier];
+export function TsaGame({ tier, wobbled, onMiss, onWin }: MiniGameProps) {
+  const p = tsaRules(tier, wobbled);
   const id = useId().replace(/:/g, '');
   const reduced = useReducedMotion();
   const reducedRef = useRef(reduced);

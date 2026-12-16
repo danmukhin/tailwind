@@ -1,7 +1,7 @@
 import type { RarityTier } from '@tw/shared';
 import type { MiniGameProps } from './index.ts';
 import { CanvasGame } from './canvas/CanvasGame.tsx';
-import { atTier, C, H, L, Li, rnd, sfx, side, text, W, type CanvasGameDef } from './canvas/kit.ts';
+import { atTier, C, H, L, Li, rnd, wobbling, sfx, side, text, W, type CanvasGameDef } from './canvas/kit.ts';
 
 /**
  * Loop the loop (2026-12-14, from the user's picks; one course per rarity instead of many loops): a
@@ -36,6 +36,8 @@ interface Loop {
 const hw = () => L(19, 15, 12);
 /** How many loops a course has: 1 on commons, 1 or 2 uncommon, 2 rare, 2 or 3 epic, 3 legendary. */
 const loopCount = () => L(1, 2, 3);
+/** Seconds to fly the course. Wobbled (Record perk): one less. */
+const seconds = () => L(12, 12, 11) - (wobbling() ? 1 : 0);
 
 /**
  * A new random course every game (the user, 2026-12-14: "random courses for the loop game that are
@@ -141,7 +143,7 @@ const def: CanvasGameDef<Loop> = {
   label: 'Loop the loop. Put your finger on the plane and drag it along the green course to the flag.',
   init: () => {
     const path = course();
-    return { path, prog: 0, cp: 0, x: path[0]!.x, y: path[0]!.y, ang: 0, fx: 0, fy: 0, armed: false, out: 0, left: L(12, 12, 11), trail: [], flash: 0, bad: 0, t: 0 };
+    return { path, prog: 0, cp: 0, x: path[0]!.x, y: path[0]!.y, ang: 0, fx: 0, fy: 0, armed: false, out: 0, left: seconds(), trail: [], flash: 0, bad: 0, t: 0 };
   },
   step(s, dt, api) {
     s.t += dt;
@@ -309,13 +311,13 @@ const def: CanvasGameDef<Loop> = {
   },
 };
 
-export const loopSummary = (tier: RarityTier) =>
+export const loopSummary = (tier: RarityTier, wobbled?: boolean) =>
   atTier(tier, () => {
     const n = loopCount(),
       lo = Math.floor(n),
       loops = n > lo ? `${lo} or ${lo + 1} loops` : lo === 1 ? 'one loop' : `${lo} loops`;
-    return `Drag the plane along a random course: ${loops} in ${Math.round(L(12, 12, 11))} s.`;
-  });
+    return `Drag the plane along a random course: ${loops} in ${Math.round(seconds())} s.`;
+  }, wobbled);
 
 export function LoopGame(props: MiniGameProps) {
   return <CanvasGame def={def} {...props} />;

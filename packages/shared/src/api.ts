@@ -200,9 +200,12 @@ export const PERKS = {
   tipShare: 0.05,
   /** up to this much a day. */
   tipCap: 50,
-  /** Wobble (Types): this many a day; each makes a friend's next catch game run this much faster, */
+  /**
+   * Wobble (Types): this many a day; each makes a friend's next catch game two rarities harder, with
+   * a twist and a speed-up of its own (WOBBLE in apps/web/src/games/index.ts; it was 1.5x faster
+   * everywhere until 2026-12-16),
+   */
   wobblesPerDay: 5,
-  wobblePace: 1.5,
   /** winning it anyway pays them this, */
   shrugXp: 15,
   /** and losing it (the plane gets away, or they walk away) moves this from them to the wobbler. */

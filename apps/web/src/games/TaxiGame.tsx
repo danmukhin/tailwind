@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { DANGER, INK, planePath } from '../lib/format.ts';
 import { gameLoop, gameSfx } from '../lib/gameSound.ts';
 import type { MiniGameProps } from './index.ts';
-import { gamePace } from '../lib/gamePace.ts';
+import { gamePace, wobbleRules } from '../lib/gamePace.ts';
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 const RAD = Math.PI / 180;
@@ -21,9 +21,11 @@ export const TAXI: Record<RarityTier, { speed: number; half: number; turns: numb
   epic: { speed: 17.5, half: 4.35, turns: 4, leg: 29, turn: [60, 115] },
   legendary: { speed: 18.5, half: 4, turns: 5, leg: 28, turn: [60, 125] },
 };
+/** Wobbled (Record perk): two rarities harder (lib/gamePace.ts), plus one more corner (never sharper than 130°). */
+export const taxiRules = (tier: RarityTier, wobbled?: boolean) => wobbleRules(TAXI, tier, wobbled, (r) => ({ turns: r.turns + 1, turn: [r.turn[0], Math.min(130, r.turn[1])] as [number, number] }));
 
-export function taxiSummary(tier: RarityTier): string {
-  const p = TAXI[tier];
+export function taxiSummary(tier: RarityTier, wobbled?: boolean): string {
+  const p = taxiRules(tier, wobbled);
   const width = p.half >= 6 ? 'a wide taxiway' : p.half >= 5 ? 'a narrower taxiway' : 'a narrow taxiway';
   return `${p.turns} corners on ${width}.`;
 }
@@ -93,8 +95,8 @@ const headingOf = (a: Pt, b: Pt) => Math.atan2(b.x - a.x, -(b.y - a.y)) / RAD;
  * round the corners to the runway's hold-short bars. Leaving the taxiway is a miss and it starts
  * again from the last straight.
  */
-export function TaxiGame({ tier, plane, onMiss, onWin }: MiniGameProps) {
-  const p = TAXI[tier];
+export function TaxiGame({ tier, wobbled, plane, onMiss, onWin }: MiniGameProps) {
+  const p = taxiRules(tier, wobbled);
   const route = useMemo(() => makeRoute(p.turns, p.leg, p.turn), [p]);
   const geo = useMemo(() => {
     // Drawn from a little behind the start, so the plane begins on the taxiway, not at its end.

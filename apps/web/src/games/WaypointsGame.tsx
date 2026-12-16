@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { DANGER, INK, planePath } from '../lib/format.ts';
 import { gameSfx } from '../lib/gameSound.ts';
 import { useReducedMotion } from '../lib/motion.ts';
-import { WAYPOINTS, type MiniGameProps } from './index.ts';
+import { waypointsRules, type MiniGameProps } from './index.ts';
 import { gamePace } from '../lib/gamePace.ts';
 
 interface Pt {
@@ -57,8 +57,8 @@ const LEG_S = 0.35;
  * the ones you've flown). From uncommon, storm cells sit on the chart and tapping one is a miss;
  * from rare, the waypoints slide around while their ring closes.
  */
-export function WaypointsGame({ tier, plane, onMiss, onWin }: MiniGameProps) {
-  const p = WAYPOINTS[tier];
+export function WaypointsGame({ tier, wobbled, plane, onMiss, onWin }: MiniGameProps) {
+  const p = waypointsRules(tier, wobbled);
   const reduced = useReducedMotion();
   const [storms] = useState(() => makeStorms(p.storms));
   const [flown, setFlown] = useState(0);

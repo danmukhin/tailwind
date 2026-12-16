@@ -1,4 +1,5 @@
 import type { RarityTier } from '@tw/shared';
+import { wobbleRules } from './gamePace.ts';
 
 /**
  * Radar lock difficulty, by rarity. Tap while the sweep line is inside the lock zone.
@@ -28,6 +29,16 @@ export const LOCK_RULES: Record<RarityTier, LockRules> = {
   epic: { locks: 3, sweepSeconds: 1.25, zoneDeg: 25, driftDeg: 10, summary: 'Three locks. The target drifts.' },
   legendary: { locks: 3, sweepSeconds: 1.17, zoneDeg: 23, driftDeg: 14, summary: 'Three locks on a narrow, drifting target.' },
 };
+
+/**
+ * The rules a game plays by. Wobbled (Record perk): two rarities harder plus one more lock, on the
+ * reversing sweep (WOBBLE in games/index.ts).
+ */
+export const lockRules = (tier: RarityTier, wobbled?: boolean): LockRules =>
+  wobbleRules(LOCK_RULES, tier, wobbled, (r) => {
+    const locks = r.locks + 1;
+    return { locks, summary: `${['', 'One', 'Two', 'Three', 'Four', 'Five'][locks] ?? locks} locks on a narrow${r.driftDeg ? ', drifting' : ''} target. The sweep reverses after each.` };
+  });
 
 export const MAX_MISSES = 3;
 export const SPEEDUP = 0.94; // multiply revolution time after each lock

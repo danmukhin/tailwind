@@ -22,7 +22,7 @@ import {
   CLEAN_BONUS,
   DRIFT_SECONDS,
   judgeTap,
-  LOCK_RULES,
+  lockRules,
   MAX_MISSES,
   polar,
   SPEEDUP,
@@ -30,7 +30,7 @@ import {
   wedgePath,
 } from '../lib/radarLock.ts';
 import { useSpot } from '../lib/spot.tsx';
-import { GAME_INFO, gameFor, type GameKind } from '../games/index.ts';
+import { GAME_INFO, gameFor, WOBBLE, type GameKind } from '../games/index.ts';
 import { GAME_COMPONENTS } from '../games/all.ts';
 import { armGameKeys } from '../lib/gameKeys.ts';
 import { holdSelection, noContextMenu } from '../lib/gameTouch.ts';
@@ -103,7 +103,7 @@ const REEL_MS = 850;
 
 /**
  * Catch mini-game. GSAP tweens plain objects for the sweep angle and the zone drift;
- * a tap reads both and judges hit / early / late. Difficulty comes from LOCK_RULES by rarity.
+ * a tap reads both and judges hit / early / late. Difficulty comes from lockRules by rarity (harder when wobbled).
  */
 /** A bonus stamp's width for its text (10px bold Barlow Semi Condensed, letter-spaced). */
 const stampWidth = (text: string) => Math.round(text.length * 5.2 + 8);
@@ -113,7 +113,12 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
   const Game = GAME_COMPONENTS[kind];
   const { spot } = useSpot();
   const queryClient = useQueryClient();
-  const rules = LOCK_RULES[plane.tier];
+  // Record perk "Wobble" (set below, once the server says who wobbled this game).
+  const [wobbleBy, setWobbleBy] = useState<string | null>(null);
+  const rules = lockRules(plane.tier, !!wobbleBy);
+  /** The rules for the sweep and drift tweens, which outlive a render (a wobble can land mid-game). */
+  const rulesRef = useRef(rules);
+  rulesRef.current = rules;
   const reduceMotion = useRef(window.matchMedia('(prefers-reduced-motion: reduce)').matches).current;
   const startSeconds = rules.sweepSeconds * (reduceMotion ? 1.4 : 1);
   /**
@@ -151,10 +156,9 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
   /** Caught with no misses: the "Perfect" stamp shows. */
   const [perfect, setPerfect] = useState(false);
   /**
-   * Record perks: who wobbled this game (it runs faster), and what the catch did for perks: shrugged
-   * the wobble off, matched a call-out, lost half to a snipe, tipped the Top XP holder.
+   * Record perks: what the catch did for perks: shrugged the wobble off, matched a call-out, lost
+   * half to a snipe, tipped the Top XP holder.
    */
-  const [wobbleBy, setWobbleBy] = useState<string | null>(null);
   const wobbledRef = useRef(false);
   const [perkNews, setPerkNews] = useState<{ shrug?: { xp: number; by: string }; callout?: { xp: number; by: string }; sniped?: { xp: number; by: string }; tip?: { to: string; xp: number } }>({});
   const birdRef = useRef<SVGSVGElement>(null);
@@ -253,14 +257,16 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
     { scope: rootRef },
   );
 
-  // Record perk "Wobble": a friend who holds a record sped this game up (PERKS.wobblePace). The dialog
-  // gives a little wobble and a bird flaps across the top, never over the game itself.
+  // Record perk "Wobble": a friend who holds a record made this game harder, its own way (WOBBLE in
+  // games/index.ts: two rarities harder, a twist, and its own speed-up). The other games remount
+  // with the harder rules (keyed on it below); radar lock picks them up here. The dialog gives a
+  // little wobble and a bird flaps across the top, never over the game itself.
   useEffect(() => {
     let live = true;
     void startWobble().then((by) => {
       if (!live || !by) return;
       wobbledRef.current = true;
-      setGamePace(PERKS.wobblePace);
+      setGamePace(WOBBLE[kind].pace);
       setWobbleBy(by);
     });
     return () => {
@@ -331,7 +337,7 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
       onUpdate: () => {
         const deg = ((g.sweep.deg % 360) + 360) % 360;
         sweepRef.current?.setAttribute('transform', `rotate(${deg.toFixed(2)})`);
-        const inside = judgeTap(deg, zoneCenter(), rules.zoneDeg, g.dir) === 'hit';
+        const inside = judgeTap(deg, zoneCenter(), rulesRef.current.zoneDeg, g.dir) === 'hit';
         zoneFillRef.current?.setAttribute('fill-opacity', inside ? '0.5' : '0.14');
       },
     });
@@ -340,14 +346,28 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
   /** Epic and Legendary: the zone swings back and forth around the plane. */
   const startDrift = contextSafe(() => {
     const g = game.current;
-    if (!rules.driftDeg || reduceMotion) return;
+    const { driftDeg } = rulesRef.current;
+    if (!driftDeg || reduceMotion) return;
     g.driftTween?.kill();
     g.driftTween = gsap.fromTo(
       g.drift,
-      { deg: -rules.driftDeg },
-      { deg: rules.driftDeg, duration: DRIFT_SECONDS / gamePace(), ease: 'sine.inOut', yoyo: true, repeat: -1, onUpdate: placeZone },
+      { deg: -driftDeg },
+      { deg: driftDeg, duration: DRIFT_SECONDS / gamePace(), ease: 'sine.inOut', yoyo: true, repeat: -1, onUpdate: placeZone },
     );
   });
+
+  // A wobble usually lands during the intro; if the sweep is already going, restart it on the harder
+  // rules (and, before the first lock, at the harder sweep speed).
+  useEffect(() => {
+    if (!wobbleBy || kind !== 'radar') return;
+    const g = game.current;
+    if (g.locks === 0) g.seconds = rulesRef.current.sweepSeconds * (reduceMotion ? 1.4 : 1);
+    if (phaseRef.current !== 'playing') return;
+    startSweep();
+    startDrift();
+    // Only when the wobble lands.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wobbleBy]);
 
   const onTap = contextSafe(() => {
     const g = game.current;
@@ -782,7 +802,7 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
             {wobbleBy && (phase === 'intro' || phase === 'playing') && (
               <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-muted">
                 <span style={{ backgroundColor: DANGER }} className="rounded-[3px] px-1.5 py-1 font-display text-[11px] font-bold uppercase leading-none tracking-[0.08em] text-white">Wobbled by {wobbleBy}</span>
-                This game runs {Math.round((PERKS.wobblePace - 1) * 100)}% faster. Win for +{PERKS.shrugXp} XP; lose or close it and you pay {wobbleBy} {PERKS.wobbleLoss}.
+                This game plays two rarities harder, with {WOBBLE[kind].twist}{WOBBLE[kind].pace > 1 ? `, and runs ${Math.round((WOBBLE[kind].pace - 1) * 100)}% faster` : ''}. Win for +{PERKS.shrugXp} XP; lose or close it and you pay {wobbleBy} {PERKS.wobbleLoss}.
               </p>
             )}
           </div>
@@ -805,7 +825,7 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
         {/* Non-radar games play here, over the scope; the scope shows again for the reel-in */}
         {kind !== 'radar' && !gameOver && (phase === 'intro' || phase === 'playing') && (
           <div className="absolute inset-0 z-10 mx-3 bg-white sm:mx-5">
-            <Game tier={plane.tier} plane={{ callsign: plane.callsign, typeCode: plane.typeCode }} onMiss={gameMiss} onWin={win} />
+            <Game key={wobbleBy ? 'wobbled' : 'plain'} tier={plane.tier} wobbled={!!wobbleBy} plane={{ callsign: plane.callsign, typeCode: plane.typeCode }} onMiss={gameMiss} onWin={win} />
           </div>
         )}
         <HapticArea>

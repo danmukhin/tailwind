@@ -2,7 +2,7 @@ import gsap from 'gsap';
 import { useEffect, useRef, useState } from 'react';
 import { gameSfx } from '../lib/gameSound.ts';
 import { JADE, INK, PLANE_PATH, SCOPE_BG, SCOPE_LINE, SKY_200 } from '../lib/format.ts';
-import { DRIFT_SECONDS, judgeTap, LOCK_RULES, polar, SPEEDUP, wedgePath } from '../lib/radarLock.ts';
+import { DRIFT_SECONDS, judgeTap, lockRules, polar, SPEEDUP, wedgePath } from '../lib/radarLock.ts';
 import type { MiniGameProps } from './index.ts';
 import { gamePace } from '../lib/gamePace.ts';
 
@@ -10,12 +10,12 @@ const R = 92;
 const TRAIL_DEG = 36;
 
 /**
- * Radar lock on its own, for practice: the same rules as in a real catch (`LOCK_RULES`). Tap (or
+ * Radar lock on its own, for practice: the same rules as in a real catch (`lockRules`). Tap (or
  * press Space) while the sweep is inside the green zone; after each lock the sweep reverses and
  * speeds up a little.
  */
-export function RadarGame({ tier, onMiss, onWin }: MiniGameProps) {
-  const rules = LOCK_RULES[tier];
+export function RadarGame({ tier, wobbled, onMiss, onWin }: MiniGameProps) {
+  const rules = lockRules(tier, wobbled);
   // A new layout every game, like a real catch: the sweep starts at least 90° from the target and
   // turns either way.
   const [target] = useState(() => {

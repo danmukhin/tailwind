@@ -9,9 +9,10 @@ import { H, setLevel, W, type CanvasGameDef, type GameApi } from './kit.ts';
 /**
  * Runs a canvas minigame (kit.ts) in the game panel: the scene scaled to fit, sharp on any screen,
  * pointer and keyboard input in scene units, the status line and progress meter under it, and the
- * host's onMiss / onWin. Wobbled games run faster through gamePace(), like every other game.
+ * host's onMiss / onWin. Wobbled games play at a higher level with their own twist (kit.ts) and run
+ * faster through gamePace(), like every other game.
  */
-export function CanvasGame<S>({ def, tier, onMiss, onWin }: MiniGameProps & { def: CanvasGameDef<S> }) {
+export function CanvasGame<S>({ def, tier, wobbled, onMiss, onWin }: MiniGameProps & { def: CanvasGameDef<S> }) {
   const reduced = useReducedMotion();
   const rootRef = useRef<HTMLDivElement>(null);
   const boxRef = useRef<HTMLDivElement>(null);
@@ -45,7 +46,7 @@ export function CanvasGame<S>({ def, tier, onMiss, onWin }: MiniGameProps & { de
     const ro = new ResizeObserver(fit);
     ro.observe(box);
 
-    setLevel(tier);
+    setLevel(tier, wobbled);
     let note: { text: string; bad: boolean; at: number } | null = null;
     let now = 0;
     const api: GameApi = {
@@ -78,7 +79,7 @@ export function CanvasGame<S>({ def, tier, onMiss, onWin }: MiniGameProps & { de
     const tick = (_time: number, deltaMs: number) => {
       const dt = Math.min(0.05, deltaMs / 1000) * gamePace();
       now += dt;
-      setLevel(tier);
+      setLevel(tier, wobbled);
       if (!run.done) def.step(run.s, dt, api);
       g.setTransform(scale, 0, 0, scale, 0, 0);
       g.clearRect(0, 0, W, H);
@@ -101,7 +102,7 @@ export function CanvasGame<S>({ def, tier, onMiss, onWin }: MiniGameProps & { de
       gsap.killTweensOf([root, meter]);
       live.current = null;
     };
-  }, [def, tier]);
+  }, [def, tier, wobbled]);
 
   /** A pointer or key press in scene units. */
   const at = (clientX: number, clientY: number) => {

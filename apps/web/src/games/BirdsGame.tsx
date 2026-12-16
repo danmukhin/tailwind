@@ -5,7 +5,7 @@ import { DANGER, INK, JADE, PLANE_PATHS, SKY_100 } from '../lib/format.ts';
 import { gameSfx } from '../lib/gameSound.ts';
 import { useReducedMotion } from '../lib/motion.ts';
 import type { MiniGameProps } from './index.ts';
-import { gamePace } from '../lib/gamePace.ts';
+import { gamePace, wobbleRules } from '../lib/gamePace.ts';
 
 /**
  * Bird strike, by rarity. count: birds to scatter, speed: how fast they fly in (units per second;
@@ -23,9 +23,11 @@ export const BIRDS: Record<RarityTier, { count: number; speed: number; together:
   epic: { count: 10, speed: 21.5, together: 4, gap: 0.85, geese: 0.25, zig: 0.4, hawk: true, pelican: false },
   legendary: { count: 11, speed: 23, together: 4, gap: 0.8, geese: 0.3, zig: 0.45, hawk: true, pelican: true },
 };
+/** Wobbled (Record perk): two rarities harder (lib/gamePace.ts), plus one more bird in the air at once, and the hawk always out. */
+export const birdsRules = (tier: RarityTier, wobbled?: boolean) => wobbleRules(BIRDS, tier, wobbled, (r) => ({ together: r.together + 1, hawk: true }));
 
-export function birdsSummary(tier: RarityTier): string {
-  const p = BIRDS[tier];
+export function birdsSummary(tier: RarityTier, wobbled?: boolean): string {
+  const p = birdsRules(tier, wobbled);
   return `Scatter ${p.count} birds${p.together > 2 ? `, up to ${p.together} at once` : ''}.${p.geese ? ' Geese take two taps.' : ''}${p.pelican ? ` A pelican takes ${PELICAN_HP}.` : ''}${p.hawk ? ' Leave the hawk alone.' : ''}`;
 }
 
@@ -140,8 +142,8 @@ const circle = (cx: number, cy: number, r: number) =>
  * whole flock to win. Rarer planes bring more birds, faster, more at once, and (from epic)
  * geese that need two taps.
  */
-export function BirdsGame({ tier, plane, onMiss, onWin }: MiniGameProps) {
-  const p = BIRDS[tier];
+export function BirdsGame({ tier, wobbled, plane, onMiss, onWin }: MiniGameProps) {
+  const p = birdsRules(tier, wobbled);
   const shape = planeShapeFor(plane?.typeCode);
   const reduced = useReducedMotion();
   const reducedRef = useRef(reduced);

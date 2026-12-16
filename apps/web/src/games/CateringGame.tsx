@@ -1,7 +1,7 @@
 import type { RarityTier } from '@tw/shared';
 import type { MiniGameProps } from './index.ts';
 import { CanvasGame } from './canvas/CanvasGame.tsx';
-import { atTier, C, clamp, H, L, Li, rnd, sfx, text, W, type CanvasGameDef } from './canvas/kit.ts';
+import { atTier, C, clamp, H, L, Li, rnd, sfx, text, W, type CanvasGameDef, wobbling } from './canvas/kit.ts';
 
 /**
  * Catering lift (2026-12-14, from the user's picks, redrawn so it's clear the box goes to the door):
@@ -39,7 +39,7 @@ const floor = (s: Lift) => BASE - s.lift + 34;
 
 const def: CanvasGameDef<Lift> = {
   label: "Catering lift. Hold to raise the truck's box and let go when it is level with the plane's door.",
-  init: () => ({ t: 0, lift: 0, done: 0, need: Li(4, 4, 5), phase: 'ready', pt: 0, sill: rnd(70, 92), armed: false, jolt: 0, flash: 0, bad: 0 }),
+  init: () => ({ t: 0, lift: 0, done: 0, need: Li(4, 4, 5) + (wobbling() ? 1 : 0), phase: 'ready', pt: 0, sill: rnd(70, 92), armed: false, jolt: 0, flash: 0, bad: 0 }),
   step(s, dt, api) {
     s.t += dt;
     s.jolt = Math.max(0, s.jolt - dt * 3);
@@ -246,7 +246,7 @@ const def: CanvasGameDef<Lift> = {
   },
 };
 
-export const cateringSummary = (tier: RarityTier) => atTier(tier, () => `Lift the catering box level with the door ${Li(4, 4, 5)} times.`);
+export const cateringSummary = (tier: RarityTier, wobbled?: boolean) => atTier(tier, () => `Lift the catering box level with the door ${Li(4, 4, 5) + (wobbling() ? 1 : 0)} times.`, wobbled);
 
 export function CateringGame(props: MiniGameProps) {
   return <CanvasGame def={def} {...props} />;

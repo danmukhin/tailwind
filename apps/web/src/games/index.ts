@@ -1,5 +1,6 @@
 import type { RarityTier } from '@tw/shared';
-import { LOCK_RULES } from '../lib/radarLock.ts';
+import { lockRules } from '../lib/radarLock.ts';
+import { wobbleRules } from '../lib/gamePace.ts';
 import { crosswindSummary } from './CrosswindGame.tsx';
 import { glideSummary } from './GlideGame.tsx';
 import { flareSummary } from './FlareGame.tsx';
@@ -78,6 +79,8 @@ export interface MiniGameProps {
   tier: RarityTier;
   /** The plane being caught. Optional: a game must work without it. */
   plane?: GamePlane;
+  /** Record perk "Wobble": a friend made this game harder (its rules come from WOBBLE below). */
+  wobbled?: boolean;
   /** A mistake. The host counts them; three and the plane gets away. */
   onMiss: () => void;
   /** Locked on. */
@@ -92,6 +95,8 @@ export const TUNE: Record<RarityTier, { band: number; speed: number; hold: numbe
   epic: { band: 0.112, speed: 1.28, hold: 2.5 },
   legendary: { band: 0.1, speed: 1.42, hold: 2.7 },
 };
+/** Tune in, wobbled: the band is a fifth narrower again. */
+export const tuneRules = (tier: RarityTier, wobbled?: boolean) => wobbleRules(TUNE, tier, wobbled, (r) => ({ band: r.band * 0.8 }));
 /** Seconds to lock before it counts as a miss and starts over. */
 export const TUNE_LIMIT_S = 12;
 
@@ -109,6 +114,39 @@ export const WAYPOINTS: Record<RarityTier, { count: number; ring: number; move: 
   // at 0.95 s moving 0.15).
   epic: { count: 9, ring: 1.05, move: 0.12, storms: 2 },
   legendary: { count: 10, ring: 1.0, move: 0.15, storms: 3 },
+};
+/** Waypoints, wobbled: one more storm on the chart. */
+export const waypointsRules = (tier: RarityTier, wobbled?: boolean) => wobbleRules(WAYPOINTS, tier, wobbled, (r) => ({ storms: r.storms + 1 }));
+
+/**
+ * Record perk "Wobble", per game (2026-12-16, the user: "the wobble needs to be adjusted for each
+ * game please. but it needs to make it significantly harder"). A wobbled game plays two rarities
+ * harder (a wobbled legendary goes one step past legendary; wobbleRules in lib/gamePace.ts), then
+ * adds its own twist, and runs `pace` times faster. The twist is said in the wobble banner, after
+ * "two rarities harder, with". It used to be the same 1.5x speed-up everywhere, which did little to
+ * some games and nothing like enough to others.
+ */
+export const WOBBLE: Record<GameKind, { pace: number; twist: string }> = {
+  radar: { pace: 1, twist: 'one more lock' },
+  tune: { pace: 1.1, twist: 'a narrower band' },
+  waypoints: { pace: 1, twist: 'an extra storm' },
+  glide: { pace: 1.1, twist: 'stronger gusts' },
+  crosswind: { pace: 1.1, twist: 'the wind changing more often' },
+  flare: { pace: 1.1, twist: 'a shorter touchdown zone' },
+  taxi: { pace: 1.1, twist: 'an extra corner' },
+  birds: { pace: 1.1, twist: 'more birds at once and the hawk always out' },
+  deice: { pace: 1.05, twist: 'a second less on the clock' },
+  bags: { pace: 1.1, twist: 'more fragile bags' },
+  bridge: { pace: 1.1, twist: 'a smaller door' },
+  dodge: { pace: 1.1, twist: 'more pairs to thread' },
+  tsa: { pace: 1.1, twist: 'a narrower X-ray and one more bag to stop' },
+  claim: { pace: 1.1, twist: 'two more lookalikes' },
+  bins: { pace: 1.1, twist: 'one more bin open at once' },
+  dash: { pace: 1.05, twist: 'a second less to make the gate' },
+  stack: { pace: 1.1, twist: 'two more cans' },
+  stamp: { pace: 1.1, twist: 'two more passports' },
+  loop: { pace: 1, twist: 'a second less' },
+  catering: { pace: 1.1, twist: 'one more lift' },
 };
 
 /**
@@ -140,50 +178,51 @@ export const GAME_INFO: Record<GameKind, { name: string; how: string; cue: strin
 };
 
 /** One line on how hard this game is for this rarity. */
-export function gameSummary(kind: GameKind, tier: RarityTier): string {
+export function gameSummary(kind: GameKind, tier: RarityTier, wobbled?: boolean): string {
+  const w = wobbled;
   switch (kind) {
     case 'radar':
-      return LOCK_RULES[tier].summary;
+      return lockRules(tier, w).summary;
     case 'tune':
-      return `Hold the signal for ${TUNE[tier].hold} s.`;
+      return `Hold the signal for ${tuneRules(tier, w).hold} s.`;
     case 'waypoints': {
-      const w = WAYPOINTS[tier];
-      return `${w.count} waypoints, ${w.ring} s each${w.move ? ', and they move' : ''}.${w.storms ? ` ${w.storms === 1 ? 'A storm' : `${w.storms} storms`} to avoid.` : ''}`;
+      const p = waypointsRules(tier, w);
+      return `${p.count} waypoints, ${p.ring} s each${p.move ? ', and they move' : ''}.${p.storms ? ` ${p.storms === 1 ? 'A storm' : `${p.storms} storms`} to avoid.` : ''}`;
     }
     case 'glide':
-      return glideSummary(tier);
+      return glideSummary(tier, w);
     case 'crosswind':
-      return crosswindSummary(tier);
+      return crosswindSummary(tier, w);
     case 'flare':
-      return flareSummary(tier);
+      return flareSummary(tier, w);
     case 'taxi':
-      return taxiSummary(tier);
+      return taxiSummary(tier, w);
     case 'birds':
-      return birdsSummary(tier);
+      return birdsSummary(tier, w);
     case 'deice':
-      return deiceSummary(tier);
+      return deiceSummary(tier, w);
     case 'bags':
-      return bagsSummary(tier);
+      return bagsSummary(tier, w);
     case 'bridge':
-      return bridgeSummary(tier);
+      return bridgeSummary(tier, w);
     case 'dodge':
-      return dodgeSummary(tier);
+      return dodgeSummary(tier, w);
     case 'tsa':
-      return tsaSummary(tier);
+      return tsaSummary(tier, w);
     case 'claim':
-      return claimSummary(tier);
+      return claimSummary(tier, w);
     case 'bins':
-      return binsSummary(tier);
+      return binsSummary(tier, w);
     case 'dash':
-      return dashSummary(tier);
+      return dashSummary(tier, w);
     case 'stack':
-      return stackSummary(tier);
+      return stackSummary(tier, w);
     case 'stamp':
-      return stampSummary(tier);
+      return stampSummary(tier, w);
     case 'loop':
-      return loopSummary(tier);
+      return loopSummary(tier, w);
     case 'catering':
-      return cateringSummary(tier);
+      return cateringSummary(tier, w);
   }
 }
 

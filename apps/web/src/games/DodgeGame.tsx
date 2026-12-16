@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react';
 import { DANGER, INK, SKY_100, planePath } from '../lib/format.ts';
 import { gameLoop, gameSfx } from '../lib/gameSound.ts';
 import type { MiniGameProps } from './index.ts';
-import { gamePace } from '../lib/gamePace.ts';
+import { gamePace, wobbleRules } from '../lib/gamePace.ts';
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
@@ -21,9 +21,11 @@ export const DODGE: Record<RarityTier, { speed: number; every: number; seconds: 
   epic: { speed: 52, every: 0.61, seconds: 14, drones: 0.5, pairs: 0.36 },
   legendary: { speed: 56, every: 0.56, seconds: 15, drones: 0.55, pairs: 0.45 },
 };
+/** Wobbled (Record perk): two rarities harder (lib/gamePace.ts), plus more obstacles in pairs. */
+export const dodgeRules = (tier: RarityTier, wobbled?: boolean) => wobbleRules(DODGE, tier, wobbled, (r) => ({ pairs: Math.min(0.8, r.pairs + 0.15) }));
 
-export function dodgeSummary(tier: RarityTier): string {
-  const p = DODGE[tier];
+export function dodgeSummary(tier: RarityTier, wobbled?: boolean): string {
+  const p = dodgeRules(tier, wobbled);
   const what = p.drones ? 'balloons and drones' : 'balloons';
   return `${p.seconds} s of ${what}${p.pairs ? ', sometimes side by side' : ''}.`;
 }
@@ -71,8 +73,8 @@ interface Thing {
  * follows your finger left and right) or hold ← →, and fly around the hot-air balloons and drones
  * until the meter fills. Clipping one is a miss; the plane blinks and can't be hit for a moment.
  */
-export function DodgeGame({ tier, plane, onMiss, onWin }: MiniGameProps) {
-  const p = DODGE[tier];
+export function DodgeGame({ tier, wobbled, plane, onMiss, onWin }: MiniGameProps) {
+  const p = dodgeRules(tier, wobbled);
   const path = planePath(plane?.typeCode);
 
   const rootRef = useRef<HTMLDivElement>(null);

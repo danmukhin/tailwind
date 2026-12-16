@@ -1,7 +1,7 @@
 import type { RarityTier } from '@tw/shared';
 import type { MiniGameProps } from './index.ts';
 import { CanvasGame } from './canvas/CanvasGame.tsx';
-import { atTier, C, H, L, Li, rnd, sfx, text, W, type CanvasGameDef } from './canvas/kit.ts';
+import { atTier, C, H, L, Li, rnd, sfx, text, W, type CanvasGameDef, wobbling } from './canvas/kit.ts';
 
 /**
  * Stamp it (2026-12-14, from the user's picks): open passports ride a belt under a rubber stamp; tap to
@@ -50,7 +50,7 @@ const nextSpeed = (s: Stamp) => {
 
 const def: CanvasGameDef<Stamp> = {
   label: 'Stamp it. Tap to stamp the empty box on each passport as it passes under the stamp. Not the photo.',
-  init: () => ({ pp: [], v: L(160, 185, 210), vt: L(160, 185, 210), belt: 0, ok: 0, need: Li(6, 7, 8), slam: -1, cool: 0, count: 3 }),
+  init: () => ({ pp: [], v: L(160, 185, 210), vt: L(160, 185, 210), belt: 0, ok: 0, need: Li(6, 7, 8) + (wobbling() ? 2 : 0), slam: -1, cool: 0, count: 3 }),
   step(s, dt, api) {
     if (s.count > 0) {
       // A beep on each number, a higher one as the belt starts.
@@ -235,7 +235,7 @@ const def: CanvasGameDef<Stamp> = {
   },
 };
 
-export const stampSummary = (tier: RarityTier) => atTier(tier, () => `Stamp ${Li(6, 7, 8)} passports in the empty box. Not the photo.`);
+export const stampSummary = (tier: RarityTier, wobbled?: boolean) => atTier(tier, () => `Stamp ${Li(6, 7, 8) + (wobbling() ? 2 : 0)} passports in the empty box. Not the photo.`, wobbled);
 
 export function StampGame(props: MiniGameProps) {
   return <CanvasGame def={def} {...props} />;

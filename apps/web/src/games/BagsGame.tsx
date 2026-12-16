@@ -5,7 +5,7 @@ import { DANGER, INK, JADE, SKY_100, SKY_200 } from '../lib/format.ts';
 import { gameSfx } from '../lib/gameSound.ts';
 import { useReducedMotion } from '../lib/motion.ts';
 import type { MiniGameProps } from './index.ts';
-import { gamePace } from '../lib/gamePace.ts';
+import { gamePace, wobbleRules } from '../lib/gamePace.ts';
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
@@ -21,9 +21,11 @@ export const BAGS: Record<RarityTier, { need: number; fall: number; gap: number;
   epic: { need: 10, fall: 1.32, gap: 0.78, pair: 0.4, fragile: 0.22, cart: 17 },
   legendary: { need: 11, fall: 1.22, gap: 0.75, pair: 0.45, fragile: 0.26, cart: 16 },
 };
+/** Wobbled (Record perk): two rarities harder (lib/gamePace.ts), plus a tenth more fragile bags. */
+export const bagsRules = (tier: RarityTier, wobbled?: boolean) => wobbleRules(BAGS, tier, wobbled, (r) => ({ fragile: r.fragile + 0.1 }));
 
-export function bagsSummary(tier: RarityTier): string {
-  const p = BAGS[tier];
+export function bagsSummary(tier: RarityTier, wobbled?: boolean): string {
+  const p = bagsRules(tier, wobbled);
   return `Catch ${p.need} bags${p.pair ? ', sometimes two at once' : ''}.${p.fragile ? ' Let the fragile ones fall.' : ''}`;
 }
 
@@ -121,8 +123,8 @@ const fallY = (u: number) => Y_BELT + (Y_CART - Y_BELT) * (0.6 * u + 0.4 * u * u
  * faster, need more bags, sometimes send two at once, and (from epic) slip in fragile bags with a
  * red sticker: let those fall, because catching one is a miss.
  */
-export function BagsGame({ tier, onMiss, onWin }: MiniGameProps) {
-  const p = BAGS[tier];
+export function BagsGame({ tier, wobbled, onMiss, onWin }: MiniGameProps) {
+  const p = bagsRules(tier, wobbled);
   const half = p.cart / 2;
   const reduced = useReducedMotion();
   const reducedRef = useRef(reduced);
