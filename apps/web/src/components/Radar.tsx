@@ -1,8 +1,8 @@
 import { bearingDeg, haversineKm, projectPosition, type NearbyAircraft } from '@tw/shared';
 import gsap from 'gsap';
 import { useEffect, useId, useRef } from 'react';
-import { planePath, TIER_HEX, TIER_INK } from '../lib/format.ts';
-import { SCOPE_PALETTES, useRadarSkin } from '../lib/radarSkin.ts';
+import { planePath } from '../lib/format.ts';
+import { SCOPE_PALETTES, scopeLine, scopeTier, useRadarSkin } from '../lib/radarSkin.ts';
 import { useCaughtToday } from '../lib/catches.ts';
 import { useGlide } from '../lib/glide.ts';
 import { CAUGHT } from './CaughtMark.tsx';
@@ -149,8 +149,8 @@ export function Radar({ planes: live, center, radiusKm, selected, onSelect, hove
         const to = place(at.lat, at.lon);
         return (
           <g className="pointer-events-none" clipPath={`url(#${clipId})`} aria-hidden>
-            <line x1={from.x} y1={from.y} x2={to.x} y2={to.y} stroke={TIER_INK[w.tier]} strokeWidth="1" strokeDasharray="2.5 2" strokeLinecap="round" />
-            <circle cx={to.x} cy={to.y} r="2.2" fill={pal.bg} stroke={TIER_INK[w.tier]} strokeWidth="1" />
+            <line x1={from.x} y1={from.y} x2={to.x} y2={to.y} stroke={scopeLine(pal, w.tier)} strokeWidth="1" strokeDasharray="2.5 2" strokeLinecap="round" />
+            <circle cx={to.x} cy={to.y} r="2.2" fill={pal.bg} stroke={scopeLine(pal, w.tier)} strokeWidth="1" />
           </g>
         );
       })()}
@@ -200,7 +200,7 @@ export function Radar({ planes: live, center, radiusKm, selected, onSelect, hove
             <path
               d={planePath(p.typeCode)}
               transform={`rotate(${p.trackDeg ?? 0}) translate(${-size / 2} ${-size / 2}) scale(${size / 24})`}
-              fill={p.tier === 'common' ? pal.ink : TIER_HEX[p.tier]}
+              fill={scopeTier(pal, p.tier)}
               fillOpacity={p.onGround || caught.has(p.hex) ? 0.4 : 1}
             />
             {caught.has(p.hex) && (
