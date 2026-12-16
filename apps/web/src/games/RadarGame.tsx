@@ -16,15 +16,20 @@ const TRAIL_DEG = 36;
  */
 export function RadarGame({ tier, onMiss, onWin }: MiniGameProps) {
   const rules = LOCK_RULES[tier];
-  const [target] = useState(() => ({ bearing: Math.random() * 360, dist: 0.45 + Math.random() * 0.35 }));
+  // A new layout every game, like a real catch: the sweep starts at least 90° from the target and
+  // turns either way.
+  const [target] = useState(() => {
+    const bearing = Math.random() * 360;
+    return { bearing, dist: 0.45 + Math.random() * 0.35, sweepStart: (bearing + 90 + Math.random() * 180) % 360, dir: (Math.random() < 0.5 ? 1 : -1) as 1 | -1 };
+  });
   const [locks, setLocks] = useState(0);
-  const [dir, setDir] = useState<1 | -1>(1);
+  const [dir, setDir] = useState<1 | -1>(target.dir);
   const svgRef = useRef<SVGSVGElement>(null);
   const sweepRef = useRef<SVGGElement>(null);
   const zoneRef = useRef<SVGGElement>(null);
   const fillRef = useRef<SVGPathElement>(null);
   const ringRef = useRef<SVGRectElement>(null);
-  const g = useRef({ sweep: { deg: 0 }, drift: { deg: 0 }, dir: 1 as 1 | -1, seconds: rules.sweepSeconds, locks: 0, busy: false, done: false, inZone: false });
+  const g = useRef({ sweep: { deg: target.sweepStart }, drift: { deg: 0 }, dir: target.dir, seconds: rules.sweepSeconds, locks: 0, busy: false, done: false, inZone: false });
   const tweens = useRef<gsap.core.Tween[]>([]);
   const cb = useRef({ onMiss, onWin });
   cb.current = { onMiss, onWin };
@@ -136,7 +141,7 @@ export function RadarGame({ tier, onMiss, onWin }: MiniGameProps) {
         <g ref={zoneRef}>
           <path ref={fillRef} d={wedgePath(R, -rules.zoneDeg / 2, rules.zoneDeg / 2)} fill={JADE} fillOpacity="0.14" stroke={JADE} strokeOpacity="0.7" strokeWidth="0.7" />
         </g>
-        <g ref={sweepRef}>
+        <g ref={sweepRef} transform={`rotate(${target.sweepStart.toFixed(2)})`}>
           <path d={dir === 1 ? wedgePath(R, -TRAIL_DEG, 0) : wedgePath(R, 0, TRAIL_DEG)} fill={INK} fillOpacity="0.07" />
           <line x1="0" y1="0" x2="0" y2={-R} stroke={INK} strokeWidth="1.4" strokeLinecap="round" />
         </g>

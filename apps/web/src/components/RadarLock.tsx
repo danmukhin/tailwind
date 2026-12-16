@@ -116,6 +116,18 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
   const rules = LOCK_RULES[plane.tier];
   const reduceMotion = useRef(window.matchMedia('(prefers-reduced-motion: reduce)').matches).current;
   const startSeconds = rules.sweepSeconds * (reduceMotion ? 1.4 : 1);
+  /**
+   * This game's layout, new every time (the user, 2026-12-16: "the radar lock is always in the same
+   * place for each rarity level"). The target used to sit at the plane's real bearing with the
+   * sweep starting at north, clockwise, but your catchable planes are all in your own zones, so
+   * they came from the same direction and every game played the same. Now the target points a
+   * random way (at the plane's real distance), and the sweep starts at least 90° from it, turning
+   * either way.
+   */
+  const [layout] = useState(() => {
+    const bearing = Math.random() * 360;
+    return { bearing, sweepStart: (bearing + 90 + Math.random() * 180) % 360, dir: (Math.random() < 0.5 ? 1 : -1) as 1 | -1 };
+  });
 
   // The full directions the first time you meet a game; after that, just a short cue.
   const [firstTime] = useState(() => !hasSeenGame(kind));
@@ -125,7 +137,7 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
   phaseRef.current = phase;
   const [locks, setLocks] = useState(0);
   const [misses, setMisses] = useState(0);
-  const [dir, setDir] = useState<1 | -1>(1);
+  const [dir, setDir] = useState<1 | -1>(layout.dir);
   // Feedback only (locks, misses, reeling): the how-to sits once, under the plane's name.
   const [message, setMessage] = useState('');
   /** The minigame panel closes as soon as it's decided, so the scope shows the getaway. */
@@ -173,13 +185,13 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
 
   // Mutable game state read inside GSAP callbacks (no re-render per frame).
   const game = useRef({
-    sweep: { deg: 0 },
+    sweep: { deg: layout.sweepStart },
     drift: { deg: 0 },
     sweepTween: null as gsap.core.Tween | null,
     driftTween: null as gsap.core.Tween | null,
     /** Reel-in loops: pull ripples, the line, the plane fighting it and the bracket wobble. */
     reel: [] as gsap.core.Animation[],
-    dir: 1 as 1 | -1,
+    dir: layout.dir,
     seconds: startSeconds,
     locks: 0,
     misses: 0,
@@ -187,7 +199,7 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
   });
 
   const rangeKm = Math.max(CATCH_RADIUS_KM * 1.6, plane.distanceKm * 1.5);
-  const target = polar((plane.distanceKm / rangeKm) * R, plane.bearingDeg);
+  const target = polar((plane.distanceKm / rangeKm) * R, layout.bearing);
   // Zone is drawn around north and rotated into place, so drift is just extra rotation.
   const zonePath = wedgePath(R, -rules.zoneDeg / 2, rules.zoneDeg / 2);
   const trail = dir === 1 ? wedgePath(R, -TRAIL_DEG, 0) : wedgePath(R, 0, TRAIL_DEG);
@@ -210,7 +222,7 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
     perkNews.tip && { id: 'tip', text: `TIP +${perkNews.tip.xp} TO ${perkNews.tip.to.toUpperCase()}`, color: TIER_INK.legendary },
   ].filter((b) => !!b);
 
-  const zoneCenter = () => plane.bearingDeg + game.current.drift.deg;
+  const zoneCenter = () => layout.bearing + game.current.drift.deg;
   const placeZone = () => zoneRef.current?.setAttribute('transform', `rotate(${zoneCenter().toFixed(2)})`);
 
   const { contextSafe } = useGSAP(
@@ -817,7 +829,7 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
             <path ref={zoneFillRef} d={zonePath} fill={JADE} fillOpacity="0.14" stroke={JADE} strokeOpacity="0.7" strokeWidth="0.7" />
           </g>
 
-          <g ref={sweepRef}>
+          <g ref={sweepRef} transform={`rotate(${layout.sweepStart.toFixed(2)})`}>
             <path d={trail} fill={INK} fillOpacity="0.07" />
             <line x1="0" y1="0" x2="0" y2={-R} stroke={INK} strokeWidth="1.4" strokeLinecap="round" />
           </g>
