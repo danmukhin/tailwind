@@ -38,7 +38,7 @@ interface TargetCardProps {
 
 /** The featured plane: the hand of planes in your zones, the plane as a trading card, and Catch. */
 export function TargetCard({ plane, queue, hovered, onHover, onPick, direction, onEngage, backToZones, onShowCountdown, onMap }: TargetCardProps) {
-  const note = onMap ? 'mx-auto w-fit max-w-full rounded-[3px] bg-white px-2.5 py-1 ' : '';
+  const note = onMap ? 'mx-auto w-fit max-w-full rounded-[3px] bg-paper px-2.5 py-1 ' : '';
   const c = useCatch(plane);
   const caught = c.status === 'caught' || c.status === 'just-caught';
   // How many of this type are in your Hangar (the Hangar collects aircraft types).
@@ -137,7 +137,7 @@ export function TargetCard({ plane, queue, hovered, onHover, onPick, direction, 
               type="button"
               onClick={() => navigate(`/ride/${plane.hex}`)}
               onPointerDown={(e) => e.stopPropagation()}
-              className="rounded-[3px] bg-white/90 px-2 py-1 text-xs font-semibold text-ink transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-jade-dark"
+              className="rounded-[3px] bg-paper/90 px-2 py-1 text-xs font-semibold text-ink transition-colors hover:bg-paper focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-jade-dark"
             >
               Ride along in 3D
             </button>

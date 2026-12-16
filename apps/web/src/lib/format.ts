@@ -35,6 +35,15 @@ export const TIER_INK: Record<RarityTier, string> = {
   legendary: '#826819',
 };
 
+/** Rarity text that follows the light and dark theme (the tier ink, lightened in the dark theme). */
+export const TIER_TEXT: Record<RarityTier, string> = {
+  common: 'rgb(var(--common-ink))',
+  uncommon: 'rgb(var(--uncommon-ink))',
+  rare: 'rgb(var(--rare-ink))',
+  epic: 'rgb(var(--epic-ink))',
+  legendary: 'rgb(var(--legendary-ink))',
+};
+
 export const TIER_RANK: Record<RarityTier, number> = {
   common: 0,
   uncommon: 1,
@@ -56,6 +65,12 @@ export const JADE_DARK = '#0C6354';
 export const SCOPE_BG = '#F2F8F6';
 export const SCOPE_LINE = '#D3E5E0';
 export const SCOPE_TEXT = '#47766D';
+/**
+ * The brand ink or jade as the theme's own colour (it follows light and dark), for text and icons
+ * drawn on the page; any other colour is kept as it is.
+ */
+export const themeColor = (c: string) => (c === INK ? 'rgb(var(--ink))' : c === JADE ? 'rgb(var(--jade-text))' : c);
+
 /** Failure only (lost contact, misses). */
 export const DANGER = '#E5484D';
 

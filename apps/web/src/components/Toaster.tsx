@@ -4,6 +4,7 @@ import { X } from 'lucide-react';
 import type { ComponentType, CSSProperties } from 'react';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useLocation } from 'react-router';
+import { JADE, themeColor } from '../lib/format.ts';
 import { useReducedMotion } from '../lib/motion.ts';
 import { Button } from './Button.tsx';
 
@@ -91,7 +92,7 @@ function ToastCard({ toast, onDismiss, fromTop }: { toast: Toast; onDismiss: () 
   const reduce = useReducedMotion();
   const timer = useRef<gsap.core.Tween | null>(null);
   const Icon = toast.icon;
-  const accent = toast.accent ?? '#0F7A68';
+  const accent = themeColor(toast.accent ?? JADE);
   // Phones: a top banner covers the page's heading, so it leaves sooner.
   const duration = (toast.durationMs ?? 12_000) * (fromTop ? 0.7 : 1);
   const touchX = useRef<number | null>(null);
@@ -136,7 +137,7 @@ function ToastCard({ toast, onDismiss, fromTop }: { toast: Toast; onDismiss: () 
         if (touchX.current != null && (Math.abs(dx) > 60 || (fromTop && dy < -30))) close();
         touchX.current = null;
       }}
-      className="pointer-events-auto relative w-full overflow-hidden rounded-card bg-white shadow-float"
+      className="pointer-events-auto relative w-full overflow-hidden rounded-card bg-paper shadow-float"
     >
       <div className="flex gap-2.5 px-3 py-2.5 sm:gap-3 sm:p-4">
         {Icon && <Icon size={20} strokeWidth={2} className="mt-0.5 shrink-0" style={{ color: accent }} aria-hidden />}

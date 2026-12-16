@@ -778,7 +778,7 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
         ))}
       </svg>
 
-      <div data-anim="panel" className="relative max-h-full w-full overflow-y-auto rounded-t-2xl bg-white pb-[env(safe-area-inset-bottom)] sm:max-w-[420px] sm:rounded-xl sm:pb-0">
+      <div data-anim="panel" className="relative max-h-full w-full overflow-y-auto rounded-t-2xl bg-paper pb-[env(safe-area-inset-bottom)] sm:max-w-[420px] sm:rounded-xl sm:pb-0">
         {wobbleBy && (phase === 'intro' || phase === 'playing') && (
           // The wobble's bird: flaps across the top of the dialog, over the title, never the game.
           <svg ref={birdRef} aria-hidden viewBox="0 0 24 14" className="pointer-events-none absolute left-0 top-1 z-30 h-4 w-7">
@@ -824,7 +824,7 @@ export function RadarLock({ plane, reward, onClose, onCaught, kind: kindProp }: 
         <div ref={scopeWrapRef} className="relative mx-auto mt-3 w-full max-w-[420px] touch-none sm:max-w-[360px]">
         {/* Non-radar games play here, over the scope; the scope shows again for the reel-in */}
         {kind !== 'radar' && !gameOver && (phase === 'intro' || phase === 'playing') && (
-          <div className="absolute inset-0 z-10 mx-3 bg-white sm:mx-5">
+          <div className="absolute theme-light inset-0 z-10 mx-3 bg-white sm:mx-5">
             <Game key={wobbleBy ? 'wobbled' : 'plain'} tier={plane.tier} wobbled={!!wobbleBy} plane={{ callsign: plane.callsign, typeCode: plane.typeCode }} onMiss={gameMiss} onWin={win} />
           </div>
         )}

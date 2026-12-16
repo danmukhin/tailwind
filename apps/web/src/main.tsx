@@ -7,6 +7,7 @@ import { ToastProvider } from './components/Toaster.tsx';
 import { SpotProvider } from './lib/spot.tsx';
 import { CatchHost } from './lib/catchHost.tsx';
 import './index.css';
+import './lib/theme.ts';
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { refetchOnWindowFocus: false, retry: 1 } },

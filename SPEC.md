@@ -125,7 +125,9 @@ screen and as tags on the level ladder):
   a second challenge every day from 29.
 - Radar skins (`lib/radarSkin.ts`): Amber (12), Night vision (20), Blueprint (26), picked under Radar
   in Settings (kept on the device; one above your level falls back to Classic). Only the Radar
-  page's scope changes, not the catch games.
+  page's scope changes, not the catch games. All in the app's own colours (2026-12-16): Amber is the
+  white card with gold rings and sweep (navy with gold lines in the dark theme), Night vision is dark
+  jade, Blueprint the ink navy. Classic and Amber have a dark-theme version.
 - Wings by your name on the leaderboard (`components/RankWings.tsx`), seen by friends: bronze (14),
   silver (22), gold (30), from the level the board already sends.
 - Card edges on your plane cards (main card and Hangar): silver (6), gold (13), prism (21), full
@@ -767,6 +769,20 @@ Brand identity: **jade with the departure-board font** (decided 2026-12-02, afte
   legendary `#E0A410`, each with soft / solid / ink steps (ink 4.5:1 on white and soft). Checked for
   protan, deutan and tritan colour blindness (worst pair dE 7.3), so the rarity name is always shown
   too. Common planes draw in ink on the radar and map. Warnings use jade / gold / red.
+- **Dark theme** (2026-12-16, the user: "add a dark mode for the website"): Settings > Theme picks
+  Device (default, follows the phone or computer), Light or Dark, kept on the device (`lib/theme.ts`;
+  `index.html` sets it before the page draws, so no white flash). Every theme colour is a CSS variable
+  (`index.css`, RGB channels so Tailwind opacity works); `html.dark` swaps them. First a navy
+  version; redone the same day as graphite (the user: "dark mode doesnt look good ... maybe black gray
+  would look better"), following the usual dark-theme rules (Material's dark theme and others): a dark
+  grey page `#121315`, not pure black; raised things get lighter rather than relying on shadows (cards
+  and dialogs `#1C1D21`, hover `#26272C`, hairlines `#2E3036`); soft off-white text `#E6E7EA` with
+  grey secondary text; a lighter, calmer jade `#4FBFA5` with near-black text on it (`on-jade`);
+  rarity inks lightened (7.5:1+); selected tabs and dark buttons are a soft grey key, not white;
+  floating layers get a faint light edge. The catch games, plane and pilot cards, the catch radar, the
+  outage strip and Ride Along keep their light colours (`.theme-light`, which `dark:` styles skip).
+  The map switches to CARTO's dark basemap with lightened planes and zones; the Radar page's scope
+  uses each skin's dark version.
 - **Type:** seven sizes only (`theme.fontSize` maps every Tailwind size name onto them): label 12,
   small 14, body 16, card title 22, section title 28, page title 44, flight data 56 px, with role
   names (`text-label` … `text-data`) for new code. Titles are Barlow Semi Condensed, reading text is

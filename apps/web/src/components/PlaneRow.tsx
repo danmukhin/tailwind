@@ -24,14 +24,14 @@ export function PlaneRow({ plane, selected = false, onSelect }: PlaneRowProps) {
   const caught = c.status === 'caught' || c.status === 'just-caught';
 
   return (
-    <article id={`plane-${plane.hex}`} className={`border-b border-cloud-200 ${selected ? 'bg-white' : ''}`}>
+    <article id={`plane-${plane.hex}`} className={`border-b border-cloud-200 ${selected ? 'bg-paper' : ''}`}>
       <div
         onClick={onSelect}
         onKeyDown={(e) => onSelect && (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), onSelect())}
         role={onSelect ? 'button' : undefined}
         tabIndex={onSelect ? 0 : undefined}
         className={`flex items-start gap-4 py-3 ${
-          onSelect ? '-mx-2 cursor-pointer px-2 hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink' : ''
+          onSelect ? '-mx-2 cursor-pointer px-2 hover:bg-paper focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink' : ''
         }`}
       >
         <Thumb plane={plane} caught={caught} />

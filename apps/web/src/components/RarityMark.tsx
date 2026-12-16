@@ -1,5 +1,5 @@
 import type { RarityTier } from '@tw/shared';
-import { PLANE_PATH, TIER_HEX, TIER_INK, TIER_LABEL } from '../lib/format.ts';
+import { PLANE_PATH, TIER_HEX, TIER_LABEL, TIER_TEXT } from '../lib/format.ts';
 
 /**
  * Rarity: Tailwind's plane in the tier colour, then the tier name in its darker ink, so rarity looks
@@ -20,7 +20,7 @@ export function RarityMark({
   return (
     <span
       className={`inline-flex items-center gap-1.5 ${inherit ? '' : 'text-sm font-semibold'} ${onDark ? 'text-white/90' : ''} ${className}`}
-      style={onDark ? undefined : { color: TIER_INK[tier] }}
+      style={onDark ? undefined : { color: TIER_TEXT[tier] }}
     >
       <svg viewBox="0 0 24 24" className={`${inherit ? 'size-[0.8em]' : 'size-4'} shrink-0 rotate-45`} style={{ fill: TIER_HEX[tier] }} aria-hidden>
         <path d={PLANE_PATH} />

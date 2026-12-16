@@ -53,7 +53,7 @@ export function PageMenu() {
 
       {open && (
         <div {...menuProps} aria-label="Pages" className={`${HEADER_PANEL_LEFT} sm:w-[240px]`}>
-          <ul className="rounded-[4px] border border-cloud-300 bg-white py-1">
+          <ul className="rounded-[4px] border border-cloud-300 bg-paper py-1">
             {PAGES.map(({ to, label, end }, i) => (
               <li key={to} className={i > 0 ? 'border-t border-cloud-100' : ''}>
                 <NavLink

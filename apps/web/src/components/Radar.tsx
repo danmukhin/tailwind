@@ -2,7 +2,7 @@ import { bearingDeg, haversineKm, projectPosition, type NearbyAircraft } from '@
 import gsap from 'gsap';
 import { useEffect, useId, useRef } from 'react';
 import { planePath } from '../lib/format.ts';
-import { SCOPE_PALETTES, scopeLine, scopeTier, useRadarSkin } from '../lib/radarSkin.ts';
+import { scopeLine, scopeTier, useScopePalette } from '../lib/radarSkin.ts';
 import { useCaughtToday } from '../lib/catches.ts';
 import { useGlide } from '../lib/glide.ts';
 import { CAUGHT } from './CaughtMark.tsx';
@@ -34,7 +34,7 @@ export function Radar({ planes: live, center, radiusKm, selected, onSelect, hove
   const clipId = `clip-${uid}`;
   const reduceMotion = useReducedMotion();
   // Your radar skin (unlocked by level, picked in Settings).
-  const pal = SCOPE_PALETTES[useRadarSkin()];
+  const pal = useScopePalette();
   // Planes glide between updates; only the scope re-renders each second, not the whole page.
   const planes = useGlide(live);
   const caught = useCaughtToday();

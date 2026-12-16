@@ -10,8 +10,107 @@
   font-display: swap;
 }
 
-:root {
+/*
+ * The theme's colours, as RGB channels so Tailwind can add opacity (tailwind.config.js). Light is the
+ * jade brand on "clear sky" surfaces. Dark (2026-12-16, the user: "add a dark mode for the website")
+ * is the same family at night: the ink navy becomes the page, cards lift a step lighter, text is a pale
+ * periwinkle, jade and the rarity colours are lightened just enough to read (text 4.3:1 and up, rarity
+ * text 7.5:1 and up). Settings picks Light, Dark or the device's choice (lib/theme.ts).
+ * .theme-light puts a part of the page back in the light theme: the catch games are drawn for it.
+ */
+:root,
+.theme-light {
   color-scheme: light;
+  --cloud: 243 246 252;
+  --cloud-100: 232 237 250;
+  --cloud-200: 220 227 245;
+  --cloud-300: 199 209 236;
+  --paper: 255 255 255;
+  --ink: 30 42 74;
+  --ink-muted: 86 97 127;
+  --ink-faint: 133 144 170;
+  --ink-hover: 42 56 100;
+  --ink-press: 22 32 58;
+  --jade: 15 122 104;
+  --jade-light: 44 138 122;
+  --jade-dark: 12 99 84;
+  --jade-soft: 221 236 234;
+  --caught: 12 99 84;
+  --jade-text: 15 122 104;
+  /* Text on a jade fill: white in the light theme, near-black on the dark theme's lighter jade. */
+  --on-jade: 255 255 255;
+  --common: 182 199 198;
+  --common-soft: 243 246 246;
+  --common-ink: 96 113 117;
+  --uncommon: 85 166 156;
+  --uncommon-soft: 228 241 239;
+  --uncommon-ink: 58 116 113;
+  --rare: 42 140 149;
+  --rare-soft: 221 237 238;
+  --rare-ink: 35 113 122;
+  --epic: 24 80 106;
+  --epic-soft: 218 227 231;
+  --epic-ink: 24 80 106;
+  --legendary: 224 164 16;
+  --legendary-soft: 250 240 217;
+  --legendary-ink: 130 104 25;
+  --shadow-float: 0 1px 2px rgb(30 42 74 / 0.08), 0 8px 24px rgb(30 42 74 / 0.1);
+}
+
+/* Text in a light part of a dark page (any text colour class still wins). */
+:where(.theme-light) {
+  color: rgb(var(--ink));
+}
+
+/* Jade text on the dark page: the jade text colour, so it reads (7.5:1). */
+html.dark .text-jade:not(.theme-light *),
+html.dark .text-jade-dark:not(.theme-light *),
+html.dark .text-caught:not(.theme-light *) {
+  color: rgb(var(--jade-text));
+}
+
+html.dark {
+  color-scheme: dark;
+  /* Graphite, not navy (redone 2026-12-16, the user: "dark mode doesnt look good ... maybe black gray
+     would look better"). The usual dark-theme rules (Material's dark theme and others): a dark grey
+     page, not pure black, so edges and depth still show; raised things get lighter instead of
+     relying on shadows (page < card < hover < hairline); text is a soft off-white, never pure white,
+     with grey for secondary text; the accent is a lighter, calmer jade, and bright fills carry dark
+     text. The faintest grey hint of the brand's blue keeps it from looking like a different app. */
+  --cloud: 18 19 21;
+  --paper: 28 29 33;
+  --cloud-100: 38 39 44;
+  --cloud-200: 46 48 54;
+  --cloud-300: 63 65 72;
+  --ink: 230 231 234;
+  --ink-muted: 163 166 173;
+  --ink-faint: 135 139 147;
+  --ink-hover: 210 212 217;
+  --ink-press: 190 193 200;
+  --jade: 79 191 165;
+  --jade-light: 120 210 190;
+  --jade-dark: 107 205 182;
+  --jade-soft: 35 52 51;
+  --on-jade: 10 31 26;
+  --caught: 31 128 109;
+  --jade-text: 79 191 165;
+  --common: 182 199 198;
+  --common-soft: 50 53 56;
+  --common-ink: 174 191 192;
+  --uncommon: 85 166 156;
+  --uncommon-soft: 36 48 50;
+  --uncommon-ink: 124 203 190;
+  --rare: 42 140 149;
+  --rare-soft: 30 45 49;
+  --rare-ink: 91 192 203;
+  --epic: 77 134 168;
+  --epic-soft: 35 44 52;
+  --epic-ink: 147 180 227;
+  --legendary: 224 164 16;
+  --legendary-soft: 55 48 31;
+  --legendary-ink: 240 184 45;
+  /* Shadows hardly show on a dark page, so floating layers also get a faint light edge. */
+  --shadow-float: 0 0 0 1px rgb(255 255 255 / 0.06), 0 8px 24px rgb(0 0 0 / 0.5);
 }
 
 html,
@@ -111,10 +210,10 @@ html.no-select * {
    the browser's grey bar. */
 * {
   scrollbar-width: thin;
-  scrollbar-color: rgb(30 42 74 / 0.22) transparent;
+  scrollbar-color: rgb(var(--ink) / 0.22) transparent;
 }
 *:hover {
-  scrollbar-color: rgb(30 42 74 / 0.4) transparent;
+  scrollbar-color: rgb(var(--ink) / 0.4) transparent;
 }
 
 /* Sideways-scrolling tab rows: still scrollable, without a scrollbar under the labels. */

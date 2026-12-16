@@ -183,9 +183,9 @@ export function CardHand({
           }}
         >
           {/* A couple of card edges behind it, so it reads as a pile */}
-          <span aria-hidden className="absolute inset-0 translate-x-[5px] translate-y-[3px] rounded-[7px] border border-cloud-300 bg-white" />
-          <span aria-hidden className="absolute inset-0 translate-x-[2.5px] translate-y-[1.5px] rounded-[7px] border border-cloud-300 bg-white" />
-          <span className="relative flex aspect-[5/7] flex-col items-center justify-center rounded-[7px] border border-cloud-300 bg-white text-ink transition-transform duration-150 group-hover:-translate-y-1 group-active:translate-y-0.5">
+          <span aria-hidden className="absolute inset-0 translate-x-[5px] translate-y-[3px] rounded-[7px] border border-cloud-300 bg-paper" />
+          <span aria-hidden className="absolute inset-0 translate-x-[2.5px] translate-y-[1.5px] rounded-[7px] border border-cloud-300 bg-paper" />
+          <span className="relative flex aspect-[5/7] flex-col items-center justify-center rounded-[7px] border border-cloud-300 bg-paper text-ink transition-transform duration-150 group-hover:-translate-y-1 group-active:translate-y-0.5">
             {after > 0 ? (
               <span className="font-display text-[34px] font-bold leading-none tracking-[-0.02em]">+{after}</span>
             ) : (

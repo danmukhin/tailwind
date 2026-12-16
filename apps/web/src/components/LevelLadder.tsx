@@ -81,13 +81,13 @@ export function RankClimb({ xp }: { xp: number }) {
               onClick={() => setOpen(isOpen ? null : l)}
               className={`relative grid w-full grid-cols-[32px_minmax(0,1fr)_auto] items-center gap-x-4 rounded-[3px] text-left transition-colors hover:bg-cloud-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-jade ${
                 current ? 'py-2.5' : 'py-1'
-              } ${isOpen ? 'bg-white hover:bg-white' : ''}`}
+              } ${isOpen ? 'bg-paper hover:bg-paper' : ''}`}
             >
               {/* The line: the half above each stop is jade once you've reached it, the half below once you've passed it */}
               {l > 1 && <span className={`absolute left-[15px] top-0 h-1/2 w-0.5 ${l <= level ? 'bg-jade' : 'bg-cloud-300'}`} aria-hidden />}
               {(l < RANKS.length || isOpen) && <span className={`absolute bottom-0 left-[15px] h-1/2 w-0.5 ${l < level ? 'bg-jade' : 'bg-cloud-300'}`} aria-hidden />}
               <span className="relative flex justify-center">
-                <span className={`py-0.5 ${isOpen ? 'bg-white' : 'bg-cloud'}`}>
+                <span className={`py-0.5 ${isOpen ? 'bg-paper' : 'bg-cloud'}`}>
                   <ShoulderBoard level={l} width={current ? 28 : past ? 16 : 18} outline={!past && !current} />
                 </span>
               </span>
@@ -156,7 +156,7 @@ function RankDetails({ level: l, xp, you }: { level: number; xp: number; you: nu
   ];
   const status = l < you ? 'You reached this rank.' : l === you ? 'Your rank now.' : `Starts at ${r.minXp.toLocaleString()} XP: ${(r.minXp - xp).toLocaleString()} XP to go.`;
   return (
-    <div className="bg-white pb-4 pl-12 pr-3 pt-1">
+    <div className="bg-paper pb-4 pl-12 pr-3 pt-1">
       <dl className="grid gap-y-1.5 text-sm sm:grid-cols-[9rem_minmax(0,1fr)]">
         {lines.map(([k, v]) => (
           <div key={k} className="contents">

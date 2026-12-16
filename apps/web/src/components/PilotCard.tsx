@@ -30,7 +30,7 @@ export function PilotCard() {
       aria-label={`Your pilot card: ${rank.title}, level ${level}, ${xpText} XP. ${flipped ? 'Turn back over' : 'Turn over for every rank'}`}
       className="group block w-full rounded-[15px] text-left [perspective:1100px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-jade-dark focus-visible:ring-offset-2 focus-visible:ring-offset-cloud"
     >
-      <div className={`card-flip relative aspect-[5/7] ${flipped ? 'is-flipped' : ''}`}>
+      <div className={`theme-light card-flip relative aspect-[5/7] ${flipped ? 'is-flipped' : ''}`}>
         {/* Front */}
         <div className="card-face flex flex-col overflow-hidden rounded-[15px] text-white shadow-float [container-type:inline-size]" style={{ background: CARD_NAVY }} aria-hidden={flipped}>
           <p aria-hidden className="whitespace-nowrap px-3.5 pt-3.5 font-display font-bold leading-[0.8] tracking-[-0.02em]" style={{ fontSize: bigSize(top, 86, 30) }}>

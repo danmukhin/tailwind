@@ -20,7 +20,7 @@ export function FlipClock({ seconds, label, word }: { seconds: number | null; la
         ch === ':' ? (
           // No colon while the cards spell a word (the cards keep their keys, so they still flip).
           !word && (
-            <span key={i} className="px-0.5 font-mono text-4xl text-jade-night" aria-hidden>
+            <span key={i} className="px-0.5 font-mono text-4xl text-jade-night dark:text-jade-light" aria-hidden>
               :
             </span>
           )

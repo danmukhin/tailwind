@@ -71,7 +71,7 @@ export function LinkPage() {
             autoCapitalize="characters"
             spellCheck={false}
             maxLength={9}
-            className="tabular mt-2 h-14 w-full rounded-lg bg-white px-4 font-mono text-2xl tracking-[0.12em] outline-none ring-1 ring-inset ring-cloud-300 placeholder:text-ink-faint/50 focus:ring-2 focus:ring-ink"
+            className="tabular mt-2 h-14 w-full rounded-lg bg-paper px-4 font-mono text-2xl tracking-[0.12em] outline-none ring-1 ring-inset ring-cloud-300 placeholder:text-ink-faint/50 focus:ring-2 focus:ring-ink"
           />
           {here > 0 && (
             <p className="mt-3 text-sm text-ink-muted">

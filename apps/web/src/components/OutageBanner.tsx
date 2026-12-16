@@ -33,7 +33,7 @@ export function OutageBanner() {
   if (!down || closed) return null;
 
   return (
-    <div role="alert" className="relative z-10 border-b-2 border-ink bg-tier-legendary text-ink">
+    <div role="alert" className="theme-light relative z-10 border-b-2 border-ink bg-tier-legendary text-ink">
       <div className="mx-auto flex max-w-6xl flex-col gap-3 py-3 pl-[max(1rem,env(safe-area-inset-left))] pr-12 sm:flex-row sm:items-center sm:gap-5 lg:px-8 lg:pr-14">
         <TriangleAlert size={28} strokeWidth={2.25} className="hidden shrink-0 sm:block" aria-hidden />
         <div className="min-w-0 flex-1">

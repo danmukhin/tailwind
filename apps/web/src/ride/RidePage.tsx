@@ -344,7 +344,7 @@ export function RidePage() {
   const cabin = cabinColor(light?.phase);
 
   return (
-    <div ref={rootRef} className="fixed inset-0 z-50 overflow-hidden bg-[#0B1020] text-white" role="application" aria-label="Ride along">
+    <div ref={rootRef} className="theme-light fixed inset-0 z-50 overflow-hidden bg-[#0B1020] text-white" role="application" aria-label="Ride along">
       <div ref={mapEl} className="absolute inset-0" />
 
       {/* Input surface for look-around (HUD sits above it) */}

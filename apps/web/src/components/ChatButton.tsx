@@ -408,7 +408,7 @@ function ChatPanel({ data, failed, onSent }: { data: ChatResponse | undefined; f
               placeholder={picking ? 'Add a line (optional)' : 'Message everyone'}
               autoComplete="off"
               enterKeyHint="send"
-              className="h-10 min-w-0 flex-1 rounded-[3px] bg-white px-3 text-base outline-none ring-1 ring-inset ring-cloud-300 placeholder:text-ink-faint focus:ring-2 focus:ring-ink sm:text-[15px]"
+              className="h-10 min-w-0 flex-1 rounded-[3px] bg-paper px-3 text-base outline-none ring-1 ring-inset ring-cloud-300 placeholder:text-ink-faint focus:ring-2 focus:ring-ink sm:text-[15px]"
             />
             <Button type="submit" variant="dark" loading={sending} disabled={!draft.trim()}>
               Send
@@ -448,7 +448,7 @@ function Reactions({ message: m, open, onOpen, onReact }: { message: ChatMessage
             aria-pressed={r.mine}
             aria-label={`${r.emoji} ${r.count}${r.mine ? ', yours. Tap to take it back' : ''}`}
             className={`flex h-8 min-w-[44px] items-center justify-center gap-1 rounded-[3px] px-1.5 text-sm ring-1 ring-inset transition-colors disabled:cursor-default ${
-              r.mine ? 'bg-jade/10 ring-jade' : 'bg-white ring-cloud-300 enabled:hover:ring-ink'
+              r.mine ? 'bg-jade/10 ring-jade' : 'bg-paper ring-cloud-300 enabled:hover:ring-ink'
             }`}
           >
             <span aria-hidden>{r.emoji}</span>
@@ -468,7 +468,7 @@ function Reactions({ message: m, open, onOpen, onReact }: { message: ChatMessage
         )}
       </div>
       {open && (
-        <div role="group" aria-label="Pick a reaction" className="mt-1 flex w-fit gap-0.5 rounded-[3px] bg-white p-0.5 ring-1 ring-inset ring-cloud-300">
+        <div role="group" aria-label="Pick a reaction" className="mt-1 flex w-fit gap-0.5 rounded-[3px] bg-paper p-0.5 ring-1 ring-inset ring-cloud-300">
           {CHAT_REACTIONS.map((e) => (
             <button
               key={e}

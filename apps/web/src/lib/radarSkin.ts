@@ -2,6 +2,7 @@ import { RADAR_SKINS, radarSkinUnlocked, type RadarSkin, type RarityTier } from 
 import { useSyncExternalStore } from 'react';
 import { INK, JADE, SCOPE_BG, SCOPE_LINE, SCOPE_TEXT, TIER_HEX, TIER_INK } from './format.ts';
 import { usePilot } from './catches.ts';
+import { useDarkTheme } from './theme.ts';
 
 /**
  * Radar skins, unlocked by level (levels.ts `RADAR_SKINS`: amber 12, night vision 20, blueprint 26)
@@ -23,41 +24,52 @@ export interface ScopePalette {
   lines?: Record<RarityTier, string>;
 }
 
+/** Rarity colours that read on the dark scopes (and the dark theme's own tier inks). */
+const DARK_TIERS = { uncommon: '#7CCBBE', rare: '#5BC0CB', epic: '#93B4E3', legendary: '#F0B82D' };
+
 /**
  * Redone 2026-12-16 from the app's own colours (the user: "not pretty, they need to be more in line
- * with the theme"), replacing neon amber, green and blue. Each keeps its idea: Amber is cream paper
- * with an amber-gold sweep, the legendary gold's family; Night vision is the app's dark jade
+ * with the theme"), replacing neon amber, green and blue. Night vision is the app's dark jade
  * (jade-night) with a softer jade sweep; Blueprint is the ink navy with pale periwinkle (cloud-300)
- * lines. Labels, the sweep and every rarity read at least as clearly as on Classic (checked by
- * contrast); on the dark skins the rarity colours are lightened so epic and rare planes don't vanish.
+ * lines. Amber redone again the same day (the user: "the amber is still ugly, i think it should be
+ * able to work with the theme"): no more cream paper. It's the app's own white card with gold rings
+ * and a gold sweep (the legendary gold), and in the dark theme the dark card with gold lines, like an
+ * old amber screen. Classic and Amber have a version for each theme; Night vision and Blueprint are
+ * dark already and look the same in both. Labels, the sweep and every rarity read at least as clearly
+ * as on Classic (checked by contrast).
  */
 export const SCOPE_PALETTES: Record<RadarSkin, ScopePalette> = {
   classic: { bg: SCOPE_BG, line: SCOPE_LINE, text: SCOPE_TEXT, accent: JADE, ink: INK, tiers: TIER_HEX, lines: TIER_INK },
   amber: {
-    bg: '#FBF6E9',
-    line: '#EBDDB8',
-    text: '#7E6420',
-    accent: '#A8761A',
+    bg: '#FFFFFF',
+    line: '#F1DFAE',
+    text: '#826819',
+    accent: '#B5810A',
     ink: INK,
-    tiers: { uncommon: '#4E9A90', rare: '#2A8C95', epic: '#18506A', legendary: '#D99A06' },
+    tiers: { uncommon: TIER_HEX.uncommon, rare: TIER_HEX.rare, epic: TIER_HEX.epic, legendary: '#D99A06' },
+    lines: TIER_INK,
   },
-  night: {
-    bg: '#0E2A26',
-    line: '#22473F',
-    text: '#86B8AD',
-    accent: '#45C2A5',
-    ink: '#EAF4F1',
-    tiers: { uncommon: '#7CCBBE', rare: '#5BC0CB', epic: '#93B4E3', legendary: '#F0B82D' },
-  },
-  blueprint: {
-    bg: INK,
-    line: '#36466F',
-    text: '#A9B7D9',
-    accent: '#C7D1EC',
-    ink: '#F3F6FC',
-    tiers: { uncommon: '#7CCBBE', rare: '#5BC0CB', epic: '#9DB8E8', legendary: '#F0B82D' },
-  },
+  night: { bg: '#0E2A26', line: '#22473F', text: '#86B8AD', accent: '#45C2A5', ink: '#EAF4F1', tiers: DARK_TIERS },
+  blueprint: { bg: INK, line: '#36466F', text: '#A9B7D9', accent: '#C7D1EC', ink: '#F3F6FC', tiers: { ...DARK_TIERS, epic: '#9DB8E8' } },
 };
+
+/** The same skins in the dark theme. */
+export const SCOPE_PALETTES_DARK: Record<RadarSkin, ScopePalette> = {
+  // On the graphite page: Classic is a graphite disc with a faint jade tint, Amber the dark card with
+  // gold lines; Night vision and Blueprint are their own colours either way.
+  classic: { bg: '#18201F', line: '#2C3A37', text: '#8FB3AA', accent: '#4FBFA5', ink: '#E6E7EA', tiers: DARK_TIERS },
+  amber: { bg: '#1C1D21', line: '#4A4230', text: '#D9B65A', accent: '#F0B82D', ink: '#E6E7EA', tiers: { ...DARK_TIERS, legendary: '#FFD064' } },
+  night: SCOPE_PALETTES.night,
+  blueprint: SCOPE_PALETTES.blueprint,
+};
+
+/** A skin's palette for the theme the page is in. */
+export const scopePalette = (skin: RadarSkin, dark: boolean) => (dark ? SCOPE_PALETTES_DARK : SCOPE_PALETTES)[skin];
+
+/** The palette for the radar on the Radar page: your skin, in the page's theme. */
+export function useScopePalette(): ScopePalette {
+  return scopePalette(useRadarSkin(), useDarkTheme());
+}
 
 /** A plane's colour on this scope: common planes in the scope's ink, rarer ones in its tier colours. */
 export const scopeTier = (pal: ScopePalette, tier: RarityTier) => (tier === 'common' ? pal.ink : pal.tiers[tier]);

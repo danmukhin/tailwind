@@ -251,7 +251,7 @@ export function CardCarousel({
           <button type="button" onClick={() => spinTo(index - 1)} disabled={index === 0} className={NAV}>
             <ChevronLeft size={16} strokeWidth={2} aria-hidden /> Prev
           </button>
-          <span className="flex h-9 min-w-[6.5rem] items-center justify-center border-x border-ink bg-white px-3 tabular-nums text-ink" aria-live="polite">
+          <span className="flex h-9 min-w-[6.5rem] items-center justify-center border-x border-ink bg-paper px-3 tabular-nums text-ink" aria-live="polite">
             {index + 1} / {count}
           </span>
           <button type="button" onClick={() => spinTo(index + 1)} disabled={index === count - 1} className={NAV}>
@@ -264,4 +264,4 @@ export function CardCarousel({
 }
 
 const NAV =
-  'inline-flex h-9 select-none items-center gap-1 bg-white px-3 text-ink transition-colors duration-100 first:rounded-l-[3px] last:rounded-r-[3px] hover:bg-cloud-100 active:bg-cloud-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-jade disabled:pointer-events-none disabled:text-ink-faint';
+  'inline-flex h-9 select-none items-center gap-1 bg-paper px-3 text-ink transition-colors duration-100 first:rounded-l-[3px] last:rounded-r-[3px] hover:bg-cloud-100 active:bg-cloud-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-jade disabled:pointer-events-none disabled:text-ink-faint';

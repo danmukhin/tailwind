@@ -1,7 +1,7 @@
 import { ArrowLeft } from 'lucide-react';
 import { Link } from 'react-router';
 import { AlertPreferences, Switch } from '../components/AlertBell.tsx';
-import { buttonClass } from '../components/Button.tsx';
+import { buttonClass, Segmented } from '../components/Button.tsx';
 import { PilotNameForm } from '../components/PilotNameForm.tsx';
 import { HomeSettings, PhotoEditor } from '../components/PilotParts.tsx';
 import { setSoundOn, useSoundOn } from '../lib/catchSound.ts';
@@ -11,7 +11,8 @@ import { useZones } from '../lib/zones.ts';
 import { RADAR_SKINS, radarSkinUnlocked } from '@tw/shared';
 import { Lock } from 'lucide-react';
 import { usePilot } from '../lib/catches.ts';
-import { RADAR_SKIN_NAME, SCOPE_PALETTES, setRadarSkin, useRadarSkin } from '../lib/radarSkin.ts';
+import { RADAR_SKIN_NAME, scopePalette, setRadarSkin, useRadarSkin } from '../lib/radarSkin.ts';
+import { setTheme, useDarkTheme, useThemeChoice, type ThemeChoice } from '../lib/theme.ts';
 
 /** Your name, photo, home, notifications, sound and tutorials. Reached from the Hangar and the profile menu. */
 export function SettingsPage() {
@@ -40,6 +41,7 @@ export function SettingsPage() {
           <div data-tour="settings-alerts">
             <AlertPreferences />
           </div>
+          <ThemeSettings />
           <RadarSkinSettings />
           <SoundSettings />
           <VibrationSettings />
@@ -51,10 +53,32 @@ export function SettingsPage() {
   );
 }
 
+/** Light or dark theme, or follow the device (lib/theme.ts). */
+function ThemeSettings() {
+  const choice = useThemeChoice();
+  return (
+    <section>
+      <p className="font-display text-lg font-semibold tracking-tight">Theme</p>
+      <p className="mb-3 text-sm text-ink-muted">Light, dark, or whatever this device is set to. Kept on this device.</p>
+      <Segmented<ThemeChoice>
+        label="Theme"
+        value={choice}
+        onChange={setTheme}
+        options={[
+          { value: 'system', label: 'Device' },
+          { value: 'light', label: 'Light' },
+          { value: 'dark', label: 'Dark' },
+        ]}
+      />
+    </section>
+  );
+}
+
 /** Radar skins, unlocked by level (levels.ts): a little scope for each, locked ones show their level. */
 function RadarSkinSettings() {
   const { level } = usePilot();
   const current = useRadarSkin();
+  const dark = useDarkTheme();
   return (
     <section>
       <p className="font-display text-lg font-semibold tracking-tight">Radar</p>
@@ -63,7 +87,7 @@ function RadarSkinSettings() {
         {RADAR_SKINS.map(([at, skin]) => {
           const open = radarSkinUnlocked(skin, level);
           const on = current === skin;
-          const p = SCOPE_PALETTES[skin];
+          const p = scopePalette(skin, dark);
           return (
             <button
               key={skin}

@@ -45,7 +45,7 @@ export function InviteDialog({ onClose }: { onClose: () => void }) {
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="invite-title">
       <div className="absolute inset-0 bg-ink/30 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative w-full max-w-md rounded-xl bg-white p-6">
+      <div className="relative w-full max-w-md rounded-xl bg-paper p-6">
         <div className="flex items-start justify-between gap-4">
           <h2 id="invite-title" className="text-2xl">
             Invite friends

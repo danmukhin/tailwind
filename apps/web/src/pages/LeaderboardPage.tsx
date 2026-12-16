@@ -12,7 +12,7 @@ import { useLeaderboard, usePerks, usePilotHangar } from '../lib/api.ts';
 import { useQueryClient } from '@tanstack/react-query';
 import { TierTag } from '../components/TierTag.tsx';
 import { useToast } from '../components/Toaster.tsx';
-import { dareText, INK, TIER_HEX, TIER_INK, TIER_LABEL } from '../lib/format.ts';
+import { dareText, INK, TIER_HEX, TIER_LABEL, TIER_TEXT } from '../lib/format.ts';
 import { useReducedMotion } from '../lib/motion.ts';
 import { pilotId, sendPerk, usePilotName } from '../lib/pilot.ts';
 import { listText } from '../lib/milestones.tsx';
@@ -209,7 +209,7 @@ function Podium({
             </p>
             {/* Two short lines rather than cut off: podium columns are narrow on a phone */}
             {st.text && <p className={`mt-0.5 line-clamp-2 w-full break-words font-mono text-[11px] uppercase leading-tight tracking-[0.05em] ${STATUS_TONE[st.tone]}`}>{st.text}</p>}
-            <span className={`mt-2 flex w-full flex-col items-center gap-2 rounded-t-[3px] bg-ink pt-3 transition-colors group-hover:bg-ink-hover ${STEP[col]}`}>
+            <span className={`mt-2 flex w-full flex-col items-center gap-2 rounded-t-[3px] bg-ink pt-3 transition-colors group-hover:bg-ink-hover dark:bg-cloud-300 dark:group-hover:bg-cloud-300/80 ${STEP[col]}`}>
               <Flap text={String(idx + 1)} dim large label={`${ordinal(idx + 1)} place`} />
               <span className="tabular font-mono text-xs text-white/80">{e.xp.toLocaleString()} XP</span>
             </span>
@@ -258,7 +258,7 @@ function PilotPeek({ peek, onClose }: { peek: Peek; onClose: () => void }) {
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4" role="dialog" aria-modal aria-label={d ? `${d.displayName}'s hangar` : 'Pilot hangar'}>
       <div className="absolute inset-0 bg-ink/30" onClick={onClose} />
-      <div className="relative max-h-[88vh] w-full max-w-[560px] overflow-y-auto rounded-t-xl bg-white px-5 pb-6 pt-5 sm:rounded-xl">
+      <div className="relative max-h-[88vh] w-full max-w-[560px] overflow-y-auto rounded-t-xl bg-paper px-5 pb-6 pt-5 sm:rounded-xl">
         <div className="flex items-start justify-between gap-4">
           <div className="flex min-w-0 items-center gap-3">
             <Avatar src={d?.avatar} seed={peek.key} size={48} />
@@ -385,7 +385,7 @@ function Row({ entry, status, onOpen }: { entry: LeaderboardEntry; status: Statu
           onOpen(entry);
         }
       }}
-      className={`${COLS} cursor-pointer border-b border-cloud-200 py-3 outline-none hover:bg-white/70 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ink ${isYou ? 'bg-white' : ''}`}
+      className={`${COLS} cursor-pointer border-b border-cloud-200 py-3 outline-none hover:bg-paper/70 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ink ${isYou ? 'bg-white' : ''}`}
     >
       <Flap text={String(entry.rank).padStart(2, '0')} dim={entry.rank > 3} label={`${ordinal(entry.rank)} place`} />
       <div className="flex min-w-0 items-center gap-2.5">
@@ -469,7 +469,7 @@ function Flap({ text, small = false, large = false, dim = false, label, classNam
           <span
             key={i}
             aria-hidden
-            className={`relative inline-flex items-center justify-center rounded-[2px] ${cell} ${dim ? 'bg-cloud-300 text-ink' : 'bg-ink text-white'}`}
+            className={`relative inline-flex items-center justify-center rounded-[2px] ${cell} ${dim ? 'bg-cloud-300 text-ink dark:bg-cloud-200' : 'bg-ink text-paper'}`}
           >
             {ch}
             <span className={`absolute inset-x-0 top-1/2 h-px ${dim ? 'bg-cloud/60' : 'bg-cloud/25'}`} />
@@ -526,7 +526,7 @@ function Records({ records, period }: { records: LeaderboardResponse['records'];
           // cutoff"): the record across the top, its holder (and any tie) under it.
           <li key={r.key} title={r.title} className="grid grid-cols-[58px_minmax(0,1fr)] items-baseline gap-x-2 border-b border-cloud-200 py-2.5 text-[13px]">
             <span className="text-[11px] text-ink-faint">{r.key}</span>
-            <span className="flex min-w-0 items-baseline gap-1.5" style={{ color: r.tier ? TIER_INK[r.tier] : r.key === 'Top XP' ? '#0C6354' : undefined }}>
+            <span className="flex min-w-0 items-baseline gap-1.5" style={{ color: r.tier ? TIER_TEXT[r.tier] : r.key === 'Top XP' ? 'rgb(var(--jade-text))' : undefined }}>
               {r.tier && <span aria-hidden className="size-2 shrink-0 translate-y-[-1px] rounded-[1px]" style={{ backgroundColor: TIER_HEX[r.tier] }} />}
               <span className="min-w-0 break-words">{r.value}</span>
             </span>

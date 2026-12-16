@@ -104,7 +104,7 @@ export function PhotoCropper({
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="crop-title">
       <div className="absolute inset-0 bg-ink/30 backdrop-blur-sm" onClick={() => !busy && onCancel()} />
-      <div className="relative w-full max-w-sm rounded-xl bg-white p-6">
+      <div className="relative w-full max-w-sm rounded-xl bg-paper p-6">
         <div className="flex items-start justify-between gap-4">
           <div>
             <h2 id="crop-title" className="text-2xl">

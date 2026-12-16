@@ -18,17 +18,28 @@ import { JADE, INK, DANGER, PLANE_PATH, PLANE_PATHS, TIER_HEX, TIER_LABEL, TIER_
 import { useCaughtToday } from '../lib/catches.ts';
 import { useGlide } from '../lib/glide.ts';
 import { useSpot } from '../lib/spot.tsx';
+import { useDarkTheme } from '../lib/theme.ts';
 import { evaluatePlacement, isActive, useZoneActions, useZones } from '../lib/zones.ts';
 
 const MAP_RADIUS_KM = 450;
 const STYLE_URL = 'https://basemaps.cartocdn.com/gl/positron-gl-style/style.json';
+const DARK_STYLE_URL = 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json';
 const HOME_ZOOM = 8.5;
 
-/** Common planes in ink so the rarer colors stand out. */
-const iconColor = (tier: RarityTier) => (tier === 'common' ? INK : TIER_HEX[tier]);
+/** Rarer planes on the dark basemap: lightened so epic and rare don't vanish (as on the dark radars). */
+const DARK_TIER: Record<RarityTier, string> = { common: '#E6E7EA', uncommon: '#7CCBBE', rare: '#5BC0CB', epic: '#93B4E3', legendary: '#F0B82D' };
+
+/** The map's own colours (MapLibre needs real colours, not the theme's CSS variables). */
+function mapColors(dark: boolean) {
+  return dark
+    ? { style: DARK_STYLE_URL, ink: '#E6E7EA', halo: '#121315', jade: '#4FBFA5', plane: (tier: RarityTier) => DARK_TIER[tier] }
+    : // Common planes in ink so the rarer colors stand out.
+      { style: STYLE_URL, ink: INK, halo: '#FFFFFF', jade: JADE, plane: (tier: RarityTier) => (tier === 'common' ? INK : TIER_HEX[tier]) };
+}
 const RATING_COLOR = { low: '#0F7A68', moderate: '#E0A410', high: '#D9534F', blocked: DANGER } as const;
 
 export function MapPage() {
+  const dark = useDarkTheme();
   const { spot, setHomeOnMap, locate, here } = useSpot();
   const [locating, setLocating] = useState(false);
   // Planes are fetched around home, or around the coverage area until there is one.
@@ -81,9 +92,11 @@ export function MapPage() {
   useEffect(() => {
     if (!containerRef.current) return;
     const start = spot ?? DEFAULT_COVERAGE;
+    // The map takes the theme it opens in (the dark theme gets CARTO's dark basemap).
+    const mc = mapColors(document.documentElement.classList.contains('dark'));
     const map = new maplibregl.Map({
       container: containerRef.current,
-      style: STYLE_URL,
+      style: mc.style,
       center: [start.lon, start.lat],
       zoom: spot ? HOME_ZOOM : 6.2,
       // We only have planes inside the coverage circle; zoomed out further it's a lonely disc.
@@ -100,17 +113,17 @@ export function MapPage() {
 
     map.on('load', () => {
       for (const shape of Object.keys(PLANE_PATHS) as PlaneShape[])
-        for (const tier of RARITY_TIERS) map.addImage(`plane-${shape}-${tier}`, planeIcon(iconColor(tier), PLANE_PATHS[shape]), { pixelRatio: 2 });
+        for (const tier of RARITY_TIERS) map.addImage(`plane-${shape}-${tier}`, planeIcon(mc.plane(tier), PLANE_PATHS[shape], mc.halo), { pixelRatio: 2 });
       map.addImage('caught-badge', caughtBadge(), { pixelRatio: 2 });
 
       // Everything outside live coverage is washed out, with a labeled dashed edge.
       map.addSource('coverage', { type: 'geojson', data: outside(DEFAULT_COVERAGE) });
-      map.addLayer({ id: 'coverage-mask', type: 'fill', source: 'coverage', paint: { 'fill-color': '#FFFFFF', 'fill-opacity': 0.6 } });
+      map.addLayer({ id: 'coverage-mask', type: 'fill', source: 'coverage', paint: { 'fill-color': mc.halo, 'fill-opacity': 0.6 } });
       map.addLayer({
         id: 'coverage-edge',
         type: 'line',
         source: 'coverage',
-        paint: { 'line-color': INK, 'line-opacity': 0.35, 'line-width': 1.5, 'line-dasharray': [4, 3] },
+        paint: { 'line-color': mc.ink, 'line-opacity': 0.35, 'line-width': 1.5, 'line-dasharray': [4, 3] },
       });
       map.addLayer({
         id: 'coverage-label',
@@ -124,7 +137,7 @@ export function MapPage() {
           'text-size': 11,
           'text-offset': [0, -0.9],
         },
-        paint: { 'text-color': INK, 'text-opacity': 0.6, 'text-halo-color': '#FFFFFF', 'text-halo-width': 1.5 },
+        paint: { 'text-color': mc.ink, 'text-opacity': 0.6, 'text-halo-color': mc.halo, 'text-halo-width': 1.5 },
       });
 
       // Fairness layers (hidden until asked for, or while placing a zone).
@@ -178,7 +191,7 @@ export function MapPage() {
 
       // How far from home zones may go (only while placing).
       map.addSource('reach', { type: 'geojson', data: emptyCollection() });
-      map.addLayer({ id: 'reach', type: 'line', source: 'reach', paint: { 'line-color': INK, 'line-opacity': 0.55, 'line-width': 1.5, 'line-dasharray': [2, 2] } });
+      map.addLayer({ id: 'reach', type: 'line', source: 'reach', paint: { 'line-color': mc.ink, 'line-opacity': 0.55, 'line-width': 1.5, 'line-dasharray': [2, 2] } });
 
       // Your zones. Overlapping fills stack, so overlaps read darker; settling zones are dashed.
       map.addSource('zones', { type: 'geojson', data: emptyCollection() });
@@ -187,17 +200,17 @@ export function MapPage() {
         type: 'fill',
         source: 'zones',
         paint: {
-          'fill-color': ['case', ['get', 'out'], '#8590AA', JADE],
+          'fill-color': ['case', ['get', 'out'], '#8590AA', mc.jade],
           'fill-opacity': ['case', ['get', 'out'], 0.08, ['get', 'active'], 0.14, 0.06],
         },
       });
-      map.addLayer({ id: 'zones-line', type: 'line', source: 'zones', filter: ['all', ['get', 'active'], ['!', ['get', 'out']]], paint: { 'line-color': JADE, 'line-width': 2 } });
+      map.addLayer({ id: 'zones-line', type: 'line', source: 'zones', filter: ['all', ['get', 'active'], ['!', ['get', 'out']]], paint: { 'line-color': mc.jade, 'line-width': 2 } });
       map.addLayer({
         id: 'zones-line-settling',
         type: 'line',
         source: 'zones',
         filter: ['any', ['!', ['get', 'active']], ['get', 'out']],
-        paint: { 'line-color': ['case', ['get', 'out'], '#8590AA', JADE], 'line-width': 2, 'line-dasharray': [3, 2] },
+        paint: { 'line-color': ['case', ['get', 'out'], '#8590AA', mc.jade], 'line-width': 2, 'line-dasharray': [3, 2] },
       });
       map.addSource('zone-labels', { type: 'geojson', data: emptyCollection() });
       map.addLayer({
@@ -205,7 +218,7 @@ export function MapPage() {
         type: 'symbol',
         source: 'zone-labels',
         layout: { 'text-field': ['get', 'label'], 'text-font': ['Montserrat Medium', 'Open Sans Regular'], 'text-size': 12, 'text-offset': [0, -1.4] },
-        paint: { 'text-color': INK, 'text-halo-color': '#FFFFFF', 'text-halo-width': 1.5 },
+        paint: { 'text-color': mc.ink, 'text-halo-color': mc.halo, 'text-halo-width': 1.5 },
       });
 
       // A proposed placement, colored by its fairness rating.
@@ -224,7 +237,7 @@ export function MapPage() {
         id: 'you',
         type: 'circle',
         source: 'you',
-        paint: { 'circle-radius': 6, 'circle-color': INK, 'circle-stroke-color': '#FFFFFF', 'circle-stroke-width': 2.5 },
+        paint: { 'circle-radius': 6, 'circle-color': mc.ink, 'circle-stroke-color': mc.halo, 'circle-stroke-width': 2.5 },
       });
 
       // Selected plane: its recent track.
@@ -234,7 +247,7 @@ export function MapPage() {
         type: 'line',
         source: 'sel-trail',
         layout: { 'line-cap': 'round', 'line-join': 'round' },
-        paint: { 'line-color': JADE, 'line-width': 3 },
+        paint: { 'line-color': mc.jade, 'line-width': 3 },
       });
 
       map.addSource('planes', { type: 'geojson', data: toGeoJson([]) });
@@ -245,9 +258,9 @@ export function MapPage() {
         filter: ['get', 'catchable'],
         paint: {
           'circle-radius': ['interpolate', ['linear'], ['zoom'], 5, 7, 9, 14],
-          'circle-color': JADE,
+          'circle-color': mc.jade,
           'circle-opacity': 0.18,
-          'circle-stroke-color': JADE,
+          'circle-stroke-color': mc.jade,
           'circle-stroke-width': 2,
         },
       });
@@ -279,8 +292,8 @@ export function MapPage() {
           'text-optional': true,
         },
         paint: {
-          'text-color': INK,
-          'text-halo-color': '#FFFFFF',
+          'text-color': mc.ink,
+          'text-halo-color': mc.halo,
           'text-halo-width': 1.5,
           'icon-opacity': ['case', ['get', 'caught'], 0.45, 1],
         },
@@ -654,7 +667,7 @@ export function MapPage() {
 
       {/* Top left, like the Radar page: one sentence on a white fade. The plane count opens the
           catchable list; the "My zones" key under it opens the zones panel. */}
-      <div className="pointer-events-none absolute inset-x-0 top-0 bg-gradient-to-b from-white/95 from-55% to-white/0 px-4 pb-8 pt-3">
+      <div className="pointer-events-none absolute inset-x-0 top-0 bg-gradient-to-b from-paper/95 from-55% to-paper/0 px-4 pb-8 pt-3">
         <p className="text-lg leading-snug text-ink-muted sm:text-xl">
           <button
             type="button"
@@ -685,7 +698,7 @@ export function MapPage() {
       </div>
 
       {/* Bottom right: zoom, back to you, and layers, as one column */}
-      <div className="absolute bottom-[calc(2rem+env(safe-area-inset-bottom))] right-3 flex w-[4.5rem] flex-col overflow-hidden rounded-lg bg-white font-mono text-xs ring-1 ring-cloud-200">
+      <div className="absolute bottom-[calc(2rem+env(safe-area-inset-bottom))] right-3 flex w-[4.5rem] flex-col overflow-hidden rounded-lg bg-paper font-mono text-xs ring-1 ring-cloud-200">
         <button type="button" aria-label="Zoom in" onClick={() => mapRef.current?.zoomIn()} className={CORNER_BTN}>
           <span className="font-sans text-xl leading-none">+</span>
         </button>
@@ -701,7 +714,7 @@ export function MapPage() {
           {locating ? '…' : 'LOCATE'}
         </button>
         {/* Phones: the key folds away behind this, so the map gets the screen */}
-        <button type="button" onClick={() => setKeyOpen((v) => !v)} aria-pressed={keyOpen} aria-label="Map key" className={`${CORNER_BTN} sm:hidden ${keyOpen ? '!bg-ink text-white' : ''}`}>
+        <button type="button" onClick={() => setKeyOpen((v) => !v)} aria-pressed={keyOpen} aria-label="Map key" className={`${CORNER_BTN} sm:hidden ${keyOpen ? '!bg-ink text-paper dark:!bg-cloud-300 dark:text-ink' : ''}`}>
           KEY
         </button>
         <button
@@ -710,7 +723,7 @@ export function MapPage() {
           onClick={() => setLayersOn((v) => !v)}
           aria-pressed={layersOn}
           title="Airports, approach corridors and traffic"
-          className={`${CORNER_BTN} ${layersOn ? '!bg-ink text-white' : ''}`}
+          className={`${CORNER_BTN} ${layersOn ? '!bg-ink text-paper dark:!bg-cloud-300 dark:text-ink' : ''}`}
         >
           LAYERS
         </button>
@@ -729,12 +742,12 @@ export function MapPage() {
       {spot && !showZones && !selected && !catchOpen && (
         <ul
           data-tour="map-legend"
-          className={`pointer-events-none absolute bottom-0 left-0 right-24 flex-wrap gap-x-4 gap-y-1 bg-gradient-to-t from-white/95 from-45% to-white/0 px-4 pb-3 pt-6 text-sm text-ink-muted sm:flex ${keyOpen ? 'flex pb-8' : 'hidden'}`}
+          className={`pointer-events-none absolute bottom-0 left-0 right-24 flex-wrap gap-x-4 gap-y-1 bg-gradient-to-t from-paper/95 from-45% to-paper/0 px-4 pb-3 pt-6 text-sm text-ink-muted sm:flex ${keyOpen ? 'flex pb-8' : 'hidden'}`}
         >
           {RARITY_TIERS.map((t) => (
             <li key={t} className="flex items-center gap-1.5">
               <svg viewBox="0 0 24 24" className="size-3.5" aria-hidden>
-                <path d={PLANE_PATH} fill={iconColor(t)} />
+                <path d={PLANE_PATH} fill={mapColors(dark).plane(t)} />
               </svg>
               {TIER_LABEL[t]}
             </li>
@@ -753,13 +766,13 @@ export function MapPage() {
       )}
 
       {zoneState?.coverage && !zoneState.coverage.ready && (
-        <p className="pointer-events-none absolute bottom-14 left-4 max-w-xs rounded-lg bg-white/95 px-3 py-2 text-sm ring-1 ring-cloud-200">
+        <p className="pointer-events-none absolute bottom-14 left-4 max-w-xs rounded-lg bg-paper/95 px-3 py-2 text-sm ring-1 ring-cloud-200">
           This is a new coverage area for you. Live planes here start appearing within a minute.
         </p>
       )}
 
       {!spot && !showZones && !selected && !catchOpen && (
-        <div className="pointer-events-auto absolute bottom-4 left-4 right-4 max-w-md rounded-lg bg-white p-4 ring-1 ring-cloud-200 sm:right-auto">
+        <div className="pointer-events-auto absolute bottom-4 left-4 right-4 max-w-md rounded-lg bg-paper p-4 ring-1 ring-cloud-200 sm:right-auto">
           <HomeStatus />
         </div>
       )}
@@ -774,7 +787,7 @@ export function MapPage() {
           {/* Zones and the list sit on a white panel; a picked plane's card sits straight on the map
               (the card is already a card: no card inside a card). */}
           {/* It scrolls inside itself, so the scrollbar sits within the panel, not out over the map. */}
-          <div className={`min-h-0 overflow-y-auto ${showZones || !selected ? 'rounded-lg bg-white p-4 ring-1 ring-cloud-200' : ''}`}>
+          <div className={`min-h-0 overflow-y-auto ${showZones || !selected ? 'rounded-lg bg-paper p-4 ring-1 ring-cloud-200' : ''}`}>
             {showZones ? (
               <ZonesPanel
                 state={zoneState}
@@ -933,7 +946,7 @@ function caughtBadge(): ImageData {
   return ctx.getImageData(0, 0, size, size);
 }
 
-function planeIcon(color: string, d: string): ImageData {
+function planeIcon(color: string, d: string, outline: string): ImageData {
   const size = 48;
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = size;
@@ -942,7 +955,7 @@ function planeIcon(color: string, d: string): ImageData {
   ctx.scale((size - 4) / 24, (size - 4) / 24);
   const path = new Path2D(d);
   ctx.lineWidth = 1.6;
-  ctx.strokeStyle = '#FFFFFF';
+  ctx.strokeStyle = outline;
   ctx.lineJoin = 'round';
   ctx.stroke(path);
   ctx.fillStyle = color;

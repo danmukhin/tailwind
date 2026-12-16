@@ -12,6 +12,9 @@
  * @type {import('tailwindcss').Config}
  */
 export default {
+  // `dark:` styles apply under html.dark, except inside the parts kept light (.theme-light: the games,
+  // the cards, the outage strip).
+  darkMode: ['variant', '&:is(.dark *):not(.theme-light, .theme-light *)'],
   content: ['./index.html', './src/**/*.{ts,tsx}'],
   theme: {
     fontSize: {
@@ -40,17 +43,23 @@ export default {
         sans: ['Barlow', 'ui-sans-serif', 'system-ui', 'sans-serif'],
         mono: ['"Departure Mono"', 'ui-monospace', 'monospace'],
       },
+      // Colours are CSS variables (index.css), so the dark theme (2026-12-16, the user: "add a dark mode
+      // for the website") swaps them all at once: `html.dark` holds the dark values.
       colors: {
-        cloud: { DEFAULT: '#F3F6FC', 100: '#E8EDFA', 200: '#DCE3F5', 300: '#C7D1EC' },
-        ink: { DEFAULT: '#1E2A4A', muted: '#56617F', faint: '#8590AA', hover: '#2A3864', press: '#16203A' },
-        jade: { DEFAULT: '#0F7A68', light: '#2C8A7A', dark: '#0C6354', soft: '#DDECEA', night: '#0E2A26' },
-        caught: '#0C6354',
+        cloud: { DEFAULT: 'rgb(var(--cloud) / <alpha-value>)', 100: 'rgb(var(--cloud-100) / <alpha-value>)', 200: 'rgb(var(--cloud-200) / <alpha-value>)', 300: 'rgb(var(--cloud-300) / <alpha-value>)' },
+        // Raised surfaces (dialogs, panels, inputs): white in the light theme, a lifted navy in the dark.
+        paper: 'rgb(var(--paper) / <alpha-value>)',
+        ink: { DEFAULT: 'rgb(var(--ink) / <alpha-value>)', muted: 'rgb(var(--ink-muted) / <alpha-value>)', faint: 'rgb(var(--ink-faint) / <alpha-value>)', hover: 'rgb(var(--ink-hover) / <alpha-value>)', press: 'rgb(var(--ink-press) / <alpha-value>)' },
+        jade: { DEFAULT: 'rgb(var(--jade) / <alpha-value>)', light: 'rgb(var(--jade-light) / <alpha-value>)', dark: 'rgb(var(--jade-dark) / <alpha-value>)', soft: 'rgb(var(--jade-soft) / <alpha-value>)', night: '#0E2A26' },
+        // Text on a jade fill (white in light; near-black on the dark theme's lighter jade).
+        'on-jade': 'rgb(var(--on-jade) / <alpha-value>)',
+        caught: 'rgb(var(--caught) / <alpha-value>)',
         tier: {
-          common: { DEFAULT: '#B6C7C6', soft: '#F3F6F6', ink: '#607175' },
-          uncommon: { DEFAULT: '#55A69C', soft: '#E4F1EF', ink: '#3A7471' },
-          rare: { DEFAULT: '#2A8C95', soft: '#DDEDEE', ink: '#23717A' },
-          epic: { DEFAULT: '#18506A', soft: '#DAE3E7', ink: '#18506A' },
-          legendary: { DEFAULT: '#E0A410', soft: '#FAF0D9', ink: '#826819' },
+          common: { DEFAULT: 'rgb(var(--common) / <alpha-value>)', soft: 'rgb(var(--common-soft) / <alpha-value>)', ink: 'rgb(var(--common-ink) / <alpha-value>)' },
+          uncommon: { DEFAULT: 'rgb(var(--uncommon) / <alpha-value>)', soft: 'rgb(var(--uncommon-soft) / <alpha-value>)', ink: 'rgb(var(--uncommon-ink) / <alpha-value>)' },
+          rare: { DEFAULT: 'rgb(var(--rare) / <alpha-value>)', soft: 'rgb(var(--rare-soft) / <alpha-value>)', ink: 'rgb(var(--rare-ink) / <alpha-value>)' },
+          epic: { DEFAULT: 'rgb(var(--epic) / <alpha-value>)', soft: 'rgb(var(--epic-soft) / <alpha-value>)', ink: 'rgb(var(--epic-ink) / <alpha-value>)' },
+          legendary: { DEFAULT: 'rgb(var(--legendary) / <alpha-value>)', soft: 'rgb(var(--legendary-soft) / <alpha-value>)', ink: 'rgb(var(--legendary-ink) / <alpha-value>)' },
         },
       },
       borderRadius: {
@@ -58,7 +67,7 @@ export default {
       },
       boxShadow: {
         // Only for layers that float above the page (map panel, popovers, toasts).
-        float: '0 1px 2px rgb(30 42 74 / 0.08), 0 8px 24px rgb(30 42 74 / 0.10)',
+        float: 'var(--shadow-float)',
       },
       keyframes: {
         sweep: { to: { transform: 'rotate(360deg)' } },

@@ -49,7 +49,7 @@ export function IncomingList({ compact = false, onNavigate }: { compact?: boolea
                 onNavigate?.();
                 navigate(`/map?plane=${a.hex}`);
               }}
-              className="-mx-2 grid w-[calc(100%+1rem)] grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 px-2 py-3 text-left transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ink sm:grid-cols-[auto_minmax(0,1fr)_auto]"
+              className="-mx-2 grid w-[calc(100%+1rem)] grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 px-2 py-3 text-left transition-colors hover:bg-paper focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ink sm:grid-cols-[auto_minmax(0,1fr)_auto]"
             >
               <span>
                 <CallsignTag callsign={a.callsign} tier={a.tier} caught={isCaught} />

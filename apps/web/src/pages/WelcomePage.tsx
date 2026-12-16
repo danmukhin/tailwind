@@ -75,7 +75,7 @@ export function WelcomePage() {
                 if (!caught) holdSelection(e);
               }}
               onContextMenu={noContextMenu}
-              className={`game-surface relative aspect-square w-full max-w-[360px] overflow-hidden rounded-xl bg-white ${caught ? '' : 'touch-none'}`}
+              className={`theme-light game-surface relative aspect-square w-full max-w-[360px] overflow-hidden rounded-xl bg-white ${caught ? '' : 'touch-none'}`}
             >
               {caught ? (
                 <div className="flex size-full flex-col items-center justify-center gap-2 p-6 text-center">

@@ -86,7 +86,7 @@ export function OutOfRangeTicket() {
       <span className="flex flex-1 items-center justify-center text-ink-faint">Outside your zones</span>
       <Link
         to="/map?zones=1"
-        className="flex items-center gap-1.5 border-l-2 border-dashed border-white/70 bg-jade px-4 text-white transition-colors duration-100 hover:bg-jade-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ink"
+        className="flex items-center gap-1.5 border-l-2 border-dashed border-on-jade/50 bg-jade px-4 text-on-jade transition-colors duration-100 hover:bg-jade-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ink"
       >
         Move zone
         <ArrowRight size={16} strokeWidth={2.25} aria-hidden />

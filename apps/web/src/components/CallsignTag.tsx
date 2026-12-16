@@ -1,6 +1,6 @@
 import type { RarityTier } from '@tw/shared';
 import { Check } from 'lucide-react';
-import { TIER_HEX, TIER_INK } from '../lib/format.ts';
+import { TIER_HEX, TIER_INK, TIER_TEXT } from '../lib/format.ts';
 import { RarityMark } from './RarityMark.tsx';
 
 /**
@@ -27,7 +27,7 @@ export function CallsignTag({
       style={
         filled
           ? { backgroundColor: TIER_INK[tier] }
-          : { color: TIER_INK[tier], boxShadow: `inset 0 0 0 1.5px ${TIER_HEX[tier]}`, opacity: caught ? 0.6 : undefined }
+          : { color: TIER_TEXT[tier], boxShadow: `inset 0 0 0 1.5px ${TIER_HEX[tier]}`, opacity: caught ? 0.6 : undefined }
       }
     >
       {caught && <Check size={14} strokeWidth={3} className="-ml-0.5 mr-1" aria-label="Caught" />}

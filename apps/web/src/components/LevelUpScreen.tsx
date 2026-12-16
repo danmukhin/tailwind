@@ -87,7 +87,7 @@ export function LevelUpScreen({ from, to, onClose, onPlaceZone }: { from: number
     <div ref={rootRef} className="fixed inset-0 z-[60] flex items-center justify-center p-4" role="dialog" aria-modal aria-label={`Level ${to}: ${rank.title}`}>
       <div data-anim="backdrop" className="absolute inset-0 bg-ink/40" onClick={pinned ? onClose : undefined} />
 
-      <div data-anim="panel" className="relative w-full max-w-[400px] overflow-hidden rounded-xl bg-white px-6 pb-6 pt-5 text-center">
+      <div data-anim="panel" className="relative w-full max-w-[400px] overflow-hidden rounded-xl bg-paper px-6 pb-6 pt-5 text-center">
         <Button variant="ghost" size="sm" icon={X} onClick={onClose} aria-label="Close" className="absolute right-3 top-3 !px-2" />
 
         <p data-anim="kicker" className="font-mono text-sm uppercase tracking-[0.12em] text-jade">
