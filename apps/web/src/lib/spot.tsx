@@ -36,6 +36,13 @@ interface SpotContextValue {
   locate: () => Promise<{ pos: { lat: number; lon: number } | null; error: string | null }>;
   /** Use a point picked on the map as home (server limits how often). Returns an error or null. */
   setHomeOnMap: (lat: number, lon: number) => Promise<string | null>;
+  /** True when a catch should check where you are first (see `checkHere`). */
+  needsCheck: () => Promise<boolean>;
+  /**
+   * Just before a catch: a fresh fix, saved as home as usual, and how far it is from the home you
+   * had. Null when there's no fix (blocked, timed out): the catch goes ahead as before.
+   */
+  checkHere: () => Promise<{ movedKm: number; zonesAway: number } | null>;
 }
 
 const SpotContext = createContext<SpotContextValue | null>(null);
@@ -48,6 +55,15 @@ const MOVE_KM = 1;
 const SLOW_MS = 5_000;
 /** A press that fails instantly still shows the button working for this long, so it's visibly tried. */
 const MIN_TRY_MS = 700;
+/**
+ * A catch checks where you are first when the last fix is older than this (the user picked it,
+ * 2026-12-16: phones pause the location watch in the background and never pick it back up, so you
+ * could land in another city and still be catching at home). Only at the moment you catch, and only
+ * if location is already allowed, so it never asks and never runs in the background.
+ */
+const STALE_MS = 60 * 60_000;
+/** How long a catch waits for that fix before going ahead with the location it had. */
+const CHECK_TIMEOUT_MS = 8_000;
 
 /**
  * Shown while the browser still hasn't answered. Chrome often asks with a small icon in the
@@ -111,6 +127,8 @@ export function SpotProvider({ children }: { children: ReactNode }) {
   spotRef.current = spot;
   const statusRef = useRef(status);
   statusRef.current = status;
+  /** When the device last told us where it is (0: not this visit). */
+  const lastFixAt = useRef(0);
 
   // Locating for a while: the browser is probably waiting on a permission prompt.
   useEffect(() => {
@@ -141,11 +159,17 @@ export function SpotProvider({ children }: { children: ReactNode }) {
     (pos: GeolocationPosition) => {
       setStatus('ok');
       setLocError(null);
+      lastFixAt.current = Date.now();
       const { latitude: lat, longitude: lon } = pos.coords;
       setHere({ lat, lon, accuracyM: pos.coords.accuracy });
       const cur = spotRef.current;
-      if (cur && cur.source === 'gps' && haversineKm(cur.lat, cur.lon, lat, lon) < MOVE_KM) return;
-      void postHome(lat, lon, 'gps').then((r) => save(r.state));
+      if (cur && cur.source === 'gps' && haversineKm(cur.lat, cur.lon, lat, lon) < MOVE_KM) return Promise.resolve(undefined);
+      return postHome(lat, lon, 'gps')
+        .then((r) => {
+          save(r.state);
+          return r.state;
+        })
+        .catch(() => undefined);
     },
     [save],
   );
@@ -244,9 +268,38 @@ export function SpotProvider({ children }: { children: ReactNode }) {
     [save],
   );
 
+  const needsCheck = useCallback(async () => {
+    if (!navigator.geolocation || !window.isSecureContext) return false;
+    if (Date.now() - lastFixAt.current < STALE_MS) return false;
+    // Never a permission prompt in the middle of a catch: only when it's already allowed.
+    const state = await navigator.permissions
+      ?.query({ name: 'geolocation' })
+      .then((p) => p.state)
+      .catch(() => undefined);
+    return state ? state === 'granted' : spotRef.current?.source === 'gps';
+  }, []);
+
+  const checkHere = useCallback(async () => {
+    const before = spotRef.current;
+    try {
+      const pos = await new Promise<GeolocationPosition>((resolve, reject) =>
+        navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: false, timeout: CHECK_TIMEOUT_MS, maximumAge: 60_000 }),
+      );
+      const state = await onPosition(pos);
+      const { latitude: lat, longitude: lon } = pos.coords;
+      return {
+        movedKm: before ? haversineKm(before.lat, before.lon, lat, lon) : 0,
+        // Zones left behind, out of reach of the new home (only known when home actually moved).
+        zonesAway: state?.home ? state.zones.filter((z) => !z.inCoverage).length : 0,
+      };
+    } catch {
+      return null;
+    }
+  }, [onPosition]);
+
   const value = useMemo(
-    () => ({ spot, status, slow, locError, here, locate, setHomeOnMap }),
-    [spot, status, slow, locError, here, locate, setHomeOnMap],
+    () => ({ spot, status, slow, locError, here, locate, setHomeOnMap, needsCheck, checkHere }),
+    [spot, status, slow, locError, here, locate, setHomeOnMap, needsCheck, checkHere],
   );
   return <SpotContext.Provider value={value}>{children}</SpotContext.Provider>;
 }

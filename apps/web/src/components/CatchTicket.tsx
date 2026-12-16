@@ -8,6 +8,12 @@ import { planePath, TIER_INK } from '../lib/format.ts';
  * the plane mark and the XP. The one Catch button across the app (plane card, traffic table,
  * Hangar rows); `sm` is the compact size for lists.
  */
+/**
+ * Dark theme: a deeper jade, so the ticket doesn't glare off the graphite page (the user, 2026-12-16:
+ * "the contrast between the catch button and the dark background is too much"). White on it is 4.7:1.
+ */
+const DARK_JADE = 'dark:bg-[#2A8070] dark:group-hover:bg-[#318D7C] dark:group-active:bg-[#256F62]';
+
 export function CatchTicket({
   tier,
   typeCode,
@@ -37,12 +43,12 @@ export function CatchTicket({
       } ${block || !sm ? 'w-full' : 'w-44'}`}
     >
       <span
-        className={`flex flex-1 items-center justify-center bg-jade transition-colors duration-100 group-hover:bg-jade-dark group-active:bg-jade-dark`}
+        className={`flex flex-1 items-center justify-center bg-jade transition-colors duration-100 group-hover:bg-jade-dark group-active:bg-jade-dark ${DARK_JADE}`}
       >
         Catch
       </span>
       <span
-        className={`flex items-center border-l-2 border-dashed border-white/50 shrink-0 font-mono font-normal ${sm ? 'px-2' : 'gap-2 px-4'}`}
+        className={`flex items-center border-l-2 border-dashed border-white/50 shrink-0 font-mono font-normal dark:brightness-[0.82] ${sm ? 'px-2' : 'gap-2 px-4'}`}
         style={{ backgroundColor: TIER_INK[tier] }}
       >
         {/* The plane mark only fits on the full-size ticket; in lists the stub's colour says the rarity */}
@@ -60,7 +66,7 @@ export function CatchTicket({
 /** Greyed tickets: the Catch shape, striped, for when a plane can't be caught. */
 const GREYED = 'flex select-none overflow-hidden whitespace-nowrap rounded-lg font-display font-semibold ring-[1.5px] ring-inset ring-cloud-300';
 const GREYED_LG = `${GREYED} h-12 w-full text-base`;
-const STRIPES = { background: 'repeating-linear-gradient(135deg, #F3F6FC 0 6px, #FFFFFF 6px 12px)' };
+const STRIPES = { background: 'repeating-linear-gradient(135deg, rgb(var(--cloud)) 0 6px, rgb(var(--paper)) 6px 12px)' };
 
 /** Already caught today: the ticket greyed out, with the XP it earned on the stub. `sm` for lists. */
 export function CaughtTicket({ xp, size = 'lg' }: { xp: number | null; size?: 'sm' | 'lg' }) {

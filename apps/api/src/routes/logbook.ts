@@ -53,15 +53,21 @@ export const logbookRoutes: FastifyPluginAsync<{ db: Db }> = async (app, { db })
     return { ok: true };
   });
 
-  app.get<{ Params: { id: string } }>('/pilots/:id/logbook', async (req, reply): Promise<LogbookResponse | void> => {
+  /**
+   * ?escaped=N: how many planes have got away on the asking device, all time (it only ever counted them
+   * in localStorage). Less the games tracked here as lost, that's how many got away before tracking;
+   * the most any device has said is kept (counters, logbook:escaped:<id>), so it's "at least".
+   */
+  app.get<{ Params: { id: string }; Querystring: { escaped?: string } }>('/pilots/:id/logbook', async (req, reply): Promise<LogbookResponse | void> => {
     const id = pilotId.safeParse(req.params.id);
     if (!id.success) return reply.code(400).send({ error: 'Invalid pilot id' });
     const me = id.data;
+    const deviceEscaped = Math.min(100_000, Math.max(0, Math.floor(Number(req.query.escaped) || 0)));
     const since = await trackingStart(db);
     const cutoff = new Date(since).toISOString();
     const [games, totals, earlier, ledger, sent] = await Promise.all([
-      db.execute<{ game: string; won: string; lost: string; best: number | null }>(sql`
-        select game, count(*) filter (where won) as won, count(*) filter (where not won) as lost, min(ms) filter (where won) as best
+      db.execute<{ game: string; played: string; won: string; lost: string; best: number | null }>(sql`
+        select game, count(*) as played, count(*) filter (where won) as won, count(*) filter (where not won) as lost, min(ms) filter (where won) as best
         from catch_attempts where user_id = ${me} group by game`),
       db.execute<{ played: string; won: string; clean: string }>(sql`
         select count(*) as played, count(*) filter (where won) as won, count(*) filter (where won and misses = 0) as clean
@@ -76,21 +82,32 @@ export const logbookRoutes: FastifyPluginAsync<{ db: Db }> = async (app, { db })
         from perk_uses where user_id = ${me}`),
     ]);
     const t = totals[0];
+    const lostTracked = n(t?.played) - n(t?.won);
+    const escapedKey = `logbook:escaped:${me}`;
+    const reported = Math.max(0, deviceEscaped - lostTracked);
+    if (reported > 0) {
+      await db
+        .insert(counters)
+        .values({ key: escapedKey, value: reported })
+        .onConflictDoUpdate({ target: counters.key, set: { value: sql`greatest(${counters.value}, ${reported})` } });
+    }
+    const [stored] = await db.select({ value: counters.value }).from(counters).where(eq(counters.key, escapedKey));
     const by = (reason: string) => {
       const r = ledger.find((l) => l.reason === reason);
       return { n: n(r?.n), xp: n(r?.xp) };
     };
     const s = sent[0];
-    const perGame = new Map<string, { won: number; lost: number; bestMs: number | null }>();
-    for (const g of games) perGame.set(g.game, { won: n(g.won), lost: n(g.lost), bestMs: g.best == null ? null : n(g.best) });
+    const perGame = new Map<string, { won: number; played: number; lost: number; bestMs: number | null }>();
+    for (const g of games) perGame.set(g.game, { won: n(g.won), played: n(g.played), lost: n(g.lost), bestMs: g.best == null ? null : n(g.best) });
     for (const c of earlier) {
-      const g = perGame.get(gameFor(c.hex)) ?? { won: 0, lost: 0, bestMs: null };
+      const g = perGame.get(gameFor(c.hex)) ?? { won: 0, played: 0, lost: 0, bestMs: null };
       g.won += 1;
       perGame.set(gameFor(c.hex), g);
     }
     return {
       trackedSince: cutoff,
       earlier: earlier.length,
+      escapedEarlier: stored?.value ?? 0,
       played: n(t?.played),
       won: n(t?.won),
       clean: n(t?.clean),

@@ -307,6 +307,12 @@ Selecting a plane shows `GET /api/aircraft/:hex`: a ~30 min track (collector kee
 - Home comes from browser geolocation (`watchPosition`; only moves of 1 km or more update it, so
   the map never jumps). It's stored rounded to ~1 km (`users.home_lat/home_lon`) and cached in
   the browser. The scope and map center on it; it's the one "you" marker on the map.
+- Phones pause `watchPosition` in the background and don't pick it back up, so a catch checks first
+  when the last fix is over an hour old (2026-12-16, the user picked this from a brainstorm; never
+  "every few minutes"): only if location is already allowed (no prompt mid-catch), up to 8 s,
+  "Checking where you are…". Small moves just update home and the game opens. If the move leaves
+  zones out of reach, you get "You've moved" with "Bring them home" instead of the game
+  (`lib/catchHost.tsx`, `needsCheck`/`checkHere` in `lib/spot.tsx`).
 - No preset spots and no made-up fallback: if permission is denied, the app says so and offers
   "Use my location" again or picking home on the map. A home picked on the map can change once
   per 12 h (`HOME_CHANGE_COOLDOWN_MS`); GPS can update it any time. Catches from a hand-picked
@@ -625,6 +631,12 @@ and times only count from then, and the page says so. The start is stored once i
 (`logbook:attempts-since`); nothing is rewritten. Wobbles beaten comes from the perk ledger (shrugs
 vs wobble_lost), so it's all time. `GET /api/pilots/:id/logbook`, `apps/api/src/routes/logbook.ts`,
 `components/Logbook.tsx`.
+Planes that got away before tracking (the user, seeing 0 got away and a 100% catch rate: "this makes
+no sense i definitely have lost"): they were only ever counted per device (`tailwind.escapeCount.v1`,
+since 2026-11-12), so the Logbook sends that count (`?escaped=N`); the server takes off the games it
+has tracked as lost and keeps the most any device has said (`counters`, `logbook:escaped:<id>`).
+The strip is now Caught, Got away, Catch rate (caught of caught + got away, all time) and No misses
+(shown from 5 tracked catches). The table's Got away shows — for games not played since tracking.
 Nothing else: **Sets** and the old **Logbook** were taken off the Hangar on 2026-12-10, and sets were removed
 entirely on 2026-12-11. Dropped earlier: the pilot's licence and the rank climb (rank and XP are in
 the profile menu), the five readouts, This week, and the collection/all-types/airlines lists.

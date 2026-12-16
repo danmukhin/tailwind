@@ -338,14 +338,22 @@ export interface LogbookResponse {
   trackedSince: string;
   /** Catches from before then: all wins. */
   earlier: number;
+  /**
+   * Planes that got away before then. Only ever counted on each device (localStorage), so this is the
+   * most any of your devices has reported: at least this many.
+   */
+  escapedEarlier: number;
   /** Tracked games: played, won, and won with no misses. */
   played: number;
   won: number;
   clean: number;
   /** Wobbles on you, all time (perk ledger): beaten and lost. */
   wobbles: { beaten: number; lost: number };
-  /** By game, most caught first. won: earlier catches plus tracked wins; lost: tracked; bestMs: the quickest tracked win. */
-  games: { game: string; won: number; lost: number; bestMs: number | null }[];
+  /**
+   * By game, most caught first. won: earlier catches plus tracked wins; played, lost: tracked games;
+   * bestMs: the quickest tracked win.
+   */
+  games: { game: string; won: number; played: number; lost: number; bestMs: number | null }[];
   perks: {
     snipes: CountXp;
     sniped: CountXp;

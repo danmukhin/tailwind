@@ -8,8 +8,9 @@ import { DANGER } from '../lib/format.ts';
  * The Hangar's Logbook (2026-12-16, the user picked it from the brainstorm: "a summary of how
  * succesful you were or some history"), under the cards ("put logbook below the cards not as a
  * seperate button"): how often you catch what you go for, game by game, and your record-perk record.
- * Every catch counts as a won game; games that got away, misses and times only from when games
- * started being tracked. Perks from the start. `/hangar#logbook` scrolls to it.
+ * Every catch counts as a won game. Planes that got away before games were tracked were only counted
+ * per device, so those come from the most any device has reported (and aren't split by game); misses
+ * and times only from when tracking started. Perks from the start. `/hangar#logbook` scrolls to it.
  */
 export function Logbook() {
   const book = useLogbook();
@@ -54,23 +55,32 @@ function Stat({ label, value, sub }: { label: string; value: ReactNode; sub?: st
   );
 }
 
+/** Fewer tracked wins than this and the no-miss rate is just noise, so it waits. */
+const MIN_FOR_RATE = 5;
+
 function Games({ b }: { b: LogbookResponse }) {
   const since = new Date(b.trackedSince).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
   const caught = b.earlier + b.won;
-  const wobbles = b.wobbles.beaten + b.wobbles.lost;
+  const lostTracked = b.played - b.won;
+  const gotAway = b.escapedEarlier + lostTracked;
+  const tried = caught + gotAway;
   return (
     <section aria-labelledby="logbook-games" className={SECTION}>
       <h3 id="logbook-games" className="text-2xl leading-tight">
         Catch games
       </h3>
       <p className="mt-1 text-sm text-ink-muted">
-        Every plane you&rsquo;ve caught counts. Games that got away, misses and times are counted from {since}. Practice doesn&rsquo;t count.
+        Every plane you&rsquo;ve caught, and every one that got away. Practice doesn&rsquo;t count.
       </p>
       <dl className="mt-4 grid grid-cols-2 border-y border-cloud-200 sm:grid-cols-4">
-        <Stat label="Caught" value={caught} sub={b.earlier ? `${b.earlier} from earlier` : undefined} />
-        <Stat label="Catch rate" value={pct(b.won, b.played)} sub={b.played ? `${b.won} of ${b.played} since ${since}` : `from ${since}`} />
-        <Stat label="No misses" value={pct(b.clean, b.won)} sub={b.won ? `${b.clean} of ${b.won} since ${since}` : `from ${since}`} />
-        <Stat label="Wobbles beaten" value={wobbles ? `${b.wobbles.beaten}/${wobbles}` : '—'} />
+        <Stat label="Caught" value={caught} sub="all time" />
+        <Stat label="Got away" value={gotAway} sub={b.escapedEarlier ? `${b.escapedEarlier} earlier` : 'all time'} />
+        <Stat label="Catch rate" value={pct(caught, tried)} sub={tried ? `${caught} of ${tried}` : undefined} />
+        <Stat
+          label="No misses"
+          value={b.won >= MIN_FOR_RATE ? pct(b.clean, b.won) : '—'}
+          sub={b.won >= MIN_FOR_RATE ? `${b.clean} of ${b.won} since ${since}` : `needs ${MIN_FOR_RATE} catches`}
+        />
       </dl>
       {b.games.length === 0 ? (
         <p className="mt-6 text-ink-muted">No games yet. Catch a plane and it shows up here.</p>
@@ -93,13 +103,16 @@ function Games({ b }: { b: LogbookResponse }) {
                     {GAME_INFO[g.game as GameKind]?.name ?? g.game}
                   </th>
                   <td className="tabular py-2.5 text-right font-mono">{g.won}</td>
-                  <td className="tabular py-2.5 text-right font-mono">{g.lost}</td>
+                  <td className="tabular py-2.5 text-right font-mono">{g.played ? g.lost : <span className="text-ink-faint">—</span>}</td>
                   <td className="tabular py-2.5 text-right font-mono text-ink-muted">{g.bestMs == null ? '—' : `${(g.bestMs / 1000).toFixed(1)} s`}</td>
                 </tr>
               ))}
             </tbody>
           </table>
-          <p className="mt-2 font-mono text-[11px] text-ink-faint">Got away and quickest: from {since}.</p>
+          <p className="mt-2 font-mono text-[11px] text-ink-faint">
+            By game, got away and quickest start {since}
+            {b.escapedEarlier ? `; the ${b.escapedEarlier} that got away before then weren't kept by game` : ''}. — means not played since.
+          </p>
         </>
       )}
     </section>

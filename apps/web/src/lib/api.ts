@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import type { AircraftDetail, ChallengeDay, LeaderboardResponse, LiveResponse, LogbookResponse, PerkLogResponse, PerksResponse, PilotHangarResponse, StatsResponse, LeaderboardPeriod } from '@tw/shared';
 import { pilotId } from './pilot.ts';
+import { escapeCount } from './escapes.ts';
 
 async function getJson<T>(path: string): Promise<T> {
   const res = await fetch(path);
@@ -84,7 +85,9 @@ export function usePerkLog(enabled: boolean) {
 export function useLogbook(enabled = true) {
   return useQuery({
     queryKey: ['logbook', pilotId()],
-    queryFn: () => getJson<LogbookResponse>(`/api/pilots/${pilotId()}/logbook`),
+    // This device's all-time count of planes that got away (they were only ever counted here), so the
+    // server can work out how many got away before games were tracked.
+    queryFn: () => getJson<LogbookResponse>(`/api/pilots/${pilotId()}/logbook?escaped=${escapeCount()}`),
     enabled,
   });
 }
