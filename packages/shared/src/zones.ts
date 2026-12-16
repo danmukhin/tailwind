@@ -15,7 +15,10 @@ export const DEFAULT_COVERAGE = { lat: 38.7487, lon: -90.37, radiusKm: 463 };
 export const AREA_RADIUS_KM = 463;
 /** A home within this distance of an existing area's center shares that area. */
 export const AREA_SNAP_KM = 150;
-/** Areas nobody has used for this long stop being watched. */
+/**
+ * Areas nobody has used for this long are forgotten by the collector. (Day to day it only polls
+ * areas in use right now: see `REDIS_KEYS.areaInUse`.)
+ */
 export const AREA_IDLE_MS = 7 * 24 * 3600 * 1000;
 /** New area centers are rounded to this many degrees (~25 km), never a pilot's exact home. */
 export const AREA_ROUND_DEG = 0.25;

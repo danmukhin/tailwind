@@ -32,11 +32,17 @@ const redis = new Redis(config.REDIS_URL, { maxRetriesPerRequest: 2 });
 await app.register(cors, { origin: config.CORS_ORIGINS.split(',') });
 
 app.get('/api/health', async () => ({ ok: true }));
-// Is live plane data coming in? The collector's snapshot expires a minute after its last poll, so
-// it's missing exactly when live data is down. The web app checks this for its outage banner.
-app.get('/api/status', async () => ({
-  collectorOnline: (await redis.exists(REDIS_KEYS.liveSnapshot).catch(() => 0)) === 1,
-}));
+// Is live plane data coming in? Up when there's a snapshot (it expires a minute after the last
+// good poll) or the collector says it's idle (nobody has the app open, so it polls nothing).
+// Down when the collector has stopped (its health key expired) or every area is failing.
+// The web app checks this for its outage banner.
+app.get('/api/status', async () => {
+  const [snapshot, health] = await Promise.all([
+    redis.exists(REDIS_KEYS.liveSnapshot).catch(() => 0),
+    redis.get(REDIS_KEYS.collectorHealth).catch(() => null),
+  ]);
+  return { collectorOnline: health !== 'failing' && (snapshot === 1 || health === 'idle') };
+});
 // The public link while `npm run share` is running (null otherwise), for the Invite friends screen.
 app.get('/api/share', async () => ({ url: await redis.get('share:url') }));
 await app.register(liveRoutes, { prefix: '/api', db, redis });

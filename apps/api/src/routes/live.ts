@@ -17,7 +17,7 @@ import {
   type RarityTier,
 } from '@tw/shared';
 import { and, inArray, isNotNull, sql } from 'drizzle-orm';
-import { coverageZonesOf, pilotCoverage } from './zones.ts';
+import { coverageZonesOf, markAreaInUse, pilotCoverage } from './zones.ts';
 import { users } from '@tw/db';
 import { eq } from 'drizzle-orm';
 import type { FastifyPluginAsync } from 'fastify';
@@ -62,9 +62,14 @@ export const liveRoutes: FastifyPluginAsync<{ db: Db; redis: Redis }> = async (a
     };
     const inAnyZone = (p: { lat: number; lon: number }) => inCoverage.some((z) => insideZone(z, p.lat, p.lon));
 
+    // Someone is looking: keep this area polled.
+    await markAreaInUse(db, redis, pilotId);
     const raw = await redis.get(REDIS_KEYS.liveSnapshot);
     if (!raw) {
-      return { collectorOnline: false, generatedAt: null, center: { lat, lon }, radiusKm, coverage: null, aircraft: [] };
+      // No planes yet. If the collector is running but was idle (nobody had the app open), it is
+      // fetching this area now: an empty sky for a few seconds, not "offline".
+      const waking = (await redis.get(REDIS_KEYS.collectorHealth).catch(() => null)) === 'idle';
+      return { collectorOnline: waking, generatedAt: null, center: { lat, lon }, radiusKm, coverage: null, aircraft: [] };
     }
     const snapshot = JSON.parse(raw) as LiveSnapshot;
 

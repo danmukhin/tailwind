@@ -16,7 +16,7 @@ import { tierResolver } from '../localRarity.ts';
 import type { Redis } from 'ioredis';
 import { z } from 'zod';
 import { readSnapshot } from '../snapshot.ts';
-import { catchingZonesOf, zonesOf } from './zones.ts';
+import { catchingZonesOf, markAreaInUse, zonesOf } from './zones.ts';
 
 const querySchema = z.object({
   lat: z.coerce.number().min(-90).max(90),
@@ -35,6 +35,8 @@ export const alertRoutes: FastifyPluginAsync<{ db: Db; redis: Redis }> = async (
     const parsed = querySchema.safeParse(req.query);
     if (!parsed.success) return reply.code(400).send({ error: 'Invalid query' });
     const { lat, lon, minTier, pilotId } = parsed.data;
+    // An open app watching for alerts needs its area polled.
+    await markAreaInUse(db, redis, pilotId);
     // Your catching zones, or (no zones yet) a 15 km circle around the point.
     const pilotZones = pilotId ? await catchingZonesOf(db, redis, pilotId) : [];
     // Zones placed but none catching (settling, or left behind after a move): nothing is "in your

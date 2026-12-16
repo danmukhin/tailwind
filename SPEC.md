@@ -495,16 +495,24 @@ Forecast per zone with `etaIntoCircle`: the countdown is the time until the plan
 ("In your zone now" once inside). The bell's badge counts alerts you haven't seen; opening it clears it.
 
 ### Live coverage areas
-- The collector always watches the home region (250 nm around STL). Each pilot's home falls in a
+- The collector's home region is 250 nm around STL. Each pilot's home falls in a
   coverage area: the home region or an existing area if its center is within 150 km, otherwise a
   new 250 nm area centered near the home (rounded to 0.25°) is created (`coverage_areas`).
-- The collector polls every area used in the last 7 days, ~1.1 s apart (adsb.fi's limit), and
-  merges the planes. Sightings (and so rarity) only record the home region, but every plane in
+- The collector polls only areas in use right now (changed 2026-12-16, after polling all 7 areas
+  back to back got the server rate limited by adsb.fi and live data went dark): an open app asking
+  for live planes, alerts or zones marks its pilot's area (or the home region) in use for 10 minutes
+  (`area:in-use:<id>` in Redis). With nobody on, it makes no requests and reports itself idle.
+  Requests go one at a time, at most one per 2.5 s, taking turns between areas (a newly used area
+  goes first); each area's last answer is kept for 2 minutes and merged into the snapshot after
+  every request. A 429 doubles the gap (max 10 s) and pauses adsb.fi for 1, 2, 4, 8, then 10 min;
+  adsb.lol (500 requests a day) only stands in for the home region. Areas unused for 7 days are
+  forgotten but not deleted, so a returning pilot's zones still work. Sightings (and so rarity) only record the home region, but every plane in
   every area gets an airframe row (`aircraft`), which catches point at and photos fill in. (Fixed
   2026-12-16: planes seen only outside the home region, e.g. in Dallas, had no row, so catching one
   hit the foreign key and returned a 500. The catch route also writes the row if it's missing.)
-- Outage banner (2026-12-16): `GET /api/status` says whether the live snapshot exists. While it
-  doesn't, or the server doesn't answer, every page shows an amber strip under the header ("Live
+- Outage banner (2026-12-16): `GET /api/status` says live data is up when the snapshot exists or
+  the collector reports itself idle, and down when the collector has stopped (its `collector:health`
+  key expired) or every area in use is failing. While it's down, or the server doesn't answer, every page shows an amber strip under the header ("Live
   planes are down right now") with a Set up locally link to the public repository's README. It
   clears by itself when data is back; closing it hides it until the next outage.
 - Zones must fit inside your coverage area. If you move and a zone ends up outside your new area,

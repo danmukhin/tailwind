@@ -1,5 +1,6 @@
 import { catches, coverageAreas, users, zones, type Db } from '@tw/db';
 import {
+  AREA_IN_USE_S,
   AREA_RADIUS_KM,
   AREA_ROUND_DEG,
   AREA_SNAP_KM,
@@ -10,6 +11,7 @@ import {
   NEW_PILOT_MS,
   projectPosition,
   rankFor,
+  REDIS_KEYS,
   reachForLevel,
   rootedActiveAt,
   untilText,
@@ -55,6 +57,20 @@ export async function pilotCoverage(db: Db, redis: Redis, u: Pick<User, 'areaId'
     if (a) return { id: a.id, lat: a.lat, lon: a.lon, radiusKm: a.radiusKm, ready: a.lastPolledAt != null };
   }
   return { id: null, ...(await coverageOf(redis)), ready: true };
+}
+
+/**
+ * Someone has the app open in this pilot's coverage area (or the home region, for pilots without
+ * an area or without an id): keep it on the collector's list for the next few minutes. The
+ * collector only polls areas marked like this, so an area nobody is looking at costs no requests.
+ */
+export async function markAreaInUse(db: Db, redis: Redis, pilotId: string | undefined, areaId?: number | null) {
+  let id = areaId;
+  if (id === undefined && pilotId) {
+    const [u] = await db.select({ areaId: users.areaId }).from(users).where(eq(users.id, pilotId));
+    id = u?.areaId ?? null;
+  }
+  await redis.set(REDIS_KEYS.areaInUse(id ?? 'home'), '1', 'EX', AREA_IN_USE_S).catch(() => undefined);
 }
 
 /** Pilots who joined in the last day: their first zone (on their home) is rooted at once. */
@@ -185,8 +201,9 @@ export const zoneRoutes: FastifyPluginAsync<{ db: Db; redis: Redis }> = async (a
     if (!id.success) return reply.code(400).send({ error: 'pilotId required' });
     const u = await pilot(id.data);
     if (!u) return reply.code(404).send({ error: 'Unknown pilot' });
-    // Opening the app keeps your area on the collector's list.
+    // Opening the app keeps your area on the collector's list (this week), and polled (right now).
     if (u.areaId != null) await db.update(coverageAreas).set({ lastUsedAt: new Date() }).where(eq(coverageAreas.id, u.areaId));
+    await markAreaInUse(db, redis, u.id, u.areaId);
     return state(u);
   });
 

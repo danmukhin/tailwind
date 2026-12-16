@@ -58,7 +58,17 @@ export const REDIS_KEYS = {
   liveChannel: 'live:updates',
   /** List of "lat,lon,altFt,seenAtMs" strings, oldest first. */
   trail: (hex: string) => `trail:${hex}`,
+  /**
+   * Set (for `AREA_IN_USE_S`) whenever an open app asks for live planes, alerts or zones in a
+   * coverage area ("home" for the home region). The collector only polls areas that have it.
+   */
+  areaInUse: (id: number | 'home') => `area:in-use:${id}`,
+  /** The collector's state each step, expiring a minute after it stops: ok, idle (no area in use) or failing. */
+  collectorHealth: 'collector:health',
 } as const;
+
+/** An area stays "in use" this long after an open app last asked about it. */
+export const AREA_IN_USE_S = 10 * 60;
 
 /** Points kept per trail: 180 polls × 10s ≈ 30 minutes. */
 export const TRAIL_POINTS = 180;
