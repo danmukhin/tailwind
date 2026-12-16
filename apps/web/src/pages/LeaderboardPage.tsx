@@ -97,7 +97,6 @@ export function LeaderboardPage() {
 
           {entries.length > 0 && (
             <>
-              <Standing data={data!} />
               <Podium entries={entries.slice(0, 3)} statusAt={statusAt} onOpen={setPeek} onInvite={() => setInviting(true)} />
 
               <div data-tour="board-list" className="mt-8">
@@ -323,36 +322,6 @@ function PilotPeek({ peek, onClose }: { peek: Peek; onClose: () => void }) {
       </div>
     </div>,
     document.body,
-  );
-}
-
-/** One line on where you are and what it takes to move up. */
-function Standing({ data }: { data: LeaderboardResponse }) {
-  const you = data.you;
-  if (!you) {
-    return <p className="mt-6">You're not on the board {data.period === 'day' ? 'today' : data.period === 'week' ? 'this week' : 'yet'}. One catch puts you on it.</p>;
-  }
-  const second = data.entries[1];
-  return (
-    <p className="mt-6">
-      You're <span className="font-semibold">{ordinal(you.rank)}</span>
-      {data.above?.tie ? (
-        <>
-          , level with {data.above.displayName} on XP, but {data.above.tie === 'catches' ? 'they did it in fewer catches' : 'they got there first'}.{' '}
-          <span className="tabular font-semibold">1 XP</span> more passes them.
-        </>
-      ) : data.above ? (
-        <>
-          . <span className="tabular font-semibold">{data.above.gap.toLocaleString()} XP</span> more passes {data.above.displayName}.
-        </>
-      ) : second ? (
-        <>
-          , ahead of {second.displayName} by <span className="tabular font-semibold">{(you.xp - second.xp).toLocaleString()} XP</span>.
-        </>
-      ) : (
-        <>, and the only pilot so far. Invite friends to race you.</>
-      )}
-    </p>
   );
 }
 
