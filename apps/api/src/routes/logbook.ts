@@ -1,5 +1,5 @@
-import { catchAttempts, users, type Db } from '@tw/db';
-import { RARITY_TIERS, type LogbookResponse, type RarityTier } from '@tw/shared';
+import { catchAttempts, counters, users, type Db } from '@tw/db';
+import { gameFor, RARITY_TIERS, type LogbookResponse, type RarityTier } from '@tw/shared';
 import { eq, sql } from 'drizzle-orm';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
@@ -21,6 +21,26 @@ const attempt = z.object({
 
 const n = (v: unknown) => Number(v ?? 0);
 
+/**
+ * When games started being tracked, kept once in `counters` (epoch seconds, key
+ * logbook:attempts-since): the first tracked game (less a few seconds, so its own catch isn't counted
+ * twice), or now if there are none yet. Catches before it count as won games in the Logbook.
+ */
+let trackedSince: Promise<number> | null = null;
+function trackingStart(db: Db): Promise<number> {
+  trackedSince ??= (async () => {
+    const [first] = await db.execute<{ at: Date | null }>(sql`select min(created_at) as at from catch_attempts`);
+    const at = first?.at ? new Date(first.at).getTime() - 10_000 : Date.now();
+    await db.insert(counters).values({ key: 'logbook:attempts-since', value: Math.floor(at / 1000) }).onConflictDoNothing();
+    const [row] = await db.select({ value: counters.value }).from(counters).where(eq(counters.key, 'logbook:attempts-since'));
+    return (row?.value ?? Math.floor(at / 1000)) * 1000;
+  })().catch((err: unknown) => {
+    trackedSince = null;
+    throw err;
+  });
+  return trackedSince;
+}
+
 export const logbookRoutes: FastifyPluginAsync<{ db: Db }> = async (app, { db }) => {
   /** One real catch game, won or lost. Never anything to do with XP: that's the catch route. */
   app.post('/attempts', async (req, reply) => {
@@ -37,15 +57,17 @@ export const logbookRoutes: FastifyPluginAsync<{ db: Db }> = async (app, { db })
     const id = pilotId.safeParse(req.params.id);
     if (!id.success) return reply.code(400).send({ error: 'Invalid pilot id' });
     const me = id.data;
-    const [games, totals, ledger, sent] = await Promise.all([
-      db.execute<{ game: string; played: string; won: string; best: number | null }>(sql`
-        select game, count(*) as played, count(*) filter (where won) as won, min(ms) filter (where won) as best
-        from catch_attempts where user_id = ${me} group by game order by count(*) desc, game`),
-      db.execute<{ since: Date | null; played: string; won: string; clean: string; wplayed: string; wwon: string }>(sql`
-        select min(created_at) as since, count(*) as played, count(*) filter (where won) as won,
-               count(*) filter (where won and misses = 0) as clean,
-               count(*) filter (where wobbled) as wplayed, count(*) filter (where wobbled and won) as wwon
+    const since = await trackingStart(db);
+    const cutoff = new Date(since).toISOString();
+    const [games, totals, earlier, ledger, sent] = await Promise.all([
+      db.execute<{ game: string; won: string; lost: string; best: number | null }>(sql`
+        select game, count(*) filter (where won) as won, count(*) filter (where not won) as lost, min(ms) filter (where won) as best
+        from catch_attempts where user_id = ${me} group by game`),
+      db.execute<{ played: string; won: string; clean: string }>(sql`
+        select count(*) as played, count(*) filter (where won) as won, count(*) filter (where won and misses = 0) as clean
         from catch_attempts where user_id = ${me}`),
+      // Catches from before tracking: every one was a won game.
+      db.execute<{ hex: string }>(sql`select hex from catches where user_id = ${me} and caught_at < ${cutoff}`),
       db.execute<{ reason: string; n: string; xp: string }>(sql`
         select reason, count(*) as n, coalesce(sum(xp), 0) as xp from bonus_xp where user_id = ${me} group by reason`),
       db.execute<{ wobble: string; snipe: string; callout: string }>(sql`
@@ -59,13 +81,21 @@ export const logbookRoutes: FastifyPluginAsync<{ db: Db }> = async (app, { db })
       return { n: n(r?.n), xp: n(r?.xp) };
     };
     const s = sent[0];
+    const perGame = new Map<string, { won: number; lost: number; bestMs: number | null }>();
+    for (const g of games) perGame.set(g.game, { won: n(g.won), lost: n(g.lost), bestMs: g.best == null ? null : n(g.best) });
+    for (const c of earlier) {
+      const g = perGame.get(gameFor(c.hex)) ?? { won: 0, lost: 0, bestMs: null };
+      g.won += 1;
+      perGame.set(gameFor(c.hex), g);
+    }
     return {
-      since: t?.since ? new Date(t.since).toISOString() : null,
+      trackedSince: cutoff,
+      earlier: earlier.length,
       played: n(t?.played),
       won: n(t?.won),
       clean: n(t?.clean),
-      wobbled: { played: n(t?.wplayed), won: n(t?.wwon) },
-      games: games.map((g) => ({ game: g.game, played: n(g.played), won: n(g.won), bestMs: g.best == null ? null : n(g.best) })),
+      wobbles: { beaten: by('shrug').n, lost: by('wobble_lost').n },
+      games: [...perGame].map(([game, g]) => ({ game, ...g })).sort((x, y) => y.won - x.won || y.lost - x.lost || x.game.localeCompare(y.game)),
       perks: {
         snipes: by('snipe'),
         sniped: by('sniped'),

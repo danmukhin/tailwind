@@ -19,55 +19,9 @@ import { stampSummary } from './StampGame.tsx';
 import { loopSummary } from './LoopGame.tsx';
 import { cateringSummary } from './CateringGame.tsx';
 
-/**
- * The catch minigames. Each plane gets one (picked from its hex, so it's the same game every
- * time you see that plane). All of them end the same way: win and the plane is caught, or three
- * misses and it gets away. There's no dice roll after the game, so the game is the whole
- * challenge: commons are quick, and each tier up asks noticeably more.
- */
-export type GameKind =
-  | 'radar'
-  | 'tune'
-  | 'waypoints'
-  | 'glide'
-  | 'crosswind'
-  | 'flare'
-  | 'taxi'
-  | 'birds'
-  | 'deice'
-  | 'bags'
-  | 'bridge'
-  | 'dodge'
-  | 'tsa'
-  | 'claim'
-  | 'bins'
-  | 'dash'
-  | 'stack'
-  | 'stamp'
-  | 'loop'
-  | 'catering';
-export const GAME_KINDS: readonly GameKind[] = [
-  'radar',
-  'tune',
-  'waypoints',
-  'glide',
-  'crosswind',
-  'flare',
-  'taxi',
-  'birds',
-  'deice',
-  'bags',
-  'bridge',
-  'dodge',
-  'tsa',
-  'claim',
-  'bins',
-  'dash',
-  'stack',
-  'stamp',
-  'loop',
-  'catering',
-] as const;
+// The games by name, and which one a plane gets, live in @tw/shared (the server needs them too).
+export { GAME_KINDS, gameFor, type GameKind } from '@tw/shared';
+import type { GameKind } from '@tw/shared';
 
 /** The plane being caught, for games that use it (Practice makes one up). */
 export interface GamePlane {
@@ -226,9 +180,3 @@ export function gameSummary(kind: GameKind, tier: RarityTier, wobbled?: boolean)
   }
 }
 
-/** The game a plane gets: fixed per airframe, spread evenly over all of them. */
-export function gameFor(hex: string): GameKind {
-  let h = 0;
-  for (const ch of hex) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-  return GAME_KINDS[h % GAME_KINDS.length]!;
-}

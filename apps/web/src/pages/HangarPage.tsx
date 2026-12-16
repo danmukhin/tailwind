@@ -63,8 +63,8 @@ function cardInfo(t: TypeEntry, catches: LocalCatch[]): CardInfo {
 /**
  * The Hangar (redesigned 2026-12-09): your collection as trading cards on a turntable, one card per
  * type you've caught, with the front card's name and one line under it, and your pilot card (rank and
- * XP) apart from them. Rank and XP live in the profile menu. The Logbook tab (back 2026-12-16, a new
- * one: games won and lost, and your record perks; Logbook.tsx) sits beside the cards; #logbook opens it.
+ * XP) apart from them. Rank and XP live in the profile menu. Under them, the Logbook (back 2026-12-16,
+ * a new one: games won and lost, and your record perks; Logbook.tsx); #logbook scrolls to it.
  */
 export function HangarPage() {
   const { catches, level } = usePilot();
@@ -73,7 +73,6 @@ export function HangarPage() {
   const [order, setOrder] = useState<Order>('most');
   const [index, setIndex] = useState(0);
   const [flipped, setFlipped] = useState(false);
-  const [tab, setTab] = useState<'cards' | 'logbook'>(() => (hash === '#logbook' ? 'logbook' : 'cards'));
 
 
   const cards = useMemo(() => {
@@ -113,27 +112,13 @@ export function HangarPage() {
                 {cards.length} of {AIRLINER_TYPES} types · {catches.length.toLocaleString()} {catches.length === 1 ? 'catch' : 'catches'}
               </p>
             </div>
-            <div className="flex flex-wrap items-center gap-3">
-              <Segmented<'cards' | 'logbook'>
-                size="sm"
-                label="Show"
-                value={tab}
-                onChange={setTab}
-                options={[
-                  { value: 'cards', label: 'Cards' },
-                  { value: 'logbook', label: 'Logbook' },
-                ]}
-              />
-              {tab === 'cards' && cards.length > 1 && <Segmented size="sm" label="Order the cards" options={ORDERS} value={order} onChange={setOrder} />}
-            </div>
+            {cards.length > 1 && <Segmented size="sm" label="Order the cards" options={ORDERS} value={order} onChange={setOrder} />}
           </div>
-
-          {tab === 'logbook' && <Logbook />}
 
           {/* Your pilot card stands apart from the planes: to the left of them on a computer, under
               them on a phone. */}
           {/* With no planes yet, the pilot card and the note under it sit in the middle of the page. */}
-          <div className={`mt-6 ${tab === 'cards' ? 'flex' : 'hidden'} flex-col gap-12 ${front ? 'lg:flex-row lg:items-start lg:gap-10' : 'items-center text-center'}`}>
+          <div className={`mt-6 flex flex-col gap-12 ${front ? 'lg:flex-row lg:items-start lg:gap-10' : 'items-center text-center'}`}>
             <div data-tour="hangar-pilot" className={`mx-auto w-full max-w-[250px] shrink-0 ${front ? 'order-last lg:order-first lg:mx-0 lg:mt-2' : ''}`}>
               <p className="mb-2 font-mono text-xs uppercase tracking-wide text-ink-faint">Your pilot card</p>
               <PilotCard />
@@ -166,6 +151,7 @@ export function HangarPage() {
           </div>
         </section>
 
+        <Logbook />
       </div>
     </div>
   );

@@ -327,20 +327,25 @@ export interface CountXp {
 }
 
 /**
- * GET /api/pilots/:id/logbook: how you've done, for the Hangar's Logbook tab. The games come from
- * catch_attempts, which started 2026-12-16 (`since`: your first game in it, or null); perks from
- * the perk ledger, all time.
+ * GET /api/pilots/:id/logbook: how you've done, for the Logbook under the Hangar's cards. Games have
+ * been tracked won or lost since `trackedSince` (catch_attempts); every catch from before that was a
+ * won game, so those count as wins too (`earlier`), but their misses, times and the games that got
+ * away then are unknown (2026-12-16, the user: "my record in the logbooks arent there for existing
+ * accounts"). Perks come from the perk ledger, all time.
  */
 export interface LogbookResponse {
-  since: string | null;
+  /** When games started being tracked (ISO). */
+  trackedSince: string;
+  /** Catches from before then: all wins. */
+  earlier: number;
+  /** Tracked games: played, won, and won with no misses. */
   played: number;
   won: number;
-  /** Won with no misses. */
   clean: number;
-  /** Games a friend wobbled: played and won. */
-  wobbled: { played: number; won: number };
-  /** By game, most played first. bestMs: the quickest win. */
-  games: { game: string; played: number; won: number; bestMs: number | null }[];
+  /** Wobbles on you, all time (perk ledger): beaten and lost. */
+  wobbles: { beaten: number; lost: number };
+  /** By game, most caught first. won: earlier catches plus tracked wins; lost: tracked; bestMs: the quickest tracked win. */
+  games: { game: string; won: number; lost: number; bestMs: number | null }[];
   perks: {
     snipes: CountXp;
     sniped: CountXp;

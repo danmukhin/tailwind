@@ -611,14 +611,20 @@ redirects here. Top to bottom:
   planes' big-numbers style on navy: "LV 5" on top, your shoulder board on a light band with a jade
   bar and "460 XP TO FIRST OFFICER", your name and rank beside your XP, then zones, reach and the
   next unlock. Click it to turn it over: every rank with its XP and zones, yours marked.
-**Logbook** tab (2026-12-16, a new one; the user picked it from a brainstorm about "a summary of how
-succesful you were or some history"): Cards | Logbook beside the title (`/hangar#logbook` opens it).
-Catch games: caught %, no-miss %, wobbles beaten, got away, then a table by game (caught, rate,
-quickest win). Record perks, all time: perk XP, perks used on friends, and each kind of perk event
-with its count and XP. Games come from `catch_attempts` (additive table, 2026-12-16): the catch
-dialog posts every real game when it's won or lost (`POST /api/attempts`; closing a started game
-counts as lost, closing during the intro doesn't count, Practice never counts), so it only counts
-from then. `GET /api/pilots/:id/logbook`, `apps/api/src/routes/logbook.ts`, `components/Logbook.tsx`.
+**Logbook** (2026-12-16, a new one; the user picked it from a brainstorm about "a summary of how
+succesful you were or some history"): a section under the cards (the user: "put logbook below the
+cards not as a seperate button"; `/hangar#logbook` scrolls to it). Catch games: caught, catch rate,
+no misses, wobbles beaten, then a table by game (caught, got away, quickest). Record perks, all time:
+perk XP, perks used on friends, and each kind of perk event with its count and XP. Games come from
+`catch_attempts` (additive table, 2026-12-16): the catch dialog posts every real game when it's won
+or lost (`POST /api/attempts`; closing a started game counts as lost, closing during the intro
+doesn't count, Practice never counts). Older accounts (the user: "my record in the logbooks arent
+there for existing accounts"): every catch from before tracking began counts as a win in the game
+that plane gets (`gameFor(hex)`, moved to `@tw/shared` so the server can use it); losses, misses
+and times only count from then, and the page says so. The start is stored once in `counters`
+(`logbook:attempts-since`); nothing is rewritten. Wobbles beaten comes from the perk ledger (shrugs
+vs wobble_lost), so it's all time. `GET /api/pilots/:id/logbook`, `apps/api/src/routes/logbook.ts`,
+`components/Logbook.tsx`.
 Nothing else: **Sets** and the old **Logbook** were taken off the Hangar on 2026-12-10, and sets were removed
 entirely on 2026-12-11. Dropped earlier: the pilot's licence and the rank climb (rank and XP are in
 the profile menu), the five readouts, This week, and the collection/all-types/airlines lists.

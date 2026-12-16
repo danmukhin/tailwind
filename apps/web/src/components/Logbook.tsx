@@ -1,24 +1,40 @@
 import type { CountXp, LogbookResponse } from '@tw/shared';
-import type { ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { GAME_INFO, type GameKind } from '../games/index.ts';
 import { useLogbook } from '../lib/api.ts';
 import { DANGER } from '../lib/format.ts';
 
 /**
  * The Hangar's Logbook (2026-12-16, the user picked it from the brainstorm: "a summary of how
- * succesful you were or some history"): how often you catch what you go for, game by game, and your
- * record-perk record. Games are counted from the day this shipped; perks from the start.
+ * succesful you were or some history"), under the cards ("put logbook below the cards not as a
+ * seperate button"): how often you catch what you go for, game by game, and your record-perk record.
+ * Every catch counts as a won game; games that got away, misses and times only from when games
+ * started being tracked. Perks from the start. `/hangar#logbook` scrolls to it.
  */
 export function Logbook() {
   const book = useLogbook();
-  if (book.isPending) return <p className="mt-8 text-ink-muted">Loading your logbook…</p>;
-  if (book.isError || !book.data) return <p className="mt-8 text-ink-muted">Couldn&rsquo;t load your logbook. Try again in a moment.</p>;
-  const b = book.data;
+  const ref = useRef<HTMLElement>(null);
+  // #logbook: the page draws before the logbook loads, so scroll once it's here.
+  const ready = !!book.data;
+  useEffect(() => {
+    if (ready && window.location.hash === '#logbook') ref.current?.scrollIntoView({ block: 'start' });
+  }, [ready]);
   return (
-    <div className="mt-8 grid gap-12 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] lg:gap-14">
-      <Games b={b} />
-      <Perks p={b.perks} />
-    </div>
+    <section ref={ref} id="logbook" aria-labelledby="logbook-title" className="mt-16 scroll-mt-4">
+      <h2 id="logbook-title" className="text-3xl leading-none lg:text-4xl">
+        Logbook
+      </h2>
+      {book.isPending ? (
+        <p className="mt-6 text-ink-muted">Loading your logbook…</p>
+      ) : book.isError || !book.data ? (
+        <p className="mt-6 text-ink-muted">Couldn&rsquo;t load your logbook. Try again in a moment.</p>
+      ) : (
+        <div className="mt-6 grid gap-12 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] lg:gap-14">
+          <Games b={book.data} />
+          <Perks p={book.data.perks} />
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -30,7 +46,7 @@ const LABEL = 'font-mono text-[11px] uppercase tracking-[0.06em] text-ink-muted'
 /** A number with its label, for the strip at the top. */
 function Stat({ label, value, sub }: { label: string; value: ReactNode; sub?: string }) {
   return (
-    <div className="min-w-0 border-l border-cloud-200 px-4 py-3 first:border-l-0 first:pl-0">
+    <div className="min-w-0 border-l border-cloud-200 px-4 py-3 first:border-l-0 first:pl-0 [&:nth-child(3)]:border-l-0 [&:nth-child(3)]:pl-0 sm:[&:nth-child(3)]:border-l sm:[&:nth-child(3)]:pl-4">
       <dt className={LABEL}>{label}</dt>
       <dd className="tabular mt-1 font-display text-3xl font-semibold leading-none">{value}</dd>
       {sub && <dd className="tabular mt-1 font-mono text-[11px] text-ink-faint">{sub}</dd>}
@@ -39,49 +55,52 @@ function Stat({ label, value, sub }: { label: string; value: ReactNode; sub?: st
 }
 
 function Games({ b }: { b: LogbookResponse }) {
-  const since = b.since ? new Date(b.since).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : null;
+  const since = new Date(b.trackedSince).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+  const caught = b.earlier + b.won;
+  const wobbles = b.wobbles.beaten + b.wobbles.lost;
   return (
     <section aria-labelledby="logbook-games" className={SECTION}>
-      <h2 id="logbook-games" className="text-2xl leading-tight">
+      <h3 id="logbook-games" className="text-2xl leading-tight">
         Catch games
-      </h2>
+      </h3>
       <p className="mt-1 text-sm text-ink-muted">
-        {since ? `Every real catch game since ${since}, won or lost. Practice doesn't count.` : 'Every real catch game you play from now on, won or lost. Practice doesn’t count.'}
+        Every plane you&rsquo;ve caught counts. Games that got away, misses and times are counted from {since}. Practice doesn&rsquo;t count.
       </p>
       <dl className="mt-4 grid grid-cols-2 border-y border-cloud-200 sm:grid-cols-4">
-        <Stat label="Caught" value={pct(b.won, b.played)} sub={`${b.won} of ${b.played}`} />
-        <Stat label="No misses" value={pct(b.clean, b.won)} sub={`${b.clean} of ${b.won} caught`} />
-        <Stat label="Wobbles beaten" value={b.wobbled.played ? `${b.wobbled.won}/${b.wobbled.played}` : '—'} />
-        <Stat label="Got away" value={b.played - b.won} />
+        <Stat label="Caught" value={caught} sub={b.earlier ? `${b.earlier} from earlier` : undefined} />
+        <Stat label="Catch rate" value={pct(b.won, b.played)} sub={b.played ? `${b.won} of ${b.played} since ${since}` : `from ${since}`} />
+        <Stat label="No misses" value={pct(b.clean, b.won)} sub={b.won ? `${b.clean} of ${b.won} since ${since}` : `from ${since}`} />
+        <Stat label="Wobbles beaten" value={wobbles ? `${b.wobbles.beaten}/${wobbles}` : '—'} />
       </dl>
       {b.games.length === 0 ? (
         <p className="mt-6 text-ink-muted">No games yet. Catch a plane and it shows up here.</p>
       ) : (
-        <table className="mt-6 w-full text-sm">
-          <caption className="sr-only">Your catch games, most played first</caption>
-          <thead>
-            <tr className="border-b border-ink">
-              <th scope="col" className={`${LABEL} pb-2 text-left font-normal`}>Game</th>
-              <th scope="col" className={`${LABEL} pb-2 text-right font-normal`}>Caught</th>
-              <th scope="col" className={`${LABEL} pb-2 text-right font-normal`}>Rate</th>
-              <th scope="col" className={`${LABEL} pb-2 text-right font-normal`}>Quickest</th>
-            </tr>
-          </thead>
-          <tbody>
-            {b.games.map((g) => (
-              <tr key={g.game} className="border-b border-cloud-200">
-                <th scope="row" className="py-2.5 text-left font-medium">
-                  {GAME_INFO[g.game as GameKind]?.name ?? g.game}
-                </th>
-                <td className="tabular py-2.5 text-right font-mono">
-                  {g.won}/{g.played}
-                </td>
-                <td className="tabular py-2.5 text-right font-mono">{pct(g.won, g.played)}</td>
-                <td className="tabular py-2.5 text-right font-mono text-ink-muted">{g.bestMs == null ? '—' : `${(g.bestMs / 1000).toFixed(1)} s`}</td>
+        <>
+          <table className="mt-6 w-full text-sm">
+            <caption className="sr-only">Your catch games, most caught first</caption>
+            <thead>
+              <tr className="border-b border-ink">
+                <th scope="col" className={`${LABEL} pb-2 text-left font-normal`}>Game</th>
+                <th scope="col" className={`${LABEL} pb-2 text-right font-normal`}>Caught</th>
+                <th scope="col" className={`${LABEL} pb-2 text-right font-normal`}>Got away</th>
+                <th scope="col" className={`${LABEL} pb-2 text-right font-normal`}>Quickest</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {b.games.map((g) => (
+                <tr key={g.game} className="border-b border-cloud-200">
+                  <th scope="row" className="py-2.5 text-left font-medium">
+                    {GAME_INFO[g.game as GameKind]?.name ?? g.game}
+                  </th>
+                  <td className="tabular py-2.5 text-right font-mono">{g.won}</td>
+                  <td className="tabular py-2.5 text-right font-mono">{g.lost}</td>
+                  <td className="tabular py-2.5 text-right font-mono text-ink-muted">{g.bestMs == null ? '—' : `${(g.bestMs / 1000).toFixed(1)} s`}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="mt-2 font-mono text-[11px] text-ink-faint">Got away and quickest: from {since}.</p>
+        </>
       )}
     </section>
   );
@@ -124,9 +143,9 @@ function Perks({ p }: { p: LogbookResponse['perks'] }) {
   const sent = p.sent.wobble + p.sent.snipe + p.sent.callout;
   return (
     <section aria-labelledby="logbook-perks" className={SECTION}>
-      <h2 id="logbook-perks" className="text-2xl leading-tight">
+      <h3 id="logbook-perks" className="text-2xl leading-tight">
         Record perks
-      </h2>
+      </h3>
       <p className="mt-1 text-sm text-ink-muted">What your perks won you, and what friends&rsquo; perks cost you. All time.</p>
       {rows.length === 0 && sent === 0 ? (
         <p className="mt-6 text-ink-muted">Nothing yet. Hold a record on the Leaderboard to get a perk.</p>

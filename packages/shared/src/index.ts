@@ -11,3 +11,4 @@ export * from './typeSpecs.ts';
 export * from './challenge.ts';
 export * from './airport.ts';
 export * from './airportBoost.ts';
+export * from './games.ts';
