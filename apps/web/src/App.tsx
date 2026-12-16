@@ -4,6 +4,7 @@ import { AlertBell } from './components/AlertBell.tsx';
 import { ChatButton } from './components/ChatButton.tsx';
 import { PageMenu, PAGES } from './components/PageMenu.tsx';
 import { HereMark } from './components/HereMark.tsx';
+import { OutageBanner } from './components/OutageBanner.tsx';
 import { ProfileMenu } from './components/ProfileMenu.tsx';
 import { useCalloutToasts, useRareAlertToasts } from './lib/alerts.tsx';
 import { usePerkNewsToasts } from './lib/perkNews.tsx';
@@ -107,6 +108,7 @@ export function App() {
           </div>
         </div>
       </header>
+      <OutageBanner />
 
       <main className="min-h-0 flex-1">
         <Routes>

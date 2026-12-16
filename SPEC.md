@@ -503,6 +503,10 @@ Forecast per zone with `etaIntoCircle`: the countdown is the time until the plan
   every area gets an airframe row (`aircraft`), which catches point at and photos fill in. (Fixed
   2026-12-16: planes seen only outside the home region, e.g. in Dallas, had no row, so catching one
   hit the foreign key and returned a 500. The catch route also writes the row if it's missing.)
+- Outage banner (2026-12-16): `GET /api/status` says whether the live snapshot exists. While it
+  doesn't, or the server doesn't answer, every page shows an amber strip under the header ("Live
+  planes are down right now") with a Set up locally link to the public repository's README. It
+  clears by itself when data is back; closing it hides it until the next outage.
 - Zones must fit inside your coverage area. If you move and a zone ends up outside your new area,
   it stops catching (and alerting) and is flagged "Out of coverage" until you move it.
 - Bring my zones home (2026-12-13, for friends going home across the US for break): when any zone

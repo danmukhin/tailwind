@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import fastifyStatic from '@fastify/static';
 import cors from '@fastify/cors';
 import { createDb } from '@tw/db';
+import { REDIS_KEYS } from '@tw/shared';
 import Fastify from 'fastify';
 import { Redis } from 'ioredis';
 import { config } from './config.ts';
@@ -31,6 +32,11 @@ const redis = new Redis(config.REDIS_URL, { maxRetriesPerRequest: 2 });
 await app.register(cors, { origin: config.CORS_ORIGINS.split(',') });
 
 app.get('/api/health', async () => ({ ok: true }));
+// Is live plane data coming in? The collector's snapshot expires a minute after its last poll, so
+// it's missing exactly when live data is down. The web app checks this for its outage banner.
+app.get('/api/status', async () => ({
+  collectorOnline: (await redis.exists(REDIS_KEYS.liveSnapshot).catch(() => 0)) === 1,
+}));
 // The public link while `npm run share` is running (null otherwise), for the Invite friends screen.
 app.get('/api/share', async () => ({ url: await redis.get('share:url') }));
 await app.register(liveRoutes, { prefix: '/api', db, redis });
