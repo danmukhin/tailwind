@@ -135,7 +135,7 @@ export function LeaderboardPage() {
         </section>
 
         <aside className="flex flex-col gap-10 lg:pt-16">
-          {!airports && data && entries.length > 0 && <Records records={data.records} period={period} />}
+          {!airports && <Records />}
           <YouAre />
         </aside>
       </div>
@@ -526,12 +526,18 @@ const PERK_WHAT: Record<RecordKey, string> = {
   mostStreaks: `${PERKS.pressuresPerDay} a day: a friend's next catch game allows one miss instead of three. They find out when it starts.`,
 };
 
-function Records({ records, period }: { records: LeaderboardResponse['records']; period: LeaderboardPeriod }) {
-  /** Records whose perk is yours (held on the Last 7 days board, whichever period is showing). */
+/**
+ * Records are always the Last 7 days board's, whichever period the board shows (2026-12-17, the user:
+ * "records should be based on weekly, make that clear"): that's where perks come from. Streaks is the
+ * exception, all time from Game streaks, and its popover says so.
+ */
+function Records() {
+  const records = useLeaderboard('week', pilotId()).data?.records;
+  /** Records whose perk is yours. */
   const held = usePerks().data?.records ?? [];
   const who = (r: { mine: boolean; displayName: string }) => (r.mine ? 'You' : r.displayName);
   const count = (v: string) => v.replace(/\D+$/, '');
-  const rows = [
+  const rows = (records ? [
     records.biggest && {
       key: 'Top XP',
       record: 'biggest' as const,
@@ -546,7 +552,7 @@ function Records({ records, period }: { records: LeaderboardResponse['records'];
     records.mostAirlines && { key: 'Airlines', record: 'mostAirlines' as const, value: count(records.mostAirlines.value), title: 'Most different airlines', tier: null, who: who(records.mostAirlines), tie: records.mostAirlines.tie },
     // Streaks: tops the most games on the Game streaks board (all time, whatever the period).
     records.mostStreaks && { key: 'Streaks', record: 'mostStreaks' as const, value: records.mostStreaks.value, title: 'Tops the most games on Game streaks (all time)', tier: null, who: who(records.mostStreaks), tie: records.mostStreaks.tie },
-  ].filter((x) => x != null);
+  ] : []).filter((x) => x != null);
   // Click a record to see what it's worth (2026-12-16, the user: "click on each record ... itll open up
   // a small menu next to it telling it what it does"). One open at a time; a click elsewhere or Escape closes it.
   const [open, setOpen] = useState<string | null>(null);
@@ -562,9 +568,13 @@ function Records({ records, period }: { records: LeaderboardResponse['records'];
       document.removeEventListener('keydown', key);
     };
   }, [open]);
+  if (!rows.length) return null;
   return (
     <section className="font-mono uppercase tracking-[0.04em]">
-      <h2 className="border-b border-ink pb-2 font-mono text-[11px] font-normal tracking-[0.08em] text-ink-muted">Records · {period === 'day' ? 'today' : period === 'week' ? 'this week' : 'all time'}</h2>
+      <h2 className="font-mono text-[11px] font-normal tracking-[0.08em] text-ink-muted">Records · Last 7 days</h2>
+      <p className="mt-1 border-b border-ink pb-2 font-sans text-xs normal-case leading-snug tracking-normal text-ink-muted">
+        Always the last 7 days, whichever board you&rsquo;re looking at. Hold one to use its perk. Streaks counts all time.
+      </p>
       <ul ref={listRef}>
         {rows.map((r) => (
           // Two lines, so nothing is cut off in the narrow column (the user, 2026-12-14: "why is it

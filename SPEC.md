@@ -162,8 +162,10 @@ unlocks, badges, the aircraft type collection, stats and the logbook.
 ### Daily challenge (top of the profile menu)
 Decided 2026-12-12 (the user picked the header placement from an options page, and wanted it
 "random for each person playing"). One small goal a day per pilot (`packages/shared/src/challenge.ts`):
-11 goals like "Catch 2 Airbus planes", "Catch 3 different plane types", "Catch a widebody", worth
-+60 to +150 XP. Which one is an FNV hash of pilot id + local date, so everyone gets a different one
+11 goals like "Catch 5 Airbus planes", "Catch 6 different plane types", "Catch 2 widebodies", worth
++150 to +280 XP (made harder 2026-12-17, the user: "the daily challenges are too easy": about twice
+the old targets, which were "Catch 2 Airbus planes" etc. for +60 to +150; same goals in the same
+order, so each pilot's pick for a day stays the same). Which one is an FNV hash of pilot id + local date, so everyone gets a different one
 and reloading never rerolls it. Every goal is checked only against stored catch fields (type,
 airline, rarity), so the server verifies it: after each `POST /api/catches` it counts today's
 catches (`REGION_TZ` day) and, the moment the goal is met, records a `challenge_completions` row
@@ -1073,7 +1075,9 @@ page, 2026-12-11, because the old page "looked very AI": generic icons, a podium
   rarity as the outlined tier tag, then airline and type. Status, like a flight's: "Leads", your
   "+38 to pass Alex" in jade, others "120 behind" or "Tied". On phones best catch is hidden and the
   status sits under the name. Your row is white.
-- Beside it, the period's records in the departure-board font on hairlines, no panel (picked
+- Beside it, the records in the departure-board font on hairlines (always the Last 7 days board's,
+  whichever period the board shows, headed "Records · Last 7 days" with a line saying so; 2026-12-17,
+  the user: "records should be based on weekly, make that clear"; Streaks stays all time), no panel (picked
   2026-12-11 as a record board, then made transparent the same day): Top XP in jade, Catches, Types, each with its
   holder in muted ink under it, or a jade YOU cell for your own records (two lines since 2026-12-14,
   the user: "why is it cutoff": side by side, plane names and holders were cut off).
