@@ -1,4 +1,4 @@
-import { PERK_NAME, PERK_OF, PERKS, RANKS, RARITY_TIERS, STREAK_BONUS, type RecordKey, type LeaderboardEntry, type LeaderboardPeriod, type LeaderboardResponse, type PerksResponse, type RarityTier, type TieBreak } from '@tw/shared';
+import { PERK_NAME, PERK_OF, PERKS, RANKS, STREAK_BONUS, type RecordKey, type LeaderboardEntry, type LeaderboardPeriod, type LeaderboardResponse, type TieBreak } from '@tw/shared';
 import { RankWings } from '../components/RankWings.tsx';
 import { Crosshair, Gauge, PlaneLanding, Wind, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
@@ -13,7 +13,7 @@ import { GAME_INFO, type GameKind } from '../games/index.ts';
 import { useQueryClient } from '@tanstack/react-query';
 import { TierTag } from '../components/TierTag.tsx';
 import { useToast } from '../components/Toaster.tsx';
-import { dareText, INK, TIER_HEX, TIER_LABEL, TIER_TEXT } from '../lib/format.ts';
+import { INK, TIER_HEX, TIER_TEXT } from '../lib/format.ts';
 import { useReducedMotion } from '../lib/motion.ts';
 import { pilotId, sendPerk, usePilotName } from '../lib/pilot.ts';
 import { listText } from '../lib/milestones.tsx';
@@ -452,16 +452,7 @@ function Flap({ text, small = false, large = false, dim = false, label, classNam
 }
 
 /** The period's records as board notices: a three-letter code where an icon used to be. */
-/** "Lufthansa Boeing 747-8" → "Lufthansa 747-8": the maker's name doesn't fit on the board. */
-const shortPlane = (s: string) => {
-  const t = s.replace(/\b(Boeing|Airbus|Embraer|Bombardier|McDonnell Douglas|De Havilland Canada|ATR)\s+/gi, '');
-  // "Qatar Airways A350-1000" → "Qatar A350-1000": only the airline's first word, so it fits one line.
-  const words = t.split(' ');
-  return words.length > 2 ? `${words[0]} ${words[words.length - 1]}` : t;
-};
-
-/** The period's records in the departure-board font on hairlines, no panel: the rarest plane in its
- *  tier's colour, top XP in jade, and a jade YOU cell on your own records. */
+/** The period's records in the departure-board font on hairlines, no panel: top XP in jade, and a jade YOU cell on your own records. */
 /** Why a record went to its holder in a tie. */
 const TIE_BY: Record<TieBreak, string> = { catches: 'fewer catches', xp: 'more XP', first: 'got there first' };
 
@@ -528,7 +519,6 @@ function GameStreaks({ onOpen }: { onOpen: (peek: Peek) => void }) {
 
 /** What each record's perk does, in a sentence, for the Records popover when it isn't yours. */
 const PERK_WHAT: Record<RecordKey, string> = {
-  rarest: `Dare a friend to catch a plane as rare as yours within ${PERKS.calloutHours} h: +${PERKS.calloutWin} to them if they do; if not, they lose ${PERKS.calloutLoss} and you get +${PERKS.calloutHold}.`,
   biggest: `${Math.round(PERKS.tipShare * 100)}% of every friend's catch XP, up to ${PERKS.tipCap} a day. They keep all of theirs.`,
   mostCatches: `${PERKS.snipesPerDay} a day: half of a friend's next catch XP comes to you. They only find out when they catch it.`,
   mostTypes: `Make friends' catch games two rarities harder, ${PERKS.wobblesPerDay} a day. They lose: +${PERKS.wobbleLoss} to you. They win anyway: +${PERKS.shrugXp} to them.`,
@@ -540,18 +530,8 @@ function Records({ records, period }: { records: LeaderboardResponse['records'];
   /** Records whose perk is yours (held on the Last 7 days board, whichever period is showing). */
   const held = usePerks().data?.records ?? [];
   const who = (r: { mine: boolean; displayName: string }) => (r.mine ? 'You' : r.displayName);
-  const rarestTier = records.rarest && (RARITY_TIERS as readonly string[]).includes(records.rarest.detail) ? (records.rarest.detail as RarityTier) : null;
   const count = (v: string) => v.replace(/\D+$/, '');
   const rows = [
-    records.rarest && {
-      key: 'Rarest',
-      record: 'rarest' as const,
-      value: shortPlane(records.rarest.value),
-      title: `Rarest catch: ${records.rarest.value}${rarestTier ? `, ${TIER_LABEL[rarestTier]}` : ''}`,
-      tier: rarestTier,
-      who: who(records.rarest),
-      tie: records.rarest.tie,
-    },
     records.biggest && {
       key: 'Top XP',
       record: 'biggest' as const,
@@ -643,9 +623,7 @@ function Records({ records, period }: { records: LeaderboardResponse['records'];
  * in that record's popover in Records (2026-12-16: the separate Record perks panel under it was
  * removed, the user: "find a way to remove this"); call-outs aimed at you are in Alerts.
  */
-type FriendPerk = 'wobble' | 'callout' | 'snipe' | 'ground' | 'pressure';
-/** Why a friend can't get this perk today (only call-outs have a rule: not the same friend two days running). */
-const blockedFor = (f: PerksResponse['friends'][number], perk: FriendPerk) => (perk === 'callout' ? f.blocked.callout : undefined);
+type FriendPerk = 'wobble' | 'snipe' | 'ground' | 'pressure';
 /** "dandan ×2 and Sam": names, one per use, counted. */
 function tally(names: string[]) {
   const counts = new Map<string, number>();
@@ -674,7 +652,6 @@ function PerkControls({ record }: { record: RecordKey }) {
     // A notification that it went out (the user: "anytime you chose someone for the call out").
     if (!err) {
       const t = {
-        callout: { title: `You called out ${name}`, body: `They have ${PERKS.calloutHours} h to catch ${aDare(p.calloutTier)}: +${PERKS.calloutWin} to them, or −${PERKS.calloutLoss} to them and +${PERKS.calloutHold} to you.`, icon: Crosshair },
         snipe: { title: `You sniped ${name}`, body: `${pct(PERKS.snipeShare)} of their next catch's XP comes to you. They won't know until they catch it.`, icon: Crosshair },
         ground: {
           title: `You grounded ${p.groundAirlines.find((a) => a.icao === airline)?.name ?? airline} for ${name}`,
@@ -717,9 +694,8 @@ function PerkControls({ record }: { record: RecordKey }) {
     ) : (
       <span className="mt-2 flex flex-wrap gap-1.5">
         {p.friends.map((f) => (
-          <Button key={f.key} variant="secondary" size="sm" disabled={!!blockedFor(f, perk) || sending} title={blockedFor(f, perk)} onClick={() => void send(perk, f.key, f.displayName)}>
+          <Button key={f.key} variant="secondary" size="sm" disabled={sending} onClick={() => void send(perk, f.key, f.displayName)}>
             {f.displayName}
-            {blockedFor(f, perk) && <span className="ml-1 text-ink-faint">· {blockedFor(f, perk)!.toLowerCase()}</span>}
           </Button>
         ))}
         <Button variant="ghost" size="sm" onClick={() => setPicking(null)}>
@@ -728,18 +704,7 @@ function PerkControls({ record }: { record: RecordKey }) {
       </span>
     );
   const pct = (x: number) => `${Math.round(x * 100)}%`;
-  const aDare = (t: RarityTier | null) => (t ? dareText(t) : 'a plane as rare as your rarest');
   const bodies: Record<RecordKey, React.ReactNode> = {
-    rarest: (
-        <>
-          {!p.calloutToday && (
-            <span className="mt-0.5 block text-ink-muted">
-              Dare a friend to catch {aDare(p.calloutTier)} in {PERKS.calloutHours} h. They do: +{PERKS.calloutWin} to them. They don&rsquo;t: &minus;{PERKS.calloutLoss} to them, +{PERKS.calloutHold} to you.
-            </span>
-          )}
-          {onFriend('callout', p.calloutToday ? [p.calloutToday] : [], 1, 'Called out')}
-        </>
-      ),
     biggest: (
         <span className="mt-0.5 block text-ink-muted">
           <span className="tabular font-display text-base font-semibold text-ink">{p.tipsToday}</span>/{PERKS.tipCap} XP today. {pct(PERKS.tipShare)} of every friend&rsquo;s catch.

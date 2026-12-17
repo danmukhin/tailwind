@@ -1,4 +1,4 @@
-import { Crosshair, Gauge, Megaphone, Wind, type LucideIcon } from 'lucide-react';
+import { Crosshair, Gauge, Wind, type LucideIcon } from 'lucide-react';
 import { Link } from 'react-router';
 import { usePerks } from '../lib/api.ts';
 import { perksLeft } from './PerkLog.tsx';
@@ -16,7 +16,6 @@ export function PerksLeft() {
     [
       { n: left.wobble, one: 'wobble', many: 'wobbles', icon: Wind },
       { n: left.snipe, one: 'snipe', many: 'snipes', icon: Crosshair },
-      { n: left.callout, one: 'call-out', many: 'call-outs', icon: Megaphone },
       { n: left.pressure, one: 'pressure', many: 'pressures', icon: Gauge },
     ] satisfies { n: number | null; one: string; many: string; icon: LucideIcon }[]
   ).filter((p): p is typeof p & { n: number } => p.n !== null);

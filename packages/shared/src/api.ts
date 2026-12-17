@@ -162,7 +162,6 @@ export interface LeaderboardResponse {
   /** The pilot one place above you and the XP between you (null when you lead or aren't ranked). */
   above: { displayName: string; gap: number; /** Set when you're level on XP: what puts them ahead. */ tie: TieBreak | null } | null;
   records: {
-    rarest: LeaderboardRecord | null;
     mostCatches: LeaderboardRecord | null;
     mostTypes: LeaderboardRecord | null;
     biggest: LeaderboardRecord | null;
@@ -272,11 +271,11 @@ export const tipFor = (xp: number) => Math.max(1, Math.round(xp * PERKS.tipShare
  * minigames ... if im top of the leaderboard in most of the games i would get the perk"): whoever
  * tops the most games on the Game streaks board (all time, not the board's period).
  */
-export type RecordKey = 'rarest' | 'mostCatches' | 'mostTypes' | 'biggest' | 'mostAirlines' | 'mostStreaks';
+export type RecordKey = 'mostCatches' | 'mostTypes' | 'biggest' | 'mostAirlines' | 'mostStreaks';
 export type PerkKind = 'tip' | 'callout' | 'snipe' | 'wobble' | 'ground' | 'pressure';
 
 /** Which perk each record gives (2026-12-14, the user picked this split). */
-export const PERK_OF: Record<RecordKey, PerkKind> = { biggest: 'tip', rarest: 'callout', mostCatches: 'snipe', mostTypes: 'wobble', mostAirlines: 'ground', mostStreaks: 'pressure' };
+export const PERK_OF: Record<RecordKey, PerkKind> = { biggest: 'tip', mostCatches: 'snipe', mostTypes: 'wobble', mostAirlines: 'ground', mostStreaks: 'pressure' };
 export const PERK_NAME: Record<PerkKind, string> = { tip: 'Tip jar', callout: 'Call-out', snipe: 'Snipe', wobble: 'Wobble', ground: 'Ground stop', pressure: 'Pressure' };
 
 /** GET /api/pilots/:id/perks: your record perks and what's happened to you. */
@@ -291,12 +290,8 @@ export interface PerksResponse {
   snipedToday: string[];
   /** Pressure: who you pressured today, one name per use (up to PERKS.pressuresPerDay). */
   pressuredToday: string[];
-  /** Call-out: who you called out today (null: still free, if you hold Rarest). */
-  calloutToday: string | null;
-  /** Your rarest catch's tier this week: what a call-out dares a friend to match. */
-  calloutTier: RarityTier | null;
-  /** Friends you could use a perk on (everyone else who played this week), with why not, per perk. */
-  friends: { key: string; displayName: string; blocked: { callout?: string } }[];
+  /** Friends you could use a perk on (everyone else who played this week). */
+  friends: { key: string; displayName: string }[];
   /** Call-outs on you, still open: who, the rarity to match, and when it runs out (ISO). */
   calledOut: { by: string; tier: RarityTier; endsAt: string }[];
   /** Ground stop: who and which airline you grounded today (null: still free, if you hold Airlines). */

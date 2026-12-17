@@ -2,7 +2,6 @@ import { createHash } from 'node:crypto';
 import { airlines, bonusXp, catches, challengeCompletions, users, type Db } from '@tw/db';
 import {
   aircraftTypeName,
-  RARITY_TIERS,
   rankFor,
   type LeaderboardEntry,
   type LeaderboardPeriod,
@@ -119,7 +118,6 @@ export async function computeBoard(db: Db, period: LeaderboardPeriod, me?: strin
   const record = (h: ReturnType<typeof holder>, value: (e: LeaderboardEntry) => string, detail: (e: LeaderboardEntry) => string = () => '') =>
     h ? { key: h.win.key, mine: h.win.mine, displayName: h.win.displayName, value: value(h.win), detail: detail(h.win), tie: h.tie } : null;
 
-  const rarest = holder((e) => RARITY_TIERS.indexOf(e.best!.tier), all.filter((e) => e.best));
   const mostCatches = holder((e) => e.catches);
   const mostTypes = holder((e) => e.types);
   // Most different airlines (2026-12-16, the user: "i should get something for most amoutn of airlines").
@@ -164,7 +162,6 @@ export async function computeBoard(db: Db, period: LeaderboardPeriod, me?: strin
       you,
       above: aboveRow ? { displayName: aboveRow.displayName, gap: aboveRow.xp - you!.xp + 1, tie: aboveRow.xp === you!.xp ? splitBy(aboveRow, you!) : null } : null,
       records: {
-        rarest: record(rarest, (e) => `${e.best!.airlineName ?? ''} ${e.best!.typeName}`.trim(), (e) => e.best!.tier),
         mostCatches: record(mostCatches, (e) => `${e.catches} catches`),
         mostTypes: record(mostTypes, (e) => `${e.types} types`),
         mostAirlines: record(mostAirlines, (e) => `${e.airlines} airlines`),
@@ -173,7 +170,6 @@ export async function computeBoard(db: Db, period: LeaderboardPeriod, me?: strin
       },
     },
     holders: {
-      rarest: idFor(rarest),
       mostCatches: idFor(mostCatches),
       mostTypes: idFor(mostTypes),
       biggest: bigCatch ? idFor(biggest) : null,

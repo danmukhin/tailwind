@@ -272,11 +272,8 @@ export const perkRoutes: FastifyPluginAsync<{ db: Db }> = async (app, { db }) =>
     ]);
     const nameFor = (uid: string) => board.pilots.get(uid)?.displayName ?? 'a pilot';
     const todayUse = (perk: string) => mine.find((m) => m.perk === perk && m.day === today);
-    const yesterdayOn = (perk: string) => mine.find((m) => m.perk === perk && m.day === yesterday)?.friendId;
-    const callout = todayUse('callout');
     const usedToday = (names: string[]) => mine.filter((m) => m.day === today && names.includes(m.perk)).map((m) => nameFor(m.friendId));
     const records = recordsOf(board, me);
-    const rarestTier = board.response.records.rarest?.detail;
     const ground = todayUse('ground');
     // The airlines to ground: the ones flying around here most this week (only the holder needs them).
     const groundAirlines = records.includes('mostAirlines')
@@ -294,15 +291,9 @@ export const perkRoutes: FastifyPluginAsync<{ db: Db }> = async (app, { db }) =>
       wobbledToday: usedToday(WOBBLES),
       snipedToday: usedToday(SNIPES),
       pressuredToday: usedToday(PRESSURES),
-      calloutToday: callout ? nameFor(callout.friendId) : null,
-      calloutTier: records.includes('rarest') && rarestTier && (RARITY_TIERS as readonly string[]).includes(rarestTier) ? (rarestTier as RarityTier) : null,
       friends: [...board.pilots]
         .filter(([uid]) => uid !== me)
-        .map(([uid, p]) => ({
-          key: p.key,
-          displayName: p.displayName,
-          blocked: yesterdayOn('callout') === uid ? { callout: 'Called out yesterday' } : {},
-        })),
+        .map(([, p]) => ({ key: p.key, displayName: p.displayName })),
       groundToday: ground ? { friend: nameFor(ground.friendId), airline: groundName ?? '' } : null,
       groundAirlines,
       calledOut: callouts.map((c) => ({ by: c.by ?? 'A pilot', tier: (c.tier ?? 'legendary') as RarityTier, endsAt: new Date(c.at.getTime() + PERKS.calloutHours * 3_600_000).toISOString() })),
@@ -401,16 +392,16 @@ export const perkRoutes: FastifyPluginAsync<{ db: Db }> = async (app, { db }) =>
     return { items: items.slice(0, 120) };
   });
 
-  const RECORD_FOR = { callout: 'rarest', wobble: 'mostTypes', snipe: 'mostCatches', ground: 'mostAirlines', pressure: 'mostStreaks' } as const;
-  const RECORD_LABEL = { rarest: 'Rarest', mostTypes: 'Types', mostCatches: 'Catches', mostAirlines: 'Airlines', mostStreaks: 'Streaks' } as const;
-  const USES = { callout: ['callout'], wobble: WOBBLES, snipe: SNIPES, ground: ['ground'], pressure: PRESSURES } as const;
+  const RECORD_FOR = { wobble: 'mostTypes', snipe: 'mostCatches', ground: 'mostAirlines', pressure: 'mostStreaks' } as const;
+  const RECORD_LABEL = { mostTypes: 'Types', mostCatches: 'Catches', mostAirlines: 'Airlines', mostStreaks: 'Streaks' } as const;
+  const USES = { wobble: WOBBLES, snipe: SNIPES, ground: ['ground'], pressure: PRESSURES } as const;
 
   /**
    * Use a perk on a friend: the record it needs, a friend who played this week, a free use today
    * (call-outs: one a day, never the same friend two days running; wobbles and snipes: five a day,
    * any friends, the same one more than once too).
    */
-  async function useOnFriend(me: string, friendKey: string, perk: 'wobble' | 'callout' | 'snipe' | 'ground' | 'pressure', airline?: string) {
+  async function useOnFriend(me: string, friendKey: string, perk: 'wobble' | 'snipe' | 'ground' | 'pressure', airline?: string) {
     const board = await weekBoard(db);
     const need = RECORD_FOR[perk];
     if (board.holders[need] !== me) {
@@ -419,31 +410,24 @@ export const perkRoutes: FastifyPluginAsync<{ db: Db }> = async (app, { db }) =>
     }
     const friend = [...board.pilots].find(([uid, p]) => p.key === friendKey && uid !== me);
     if (!friend) return { code: 404, error: 'They haven’t played this week.' };
-    const { today, yesterday } = await localDays(db, me);
-    if (perk === 'callout') {
-      const [last] = await db
-        .select({ friendId: perkUses.friendId })
-        .from(perkUses)
-        .where(and(eq(perkUses.userId, me), eq(perkUses.perk, perk), eq(perkUses.day, yesterday)));
-      if (last?.friendId === friend[0]) return { code: 409, error: `You picked ${friend[1].displayName} yesterday. Pick someone else today.` };
-    }
+    const { today } = await localDays(db, me);
     if (perk === 'ground') {
       const [a] = airline ? await db.select({ icao: airlines.icao }).from(airlines).where(eq(airlines.icao, airline)) : [];
       if (!a) return { code: 400, error: 'Pick an airline.' };
     }
-    const detail = perk === 'callout' ? (board.response.records.rarest?.detail ?? null) : perk === 'ground' ? airline! : null;
+    const detail = perk === 'ground' ? airline! : null;
     for (const name of USES[perk]) {
       const rows = await db.insert(perkUses).values({ userId: me, perk: name, day: today, friendId: friend[0], detail }).onConflictDoNothing().returning({ day: perkUses.day });
       if (rows.length) return { code: 200, friend: friend[1].displayName };
     }
     return {
       code: 409,
-      error: perk === 'callout' ? 'You’ve used your call-out today.' : perk === 'ground' ? 'You’ve used your ground stop today.' : `You’ve used all ${USES[perk].length} ${perk}s today.`,
+      error: perk === 'ground' ? 'You’ve used your ground stop today.' : `You’ve used all ${USES[perk].length} ${perk}s today.`,
     };
   }
 
-  for (const perk of ['callout', 'wobble', 'snipe', 'pressure'] as const) {
-    /** Call out, wobble, snipe or pressure a friend (each needs its record). */
+  for (const perk of ['wobble', 'snipe', 'pressure'] as const) {
+    /** Wobble, snipe or pressure a friend (each needs its record). */
     app.post(`/perks/${perk}`, async (req, reply) => {
       const body = z.object({ pilotId, friendKey: z.string().regex(/^[0-9a-f]{12}$/) }).safeParse(req.body);
       if (!body.success) return reply.code(400).send({ error: 'Invalid request' });

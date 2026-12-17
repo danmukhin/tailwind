@@ -1074,8 +1074,7 @@ page, 2026-12-11, because the old page "looked very AI": generic icons, a podium
   "+38 to pass Alex" in jade, others "120 behind" or "Tied". On phones best catch is hidden and the
   status sits under the name. Your row is white.
 - Beside it, the period's records in the departure-board font on hairlines, no panel (picked
-  2026-12-11 as a record board, then made transparent the same day): Rarest (tier square, plane
-  without the maker's name and only the airline's first word, in its tier's ink colour), Top XP in jade, Catches, Types, each with its
+  2026-12-11 as a record board, then made transparent the same day): Top XP in jade, Catches, Types, each with its
   holder in muted ink under it, or a jade YOU cell for your own records (two lines since 2026-12-14,
   the user: "why is it cutoff": side by side, plane names and holders were cut off).
   Then "Flying as" your name, with Change name or photo. Buttons here have no icons.
@@ -1101,9 +1100,8 @@ page, 2026-12-11, because the old page "looked very AI": generic icons, a podium
     `streakOnCatch`), added to the catch's XP and shown as a "Streak ×n +x%" stamp.
 - **Ties** (2026-12-14, the user picked "fewer catches wins" from an options page, for the records
   too): level on XP, fewer catches ranks higher (more XP a catch), then whoever got there first
-  (earlier last catch). A note under the board says so when there's a tie, and your line says why
-  you're behind ("level with Jordan on XP, but they did it in fewer catches. 1 XP more passes
-  them."). A record tie goes to whoever has fewer catches, then more XP, then got there first, and
+  (earlier last catch). A note under the board says so when there's a tie. (The line above the podium saying where you
+  stand, "You're 1st, ahead of soumya by 564 XP", was removed 2026-12-16; the user: "remove these".) A record tie goes to whoever has fewer catches, then more XP, then got there first, and
   the record shows a faint "Tied with Alex · fewer catches" line.
 - **Record perks** (2026-12-14; round 2's spicy ideas, toned down after the user said "i like the
   spicy ones but they cant be that intense", then one per record: "you should get different boosts
@@ -1113,7 +1111,8 @@ page, 2026-12-11, because the old page "looked very AI": generic icons, a podium
   @tw/shared; the numbers are `PERKS`):
   - **Top XP, Tip jar**: 5% of every friend's catch XP (at least 1), up to 50 a day. The friend keeps
     all of theirs; their catch card shows a gold "TIP +3 TO DAN" stamp.
-  - **Rarest, Call-out**: once a day, dare one friend to catch a plane as rare as your rarest this
+  - **Rarest, Call-out** (removed 2026-12-16, the user: "remove the rarest record"; the record and
+    sending call-outs are gone, call-outs already sent still settle and stay in the log): once a day, dare one friend to catch a plane as rare as your rarest this
     week (a Legendary if that's yours) within 24 h. They do: +100 to them ("CALL-OUT MATCHED" stamp).
     They don't: they lose 50 (never below 0 XP) and you get +50. Settled at their catches; an
     unmatched one pays out the next time anyone catches or opens the perks. The friend sees it in the
