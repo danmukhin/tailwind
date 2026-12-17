@@ -244,7 +244,7 @@ export function TaxiGame({ tier, wobbled, plane, onMiss, onWin }: MiniGameProps)
       light('left');
       light('right');
     };
-    // Laptops: the ← → keycaps on the taxiway take turns nudging until you press one.
+    // Laptops: the ← → keycaps under the meter take turns nudging until you press one.
     const caps = [capRefs.current.left, capRefs.current.right];
     if (caps[0] && caps[1] && !window.matchMedia('(prefers-reduced-motion: reduce)').matches && window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
       nudgeRef.current = gsap
@@ -345,19 +345,6 @@ export function TaxiGame({ tier, wobbled, plane, onMiss, onWin }: MiniGameProps)
           </g>
         </svg>
         <p ref={statusRef} className="pointer-events-none absolute left-2 top-1.5 font-mono text-xs uppercase tracking-wide" aria-live="polite" />
-        {/* Laptops: which keys steer, on the taxiway itself; each key lights while it's held. */}
-        <div className="pointer-events-none absolute inset-x-0 bottom-2 hidden justify-center [@media(hover:hover)_and_(pointer:fine)]:flex" aria-hidden>
-          <span className="flex items-center gap-1.5 rounded-[3px] bg-paper/85 px-2 py-1.5 font-mono text-[11px] uppercase tracking-[0.05em] text-ink">
-            Hold
-            <kbd ref={(el) => void (capRefs.current.left = el)} data-on="false" className={KEYCAP}>
-              <ArrowLeft className="size-4" strokeWidth={2.5} />
-            </kbd>
-            <kbd ref={(el) => void (capRefs.current.right = el)} data-on="false" className={KEYCAP}>
-              <ArrowRight className="size-4" strokeWidth={2.5} />
-            </kbd>
-            to steer
-          </span>
-        </div>
       </div>
 
       <div className="mt-3">
@@ -365,6 +352,19 @@ export function TaxiGame({ tier, wobbled, plane, onMiss, onWin }: MiniGameProps)
         <div className="mt-1 h-2.5 overflow-hidden rounded-sm bg-cloud-200">
           <div ref={meterRef} className="h-full origin-left bg-jade-dark" style={{ transform: 'scaleX(0)' }} />
         </div>
+      </div>
+
+      {/* Laptops: which keys steer, under the meter (2026-12-16: moved off the taxiway, the user: "the
+          arrows are in the way"); each key lights while it's held. */}
+      <div className="mt-3 hidden items-center justify-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.05em] text-ink [@media(hover:hover)_and_(pointer:fine)]:flex" aria-hidden>
+        Hold
+        <kbd ref={(el) => void (capRefs.current.left = el)} data-on="false" className={KEYCAP}>
+          <ArrowLeft className="size-4" strokeWidth={2.5} />
+        </kbd>
+        <kbd ref={(el) => void (capRefs.current.right = el)} data-on="false" className={KEYCAP}>
+          <ArrowRight className="size-4" strokeWidth={2.5} />
+        </kbd>
+        to steer
       </div>
 
       {/* Touch screens: two big keys to hold (2026-12-16, the user: "add buttons to taxi game cause
